@@ -320,7 +320,7 @@ describe("message content", () => {
     expect(swapped.compact).not.toContain("issue draft --last");
   });
 
-  test("halt, ask and Stop findings offer a reviewed issue without publishing; a retry deny does not repeat the report paragraph", () => {
+  test("halt, ask and Stop findings carry the full issue paragraph; a retry deny keeps only the pointer line", () => {
     const ending = ["halt", "ask"].map((close) => denyText([v(1, 1)], LOCK, 1, close as Close, CTX).full);
     ending.push(stopText([v(1, 1)], LOCK, CTX).full, formText({ cause: "syntax", line: 1 }, FILE).full);
     for (const text of ending) {
@@ -329,8 +329,10 @@ describe("message content", () => {
       expect(text).toContain("Publication requires human approval in a separate terminal");
     }
     const retry = denyText([v(1, 1)], LOCK, 1, "retry", CTX).full;
+    expect(retry).toContain("prepare `pregate issue draft --last`");
+    // The paragraph's rest (whether to ask, where it publishes) stays out of the repeated tail.
     expect(retry).not.toContain("Ask the user whether to report this finding");
-    expect(retry).not.toContain("issue draft --last");
+    expect(retry).not.toContain("Publication requires human approval");
   });
 
   test("first line: rule, location, measured against limit, minimal fix, and how to read the rest", () => {

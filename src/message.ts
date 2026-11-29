@@ -57,6 +57,7 @@ const RETRY = [
   "If the task cannot be done within these invariants, or a rule conflicts with an explicit user instruction, stop and tell the user which rule blocks you (ID and line) and why. Do not trim the task.",
   "If you believe this is a false positive, ask the user to run `pregate dispute --last`.",
   "If a rule blocks a required use case, propose a bounded rule/pack change with a valid example and an invalid counterexample in .pregate/requests/<name>.json for human review. Do not suggest disabling PREGATE or its hooks just to unblock the task.",
+  "To report a gate finding, prepare `pregate issue draft --last`; publication needs approval by the user in a separate terminal.",
 ].join("\n");
 const STALLED = "This edit repeats a denied one or makes no progress on the listed rules: change the approach, not the wording.";
 const HALTED = "PREGATE stopped this turn. Do not retry: tell the user which rule blocks you (ID and line) and why.";
