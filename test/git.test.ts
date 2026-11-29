@@ -30,9 +30,12 @@ try {
 } catch (error) { console.log(JSON.stringify({ error: (error as Error).message })); }
 `);
   for (const [input, output] of [[source, fake], [worker, compiled]]) {
+    // Build outside the repository: the compile hard-links its cache into the cwd.
+    const scratch = mkdtempSync(join(tmpdir(), "pregate-compile-"));
     const result = Bun.spawnSync([process.execPath, "build", input!, "--compile", "--minify", "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv", `--outfile=${output}`],
-      { stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+      { cwd: scratch, stdout: "pipe", stderr: "pipe", timeout: 60_000 });
     expect(result.exitCode, result.stderr.toString()).toBe(0);
+    rmSync(scratch, { recursive: true, force: true });
   }
 });
 afterAll(() => removeTree(area));
