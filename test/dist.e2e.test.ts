@@ -352,9 +352,10 @@ describe("the built release", () => {
   beforeAll(() => {
     // Packaging validates the entire bundled fixture corpus before compiling.
     // Give that build its own bounded setup budget; interactive hook budgets stay unchanged.
-    const r = Bun.spawnSync([process.execPath, "run", "scripts/build.ts", target], { cwd: ROOT, stdout: "pipe", stderr: "pipe", timeout: 120_000 });
+    // A busy runner (the verify suite's four workers) can push the 45-96 s build past two minutes.
+    const r = Bun.spawnSync([process.execPath, "run", "scripts/build.ts", target], { cwd: ROOT, stdout: "pipe", stderr: "pipe", timeout: 300_000 });
     if (r.exitCode !== 0) throw new Error(r.stderr.toString());
-  }, 150_000);
+  }, 330_000);
 
   test("SHA256SUMS covers the tar and install.sh, which is the repository's", () => {
     expect(readFileSync(join(DIST, "SHA256SUMS"), "utf8")).toBe(`${sha256(join(DIST, tar))}  ${tar}\n${sha256(INSTALL)}  install.sh\n${sha256(join(ROOT, "install.ps1"))}  install.ps1\n`);
