@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { librarySources } from "../src/library.ts";
 import { PS_MODULES } from "../src/windows-command.ts";
@@ -18,16 +18,21 @@ const DIST = join(ROOT, "dist");
 
 const isTarget = (t: string): t is Target => (TARGETS as readonly string[]).includes(t);
 
-// The bundler resolves the embedded catalog/ and assets/ against its cwd, so it always runs from the
-// repo root, where a compile can leave its `.*.bun-build` scratch files behind. A compiled Bun binary
-// otherwise loads bunfig.toml (whose `preload` runs code) and .env from the directory it runs in: the
-// repo it judges, which the agent can write (O32).
+// `bun build --compile` hard-links its persistent build cache into the working directory as an
+// ~88 MB `.hash-*.bun-build` scratch file it never removes, with the cache entry's old mtime.
+// Building in a disposable directory keeps the repo root clean regardless of fence timing; the
+// bundler resolves sources, tsconfig and the embedded catalog from their file paths, not the cwd.
+// Bun 1.3.14's Windows bytecode executable crashes before setup can run (O67).
 export function compileBinary(target: Target, outfile: string, testApproval = false): void {
-  // Bun owns its scratch files. Sweeping ROOT here can delete another concurrent
-  // compilation's executable before Bun renames it into that build's output.
-  // Bun 1.3.14's Windows bytecode executable crashes before setup can run (O67).
-  run([process.execPath, "build", "src/main.ts", "--compile", "--minify", ...(target === "windows-x64" ? [] : ["--bytecode"]), "--no-compile-autoload-bunfig",
-    "--no-compile-autoload-dotenv", `--define=PREGATE_TEST_BUILD=${testApproval}`, `--target=bun-${target}`, `--outfile=${outfile}`]);
+  const scratch = join(DIST, `.compile-${process.pid}-${target}`);
+  rmSync(scratch, { recursive: true, force: true });
+  mkdirSync(scratch, { recursive: true });
+  try {
+    run([process.execPath, "build", join(ROOT, "src/main.ts"), "--compile", "--minify", ...(target === "windows-x64" ? [] : ["--bytecode"]), "--no-compile-autoload-bunfig",
+      "--no-compile-autoload-dotenv", `--define=PREGATE_TEST_BUILD=${testApproval}`, `--target=bun-${target}`, `--outfile=${resolve(outfile)}`], {}, scratch);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 export function hostTarget(): Target {
@@ -79,11 +84,24 @@ export function assertReleaseVersions(root = ROOT): void {
   if (actionPinned !== version) throw new Error(`action.yml version default=${actionPinned ?? "missing"} differs from package.json ${version}`);
 }
 
+// Builds accumulate one directory per release ever produced locally (a 0.0.20 checkout still
+// holds 0.0.8's 123 MB tree). A build keeps only the versions it just made, plus the installer
+// scripts and SHA256SUMS of the current one; `git clean -X dist` covers the rest by hand.
+function pruneOtherDistReleases(version: string): void {
+  for (const entry of readdirSync(DIST, { withFileTypes: true })) {
+    if (!entry.name.startsWith(`pregate-${version}-`) && entry.name.startsWith(`pregate-`)) {
+      rmSync(join(DIST, entry.name), { recursive: true, force: true });
+    }
+  }
+}
+
 if (import.meta.main) {
   const asked = process.argv.slice(2);
   const unknown = asked.filter((t) => !isTarget(t));
   if (unknown.length > 0) throw new Error(`unknown target ${unknown.join(", ")}; known: ${TARGETS.join(", ")}`);
   assertReleaseVersions();
+  mkdirSync(DIST, { recursive: true });
+  pruneOtherDistReleases(pkg.version);
   run([process.execPath, "scripts/core-invariants.ts", "--check"]);
   run([process.execPath, "scripts/readiness-packs.ts", "--check"]);
   run([process.execPath, "scripts/dcouplr-delivery-rules.ts", "--check"]);

@@ -287,24 +287,27 @@ describe("project-local Claude setup", () => {
     }
     expect(existsSync(join(i.home, ".claude/settings.json"))).toBe(false);
 
-    const fake = join(TMP, "fake", ENGINE_FILE);
-    if (!existsSync(fake)) {
-      const entry = join(TMP, "fake-engine.ts");
-      writeFileSync(entry, [
-        'import { appendFileSync } from "node:fs";',
-        "const marker = process.env.PREGATE_FAKE_MARKER;",
-        'if (marker) appendFileSync(marker, "started\\n");',
-        'if (process.env.PREGATE_FAKE_MODE === "timeout") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);',
-        "process.exit(1);",
-        "",
-      ].join("\n"));
-      const built = Bun.spawnSync([
-        process.execPath, "build", entry, "--compile",
-        "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv",
-        `--target=bun-${hostTarget()}`, `--outfile=${fake}`,
-      ], { stdout: "pipe", stderr: "pipe" });
-      expect(built.exitCode, built.stderr.toString()).toBe(0);
-    }
+      const fake = join(TMP, "fake", ENGINE_FILE);
+      if (!existsSync(fake)) {
+        const entry = join(TMP, "fake-engine.ts");
+        writeFileSync(entry, [
+          'import { appendFileSync } from "node:fs";',
+          "const marker = process.env.PREGATE_FAKE_MARKER;",
+          'if (marker) appendFileSync(marker, "started\\n");',
+          'if (process.env.PREGATE_FAKE_MODE === "timeout") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);',
+          "process.exit(1);",
+          "",
+        ].join("\n"));
+        // Build outside the repository: the compile hard-links its cache into the cwd.
+        const scratch = mkdtempSync(join(realpathSync(tmpdir()), "pregate-compile-"));
+        const built = Bun.spawnSync([
+          process.execPath, "build", entry, "--compile",
+          "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv",
+          `--target=bun-${hostTarget()}`, `--outfile=${fake}`,
+        ], { cwd: scratch, stdout: "pipe", stderr: "pipe" });
+        expect(built.exitCode, built.stderr.toString()).toBe(0);
+        rmSync(scratch, { recursive: true, force: true });
+      }
     const dest = join(i.data, pkg.version, ENGINE_FILE);
     cpSync(fake, dest);
     if (!WINDOWS) chmodSync(dest, 0o755);
