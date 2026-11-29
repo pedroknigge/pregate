@@ -34,7 +34,7 @@ there is something to say and starts with `Needs attention:` or `Note:`. The
 third starts with `Next:` and names one step. `status --verbose` has the rest:
 enforced, advisor and unverified counts, which harnesses are gated, which
 channels are not covered, and the lock catalog totals. Unverified means no
-passing project evidence, or not adopted when no verifier is bound. `doctor`
+passing project evidence, or not adopted when no verifier is bound. `doctor --verbose`
 prints that breakdown for the current repository, then checks the global
 installation. A disabled project
 remains disabled when `init` is repeated. Grok cannot display SessionStart
@@ -58,6 +58,8 @@ An agent may launch a harness that already has PREGATE hooks. Global hooks come 
 registration. Direct engine hook calls lack the launcher's crash and timeout
 handling. A successful canary on the generated wrapper route does not clear
 modified/missing registrations. Repair them with `setup` and review the result.
+`pregate doctor` prints only problems and one summary line; `pregate doctor
+--verbose` prints every registration, scope and runtime canary.
 
 Use `preset show` for the effective policy and `explain --path <file>` for rules
 that apply to the next change. Agent edit hooks evaluate proposed contents.

@@ -3,20 +3,21 @@
 These are contracts, not rule sources. Test a pack with `rules test --library <ns>`
 or `rules test packs/<ns>`. Do not point `rules test` at `packs/presets`.
 
-These source recipes pin engine 0.0.21 and builtin core 0.0.1; that engine is
+These source recipes pin engine 0.0.22 and builtin core 0.0.1; that engine is
 the published release. The [generated inventory](../../docs/packs.md) lists every source
 and methodology.
 
-## Init and guide presets
+## Guide presets
 
-`pregate init`, `pregate guide`, and `guide --preview --preset <name>` accept only:
+`pregate guide` and `guide --preview --preset <name>` accept only:
 
 `backend-clean-ddd`, `functional-ts`, `legacy-safe`, `integrity-only`,
 `python-starter`, `go-starter`, `rust-starter`, `mixed-starter`.
 
-For a new project, prefer `pregate init --preview` or `pregate guide --preview`:
+For a new project, prefer `pregate enable` or `pregate guide --preview`:
 they register bundled packs and propose detected scope in one review. Explicit
-`--preset` uses one of the names above.
+`--preset` uses one of the names above. The legacy `pregate init --preview`
+remains for existing scripts.
 
 The three catalog recipes (`backend-clean-ddd`, `functional-ts`, `legacy-safe`)
 live in `catalog/presets/`. Language starters are bundled and need no local copies.

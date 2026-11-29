@@ -1,10 +1,21 @@
 # Start with a reviewed contract
 
-From a project root, prepare the initial contract inside the harness:
+From a project root, set the project up:
 
 ```sh
-pregate init --preview
+pregate enable
 ```
+
+`enable` prepares the advisor contract, shows a short summary and applies it on
+your `y`. To review a contract without activating it, or to choose a recipe:
+
+```sh
+pregate guide --preview
+pregate guide --preview --preset <name>
+```
+
+The legacy `pregate init --preview` prepares the same review and starts optional
+rules in shadow. New projects use `enable` or `guide --preview`.
 
 It detects supported and unsupported language names, recognizable dependencies,
 candidate folders and resolvable import edges. It recommends a builtin preset,

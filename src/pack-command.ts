@@ -14,6 +14,7 @@ import { pendingReview } from "./pending-review.ts";
 import { relativePath } from "./paths.ts";
 import { grammarOf, languageApplies, ruleLanguages } from "./languages.ts";
 import { librarySource, librarySources, newerPin } from "./library.ts";
+import { evidenceLabel } from "./pack-evidence.ts";
 import { sha256 } from "./state.ts";
 import { validate } from "./schema.ts";
 import { dependencyRules } from "./dependencies.ts";
@@ -43,7 +44,7 @@ async function packCommand(args: string[]): Promise<Result> {
   if (options.cmd === "init") { await grammars(); return scaffold(options.arg!); }
   const root = findRoot(canonical(process.cwd()), () => true);
   if (root === null && options.library && ["list", "show"].includes(options.cmd)) return discoverLibrary(null, options);
-  if (root === null) return { code: 1, text: "Run pregate init first, or use pack show --path <dir>." };
+  if (root === null) return { code: 1, text: "Run pregate enable first, or use pack show --path <dir>." };
   const presetText = readFileSync(join(root, PRESET), "utf8");
   const context = { root, preset: JSON.parse(presetText) as Preset, presetText, lockText: readText(join(root, LOCK)) };
   if (options.cmd === "update") {
@@ -74,7 +75,7 @@ type UpdateSelection = { plan: unknown; enforcement?: "shadow" | "enforce" | "ad
 export async function projectUpdate(args: string[], directory = process.cwd(), selection?: UpdateSelection): Promise<UpdateResult> {
   if (args.length > 1 || args.some((arg) => !["--preview", "--yes"].includes(arg))) return { code: 1, text: "usage: pregate update --project [--preview|--yes]" };
   const root = findRoot(canonical(directory), () => true);
-  if (root === null) return { code: 1, text: "No project contract here or above. Run pregate init --preview first." };
+  if (root === null) return { code: 1, text: "No project contract here or above. Run pregate enable first." };
   return preparedUpdate(root, args, selection);
 }
 
@@ -356,17 +357,17 @@ function discover(context: Context, options: Options): Result {
 
 function render(all: Catalog[], json: boolean, selected: string[], sources: Preset["sources"] = [], detailed = true): Result {
   const packs = all.map((c) => ({ ...c, source: sources.find((s) => s.ns === c.ns) ?? null,
-    validation: "structure-only; run rules test for fixture evidence", languages: [...new Set(c.checks
+    validation: "structure-only; run rules test for fixture evidence", evidence: evidenceLabel(c.ns), languages: [...new Set(c.checks
       .filter((check) => check.impl.kind === "pattern" || ["metric", "layer-edge", "banned-import", "drizzle-bounded-select", "interval-cleanup", "react-index-key", "credential-literal", "python-legacy", "typescript-fact", "dependency-pin"].includes(check.impl.primitive))
       .flatMap((check) => ruleLanguages(check)).flatMap((lang) => lang === "typescript" ? ["javascript", "typescript"] : [lang]))].sort(),
     checks: c.checks.map((check) => ({ ...check, languages: ruleLanguages(check) })),
     methodologies: c.methodologies.map((m) => ({ ...m, selected: selected.includes(m.id) || m.id.startsWith("core/") })) }));
   if (json) return { code: 0, text: JSON.stringify({ packs: detailed ? packs : packs.map((c) => ({
-    ns: c.ns, version: c.version, category: c.category, source: c.source, languages: c.languages, validation: c.validation, checks: c.checks.length,
+    ns: c.ns, version: c.version, category: c.category, source: c.source, languages: c.languages, validation: c.validation, evidence: c.evidence, checks: c.checks.length,
     methodologies: c.methodologies.map((m) => ({ id: m.id, version: m.version, status: m.status, selected: m.selected, invariants: m.invariants.length })),
   })) }, null, 2) };
   return { code: 0, text: visible(packs.map((c) => [
-    `${c.ns}@${c.version} · ${c.category ?? "unclassified"} · ${c.checks.length} checks · ${c.source?.kind ?? "unregistered local source"} · ${c.languages.join("/") || "language-independent guards"}`,
+    `${c.ns}@${c.version} · ${c.category ?? "unclassified"} · ${c.checks.length} checks · ${c.evidence} · ${c.source?.kind ?? "unregistered local source"} · ${c.languages.join("/") || "language-independent guards"}`,
     ...c.methodologies.flatMap((m) => [`  ${m.id}@${m.version} · ${m.status} · ${m.selected ? "selected" : "not selected"}`,
       ...(detailed ? m.invariants.map((a) => `    ${c.ns}/${a.id} · ${a.severity} · ${a.check}\n      ${a.why}`) : [`    ${m.invariants.length} invariants; pack show ${m.id} for details.`])]),
     "  Structure validated; fixture execution and effective policies are separate (rules test / preset show).",

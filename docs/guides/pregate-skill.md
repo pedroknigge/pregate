@@ -28,7 +28,7 @@ Grok has no supported SessionStart context channel; explicitly load `/pregate`.
 | Request | What the agent should do |
 | --- | --- |
 | “Set up PREGATE here” | Tell you to run `pregate enable` in the project. It proposes an advisor contract for the stack it finds, shows a short summary and applies it on your `y`. If `pregate status` then says no harness has hooks, you run `pregate setup` once on that machine. |
-| “What is on here?” | Run `pregate status` and relay its three lines: the state, what needs attention, and the next step. `status --verbose` and `doctor` have the detail. |
+| “What is on here?” | Run `pregate status` and relay its three lines: the state, what needs attention, and the next step. `status --verbose` and `doctor --verbose` have the detail. |
 | “Check my work” | Run `pregate check` for the changed files, or `pregate check --all` for every file. CI runs the same command. |
 | “Why did this rule fire?” | Run `pregate explain <rule>` before it argues with the rule or changes code for it. |
 | “Change the rules” | Describe the change to you: switch a rule off, exclude a folder, make a rule block. The agent does not edit `.pregate/preset.json`. You edit the preset, or run `pregate guide --preview` and apply it with `pregate approve --yes`. A looser contract is reviewed in the pull request, where `pregate check --ratchet` in CI holds it. |

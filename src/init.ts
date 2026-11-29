@@ -36,7 +36,7 @@ interface InitSelection {
   overrides?: Preset["overrides"];
   customDraft?: { ns: string; files: Files };
 }
-const USAGE = "usage: pregate init [--preview|--yes] [--preset <name>]";
+const USAGE = "usage: pregate init [--preview|--yes] [--preset <name>]\nLegacy setup path. Use pregate enable, or pregate guide --preview --preset <name>.";
 
 // Git controls ignored files; standalone projects use the same explicit traversal exclusions.
 // Unsupported language names are evidence, but their bodies and binary assets need not be read.

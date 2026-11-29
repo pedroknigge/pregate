@@ -107,7 +107,7 @@ pregate ci status
 pregate ci wait --sha <head>
 ```
 
-A repository with only the Vercel recipe does not wait for Actions. A repository with only the Actions workflow does not wait for Vercel. A repository with both fails if either one is missing, still running, or failing. `pregate ci detect` prints which of those files are present. `pregate doctor` and `pregate status --verbose` name them too.
+A repository with only the Vercel recipe does not wait for Actions. A repository with only the Actions workflow does not wait for Vercel. A repository with both fails if either one is missing, still running, or failing. `pregate ci detect` prints which of those files are present. `pregate doctor --verbose` and `pregate status --verbose` name them too.
 
 `pregate ci` needs a GitHub origin, or `PREGATE_GITHUB_REPOSITORY=owner/repo`. It uses `GH_TOKEN` or `GITHUB_TOKEN` when one is set. `PREGATE_GITHUB_API` overrides the API origin, which is how the tests point it at a local server.
 

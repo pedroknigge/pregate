@@ -64,6 +64,9 @@ test("status distinguishes local consent, stale contracts, missing hooks, shadow
     expect(detail.findIndex((line) => line.startsWith("Catalog:"))).toBeGreaterThan(detail.findIndex((line) => line.startsWith("Unverified:")));
     expect(degraded.mode).toBe("shadow");
     expect(statusText(protectionStatus(null))).toBe("Pregate is not set up in this directory.\nNext: pregate enable. It proposes an advisor contract; nothing blocks.");
+    const noContract = statusText(protectionStatus(null), true);
+    expect(noContract).toContain("No preset here or above; run pregate enable.");
+    expect(noContract).not.toContain("pregate init");
     expect(degraded.rules.some((rule) => rule.enforcement === "shadow")).toBe(true);
     expect(degraded.rules.some((rule) => rule.integrity && rule.enforcement === "enforce")).toBe(true);
     for (const path of [join(data, "bin", WINDOWS ? "pregate.cmd" : "pregate"), join(data, VERSIONS.engine, ENGINE_FILE)]) { put(path, "present"); chmodSync(path, 0o755); }
@@ -241,4 +244,8 @@ test("status names rule pack folders whose files Git does not hold", () => {
     expect(protectionStatus(root).uncommittedSources).toEqual(["rules/team"]);
     expect(protectionStatus(null).uncommittedSources).toEqual([]);
   }, () => removeTree(area));
+});
+
+test("a missing contract names pregate enable, not pregate init", () => {
+  expect(protectionStatus(null).contract.errors).toEqual(["No preset here or above; run pregate enable."]);
 });

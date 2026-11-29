@@ -5,6 +5,29 @@ All notable changes to **Pregate** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.22] - 2026-11-29
+
+Patch release that makes the default CLI shorter, labels the evidence behind every optional pack, and adds a fast local test profile.
+
+### Changed
+
+- `pregate doctor` prints the project summary, every problem and one closing line; `pregate doctor --verbose` prints the full report. One missing or stale `/pregate` skill is one line, not one per harness home.
+- `pregate scan` prints five lines by default: stack, scope counts, packs with evidence labels, the next plan and the audit step. `--verbose` keeps the full inventory; `--json` and `--plan` are unchanged.
+- `pack list/show`, `guide --preview`, `scan` and `docs/packs.md` label every pack with `measured`, `below bar`, `small sample` or `no evidence`. The label is the warning; no pack is hidden.
+- `pregate init` is no longer listed in `--help --all`. It remains as a legacy command; `init --help` points to `enable` or `guide --preview --preset`.
+- `docs/CLI.md` has a table of contents and paragraphs of about three sentences. The longest line dropped from 3,360 to under 900 characters.
+
+### Added
+
+- `bun run test:fast` runs 146 of 247 test files, without compiled-binary e2e or the slow compiled-engine unit files, and prints what it skips. `bun run test:release` is the typecheck plus the full suite.
+- `scripts/no-build-scratch.ts` and three CI steps fail when a `.*.bun-build` file lands in the repository root.
+- `src/pack-evidence.ts` and `test/pack-evidence.test.ts` pin the pack labels to `bench/precision-report.json`.
+
+### Fixed
+
+- A command that needed a project contract told the user to run `pregate init`; the recovery paths now name `pregate enable`.
+- `test/guided-update.test.ts` and `test/runtime.test.ts` compiled from the repository root and recreated the 88 MB build scratch; both build in their temporary area.
+
 ## [0.0.21] - 2026-11-29
 
 Patch release that removes the build's compile-cache leak, parallelizes CI, and stops repeating the report procedure on every denial.

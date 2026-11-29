@@ -40,7 +40,7 @@ async function continueInstalled(version: string): Promise<Result> {
     return recovery(`Engine ${version} could not answer guide --help (${probe.exitCode === null ? "timeout" : `exit ${probe.exitCode}`}): ${probe.stderr.toString().trim().slice(0, 2048)}. Run pregate doctor before retrying.`);
   }
   const root = findRoot(canonical(process.cwd()), () => true);
-  if (root === null) return { code: 0, text: `Engine ${version} is installed, but this release predates guided choices. Ask the agent to inspect pregate scan and prepare pregate init --preview, then review its displayed approval route. No project was activated.` };
+  if (root === null) return { code: 0, text: `Engine ${version} is installed, but this release predates guided choices. Ask the agent to inspect pregate scan and prepare pregate guide --preview, then review its displayed approval route. No project was activated.` };
   const preview = Bun.spawnSync([binary, "update", "--project", "--preview"], { cwd: root, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 600_000 });
   const digest = /Digest: ([0-9a-f]{64})/.exec(preview.stdout.toString())?.[1];
   const text = [

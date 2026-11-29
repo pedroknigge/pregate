@@ -68,8 +68,7 @@ const USAGE = `usage:
   pregate storage inspect [--json] | prune --older-than <days> [--preview] | recover [--preview] | show <digest> | apply <digest> [--yes]
   pregate enable | disable [--project] [--yes] | status [--json|--verbose]
   pregate approve --preview [--full] | <code> [--no-commit] | [--yes] [--digest <sha256>] [--no-commit]
-  pregate init [--preview|--yes] [--preset <name>]
-  pregate scan [--json|--plan]
+  pregate scan [--json|--plan|--verbose]
   pregate layers [--json] | layers apply <layers.json> --preview [--complete]
   pregate import arkgate --preview [--config <path>]
   pregate demo [--language python|go|rust|all] [--json]
@@ -102,7 +101,7 @@ const USAGE = `usage:
   pregate project hooks --harness cursor [--preview|--yes]
   pregate project hooks --harness agy [--preview|--yes]
   pregate project setup
-  pregate setup | update [--version <v> | --engine <v>] | uninstall [--purge] [--yes] | doctor
+  pregate setup | update [--version <v> | --engine <v>] | uninstall [--purge] [--yes] | doctor [--verbose]
   pregate update --project [--preview|--yes]
   pregate update --projects <path...> [--preview|--yes [--no-commit]]
   pregate --version | --help [--all] | -h`;
@@ -115,7 +114,7 @@ const EVERYDAY = `Pregate checks an agent's edits against the rules in .pregate/
   pregate explain <rule>  why a rule exists and how to fix a finding
   pregate update          install the newest engine
   pregate disable         switch Pregate off for this checkout (--project: every checkout)
-  pregate doctor          verify the installation and the hooks of each agent harness
+  pregate doctor          verify the installation and hooks; --verbose lists every check
 
 All commands: pregate --help --all`;
 const BAD: Result = { code: 1, text: USAGE };
@@ -188,7 +187,7 @@ async function command([cmd, ...args]: string[]): Promise<Result> {
       if (!await approve(`Remove the pregate hooks, launcher and engines from this machine${purge ? " and its state" : ""}. Every project loses protection until setup runs again.`, true, yes)) return { code: 1, text: `pregate uninstall is a human-only command: ${approvalRefusal()}` };
       return uninstall(purge);
     }
-    case "doctor": return args.length === 0 ? doctor() : BAD;
+    case "doctor": return args.length === 0 ? doctor() : args.length === 1 && args[0] === "--verbose" ? doctor(true) : BAD;
     case "--help": case "-h": return args.length === 0 ? { code: 0, text: EVERYDAY } : args.length === 1 && args[0] === "--all" ? { code: 0, text: USAGE } : BAD;
     case "--version": return args.length === 0 ? { code: 0, text: `pregate ${VERSIONS.engine} (core ${VERSIONS.core})` } : BAD;
     default: return BAD;

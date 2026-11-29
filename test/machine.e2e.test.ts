@@ -45,12 +45,35 @@ test("D25: setup installs versioned skills; doctor detects missing/stale copies;
   }
   const file = join(m.home, ".agents/skills/pregate/SKILL.md");
   put(file, "---\nname: pregate\ndescription: old\n---\n");
-  expect(pregate(m, "doctor").stdout).toContain(`Stale /pregate skill at ${file}`);
+  const stale = pregate(m, "doctor");
+  expect(stale.code).toBe(1);
+  expect(stale.stdout).toContain("ERROR: The /pregate skill is missing or stale in 1 harness folder. Run pregate setup.");
+  expect(pregate(m, "doctor", "--verbose").stdout).toContain(`Stale /pregate skill at ${file}`);
   rmSync(file);
-  expect(pregate(m, "doctor").stdout).toContain(`Missing /pregate skill at ${file}`);
+  const missing = pregate(m, "doctor");
+  expect(missing.code).toBe(1);
+  expect(missing.stdout).toContain("ERROR: The /pregate skill is missing or stale in 1 harness folder. Run pregate setup.");
+  expect(pregate(m, "doctor", "--verbose").stdout).toContain(`Missing /pregate skill at ${file}`);
   ok(pregate(m, "setup"), "repair skill");
   ok(uninstall(m), "uninstall");
   for (const folder of folders) expect(existsSync(join(m.home, folder, "pregate"))).toBe(false);
+});
+
+test("doctor default is the project summary, the problems and one line; --verbose is the full report", () => {
+  const m = machine(ALL);
+  ok(pregate(m, "setup"), "setup");
+  const short = pregate(m, "doctor");
+  const lines = short.stdout.trimEnd().split("\n");
+  expect(lines[0]).toStartWith("Project: ");
+  expect(lines.some((line) => line.startsWith("ERROR"))).toBe(false);
+  expect(lines.some((line) => line.startsWith("WARNING"))).toBe(true);
+  expect(lines.at(-1)).toContain("pregate doctor --verbose prints every check.");
+  expect(short.stdout).not.toContain("Enforced (deny)");
+  expect(short.stdout).not.toContain(": canary denied");
+  const full = pregate(m, "doctor", "--verbose");
+  expect(full.stdout).toContain("Enforced (deny):");
+  expect(full.stdout).toContain("Hook supervision:");
+  expect(full.stdout).toContain(": canary denied");
 });
 
 type Json = Record<string, any>;
@@ -291,7 +314,7 @@ describe("setup", () => {
     expect(out.stdout).toContain(`INFO: agy: binary not on PATH; pregate-global plugin installed at ${m.plugin} for Antigravity IDE/App.`);
     expect(EVENTS.every((e) => (json(m.hooks).hooks[e] as unknown[]).some((g) => exact(g, "codex", m.data)))).toBe(true);
     for (const [f, text] of Object.entries(agyPlugin(m.data, pkg.version))) expect(read(join(m.plugin, f))).toBe(text);
-    const doctor = ok(pregate(m, "doctor"), "doctor");
+    const doctor = ok(pregate(m, "doctor", "--verbose"), "doctor");
     expect(doctor.stdout).toContain(`INFO: codex: PREGATE hooks registered in ${m.hooks}; their trust cannot be verified without codex on PATH.`);
     expect(doctor.stdout).toContain(`INFO: agy: pregate-global plugin installed at ${m.plugin}; runtime canary skipped without agy on PATH.`);
     expect(doctor.stdout).toContain("WARNING: No harness with its binary on PATH; PREGATE gates nothing yet.");
@@ -299,7 +322,7 @@ describe("setup", () => {
     // A Codex home or Antigravity plugin that lost its registration is not reported as healthy.
     put(m.hooks, "{}");
     rmSync(join(m.plugin, "hooks.json"));
-    const degraded = ok(pregate(m, "doctor"), "doctor").stdout;
+    const degraded = ok(pregate(m, "doctor", "--verbose"), "doctor").stdout;
     expect(degraded).toContain(`WARNING: codex: ${m.hooks} has no PREGATE hooks; Codex sessions an IDE launches from its bundled binary are not protected.`);
     expect(degraded).toContain(`WARNING: agy: ${m.plugin} is missing or modified; Antigravity IDE/App sessions are not protected.`);
   });
@@ -308,7 +331,7 @@ describe("setup", () => {
     const m = machine(["codex"]);
     ok(pregate(m, "setup"), "setup");
     rmSync(join(m.root, "bin/codex"));
-    const doctor = ok(pregate(m, "doctor"), "doctor");
+    const doctor = ok(pregate(m, "doctor", "--verbose"), "doctor");
     expect(doctor.stdout).toContain("INFO: codex: config found but its binary is not on PATH; not checked.");
     expect(doctor.stdout).not.toContain("codex: canary");
   });
@@ -376,7 +399,7 @@ describe("doctor", () => {
   test("after setup: the registrations, Codex trust and every harness's canary through $SHELL -c", () => {
     const m = machine(ALL);
     ok(pregate(m, "setup"), "setup");
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     for (const h of ALL) {
       if (h === "claude-code") {
         expect(out.stdout).toContain(`WARNING: claude-code ${HARNESSES[h].VERIFIED} is below 2.1.295.`);
@@ -395,7 +418,7 @@ describe("doctor", () => {
   test("Claude Code below 2.1.295 warns that onFailure block is ignored", () => {
     const m = machine(["claude-code"], { claude: "#!/bin/sh\n[ \"$1\" = --version ] && echo '2.1.294 (Claude Code)'\nexit 0\n" });
     ok(pregate(m, "setup"), "setup");
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     expect(out.code, out.stdout + out.stderr).toBe(0);
     expect(out.stdout).toContain("WARNING: claude-code 2.1.294 is below 2.1.295.");
     expect(out.stdout).toContain("onFailure block is ignored");
@@ -406,7 +429,7 @@ describe("doctor", () => {
   test("Claude Code 2.1.295 does not warn that onFailure is unavailable", () => {
     const m = machine(["claude-code"], { claude: "#!/bin/sh\n[ \"$1\" = --version ] && echo '2.1.295 (Claude Code)'\nexit 0\n" });
     ok(pregate(m, "setup"), "setup");
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     expect(out.stdout).not.toContain("below 2.1.295");
     expect(out.stdout).toContain("hooks verified with 2.1.287");
     expect(out.code, out.stdout + out.stderr).toBe(0);
@@ -415,7 +438,7 @@ describe("doctor", () => {
   test("an unreadable Claude Code version keeps the contract warning", () => {
     const m = machine(["claude-code"], { claude: "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Claude Code'\nexit 0\n" });
     ok(pregate(m, "setup"), "setup");
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     expect(out.stdout).toContain("hooks verified with 2.1.287");
     expect(out.stdout).not.toContain("below 2.1.295");
     expect(out.code, out.stdout + out.stderr).toBe(0);
@@ -426,7 +449,7 @@ describe("doctor", () => {
       codex: `#!/bin/sh\n[ "$1" = --version ] && { echo 'codex-cli 0.166.0'; exit 0; }\nexec '${process.execPath}' '${APP_SERVER}' "$@"\n`,
     });
     ok(pregate(m, "setup"), "setup");
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     const text = `${out.stdout}${out.stderr}`;
     expect(text).toContain("WARNING: codex: version codex-cli 0.166.0; 0.167.0 or newer is required.");
     expect(text).toContain("Direct Guardian review before 0.167.0 did not run PreToolUse hooks");
@@ -442,7 +465,7 @@ describe("doctor", () => {
     const settings = json(m.settings);
     settings.hooks.Stop.pop();
     put(m.settings, JSON.stringify(settings));
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     expect(out.code).toBe(1);
     expect(out.stdout).toContain("ERROR: ~/.claude/settings.json: PREGATE hooks missing or modified (Stop)");
     expect(out.stdout).toContain("ERROR: agy: pregate-global is disabled");
@@ -456,14 +479,14 @@ describe("doctor", () => {
     const dir = join(m.home, ".config/opencode/pregate");
     const plugin = () => readFileSync(join(dir, "index.ts"), "utf8");
     ok(pregate(m, "setup"), "setup");
-    const clean = ok(pregate(m, "doctor"), "doctor");
+    const clean = ok(pregate(m, "doctor", "--verbose"), "doctor");
     expect(clean.stdout).toContain("Harnesses gated: opencode.");
     expect(clean.stdout).toContain("opencode: canary denied in its native dialect.");
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain('"@opencode/plugin": "2.4.0"');
 
     // The human's switch: setup left it off, and doctor names it.
     put(config, JSON.stringify({ ...json(config), plugins: [`-${dir}`] }));
-    const disabled = pregate(m, "doctor");
+    const disabled = pregate(m, "doctor", "--verbose");
     expect(disabled.code).toBe(1);
     expect(disabled.stdout).toContain(`${config}: the PREGATE plugin entry is disabled (leading - or !); enable it to gate OpenCode.`);
 
@@ -471,25 +494,25 @@ describe("doctor", () => {
     const source = plugin();
     put(config, JSON.stringify({ ...json(config), plugins: [dir] }));
     put(join(dir, "index.ts"), "export default {};\n");
-    expect(pregate(m, "doctor").stdout).toContain(`${dir}/index.ts: the PREGATE plugin differs from the reviewed one; run pregate setup.`);
+    expect(pregate(m, "doctor", "--verbose").stdout).toContain(`${dir}/index.ts: the PREGATE plugin differs from the reviewed one; run pregate setup.`);
     ok(pregate(m, "setup"), "setup repairs the plugin");
     expect(plugin()).toBe(source);
     const pin = readFileSync(join(dir, "package.json"), "utf8");
     writeFileSync(join(dir, "package.json"), pin.replace("2.4.0", "2.2.7"));
-    expect(pregate(m, "doctor").stdout).toContain(`${dir}/package.json: the OpenCode peer pin differs from the reviewed one; run pregate setup.`);
+    expect(pregate(m, "doctor", "--verbose").stdout).toContain(`${dir}/package.json: the OpenCode peer pin differs from the reviewed one; run pregate setup.`);
     ok(pregate(m, "setup"), "setup restores the pin");
     expect(readFileSync(join(dir, "package.json"), "utf8")).toBe(pin);
 
     // The folder is there and the list lost the entry: neither half gates on its own.
     put(config, JSON.stringify({ plugins: [] }));
-    const missing = pregate(m, "doctor");
+    const missing = pregate(m, "doctor", "--verbose");
     expect(missing.code).toBe(1);
     expect(missing.stdout).toContain(`${config}: the PREGATE plugin is not listed in plugins; run pregate setup.`);
   });
 
   test("no registration anywhere: one skip line, not one guaranteed canary failure per harness", () => {
     const m = machine(ALL);
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     expect(out.code).toBe(1);
     expect(out.stdout).toContain(`INFO: Runtime canary skipped for ${ALL.join(", ")}: no PREGATE registration to exercise; run pregate setup.`);
     expect(out.stdout).not.toContain("canary was not denied");
@@ -500,7 +523,7 @@ describe("doctor", () => {
     const m = machine(["claude-code"]);
     ok(pregate(m, "setup"), "setup");
     rmSync(m.launcher);
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     expect(out.code).toBe(1);
     expect(out.stdout).toContain(`ERROR: Missing launcher ${m.launcher}; run pregate setup.`);
     // With no launcher the registered command lets the call through, so the canary write is not denied.
@@ -516,7 +539,7 @@ describe("doctor", () => {
     expect(hook).toBeDefined();
     hook.command = `'${join(m.data, pkg.version, "pregate")}' hook pre --harness claude-code`;
     put(m.settings, JSON.stringify(settings));
-    const out = pregate(m, "doctor");
+    const out = pregate(m, "doctor", "--verbose");
     expect(out.code).toBe(1);
     expect(out.stdout).toContain("PREGATE hooks missing or modified (PreToolUse)");
     expect(out.stdout).toContain("WARNING: Hook supervision is not established for every detected harness.");
@@ -538,7 +561,7 @@ describe("uninstall", () => {
     const gemini = read(join(m.home, ".gemini/config/config.json"));
     const opencode = read(join(m.home, ".config/opencode/opencode.json"));
     ok(pregate(m, "setup"), "setup");
-    const diagnosis = ok(pregate(m, "doctor"), "doctor");
+    const diagnosis = ok(pregate(m, "doctor", "--verbose"), "doctor");
     for (const h of ALL) expect(diagnosis.stdout).toContain(`${h}: canary denied in its native dialect.`);
     ok(human(m, [m.link, "uninstall", "--yes"]), "uninstall");
     expect(read(m.settings)).toBe(settings);
@@ -764,7 +787,7 @@ test("doctor queries effective project Codex trust without writing hooks or gran
   const config = join(m.codex, "config.toml"), hooks = join(project, ".codex/hooks.json");
   const inspect = (extra: Record<string, string> = {}) => {
     const before = [read(config), read(m.hooks), read(hooks)];
-    const result = run([BIN, "doctor"], { ...m, env: { ...m.env, ...extra } }, below);
+    const result = run([BIN, "doctor", "--verbose"], { ...m, env: { ...m.env, ...extra } }, below);
     expect([read(config), read(m.hooks), read(hooks)]).toEqual(before);
     return result.stdout;
   };

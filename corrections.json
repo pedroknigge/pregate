@@ -65,6 +65,18 @@
       "summary": "A literal git config read, including git config --get core.hooksPath, was denied as shell-admin.",
       "source": "CHANGELOG 0.0.11, Fixed, #114.",
       "test": "the codex pre hook allows read-only git config queries"
+    },
+    {
+      "id": "no-contract-next-step-is-enable",
+      "summary": "A command that needed a project contract told the user to run pregate init, while the documented front door is pregate enable.",
+      "source": "minimization-20261129-user-surface.md.",
+      "test": "a missing contract names pregate enable, not pregate init"
+    },
+    {
+      "id": "doctor-groups-stale-skills",
+      "summary": "Doctor printed one identical stale-skill error per harness home, so one cause became up to seven lines.",
+      "source": "minimization-20261129-user-surface.md.",
+      "test": "D25: setup installs versioned skills; doctor detects missing/stale copies; uninstall removes them"
     }
   ]
 }

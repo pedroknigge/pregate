@@ -94,6 +94,8 @@ jobs:
         env:
           PREGATE_E2E_SIGSTORE: "1"
         run: bun test --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e}.test.ts'
+      - name: No build scratch
+        run: bun scripts/no-build-scratch.ts
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -136,6 +138,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: End to end
         run: bun test test/e2e.test.ts
+      - name: No build scratch
+        run: bun scripts/no-build-scratch.ts
   # Fetches got and zod at pinned commits (network) and audits them with the auto-detected contract.
   budget:
     runs-on: ubuntu-latest
@@ -324,6 +328,8 @@ jobs:
         # runner starts a compiled engine several times slower than macOS or Linux, so a test with no
         # deadline of its own gets 20 s here in place of Bun's 5 s. A suite's own deadline still wins.
         run: bun test --isolate --timeout 20000 --shard=${{ matrix.shard }}/3 --path-ignore-patterns 'test/{launcher.e2e,machine.e2e,dist.e2e,default-contract-budget.e2e,e2e,repo-hygiene.e2e,bench-latency.e2e}.test.ts'
+      - name: No build scratch
+        run: bun scripts/no-build-scratch.ts
       # Preserve the full-suite failure. Independent fresh processes help distinguish
       # a repeatable product defect from an accumulated test-runtime failure.
       - name: Diagnose failing Windows suites in fresh processes

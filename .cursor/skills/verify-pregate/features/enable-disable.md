@@ -13,7 +13,7 @@
 
 In a repository that already has a contract, the human runs `pregate enable` in a terminal and types `y`. `--yes` skips that question only when `PREGATE_UNATTENDED_APPROVAL=1` is already set. `CI` alone does not. `pregate disable` asks the same way. `pregate status` tells them whether this directory is enforced.
 
-A new clone has no contract. `pregate init` is the human's first review. This verification uses `--yes` only inside the isolated home from Launch.
+A new clone has no contract. `pregate enable` is the human's first review; the legacy `pregate init` remains for existing scripts. This verification uses `--yes` only inside the isolated home from Launch.
 
 ## Driving it with Cursor
 

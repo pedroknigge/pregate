@@ -2,7 +2,7 @@
   "core": "0.0.1",
   "coreHash": "83979bb48995543946f8f497237bf7c800c67381c450981b459811a8dcc91ed1",
   "enforcement": "enforce",
-  "engine": "0.0.21",
+  "engine": "0.0.22",
   "generatedMarkers": [],
   "layers": {
     "core": {
@@ -69,7 +69,8 @@
         "src/typescript-facts.ts",
         "src/python-legacy.ts",
         "src/sarif.ts",
-        "src/inline-sinks.ts"
+        "src/inline-sinks.ts",
+        "src/pack-evidence.ts"
       ]
     },
     "shell": {
@@ -178,7 +179,7 @@
     "name": "pregate",
     "version": "0.1.0"
   },
-  "presetHash": "ff74264f3938e34369ab0578f0ee3a4dacb0f90fa7598a97b2d4c10a86e5f88d",
+  "presetHash": "e0f8f1e3ee8e66307901f5dd1d05d7897817c65a1ab94889b97811b6923ab41e",
   "ratchet": "no-new",
   "rules": [
     {
@@ -261,7 +262,8 @@
           "src/typescript-facts.ts",
           "src/python-legacy.ts",
           "src/sarif.ts",
-          "src/inline-sinks.ts"
+          "src/inline-sinks.ts",
+          "src/pack-evidence.ts"
         ]
       },
       "phases": [
@@ -394,7 +396,8 @@
           "src/typescript-facts.ts",
           "src/python-legacy.ts",
           "src/sarif.ts",
-          "src/inline-sinks.ts"
+          "src/inline-sinks.ts",
+          "src/pack-evidence.ts"
         ]
       },
       "phases": [
@@ -930,7 +933,8 @@
           "src/typescript-facts.ts",
           "src/python-legacy.ts",
           "src/sarif.ts",
-          "src/inline-sinks.ts"
+          "src/inline-sinks.ts",
+          "src/pack-evidence.ts"
         ]
       },
       "phases": [
@@ -5570,6 +5574,7 @@
           "src/python-legacy.ts",
           "src/sarif.ts",
           "src/inline-sinks.ts",
+          "src/pack-evidence.ts",
           "src/main.ts",
           "src/gate.ts",
           "src/assets.ts",

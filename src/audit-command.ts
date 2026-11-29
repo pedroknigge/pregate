@@ -92,7 +92,7 @@ async function runAudit(args: string[], output: Emit): Promise<{ code: number; t
   if ("code" in options) return options;
   const { repo, json, jsonl, sarif, full, plan, incremental, fresh, strict } = options;
   const root = findRoot(canonical(resolve(repo ?? process.cwd())), () => true);
-  if (root === null) return { code: 2, text: "Audit needs an established preset and compiled lock. Run pregate init first." };
+  if (root === null) return { code: 2, text: "Audit needs an established preset and compiled lock. Run pregate enable first." };
   const start = performance.now(), contract = contractState(root);
   if (contract.lock === null || contract.text === null) return { code: 2, text: contract.errors.join("\n") };
   // The contract in effect, not the lock file: the file may be missing or behind the preset.
@@ -372,7 +372,7 @@ async function runPromote(args: string[]): Promise<{ code: number; text: string 
   const options = promoteOptions(args);
   if (options === null) return { code: 1, text: PROMOTE_USAGE };
   const root = findRoot(canonical(resolve(options.repo ?? process.cwd())), () => true);
-  if (root === null) return { code: 1, text: "Promote needs an established preset and compiled lock. Run pregate init first." };
+  if (root === null) return { code: 1, text: "Promote needs an established preset and compiled lock. Run pregate enable first." };
   const contract = contractState(root);
   if (contract.lock === null) return { code: 1, text: contract.errors.join("\n") };
   await grammars();

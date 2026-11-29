@@ -4,7 +4,7 @@ Two measurements are recorded here. Sample precision says how many labeled findi
 
 ## Pack status from the 0.0.20 measurement
 
-engine 0.0.21 reports 5,948 findings on the pinned corpus: 49 packs, 8 repositories, 238 source files. 203 of those findings have a label. The maintainer wrote 17 labels and an AI coding agent wrote 186. No person has reviewed the agent labels. The [per-pack table](#per-pack-counts) has the findings, labels, correct, false-positive and uncertain counts, the sample precision and the status of each pack.
+The 0.0.21 engine reports 5,948 findings on the pinned corpus: 49 packs, 8 repositories, 238 source files. 203 of those findings have a label. The maintainer wrote 17 labels and an AI coding agent wrote 186. No person has reviewed the agent labels. The [per-pack table](#per-pack-counts) has the findings, labels, correct, false-positive and uncertain counts, the sample precision and the status of each pack.
 
 One bar decides the status. A pack is **validated** when it has at least 6 labeled findings and its sample precision, correct / (correct + false-positive), is at least 70%. A pack below either number is **not validated**. A pack with no finding on the corpus is **unmeasured**, which is also not validated.
 
@@ -15,7 +15,9 @@ One bar decides the status. A pack is **validated** when it has at least 6 label
 | Not validated, fewer than 6 labels (2) | `python` 3 labels, `react-native` 1 label |
 | Unmeasured (33 packs and the builtin core) | every other pack: the corpus has no finding for it |
 
-Every methodology of a pack that is not validated now has the manifest status `preview`. `pregate pack list`, `pregate pack show`, the pack README and [the pack reference](../packs.md) print that status. `pregate pack add` selects only `complete` methodologies, so it registers such a pack and selects none of its rules. `pregate pack enable <ns>/<methodology>`, a preset, `pregate init` and `pregate guide` still select a `preview` methodology when asked. This change moved 77 methodologies in 31 packs from `complete` to `preview`. No rule, pattern or severity changed. A validated pack keeps the statuses it had: a methodology that was `preview` stays `preview`.
+Every methodology of a pack that is not validated now has the manifest status `preview`. `pregate pack list`, `pregate pack show`, the pack README and [the pack reference](../packs.md) print that status. `pregate pack add` selects only `complete` methodologies, so it registers such a pack and selects none of its rules. `pregate pack enable <ns>/<methodology>`, a preset and `pregate guide` still select a `preview` methodology when asked; the legacy `pregate init` does too. This change moved 77 methodologies in 31 packs from `complete` to `preview`. No rule, pattern or severity changed. A validated pack keeps the statuses it had: a methodology that was `preview` stays `preview`.
+
+A pack with no measured evidence is labeled `no evidence` in `pregate pack list/show`, `guide --preview`, `scan` and the pack reference. It remains available; the label is the warning, not a hidden default. `scan --plan` keeps it because the plan is an explicit editable review.
 
 ### How the sample was drawn and labeled
 
@@ -100,12 +102,11 @@ The corpus contains no project that uses tRPC, Vue, Tailwind, Auth.js, MongoDB o
 After that round `pstack` was 2/6 with default severity `warn`, and no other pack had a false positive among 64 labeled findings out of 5,508. The 0.0.20 measurement above replaces those numbers.
 
 <!-- BEGIN measured precision -->
-
 ## Measured sample precision
 
 This run audited 49 packs on 8 pinned trees (238 source files) and recorded **5948 findings**. Sample precision is shown for 15 labeled packs. Every other pack is unmeasured.
 
-Engine 0.0.21, core 0.0.1.
+The 0.0.21 engine, core 0.0.1.
 
 Labeled sample: 140 true-positive, 49 false-positive, 14 uncertain. Packs that do not appear in that sample are unmeasured.
 
@@ -489,7 +490,6 @@ bun scripts/bench-audit-repos.ts --precision \
   --out bench/precision-report.json \
   --markdown bench/precision.md
 ```
-
 <!-- END measured precision -->
 
 ## Hook latency

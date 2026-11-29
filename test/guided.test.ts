@@ -135,7 +135,7 @@ test("one initial preview selects several optional packs and a local pack, cover
   expect(lock.rules.filter(rule => rule.id.startsWith("core/")).length).toBe(68);
 });
 
-test("default initial preview combines detected language, framework, library and testing packs with the starter recipe in one review", () => {
+test("default initial preview selects the detected stack and the starter recipe together", () => {
   const p = project("default detected setup", nextFiles);
   const result = p.cli(["guide", "--preview"]);
   expect(result.code, result.text).toBe(0);
@@ -149,6 +149,13 @@ test("default initial preview combines detected language, framework, library and
   expect(result.text).not.toContain("Review policy changes below");
   expect(result.text).not.toMatch(/runs in advisor mode/);
   expect(result.text.split("\n").length).toBeLessThan(45);
+});
+
+test("an explicit --packs list selects exactly the named packs", () => {
+  const p = project("explicit unmeasured", nextFiles);
+  const result = p.cli(["guide", "--preview", "--packs", "nextjs,react,drizzle,testing"]);
+  expect(result.code, result.text).toBe(0);
+  expect(p.pendingPreset().sources.map(source => source.ns)).toEqual(expect.arrayContaining(["nextjs", "react", "drizzle", "testing"]));
 });
 
 test("guide starts new projects in advisor mode unless chosen otherwise; existing projects keep their mode", () => {
@@ -740,7 +747,7 @@ test.skipIf(process.platform === "win32" || python === null)("explicit activatio
 test.skipIf(process.platform === "win32" || python === null)("the production onboarding audit offers concrete repairs while leaving existing application code untouched", () => {
   const code = "test.only('one path', () => {});\n";
   const p = project("tty repairs", { ...nextFiles, "tests/focused.test.ts": code });
-  const result = terminal(p, [["Choose an action", "1"], ["Packs", "none"], ["Optional checks", "2"], ["Approve? [y/N]", "y"], ["Next step", "2"]]);
+  const result = terminal(p, [["Choose an action", "1"], ["Packs", "testing"], ["Optional checks", "2"], ["Approve? [y/N]", "y"], ["Next step", "2"]]);
   expect(result.code, result.text).toBe(0);
   expect(result.text).toContain("TDD-FOCUS-001");
   expect(result.text).toContain("Verify:");
@@ -752,7 +759,7 @@ test.skipIf(process.platform === "win32" || python === null)("the production onb
 test.skipIf(process.platform === "win32" || python === null)("choosing freeze preserves existing findings and makes the no-new policy explicit without certifying unverified rules", () => {
   const code = "test.only('existing defect', () => {});\n";
   const p = project("tty freeze", { ...nextFiles, "tests/focused.test.ts": code });
-  const result = terminal(p, [["Choose an action", "1"], ["Packs", "none"], ["Optional checks", "2"], ["Approve? [y/N]", "y"], ["Next step", "1"]]);
+  const result = terminal(p, [["Choose an action", "1"], ["Packs", "testing"], ["Optional checks", "2"], ["Approve? [y/N]", "y"], ["Next step", "1"]]);
   expect(result.code, result.text).toBe(0);
   expect(result.text).toContain("Done. Existing debt is the baseline; the agent is only told about new problems.");
   expect(result.text).not.toContain("ratchet --base");
@@ -771,7 +778,7 @@ test.skipIf(process.platform === "win32" || python === null)("freeze in Git asks
     for (const [k, v] of [["user.name", "T"], ["user.email", "t@example.com"], ["commit.gpgsign", "false"]]) Bun.spawnSync(["git", "-C", p.root, "config", k!, v!]);
     // A refusing pre-commit hook stands for any repository that cannot commit now.
     if (!commits) { writeFileSync(join(p.root, ".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n"); chmodSync(join(p.root, ".git/hooks/pre-commit"), 0o755); }
-    const result = terminal(p, [["Choose an action", "1"], ["Packs", "none"], ["Optional checks", "2"], ["Approve? [y/N]", "y"], ["Next step", "1"]]);
+    const result = terminal(p, [["Choose an action", "1"], ["Packs", "testing"], ["Optional checks", "2"], ["Approve? [y/N]", "y"], ["Next step", "1"]]);
     expect(result.code, result.text).toBe(0);
     expect(result.text).toContain("Existing debt is the baseline");
     if (commits) expect(result.text).not.toContain("not committed yet");

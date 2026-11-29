@@ -85,8 +85,12 @@ test("status and doctor lead with enforced, advisor and unverified rules on a mi
   expect(verbose.stdout.trimEnd().split("\n").slice(0, lead.length + 1)).toEqual([idle, ...lead]);
   expect(verbose.stdout).toContain("1 static deny");
   expect(verbose.stdout).toContain(`Project verification: not adopted (${counts.unverified} optional requirements have no verifier and check nothing).`);
-  const doctor = run(["doctor"]);
+  const doctor = run(["doctor", "--verbose"]);
   expect(doctor.stdout.trimEnd().split("\n").slice(0, lead.length)).toEqual(lead);
   expect(doctor.stdout).not.toContain("This directory has no preset");
   expect(doctor.stdout).toContain("Local consent is inactive");
+  const short = run(["doctor"]);
+  expect(short.stdout.trimEnd().split("\n")[0]).toStartWith("Project: ");
+  expect(short.stdout).toContain("unverified");
+  expect(short.stdout).not.toContain("Enforced (deny)");
 });

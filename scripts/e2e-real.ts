@@ -320,7 +320,7 @@ async function install(w: World): Promise<boolean> {
     [files.every((f, i) => stamp(f) === before[i]), `rewrote ${files.filter((f, i) => stamp(f) !== before[i]).join(", ")}`],
     [trust.ours.every((s) => s === "trusted") && trust.foreign === "trusted", `trust: ours ${trust.ours.join(", ")}, foreign ${trust.foreign}`],
   ]);
-  const doctor = run([w.pregate, "doctor"], w.home, w.env);
+  const doctor = run([w.pregate, "doctor", "--verbose"], w.home, w.env);
   report("MEASURE", "doctor", `exit ${doctor.code}\n${doctor.stdout}${doctor.stderr}`.trimEnd());
   // MH-23 [E2E]: does Codex trust survive a whitespace-only rewrite of hooks.json?
   const text = read(codexHooks)!;
@@ -570,7 +570,7 @@ async function codexProjectHooksScenario(w: World): Promise<undefined> {
     report("MEASURE", "codex project hooks: the unrelated user hook beside trusted project hooks", `${user.foreign === "absent" ? "the user hook was not listed" : "trusted before the phases"}; called ${reviewed.foreign} times`);
   } else report("MEASURE", "codex project hooks: review through the app-server", `not applicable: Codex lists ${reviewed.listed.length} project hooks, ${reviewed.listed.filter((h) => h.trustStatus === "trusted").length} trusted`);
   const config = join(w.codexHome, "config.toml"), beforeDoctor = read(config);
-  const doctor = run([join(w.data, pkg.version, "pregate"), "doctor"], join(repo, CODEX_BELOW), w.env);
+  const doctor = run([join(w.data, pkg.version, "pregate"), "doctor", "--verbose"], join(repo, CODEX_BELOW), w.env);
   check("codex project hooks: read-only native trust diagnosis", [[doctor.stdout.includes("Codex project hooks: 5/5 enabled and trusted"), doctor.stdout + doctor.stderr], [read(config) === beforeDoctor, "doctor changed Codex trust"]]);
   await codexChildLifecycle(w, repo);
   const hooksFile = join(repo, ".codex/hooks.json"), text = read(hooksFile)!;

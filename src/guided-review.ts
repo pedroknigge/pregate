@@ -10,6 +10,7 @@ import { humanApprovalInstructions } from "./approval.ts";
 import { protectionStatus } from "./status.ts";
 import { deadGlobLines, deriveLayers, layerEvidence, layerEvidenceLines, newBreak, scopeCoverage, scopeCoverageText } from "./onboard.ts";
 import { repoFiles } from "./init.ts";
+import { evidenceLabel } from "./pack-evidence.ts";
 
 export function protectionReadiness(root: string): string {
   const status = protectionStatus(null);
@@ -71,7 +72,7 @@ export function guidedReview(proposal: Proposal, digest: string, activate: boole
     ...degraded(proposal.root),
     `Scope includes: ${lock.scope.include.join(", ")}. Excludes: ${lock.scope.exclude.join(", ") || "none"}.`,
     ...scopeCoverageText(scopeCoverage(files, lock.scope)), ...deadGlobLines(preset, () => Object.keys(files)),
-    `Packs: ${sources.map((source: { ns: string; version?: string; path?: string; ref?: string }) => `${source.ns}${source.version ? "@" + source.version : source.path ? " (local " + source.path + ")" : " (Git " + source.ref + ")"}`).join(", ")}.`,
+    `Packs: ${sources.map((source: { ns: string; version?: string; path?: string; ref?: string }) => `${source.ns}${source.version ? "@" + source.version : source.path ? " (local " + source.path + ")" : " (Git " + source.ref + ")"} · ${evidenceLabel(source.ns)}`).join(", ")}.`,
     ...layerLines(proposal.root, lock, files),
     `Rules: ${count("enforce")} block, ${count("advisor")} advise, ${count("shadow")} observe${bindings.length ? `; ${requirements} evidence requirements` : ""}.`,
     ...imports,

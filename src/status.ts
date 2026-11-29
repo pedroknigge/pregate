@@ -136,7 +136,7 @@ function pendingApprovalCode(root: string): string | null {
 }
 
 export function protectionStatus(root: string | null) {
-  const contract = root === null ? { valid: false, errors: ["No preset here or above; run pregate init."], lock: null } : contractState(root);
+  const contract = root === null ? { valid: false, errors: ["No preset here or above; run pregate enable."], lock: null } : contractState(root);
   const consent = localConsent(root, contract.errors);
   const disabled = root !== null && explicitlyDisabled(root);
   const disabledScope = root === null ? null : disableScope(root);
@@ -275,6 +275,17 @@ export function coverageLead(s: Status): string[] {
     channelGaps(s),
     catalog,
   ];
+}
+
+// One line for a diagnostic that must stay short. It keeps the count that coverage honesty
+// requires (unverified requirements) and the effective mode, and leaves the channel detail to
+// `coverageLead` in --verbose.
+export function coverageSummary(s: Status): string {
+  const b = breakdown(s);
+  const f = s.fitnessCoverage;
+  const unverified = !f.adopted ? `${f.unverified} unverified` : `${f.unverified} unverified, ${f.fail} failed, ${f.pass} passing`;
+  const gated = s.harnesses.filter((h) => h.configured).length;
+  return `Project: ${s.root === null ? "no contract here" : `${b.deny + b.ask} block, ${b.monitor} inform`}; ${unverified}; ${gated}/${s.harnesses.length} harnesses gated.`;
 }
 
 function notEnforced(where: string): string {

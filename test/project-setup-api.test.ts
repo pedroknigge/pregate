@@ -286,6 +286,15 @@ test("scan inventories an explicit project without changing cwd, adding a contra
     expect(result.code, result.text).toBe(0);
     expect(JSON.parse(result.text).root).toBe(root);
     expect(JSON.parse(result.text).recommendations.map((item: { ns: string }) => item.ns)).toEqual(["drizzle", "nextjs", "react", "typescript"]);
+    const short = await scan([], root);
+    expect(short.code, short.text).toBe(0);
+    expect(short.text.trimEnd().split("\n")).toHaveLength(5);
+    expect(short.text).toContain("Packs: drizzle");
+    expect(short.text).not.toContain("This is scope coverage");
+    const full = await scan(["--verbose"], root);
+    expect(full.code, full.text).toBe(0);
+    expect(full.text).toContain("This is scope coverage");
+    expect(full.text).toContain("nextjs [no evidence]: package.json declares next");
     expect(process.cwd()).toBe(cwd);
     expect(existsSync(join(root, PRESET))).toBe(false);
     expect(enabled(root)).toBe(false);

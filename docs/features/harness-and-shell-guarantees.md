@@ -7,7 +7,7 @@ they do not certify interaction in every installed harness UI. The machine-reada
 inventory is `pregate status --json`; its source is
 [capabilities.ts](../../src/capabilities.ts).
 
-`doctor` reports launcher registration separately from
+`doctor --verbose` reports launcher registration separately from
 runtime canaries. Direct engine hook calls do not have the launcher's crash and
 timeout handling. A canary uses the generated wrapper command, so passing it
 cannot clear a missing or modified registration. This diagnostic does not infer
