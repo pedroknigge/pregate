@@ -48,7 +48,7 @@ test("concrete stale diagnosis retains pins and human recovery when the compact 
   expect(text.full).toContain("approve only the displayed digest-bound command");
   expect(text.full).toContain("Only the user can fix this");
 });
-test("a protected-path block is one line, and a rule deny still explains absolute paths for a request", () => {
+test("a protected-path block is one line, and a retry deny carries the bounded-adaptation anchor while the full Codex procedure lives one `explain` away", () => {
   const protectedRequest = formText({ cause: "protected-path", line: null }, null);
   expect(protectedRequest.compact).toStartWith("PREGATE DENY protected-path: the agent does not write");
   expect(protectedRequest.compact).toContain("reading is fine.");
@@ -56,9 +56,13 @@ test("a protected-path block is one line, and a rule deny still explains absolut
   expect(protectedRequest.compact.length).toBeLessThanOrEqual(256);
   expect(protectedRequest.full).toBe(protectedRequest.compact);
   const text = denyText([v(1, 1)], LOCK, 1, "retry", CTX).full;
-  expect(text).toContain("name a file outside that directory with an absolute path");
-  expect(text).toContain("Codex 0.166");
-  expect(text).toContain("pregate preset apply <request.json> --preview");
+  expect(text).toContain("propose a bounded rule/pack change");
+  expect(text).toContain("Do not suggest disabling PREGATE or its hooks just to unblock the task");
+  expect(text).toContain("ask the user to run `pregate dispute --last`");
+  expect(text).toContain("pregate explain core/CC-FN-001");
+  // The harness-specific procedure stays in explain, not repeated on every deny.
+  expect(text).not.toContain("Codex 0.166");
+  expect(denyText([v(1, 1)], LOCK, 1, "ask", CTX).full).toContain("Codex 0.166");
 });
 test("a protected-path block names a long path in one line without a pre-check or a report paragraph", () => {
   const text = formText({ cause: "protected-path", line: null }, "nested/".repeat(80) + ".pregate/preset.json");
@@ -316,14 +320,17 @@ describe("message content", () => {
     expect(swapped.compact).not.toContain("issue draft --last");
   });
 
-  test("rule, form and Stop findings offer a reviewed issue without publishing", () => {
-    const messages = CLOSES.map((close) => denyText([v(1, 1)], LOCK, 1, close, CTX).full);
-    messages.push(stopText([v(1, 1)], LOCK, CTX).full, formText({ cause: "syntax", line: 1 }, FILE).full);
-    for (const text of messages) {
+  test("halt, ask and Stop findings offer a reviewed issue without publishing; a retry deny does not repeat the report paragraph", () => {
+    const ending = ["halt", "ask"].map((close) => denyText([v(1, 1)], LOCK, 1, close as Close, CTX).full);
+    ending.push(stopText([v(1, 1)], LOCK, CTX).full, formText({ cause: "syntax", line: 1 }, FILE).full);
+    for (const text of ending) {
       expect(text).toContain("Ask the user whether to report this finding");
       expect(text).toContain("`pregate issue draft --last`");
       expect(text).toContain("Publication requires human approval in a separate terminal");
     }
+    const retry = denyText([v(1, 1)], LOCK, 1, "retry", CTX).full;
+    expect(retry).not.toContain("Ask the user whether to report this finding");
+    expect(retry).not.toContain("issue draft --last");
   });
 
   test("first line: rule, location, measured against limit, minimal fix, and how to read the rest", () => {

@@ -53,12 +53,10 @@ const BRIEF_RULES = 20;  // executable checks listed at SessionStart; preset sho
 const INSPECTION_GUIDANCE ="Inspection and pre-check commands are helpers, not prerequisites for an edit. If the user restricts shell use or a helper is unavailable, use supplied context and permitted edit tools; keep hooks active and let them evaluate the edit. Report missing information honestly. An actual denial or required human approval still applies.";
 
 const RETRY = [
-  "Rewrite until every listed violation is fixed. Do not resubmit the same edit and do not work around the rule.",
-  "If the task cannot be done within these invariants, stop and tell the user which rule blocks you (ID and line) and why. Do not trim the task.",
-  "If you believe this is a false positive, ask the user to run `pregate dispute --last` to turn the denied code into a rule fixture candidate. Do not route around the rule.",
-  POLICY_ADAPTATION,
-  ISSUE,
-  "If a rule conflicts with an explicit user instruction, ask the user.",
+  "Rewrite the edit until every listed violation is fixed. Do not resubmit it unchanged and do not work around the rule.",
+  "If the task cannot be done within these invariants, or a rule conflicts with an explicit user instruction, stop and tell the user which rule blocks you (ID and line) and why. Do not trim the task.",
+  "If you believe this is a false positive, ask the user to run `pregate dispute --last`.",
+  "If a rule blocks a required use case, propose a bounded rule/pack change with a valid example and an invalid counterexample in .pregate/requests/<name>.json for human review. Do not suggest disabling PREGATE or its hooks just to unblock the task.",
 ].join("\n");
 const STALLED = "This edit repeats a denied one or makes no progress on the listed rules: change the approach, not the wording.";
 const HALTED = "PREGATE stopped this turn. Do not retry: tell the user which rule blocks you (ID and line) and why.";
@@ -346,21 +344,31 @@ export function briefing(lock: Lock, launcher: string, lead: string | null = nul
   const bound = own.filter((r) => !unbound(lock, r));
   const blockers = bound.filter((r) => enforcementOf(lock, r) === "enforce" && r.severity !== "warn");
   const informing = bound.length - blockers.length;
-  const rules = blockers.map((r) => briefRule(lock, r));
+  const shared = new Map<string, string>();   // a paths list already printed, named by the rule that carried it
+  const rules = blockers.map((r) => briefRule(lock, r, shared));
   if (informing > 0) rules.push(`${informing} checks inform and never block.`);
   rules.push(...Object.entries(lock.layers).map(([name, layer]) => `Layer ${name} (${layer.paths.join(",")}): may import ${layer.mayImport.join(",") || "only itself"}.`));
   // Until the project binds its first verifier it has not adopted project verification, so the
   // unbound requirements are not session context; status and audit still report them.
   const obligations = owed === 0 || !adoptedFitness(lock) ? "" : `\nEvidence obligations: ${owed} requirements have no reviewed project verifier; preset show lists them (unverified is not compliance).`;
-  const tail = `Enforce blocks deny/ask; advisor informs so the agent decides; shadow observes; warn never blocks. Existing metric debt must not grow.\nOptional pre-check when permitted: ${precheck(launcher, null)}\nUse /pregate for guidance and \`${word(launcher)} preset show\` for scope, parameters and layers when inspection is permitted. Contract changes require human approval. For onboarding or updates, inspect guide --json and offer relevant choices together; prepare one guide --preview for the chosen packs. Only the human confirms its review.\n${INSPECTION_GUIDANCE}\n${ADAPTATION_BRIEF}`;
+  const tail = `Enforce blocks deny/ask; advisor informs so the agent decides; warn never blocks. Existing metric debt must not grow.\nOptional pre-check when permitted: ${precheck(launcher, null)}\nUse /pregate for guidance and \`${word(launcher)} preset show\` for scope, parameters and layers when inspection is permitted. Contract changes require human approval; onboarding or updates prepare one guide --preview for human review.\n${INSPECTION_GUIDANCE}\n${ADAPTATION_BRIEF}`;
   const budget = TEXT_MAX - head.length - obligations.length - tail.length - 100;
   const listed = fit(rules.slice(0, BRIEF_RULES).map((r) => `\n${r}`), rules.length, budget, (n) => `\n+${n} checks; preset show lists full details when inspection is permitted.`);
   return `${head}${listed === "" ? "" : `\nChecks:${listed}`}${obligations}\n${tail}`;
 }
 
-function briefRule(lock: Lock, r: LockRule): string {
+// Repeated `paths=` lists are the bulk of a large briefing: after the first, the list is cited
+// by the rule that carried it, and `preset show` remains the complete contract.
+function briefRule(lock: Lock, r: LockRule, shared: Map<string, string> = new Map()): string {
   const params = Object.entries(r.params).filter(([key, value]) => key === "max" || key === "packages" || (key === "paths" && !equalPaths(value)));
-  const detail = params.map(([key, value]) => `${key}=${Array.isArray(value) ? value.join(",") : String(value)}`).join("; ");
+  const detail = params.map(([key, value]) => {
+    const rendered = `${key}=${Array.isArray(value) ? value.join(",") : String(value)}`;
+    if (key !== "paths") return rendered;
+    const first = shared.get(rendered);
+    if (first !== undefined && first !== r.id) return `paths as ${first}`;
+    if (first === undefined) shared.set(rendered, r.id);
+    return rendered;
+  }).join("; ");
   return `- ${safe(r.id)} (${severityText(r)}, ${enforcementOf(lock, r)}): ${safe(r.check.split("/").at(-1)!.split("@")[0]!)}${detail ? ` (${clip(oneLine(detail), 160)})` : ""}`;
 }
 
