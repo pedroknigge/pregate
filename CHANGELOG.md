@@ -5,6 +5,20 @@ All notable changes to **Pregate** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.21] - 2026-11-29
+
+Patch release that removes the build's compile-cache leak, parallelizes CI, and stops repeating the report procedure on every denial.
+
+### Changed
+
+- `bun build --compile` hard-links its persistent cache into the working directory as an ~88 MB `.hash-*.bun-build` file it never removes, with the cache entry's original mtime. `scripts/build.ts` compiles from a disposable directory, so a checkout that had accumulated 24 GB of scratch is back to its tree, and the release build prunes `dist/` of other versions. The two test suites and `test/git.test.ts` that compiled from the repository build outside it too.
+- CI's monolithic `test` job is four parallel jobs (`unit`, `e2e`, `budget`, `candidate`) with the same commands, plus a `test` aggregator that keeps the required check name and forwards `candidate_ready`; `bun install` caches across jobs. The Linux feedback path drops from the 21-minute monolith to the unit suite alone (17:52 in the first green run).
+- A retry deny keeps its anchors (bounded adaptation with the requests path, the no-disable line, `dispute --last`, "Do not trim the task") and drops the issue-report paragraph and the Codex 0.166 note, which stay where they are read once: halt and ask endings, `explain`, and the session briefing. A session briefing cites a repeated `paths=` list by the rule that first carried it. A blind comparison against the published 0.0.20 over the captured hook payloads shows 9/9 identical verdicts and 6/6 identical first lines, with the deny text 18% shorter.
+
+### Added
+
+- `bench/blind-compare.ts`: replays the captured hook payloads through two engine builds, each in its own registered fixture repository, and compares verdicts, exit codes, first compact lines, text sizes and timings.
+
 ## [0.0.20] - 2026-11-27
 
 Patch release that stops `pregate doctor` from running runtime canaries that cannot pass.

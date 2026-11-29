@@ -26,11 +26,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Verify pack canaries against the pinned published runtime
         run: bun scripts/dcouplr-source-probe.ts --fetch
-  test:
+  # The suites split into parallel jobs: the wall clock is the slowest suite, not their sum.
+  # The same commands run unchanged, each on its own runner. The required check stays `test`:
+  # the aggregator below passes only when every split job passed.
+  unit:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    outputs:
-      candidate_ready: ${{ steps.candidate.outcome == 'success' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -38,6 +39,11 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
       - name: Install test shells
         # The image may already carry zsh. When it does not, the package index comes from a mirror
         # that has failed to resolve for more than an hour at a time. Each attempt is bounded.
@@ -88,14 +94,88 @@ jobs:
         env:
           PREGATE_E2E_SIGSTORE: "1"
         run: bun test --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e}.test.ts'
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      - name: Install test shells
+        run: |
+          if [ -x /bin/zsh ]; then exit 0; fi
+          for attempt in 1 2 3; do
+            if sudo timeout 120 apt-get -o Acquire::Retries=0 update && sudo timeout 120 apt-get install -y zsh; then break; fi
+            sleep 20
+          done
+          [ -x /bin/zsh ] || { eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)" && brew install zsh && sudo ln -sf "$(brew --prefix)/bin/zsh" /bin/zsh; }
+          /bin/zsh -c 'echo "zsh $ZSH_VERSION"'
+      - name: Isolate runtime homes
+        run: |
+          root="$ISOLATED_ROOT"
+          sudo mkdir -p "$root"
+          sudo chown "$(id -u):$(id -g)" "$root"
+          for entry in HOME:home XDG_DATA_HOME:data XDG_STATE_HOME:state XDG_CONFIG_HOME:config TMPDIR:tmp CODEX_HOME:codex GROK_HOME:grok; do
+            path="$root/${entry#*:}"
+            mkdir -p "$path"
+            echo "${entry%%:*}=$path" >> "$GITHUB_ENV"
+          done
+      - name: Git identity for fixture commits
+        run: |
+          git config --global user.email "pregate-ci@example.com"
+          git config --global user.name "Pregate CI"
+          git config --global commit.gpgsign false
+      - run: bun install --frozen-lockfile
       - name: End to end
         run: bun test test/e2e.test.ts
-      # Fetches got and zod at pinned commits (network) and audits them with the auto-detected contract.
+  # Fetches got and zod at pinned commits (network) and audits them with the auto-detected contract.
+  budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      - run: bun install --frozen-lockfile
       - name: Default-contract findings budget
         env:
           PREGATE_BUDGET_E2E: "1"
         run: bun test test/default-contract-budget.e2e.test.ts
-      # Catalog fixtures, all platform archives, both installers and SHA256SUMS.
+  # The candidate builds every target: the cross checks below (windows-bootstrap and
+  # native-release) verify the same archives on their native targets, so a pull request ships
+  # them. The build (~10 min) stays below the unit suite, so it never extends the wall clock.
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      candidate_ready: ${{ steps.candidate.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      - run: bun install --frozen-lockfile
       - name: Build
         run: bun run build
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -124,6 +204,20 @@ jobs:
             BASE=$(git merge-base origin/main HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -n 1)
           fi
           dist/pregate-*-linux-x64/pregate check --ratchet --base "$BASE"
+  test:
+    needs: [unit, e2e, budget, candidate]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      candidate_ready: ${{ needs.candidate.outputs.candidate_ready }}
+    steps:
+      - name: Every split suite passed
+        run: |
+          test "${{ needs.unit.result }}" = "success"
+          test "${{ needs.e2e.result }}" = "success"
+          test "${{ needs.budget.result }}" = "success"
+          test "${{ needs.candidate.result }}" = "success"
   # The Windows suite runs in three jobs. A hosted Windows runner starts a compiled engine several
   # times slower than Linux, and one job ran 29 to 45 minutes against a 45-minute limit. The
   # steps that do not depend on the shard run in the first one. The job named `windows` below is

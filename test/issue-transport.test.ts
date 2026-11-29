@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { engineAt } from "./compiled-engine.ts";
@@ -47,11 +47,14 @@ if (action === "list") {
   if (mode === "deadline") setTimeout(() => { writeFileSync(process.env.PREGATE_GH_PID! + ".finished", "by itself"); process.exit(0); }, 22000);
 } else process.exit(9);
 `);
+  // Build outside the repository: the compile hard-links its cache into the cwd.
+  const scratch = mkdtempSync(join(tmpdir(), "pregate-compile-"));
   const built = Bun.spawnSync([process.execPath, "build", producer, "--compile", "--minify",
     "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv",
     `--outfile=${join(bin, process.platform === "win32" ? "gh.exe" : "gh")}`],
-  { cwd: repository, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 60_000 });
+  { cwd: scratch, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 60_000 });
   expect(built.exitCode, built.stderr.toString()).toBe(0);
+  rmSync(scratch, { recursive: true, force: true });
   engineAt(engine);
   writeFileSync(worker, `import { run } from ${JSON.stringify(join(repository, "src/cli.ts"))};
 process.chdir(process.argv[2]!);

@@ -4,7 +4,7 @@ Two measurements are recorded here. Sample precision says how many labeled findi
 
 ## Pack status from the 0.0.20 measurement
 
-Engine 0.0.20 reports 5,948 findings on the pinned corpus: 49 packs, 8 repositories, 238 source files. 203 of those findings have a label. The maintainer wrote 17 labels and an AI coding agent wrote 186. No person has reviewed the agent labels. The [per-pack table](#per-pack-counts) has the findings, labels, correct, false-positive and uncertain counts, the sample precision and the status of each pack.
+engine 0.0.21 reports 5,948 findings on the pinned corpus: 49 packs, 8 repositories, 238 source files. 203 of those findings have a label. The maintainer wrote 17 labels and an AI coding agent wrote 186. No person has reviewed the agent labels. The [per-pack table](#per-pack-counts) has the findings, labels, correct, false-positive and uncertain counts, the sample precision and the status of each pack.
 
 One bar decides the status. A pack is **validated** when it has at least 6 labeled findings and its sample precision, correct / (correct + false-positive), is at least 70%. A pack below either number is **not validated**. A pack with no finding on the corpus is **unmeasured**, which is also not validated.
 
@@ -105,7 +105,7 @@ After that round `pstack` was 2/6 with default severity `warn`, and no other pac
 
 This run audited 49 packs on 8 pinned trees (238 source files) and recorded **5948 findings**. Sample precision is shown for 15 labeled packs. Every other pack is unmeasured.
 
-Engine 0.0.20, core 0.0.1.
+Engine 0.0.21, core 0.0.1.
 
 Labeled sample: 140 true-positive, 49 false-positive, 14 uncertain. Packs that do not appear in that sample are unmeasured.
 
