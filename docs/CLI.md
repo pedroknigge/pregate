@@ -119,9 +119,9 @@ json` and judges with that. No hook call is redirected to a pinned engine, and n
 
 In a directory with no contract it says Pregate is not set up there and names `pregate enable`. `status --verbose` leads with enforced deny rules, advisor or monitor-only rules, unverified requirements (no passing project evidence, or not adopted when no verifier is bound), and harnesses gated versus channels not covered; catalog totals for the lock follow, then the full report. `status --json` adds `mode`.
 
-`doctor` prints only errors and warnings by default, then one line that names `--verbose`; `doctor --verbose` reports Codex or agy without a binary on PATH as INFO, the scope of each registration and every runtime canary. A missing or stale `/pregate` skill in several harness folders is one line, not one per folder. `setup` writes the Codex hooks and installs the `pregate-global` plugin so IDE/App surfaces remain protected.
+`doctor` prints only errors and warnings by default, then one line that names `--verbose`; the default does not run the runtime canaries. `doctor --verbose` runs them and reports Codex or agy without a binary on PATH as INFO, the scope of each registration and every canary. A missing or stale `/pregate` skill in several harness folders is one line, not one per folder.
 
-`preset diagnose --json` and `preset schema` remain available for invalid contracts; `preset show --json` reads the editable document without asserting admission.md).
+`setup` writes the Codex hooks and installs the `pregate-global` plugin so IDE/App surfaces remain protected. `preset diagnose --json` and `preset schema` remain available for invalid contracts; `preset show --json` reads the editable document without asserting admission.md).
 
 > [--preview|--yes [--no-commit]]` prepares explicit existing projects from any directory, deduplicating resolved roots. Default is preview. All paths/candidates preflight before application.
 

@@ -590,13 +590,17 @@ export async function doctor(verbose = false): Promise<Result> {
       : warn(`pregate on PATH is not ${p.link} (${cli ?? "none"}); add ${dirname(p.link)} to PATH.`));
   lines.push(which("gh") !== null && spawn(["gh", "auth", "status"]).exit === 0 ? ok("gh authenticated; private release fallback is available.")
     : warn("Public releases use anonymous HTTPS. Private pilot releases require gh auth login and repository read access; no release access was tested."));
-  if (setupExact && setup.consentActive && setup.preCommand !== null && root !== null) lines.push(projectCanary(root, setup.preCommand));
-  // The canary exercises the registered command (MH-27). Where no registration exists the call only
-  // reaches the missing-launcher fallback that the lines above already report, so the canary could
-  // not pass: one skip line instead of one guaranteed failure per harness.
-  const unregistered = [...machine.keys()].filter((h) => !canaryTarget(m, p, h));
-  if (unregistered.length > 0) lines.push(info(`Runtime canary skipped for ${unregistered.join(", ")}: no PREGATE registration to exercise; run pregate setup.`));
-  for (const h of machine.keys()) if (canaryTarget(m, p, h)) lines.push(canary(p, h));
+  // The canaries execute a hook per harness and cost about two seconds each. They are the proof
+  // that a registration works, so they stay in --verbose; the default doctor is a fast install
+  // check and says that it did not run them.
+  if (verbose) {
+    if (setupExact && setup.consentActive && setup.preCommand !== null && root !== null) lines.push(projectCanary(root, setup.preCommand));
+    // Where no registration exists the canary could only reach the missing-launcher fallback that
+    // the lines above already report: one skip line instead of one failure per harness.
+    const unregistered = [...machine.keys()].filter((h) => !canaryTarget(m, p, h));
+    if (unregistered.length > 0) lines.push(info(`Runtime canary skipped for ${unregistered.join(", ")}: no PREGATE registration to exercise; run pregate setup.`));
+    for (const h of machine.keys()) if (canaryTarget(m, p, h)) lines.push(canary(p, h));
+  }
   return report(verbose ? lines : [...coverage, ...doctorSummary(lines.slice(coverage.length))]);
 }
 
@@ -610,8 +614,8 @@ function doctorSummary(lines: Line[]): Line[] {
   return [
     ...problems,
     problems.length === 0
-      ? ok("No installation problems found. pregate doctor --verbose prints every check.")
-      : info(`${count} above. pregate doctor --verbose prints every check.`),
+      ? ok("No installation problems found. Runtime canaries were not run; pregate doctor --verbose runs every check.")
+      : info(`${count} above. Runtime canaries were not run; pregate doctor --verbose runs every check.`),
   ];
 }
 

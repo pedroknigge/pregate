@@ -67,7 +67,7 @@ test("doctor default is the project summary, the problems and one line; --verbos
   expect(lines[0]).toStartWith("Project: ");
   expect(lines.some((line) => line.startsWith("ERROR"))).toBe(false);
   expect(lines.some((line) => line.startsWith("WARNING"))).toBe(true);
-  expect(lines.at(-1)).toContain("pregate doctor --verbose prints every check.");
+  expect(lines.at(-1)).toContain("pregate doctor --verbose runs every check.");
   expect(short.stdout).not.toContain("Enforced (deny)");
   expect(short.stdout).not.toContain(": canary denied");
   const full = pregate(m, "doctor", "--verbose");

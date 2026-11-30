@@ -58,8 +58,9 @@ An agent may launch a harness that already has PREGATE hooks. Global hooks come 
 registration. Direct engine hook calls lack the launcher's crash and timeout
 handling. A successful canary on the generated wrapper route does not clear
 modified/missing registrations. Repair them with `setup` and review the result.
-`pregate doctor` prints only problems and one summary line; `pregate doctor
---verbose` prints every registration, scope and runtime canary.
+`pregate doctor` prints only problems and one summary line; the default does
+not run the runtime canaries. `pregate doctor --verbose` runs them and prints
+every registration and scope.
 
 Use `preset show` for the effective policy and `explain --path <file>` for rules
 that apply to the next change. Agent edit hooks evaluate proposed contents.
