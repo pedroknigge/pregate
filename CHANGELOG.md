@@ -5,14 +5,16 @@ All notable changes to **Pregate** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.0.22] - 2026-11-29
+## [0.0.22] - 2026-11-30
 
 Patch release that makes the default CLI shorter, labels the evidence behind every optional pack, and adds a fast local test profile.
 
 ### Changed
 
-- `pregate doctor` prints the project summary, every problem and one closing line; `pregate doctor --verbose` prints the full report. One missing or stale `/pregate` skill is one line, not one per harness home.
+- `pregate doctor` prints the project summary, every problem and one closing line; `pregate doctor --verbose` prints the full report. The default no longer spawns harness versions, queries Codex app-server, runs `gh auth` or runs the runtime canaries: 12,039 ms to 111.5 ms p50 (108x) on the reference machine. `pregate status` short form reads the lock without scanning every source path: 482.7 ms to 88.4 ms p50 (5.5x). One missing or stale `/pregate` skill is one line, not one per harness home.
 - `pregate scan` prints five lines by default: stack, scope counts, packs with evidence labels, the next plan and the audit step. `--verbose` keeps the full inventory; `--json` and `--plan` are unchanged.
+- `pregate approve --preview` and `pregate update --project` start with the approval command, then the change summary, written paths, consent line and digest. The whole diff, the five protocol paragraphs and the agent next step are gone from the default; `--full` keeps them, and `approve` no longer reprints the diff.
+- The 48 `packs/*/REFERENCE.md` files (40,712 generated lines) left the tree. `pregate pack show --library <ns> --json` is the exact rule reference; the pack pages and `docs/packs.md` point there. No runtime code or test was removed.
 - `pack list/show`, `guide --preview`, `scan` and `docs/packs.md` label every pack with `measured`, `below bar`, `small sample` or `no evidence`. The label is the warning; no pack is hidden.
 - `pregate init` is no longer listed in `--help --all`. It remains as a legacy command; `init --help` points to `enable` or `guide --preview --preset`.
 - `docs/CLI.md` has a table of contents and paragraphs of about three sentences. The longest line dropped from 3,360 to under 900 characters.
@@ -22,10 +24,14 @@ Patch release that makes the default CLI shorter, labels the evidence behind eve
 - `bun run test:fast` runs 146 of 247 test files, without compiled-binary e2e or the slow compiled-engine unit files, and prints what it skips. `bun run test:release` is the typecheck plus the full suite.
 - `scripts/no-build-scratch.ts` and three CI steps fail when a `.*.bun-build` file lands in the repository root.
 - `src/pack-evidence.ts` and `test/pack-evidence.test.ts` pin the pack labels to `bench/precision-report.json`.
+- `test/property/` covers all 13 `corrections.json` entries with `fast-check` 4.11.0, a fixed seed and 50 runs; `bun run test:property` passes 13/13.
+- `formal/` adds a TLA+ approval/consent/lock model (247,513 states, no error), an Alloy path/layer model (five assertions UNSAT, witness SAT) and an exhaustive Python scope/ratchet model (seven checks pass).
 
 ### Fixed
 
 - A command that needed a project contract told the user to run `pregate init`; the recovery paths now name `pregate enable`.
+- `dropsLayer()` did not protect a layer whose glob started with `**`; the scanner could propose an exclusion that hid gated source. The scanner now treats a glob with no literal prefix as overlapping every folder; `test/scope.test.ts` is the regression.
+- The `docs/CLI.md` splitter broke links, versions and inline code; it now splits only at punctuation followed by whitespace.
 - `test/guided-update.test.ts` and `test/runtime.test.ts` compiled from the repository root and recreated the 88 MB build scratch; both build in their temporary area.
 
 ## [0.0.21] - 2026-11-29
