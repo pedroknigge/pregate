@@ -242,7 +242,7 @@ function pendingPreview(root: string, full: boolean): Result {
 
 function statusCommand(args: string[]): Result {
   if (args.length > 1 || (args.length === 1 && !["--json", "--verbose"].includes(args[0]!))) return BAD;
-  const result = protectionStatus(here());
+  const result = protectionStatus(here(), args[0] === undefined);
   return { code: 0, text: args[0] === "--json" ? JSON.stringify(result, null, 2) : statusText(result, args[0] === "--verbose") };
 }
 

@@ -135,7 +135,7 @@ function pendingApprovalCode(root: string): string | null {
   }
 }
 
-export function protectionStatus(root: string | null) {
+export function protectionStatus(root: string | null, summary = false) {
   const contract = root === null ? { valid: false, errors: ["No preset here or above; run pregate enable."], lock: null } : contractState(root);
   const consent = localConsent(root, contract.errors);
   const disabled = root !== null && explicitlyDisabled(root);
@@ -150,7 +150,7 @@ export function protectionStatus(root: string | null) {
   const launcherPresent = present(join(data, "bin", WINDOWS ? "pregate.cmd" : "pregate")) || claudeCode.projectLauncher || agy.projectLauncher;
   const enginePresent = present(join(data, VERSIONS.engine, ENGINE_FILE));
   const lock = contract.lock;
-  const paths = root === null || lock === null ? [] : workspacePaths(root, (rel) => inScope(lock, rel));
+  const paths = summary || root === null || lock === null ? [] : workspacePaths(root, (rel) => inScope(lock, rel));
   const unsupported = paths.filter((rel) => grammarOf(rel) === null && /\.(rs|java|kt|rb|c|cc|cpp|cs|swift|php)$/i.test(rel));
   const uncovered = lock === null ? [] : paths.filter((rel) => missingLanguagePolicy(lock, rel));
   const rules = lock?.rules.map((r) => ({ id: r.id, check: r.check, integrity: r.integrity, severity: r.severity, enforcement: enforcementOf(lock, r),
@@ -158,7 +158,8 @@ export function protectionStatus(root: string | null) {
   const harnesses = Object.entries(HARNESSES).map(([id, adapter]) => ({ id, payloadVersion: adapter.VERIFIED,
     configured: configured.has(id === "claude-code" ? "claude" : id === "cursor" ? "cursor-agent" : id),
     ...CAPABILITIES[id as keyof typeof CAPABILITIES], approvalInteractionVerified: false }));
-  const ready = contract.valid && launcherPresent && enginePresent && harnesses.some((h) => h.configured) && unsupported.length === 0 && uncovered.length === 0;
+  const ready = contract.valid && launcherPresent && enginePresent && harnesses.some((h) => h.configured)
+    && (summary || (unsupported.length === 0 && uncovered.length === 0));
   const fitness = root !== null && contract.lock !== null ? projectFitness(root, contract.lock, "ci") : [];
   const fitnessCoverage = { active: fitness.length, pass: fitness.filter(r => r.status === "pass").length,
     fail: fitness.filter(r => r.status === "fail").length, unverified: fitness.filter(r => r.status === "unverified").length,

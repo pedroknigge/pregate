@@ -66,14 +66,15 @@ test("doctor default is the project summary, the problems and one line; --verbos
   const lines = short.stdout.trimEnd().split("\n");
   expect(lines[0]).toStartWith("Project: ");
   expect(lines.some((line) => line.startsWith("ERROR"))).toBe(false);
-  expect(lines.some((line) => line.startsWith("WARNING"))).toBe(true);
-  expect(lines.at(-1)).toContain("pregate doctor --verbose runs every check.");
+  expect(lines.some((line) => line.startsWith("WARNING"))).toBe(false);
+  expect(lines.at(-1)).toContain("pregate doctor --verbose runs them.");
   expect(short.stdout).not.toContain("Enforced (deny)");
   expect(short.stdout).not.toContain(": canary denied");
   const full = pregate(m, "doctor", "--verbose");
   expect(full.stdout).toContain("Enforced (deny):");
   expect(full.stdout).toContain("Hook supervision:");
   expect(full.stdout).toContain(": canary denied");
+  expect(full.stdout).toContain("2.1.287 is below 2.1.295");
 });
 
 type Json = Record<string, any>;

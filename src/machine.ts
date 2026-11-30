@@ -517,7 +517,7 @@ export async function doctor(verbose = false): Promise<Result> {
   // Harnesses that still depend on the machine installation.
   const machine = new Map([...checked].filter(([h]) => !standalone.has(h)));
   const optional = standalone.size > 0 && machine.size === 0;
-  const health = protectionStatus(root);
+  const health = protectionStatus(root, !verbose);
   const coverage = verbose ? coverageLead(health).map((text) => ok(text)) : [ok(coverageSummary(health))];
   const lines = [...coverage];
   if (setupExact) {
@@ -533,7 +533,7 @@ export async function doctor(verbose = false): Promise<Result> {
   else if (found.size === 0 && standalone.size === 0) lines.push(fail("No harness found; PREGATE gates nothing on this machine."));
   else if (checked.size === 0 && setupExact) lines.push(info("No harness binary is on PATH. Repository Claude hooks are still checked below."));
   else if (checked.size === 0 && standalone.size === 0) lines.push(warn("No harness with its binary on PATH; PREGATE gates nothing yet."));
-  for (const [h, bin] of found) lines.push(versionOf(h, bin));
+  if (verbose) for (const [h, bin] of found) lines.push(versionOf(h, bin));
   if (setupExact) {
     lines.push(...setup.lines);
     // The setup file is owned by the project-hooks matcher but is not that registration.
@@ -570,10 +570,12 @@ export async function doctor(verbose = false): Promise<Result> {
       : warn("Claude PreToolUse is missing onFailure block. On Claude Code >= 2.1.295 a hook that cannot start or times out fails open. Run pregate setup."));
   }
   const codexBin = machine.get("codex");
-  if (codexBin) lines.push(m.codexHooks === null ? fail("Codex has no hooks.json; run pregate setup.") : await trustOf(p, codexBin));
-  else if (found.has("codex") && !standalone.has("codex")) lines.push(codexOffPath(p));
+  if (verbose) {
+    if (codexBin) lines.push(m.codexHooks === null ? fail("Codex has no hooks.json; run pregate setup.") : await trustOf(p, codexBin));
+    else if (found.has("codex") && !standalone.has("codex")) lines.push(codexOffPath(p));
+  }
   const projectCodexBin = found.get("codex");
-  if (root !== null && projectCodexBin && registered(read(join(root, PROJECT_CODEX_HOOKS)), "project-codex", p.data)) {
+  if (verbose && root !== null && projectCodexBin && registered(read(join(root, PROJECT_CODEX_HOOKS)), "project-codex", p.data)) {
     lines.push(await projectCodexTrust(p, root, projectCodexBin));
   }
   if (machine.has("agy") && m.agyHooks === null) lines.push(fail("agy has no pregate-global plugin; run pregate setup."));
@@ -588,7 +590,7 @@ export async function doctor(verbose = false): Promise<Result> {
     : setupExact ? info(`pregate on PATH is not the global launcher (${cli ?? "none"}). This project runs its repository launcher and does not fall back to PATH.`)
     : optional ? info(`pregate on PATH is not the global launcher (${cli ?? "none"}); the project hooks do not use PATH.`)
       : warn(`pregate on PATH is not ${p.link} (${cli ?? "none"}); add ${dirname(p.link)} to PATH.`));
-  lines.push(which("gh") !== null && spawn(["gh", "auth", "status"]).exit === 0 ? ok("gh authenticated; private release fallback is available.")
+  if (verbose) lines.push(which("gh") !== null && spawn(["gh", "auth", "status"]).exit === 0 ? ok("gh authenticated; private release fallback is available.")
     : warn("Public releases use anonymous HTTPS. Private pilot releases require gh auth login and repository read access; no release access was tested."));
   // The canaries execute a hook per harness and cost about two seconds each. They are the proof
   // that a registration works, so they stay in --verbose; the default doctor is a fast install
@@ -614,8 +616,8 @@ function doctorSummary(lines: Line[]): Line[] {
   return [
     ...problems,
     problems.length === 0
-      ? ok("No installation problems found. Runtime canaries were not run; pregate doctor --verbose runs every check.")
-      : info(`${count} above. Runtime canaries were not run; pregate doctor --verbose runs every check.`),
+      ? ok("No installation problems found. Harness versions, runtime canaries and deep trust were not checked; pregate doctor --verbose runs them.")
+      : info(`${count} above. Harness versions, runtime canaries and deep trust were not checked; pregate doctor --verbose runs them.`),
   ];
 }
 
