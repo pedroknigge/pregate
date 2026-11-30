@@ -524,7 +524,7 @@ test.skipIf(process.platform === "win32" || python === null)("production interac
   expect(accepted.text).not.toContain("Custom pack path");
   expect(accepted.text.match(/Custom pack idea:/g)).toHaveLength(1);
   expect(accepted.text.match(/Digest: [0-9a-f]{64}/g)).toHaveLength(1);
-  expect(accepted.text).toContain("Full source/rule changes: pregate approve --preview");
+  expect(accepted.text).toContain("Full detail: pregate approve --preview --full");
   const preset = JSON.parse(p.bytes()[0]!) as Preset;
   expect(preset.sources.map(s => s.ns)).toEqual(expect.arrayContaining(["core", "typescript", "react"]));
   expect(preset.sources.some(s => s.ns === "nextjs" || s.ns === "drizzle")).toBe(false);
@@ -611,7 +611,7 @@ test.skipIf(process.platform === "win32" || python === null)("production multi-p
   const digests = accepted.text.match(/Digest: [0-9a-f]{64}/g)!;
   expect(digests).toHaveLength(2);
   expect(new Set(digests).size).toBe(2);
-  expect(accepted.text.match(/Full source\/rule changes: pregate approve --preview/g)).toHaveLength(2);
+  expect(accepted.text.match(/Full detail: pregate approve --preview --full/g)).toHaveLength(2);
   expect(accepted.text).toContain("2/2 reviewed contracts applied");
   for (const p of [a, b]) {
     const preset = JSON.parse(p.bytes()[0]!) as Preset;

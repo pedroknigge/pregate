@@ -203,6 +203,6 @@ test("rules add drafts a project rule with generated fixtures; approval writes a
   const edge = p.cli("rules", "add", "domain must not import infra", "--draft");
   expect(edge.code, edge.text).toBe(0);
   expect(edge.text).toContain("drafted project rule project/imports/domain-import-infra");
-  expect(edge.text).toContain('"**/domain/**"');
+  expect(p.cli("approve", "--preview", "--full").text).toContain('"**/domain/**"');
 });
 

@@ -51,9 +51,9 @@ test("human feedback is local, digest-reviewed, reportable and deliberately repl
   const p = project();
   const digest = p.draft("false-positive", "A deliberate boundary exception.");
   const preview = p.run(["feedback", "show", digest]).text;
-  expect(preview).toContain("including a harness ! line: pregate feedback apply " + digest + " --yes");
-  expect(preview).toContain(`pregate feedback apply ${digest} --yes`);
-  expect(preview).toContain("can run that command in the agent shell");
+  expect(preview).toContain("Approve: pregate feedback apply " + digest + " --yes");
+  expect(preview).toContain("Run it in this shell, including a harness ! line.");
+  expect(preview).toContain("The agent must not run it.");
   expect(JSON.parse(p.run(["report", "--json"]).text).calibration.unlabeled).toBe(1);
   expect(p.run(["feedback", "apply", digest]).code).toBe(1);
   expect(p.run(["feedback", "apply", digest, "--yes"]).code).toBe(0);
