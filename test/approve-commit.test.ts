@@ -75,7 +75,7 @@ test("approve <code> applies the reviewed request, commits only the contract and
   const text = JSON.parse(readFileSync(join(root, PRESET), "utf8"));
   text.enforcement = "shadow";
   const prepared = await applyPreset(root, JSON.stringify(text, null, 2) + "\n", { preview: true, request: file });
-  expect(prepared.text).toContain("Pending human review");
+  expect(prepared.text).toContain("Approve: pregate approve");
   const digest = /^Digest: ([0-9a-f]{64})$/m.exec(pendingReview(root).text)![1]!;
   expect(pendingReview(root).text).toContain(`pregate approve ${digest.slice(0, 12)}`);
   expect((await approvePending(root, true, digest.slice(0, 11))).code).toBe(1);

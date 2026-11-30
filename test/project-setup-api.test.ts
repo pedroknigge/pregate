@@ -267,8 +267,8 @@ test("digest approval preserves disabled update and adoption consent while bindi
     expect(enabled(root)).toBe(false);
     const activation = await applyPreset(root, readFileSync(path, "utf8"), { preview: true, activate: true });
     expect(activation.code).toBe(0);
-    expect(activation.text).toContain("enables local worktree consent");
-    expect(activation.text).toContain("Working engine, launcher and hooks are required");
+    expect(activation.text).toContain("records the contract and local consent");
+    expect(activation.text).toContain("pregate status and pregate doctor verify protection");
     const reviewed = proposal(root);
     expect(reviewed.pending.activate).toBe(true);
     expect((await approvePending(root, true, reviewed.digest)).code).toBe(0);

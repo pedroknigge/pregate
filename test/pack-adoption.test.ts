@@ -95,7 +95,7 @@ test("pack add selects the pack's complete methodologies in the same review; pre
   expect(JSON.parse(p.contract()[1]!).rules.some((r: { id: string }) => r.id.startsWith("go/"))).toBe(true);
   const enabled = p.cli(["pack", "enable", "testing/tdd", "--preview"]);
   expect(enabled.code, enabled.text).toBe(0);
-  expect(enabled.text).toContain('"ns": "testing"');
+  expect(enabled.text).toContain("testing: 4 rules; +4 added");
 });
 
 test("agent practices source and chosen methodology enter one digest-bound review", () => {
@@ -290,7 +290,7 @@ test("one batch code from the multi-project preview approves every project from 
   expect(code, preview.text).toBeDefined();
   // Only the batch code is offered, with the in-harness line the per-project codes carried.
   expect(preview.text.match(/pregate approve [0-9a-f]{12}/g), preview.text).toEqual([`pregate approve ${code}`]);
-  expect(preview.text).toContain("A code or --yes needs no terminal.");
+  expect(preview.text).toContain("Run it in this shell, including a harness ! line.");
   const third = join(area, "batch third");
   mkdirSync(third);
   const approve = () => {

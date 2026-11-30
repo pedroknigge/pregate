@@ -77,53 +77,53 @@ usage:
 
 `guide --preview --full` expands the compact review. `--custom-from-docs` proposes a local data-only pack from explicit documented requirements during new-project setup; it records source provenance, does not invent project tests and requires the same approval. `guide --preview --packs <ns,ns>` can combine migration with selected additions. Discovery includes the entire catalog and reports historical new/changed packs only when the old immutable engine is available. See [guided workflow](features/guided-project-workflow.md) and [using the pregate skill](guides/pregate-skill.md).
 
-`fitness plan [--candidates <path>] [--json|--template [--auto]]` groups nonpassing requirements and shows project-authored candidate conditions, controls, assumptions and gaps, without execution or compliance claims. The stdout template has empty commands/inputs by default (`--auto` pre-populates candidate test-slice commands, input globs and assertion counts from repository test files) and needs actual reviewed assertions.>] --preview` prepares different commands in one digest review; selected partial-coverage claims cannot be adopted as complete requirements.
+`fitness plan [--candidates <path>] [--json|--template [--auto]]` groups nonpassing requirements and shows project-authored candidate conditions, controls, assumptions and gaps, without execution or compliance claims. The stdout template has empty commands/inputs by default (`--auto` pre-populates candidate test-slice commands, input globs and assertion counts from repository test files) and needs actual reviewed assertions. `fitness bind --candidates <path> [--only <assertion-id,...>] --preview` prepares different commands in one digest review; selected partial-coverage claims cannot be adopted as complete requirements.
 
 The candidate manifest joins the reviewed fingerprint. Existing comma-ID `fitness bind` remains available and accepts a freshness budget with `--max-age-ms`; each selected condition must actually be covered. One invalid selection rejects the whole proposal.
 
-md).
+See [project fitness](features/project-fitness.md).
 
 `session rebase <harness:session-id> --preview` reviews the retained-baseline-to-HEAD diff in a clean committed Git worktree, leaving out files that arrived from a base that existed at session start. Only the human applies its exact digest; original snapshots and events remain. It adopts existing debt, does not prove authorship or fix violations and expires after ten minutes. It counts those arrived files and names committed changes no text diff shows (file mode, symlink, binary bytes). Above 8 MiB of diff it lists each file (status, +/- lines, size), deletions and test changes first and never cut by the 200-file cap, with the `git diff` command to inspect, and the digest binds both sides of every file; above 128 MiB of content it refuses. Changed contract, tree or baseline invalidates it. See [Stop guarantees](features/harness-and-shell-guarantees.md).
 
-20. Bare `pregate` opens it only when stdin and stdout are terminals and CI is unset; redirected no-argument input retains hook auto. `guide --json` inspects project state and recommendations without proposals or consent changes.
+The guided coordinator is included in 0.0.20. Bare `pregate` opens it only when stdin and stdout are terminals and CI is unset; redirected no-argument input retains hook auto. `guide --json` inspects project state and recommendations without proposals or consent changes.
 
-cursorrules`, plus detected scope, selected packs and repeatable local `--custom-pack` paths.json>` adds rules the agent completed with examples; both join the same review. After a contract exists those two flags are refused, and `layers apply`, `compile apply` and `import arkgate` each prepare their own review.
+On a new project, `guide --preview` prepares one combined candidate: the contract, the layer map derived from folder names (or the map imported from `ark.config.json` when that file exists, including `coexist.arkgate`), and the rules `compile` can make from `AGENTS.md`, `CLAUDE.md` and `.cursorrules`, plus detected scope, selected packs and repeatable local `--custom-pack` paths. `--layers <layers.json>` replaces that derived map when `ark.config.json` is absent, and repeatable `--compile <proposals.json>` adds rules the agent completed with examples; both join the same review. After a contract exists those two flags are refused, and `layers apply`, `compile apply` and `import arkgate` each prepare their own review.
 
 Selection flags require preview and cannot mix with `--json` or `--projects`; `--packs none` skips additional optional packs, retaining recipe policy. When an inferred pack cannot be given one include/exclude scope, `guide --preview --packs <ns,ns>` names the packs this review keeps and omits that pack. `guide --json` includes that scope error and exits 1; inspection still changes nothing.
 
-A failure with no contract says that none exists yet, so none was changed. Test apps and fixtures under `packages/<name>/test/` stay inside the owning package, so a nested manifest there does not block onboarding.>` offers one human terminal confirmation of all displayed digests, preflights all candidates, preserves disabled consent and lists later per-project failures for retry.
+A failure with no contract says that none exists yet, so none was changed. Test apps and fixtures under `packages/<name>/test/` stay inside the owning package, so a nested manifest there does not block onboarding. `guide --projects <path...>` offers one human terminal confirmation of all displayed digests, preflights all candidates, preserves disabled consent and lists later per-project failures for retry.
 
 There is no guide --yes. Without a terminal, guide displays next actions; the agent presents choices and prepares a preview, then the human approves its exact digest in this shell. In an interactive Claude Code parent session, or an interactive agy session, the agent may propose that command so the human gets the permission prompt.
 
-The agent must not run the approval command in any other session. Successful configuration or activation offers an audit and freeze/repair choices.md).
+The agent must not run the approval command in any other session. Successful configuration or activation offers an audit and freeze/repair choices. See [guided workflow](features/guided-project-workflow.md).
 
 `ci detect` lists the CI providers configured in the repository. `ci status` reads GitHub commit statuses and check runs for HEAD or `--sha` and fails closed when a required provider is missing, still running, or failing. `ci wait` polls until every required provider has passed or the timeout ends. GitHub Actions is the Pregate workflow check. Vercel is the `Vercel` and `Vercel – <project>` deployment status (Ready passes; Error, Canceled, and a missing status do not). A repository can require either provider or both. See [Vercel CI](guides/vercel-ci.md).
 
-In a project with no contract, `pregate enable` sets it up in one step: it prepares the advisor contract that `guide --preview` proposes, shows a short summary (scope, packs, rules, mode) and applies it on the human's `y` or `--yes`. In advisor mode every rule informs and none blocks.gitignore`.
+In a project with no contract, `pregate enable` sets it up in one step: it prepares the advisor contract that `guide --preview` proposes, shows a short summary (scope, packs, rules, mode) and applies it on the human's `y` or `--yes`. In advisor mode every rule informs and none blocks. `pregate enable` proposes folders that should stay out of analysis: vendored code, generated output, dependency directories, fixtures and snapshots, minified bundles, git submodules, and directories named by `.gitignore`.
 
-Each candidate names a reason and the evidence.exclude`. `CI` alone does not accept them.
+Each candidate names a reason and the evidence. Accepting that first review appends those globs to `scope.exclude`. `CI` alone does not accept them.
 
 `pregate enable` and `pregate disable` run in a separate terminal. `pregate audit` repeats the scan and prints new folders with `pregate approve --yes --digest <sha>`, which runs from the harness shell. Audit does not write the contract.
 
-`check`, the pre-write gate and audit skip an excluded path through the same scope predicate. Placement still denies creating or editing a file in an excluded folder.md#folders-left-out-of-analysis).
+`check`, the pre-write gate and audit skip an excluded path through the same scope predicate. Placement still denies creating or editing a file in an excluded folder. See [folders left out of analysis](features/onboarding-scope.md#folders-left-out-of-analysis).
 
 `status`, `scan`, `explain`, `preset show`, `preset diagnose`, `preset schema`, `check`, `audit`, `report`, `pack list/show`, `ci`, `doctor` and `--version` inspect or evaluate. Checks and doctor can create local evaluation/canary state. `audit --incremental` reuses content/dependency-validated file results and resumes checkpoints; `--fresh` bypasses reuse and refreshes the disposable local cache. Default audit remains cold. Both cache options preserve full contract validation, fitness evaluation and coverage/exit codes. Cache JSON reports actual reuse, invalidation, checkpoint outcome and limits; see [incremental auditing](features/whole-project-audit.md#incremental-audits-and-checkpoint-resume). `rules test` executes declarative fixtures, never pack-supplied code.
 
 `demo [--language python|go|rust|all] [--json]` is included; default `all` runs generated samples through the compiled production binary and its isolated launcher. It needs Git. It creates and deletes its own temporary projects, installation, settings and consent, and never accepts a consumer project path. Automated sample approval is not a human approval test. Existing debt is tolerated by no-new, a new dependency is denied before writing, and a valid repair is accepted. Native tools run only if already present; missing tools are explicitly not verified. Core fitness requirements stay unverified. See [the demo guide](guides/demo.md).
 
-Project migration: `update --project --preview` and `pack update --all --preview` use the installed engine to prepare one engine/core/registered-pack review without changing preset, lock or consent. --preview` review of every enabled registered project (this machine's consent records, their worktrees and the current project) whose lock pins an older engine; a newer pin is never downgraded. It then removes installed engines that neither the new, previous or running engine nor any registered project or worktree pins; a hook does not need a pruned engine, because any engine version reads any project.
+Project migration: `update --project --preview` and `pack update --all --preview` use the installed engine to prepare one engine/core/registered-pack review without changing preset, lock or consent. A global update automatically prepares one `update --projects ... --preview` review of every enabled registered project (this machine's consent records, their worktrees and the current project) whose lock pins an older engine; a newer pin is never downgraded. It then removes installed engines that neither the new, previous or running engine nor any registered project or worktree pins; a hook does not need a pruned engine, because any engine version reads any project.
 
-json` and judges with that. No hook call is redirected to a pinned engine, and no project needs that review to keep working.pregate/bin/` is the exception: it runs the engine the lock names.
+When the lock was written by another engine or core version, is behind the preset, or is missing, the engine rebuilds it in memory from `.pregate/preset.json` and judges with that. No hook call is redirected to a pinned engine, and no project needs that review to keep working. The project launcher at `.pregate/bin/` is the exception: it runs the engine the lock names.
 
-`update --project --preview` names other registered projects with older pins. The short `status` is three lines: the state (`Pregate is on in <root>: advisor mode.`), a `Needs attention:` or `Note:` line when there is one, and `Next:` with one step.
+`update --project --preview` names other registered projects with older pins. The short `status` is three lines: the state (`Pregate is on in <root>: advisor mode. N rules block, M inform.`), a `Needs attention:` or `Note:` line when there is one, and `Next:` with one step.
 
 In a directory with no contract it says Pregate is not set up there and names `pregate enable`. `status --verbose` leads with enforced deny rules, advisor or monitor-only rules, unverified requirements (no passing project evidence, or not adopted when no verifier is bound), and harnesses gated versus channels not covered; catalog totals for the lock follow, then the full report. `status --json` adds `mode`.
 
 `doctor` prints only errors and warnings by default, then one line that names `--verbose`; the default does not spawn harness versions, query Codex trust or run the runtime canaries. `doctor --verbose` runs them and reports Codex or agy without a binary on PATH as INFO, the scope of each registration and every canary. A missing or stale `/pregate` skill in several harness folders is one line, not one per folder.
 
-`setup` writes the Codex hooks and installs the `pregate-global` plugin so IDE/App surfaces remain protected. `preset diagnose --json` and `preset schema` remain available for invalid contracts; `preset show --json` reads the editable document without asserting admission.md).
+`setup` writes the Codex hooks and installs the `pregate-global` plugin so IDE/App surfaces remain protected. `preset diagnose --json` and `preset schema` remain available for invalid contracts; `preset show --json` reads the editable document without asserting admission. See [availability and limits](features/project-update.md).
 
-> [--preview|--yes [--no-commit]]` prepares explicit existing projects from any directory, deduplicating resolved roots. Default is preview. All paths/candidates preflight before application.
+`update --projects <path...> [--preview|--yes [--no-commit]]` prepares explicit existing projects from any directory, deduplicating resolved roots. Default is preview. All paths/candidates preflight before application.
 
 Human --yes prepares fresh full reviews and applies exactly those per project through the approval path, preserving disabled consent; later failures can leave earlier successful updates. Each applied project is committed as one contract commit (`--no-commit` opts out) and reported on one Updated/Current/Failed line. With two or more reviews, the preview prints one batch code: the human runs `pregate approve <code>` in this shell, from any directory.
 
@@ -131,7 +131,7 @@ A code or `--yes` needs no terminal. In an interactive Claude Code parent sessio
 
 It revalidates every project first and applies none if any changed then; each is then applied and committed on its own like a single approval, and consent never changes. Current contracts are no-ops. This does not download a release.
 
-md#update-several-projects-from-one-directory).
+See [multi-project updates](features/project-update.md#update-several-projects-from-one-directory).
 
 `audit --jsonl` streams `start` and per-file finding/error records, then an `end` with exit code and aggregate report without a findings array. No `end` means interrupted/failed; an end with code 2 still means incomplete compliance. Final content/contract and fitness checks remain mandatory. JSONL supports cache flags but rejects `--json` and `--plan`; plans require a complete buffered report. It avoids retaining every finding, not all inventory/cache memory. See [streaming results](features/whole-project-audit.md#streaming-results).
 
@@ -141,13 +141,13 @@ md#update-several-projects-from-one-directory).
 
 `project hooks --harness codex` writes five Codex hooks into the project's own `.codex/hooks.json`: PreToolUse, Stop, SessionStart, SubagentStart and SubagentStop. It grants no Codex trust and writes no file in the Codex home: the human reviews the hooks in Codex with `/hooks`. The command finds the launcher by walking up from its working directory, so it works when Codex starts below the repository root. With Codex on PATH, `doctor` queries effective project hook discovery, enablement and trust through read-only app-server requests; without it, review stays unknown. `status` remains file-only and does not infer live project hook trust. See the native observations in the [installation guide](guides/installation.md#project-local-codex-hooks).
 
-json` through the same review. They run the project launcher through `$CURSOR_PROJECT_DIR` and the engine pin from the lock, with no global or PATH fallback. `preToolUse` matches `Write`, `Delete`, `Shell` and every `MCP:` tool, answers with Cursor's `permission` JSON (`allow`, or `deny` with `user_message` and `agent_message`), and sets `failClosed`, so a hook that crashes or times out blocks on Cursor versions that honor that field.
+`project hooks --harness cursor` writes Cursor's native `preToolUse`, `stop` and `sessionStart` hooks into the project's own `.cursor/hooks.json` through the same review. They run the project launcher through `$CURSOR_PROJECT_DIR` and the engine pin from the lock, with no global or PATH fallback. `preToolUse` matches `Write`, `Delete`, `Shell` and every `MCP:` tool, answers with Cursor's `permission` JSON (`allow`, or `deny` with `user_message` and `agent_message`), and sets `failClosed`, so a hook that crashes or times out blocks on Cursor versions that honor that field.
 
 A missing pinned engine answers allow unless the preset sets `"uncertainty": "closed"`. Allow is `{"permission":"allow"}`. `sessionStart` is for the local IDE; a write is judged on `preToolUse` alone, which is the hook cloud agents run.
 
 When the project also has Claude hooks, that project Claude hook stands aside in Cursor for an event the native hook owns, so the tool call is evaluated once. A global registration beside the project one still evaluates the call again. Cursor runs project hooks only in a trusted workspace, and its cloud agents load the file from the repository: there the hooks check nothing until the pinned engine is cached, and enforce nothing without local consent.
 
-`doctor --verbose` and `status` report the Cursor scope as project-local only, global only, both or neither.md#project-local-cursor-hooks).
+`doctor --verbose` and `status` report the Cursor scope as project-local only, global only, both or neither. See the [installation guide](guides/installation.md#project-local-cursor-hooks).
 
 `project hooks --harness agy` writes the `pregate-project` named hook into the project's own `.agents/hooks.json` through the same review. It registers `PreToolUse`, `PostInvocation`, `Stop` and `SessionStart` on the project launcher, walking up from its working directory (`.agents`) or `workspacePaths[0]` with no machine path in the file. Foreign named hooks stay, and `doctor --verbose` and `status` report the Antigravity scope as project-local only, global only, both or neither. See the [installation guide](guides/installation.md#project-local-antigravity-hooks).
 
@@ -165,11 +165,11 @@ Stop does not compare contracts, `check --staged` prints a `PREGATE NOTE contrac
 
 Issue submission publishes to PREGATE's native GitHub repository.
 
-` line, on Claude Code, Codex, Grok, Cursor, OpenCode and agy. A code or `--yes` (optional `--digest`) needs no terminal. An agent could run that command.
+Digest-bound approval: review `pregate approve --preview` (the approval command, the mode, one line per pack, every loosening or removal, the written paths and the digest; `--full` adds the whole diff and every per-rule change), then the human runs the displayed `pregate approve <code>` (the first 12 hex digits of the digest) in this shell, including a harness `!` line, on Claude Code, Codex, Grok, Cursor, OpenCode and agy. A code or `--yes` (optional `--digest`) needs no terminal. An agent could run that command.
 
 Pregate records a non-terminal approval in the approval log as via yes instead of making it impossible. In an interactive Claude Code parent session, or an interactive agy session, the agent may propose that command so the human gets the permission prompt. The agent must not run it in any other session.
 
-Approval commits exactly the contract files it wrote (`--no-commit` keeps them uncommitted) and removes the applied and stale requests. With `PREGATE_UNATTENDED_APPROVAL=1`, `--yes` on the other control commands prints the complete review without a terminal question.md).
+Approval commits exactly the contract files it wrote (`--no-commit` keeps them uncommitted) and removes the applied and stale requests. With `PREGATE_UNATTENDED_APPROVAL=1`, `--yes` on the other control commands prints the complete review without a terminal question. See [approval routes](features/approval-in-harness.md).
 
 The tested Cursor Shell Mode reaches gated Pre without a trusted human-origin marker. The exact `pregate approve` form is allowed there anyway. An agent could run it; the approval log records that. The agent must not run the approval command.
 
@@ -185,23 +185,23 @@ For adopted bindings, missing/stale/incomplete or failed evidence blocks check a
 
 Incomplete evaluation takes priority over findings; inspect JSON fitness, coverage and analysis errors. Other public commands generally use 0 for success and 1 for failure. Hook exit codes are harness-specific.
 
-json` after `pregate prepare` and `pregate project launcher`. The hooks run that project's launcher for the lock's engine pin. They do not use a global launcher or a `pregate` on PATH.
+`pregate project setup` merges repository-owned Claude Code hooks into `.claude/settings.json` after `pregate prepare` and `pregate project launcher`. The hooks run that project's launcher for the lock's engine pin. They do not use a global launcher or a `pregate` on PATH.
 
-The command does not write the home directory, accept Claude workspace trust, or grant policy consent (`pregate enable`).329). Stop, SubagentStop and SessionStart do not.
+The command does not write the home directory, accept Claude workspace trust, or grant policy consent (`pregate enable`). The PreToolUse handler sets `onFailure` to `block` (Claude Code 2.1.295 and newer, including Code Mode since 2.1.329). Stop, SubagentStop and SessionStart do not.
 
-The project launcher exits 0 before starting the engine when `pregate enable` has not run, and after `pregate disable`.295. A second run leaves the file byte for byte unchanged and leaves foreign hook groups in place.
+The project launcher exits 0 before starting the engine when `pregate enable` has not run, and after `pregate disable`. `pregate doctor` warns when Claude Code is below 2.1.295. A second run leaves the file byte for byte unchanged and leaves foreign hook groups in place.
 
 `pregate doctor --verbose` reports that project scope on its own and reports workspace trust separately from policy consent. A global Claude registration is not a fallback for those repository hooks.
 
-`pregate setup` exits 0 when at least one harness was wired. A detected harness that could not be wired, including Codex when trust is not confirmed, is a warning with the next step and does not by itself fail the command.json` is left unchanged.
+`pregate setup` exits 0 when at least one harness was wired. A detected harness that could not be wired, including Codex when trust is not confirmed, is a warning with the next step and does not by itself fail the command. Codex's warning says to approve the PREGATE hooks in `/hooks` and rerun `pregate setup`; `hooks.json` is left unchanged.
 
-Setup exits 1 when no harness was wired, or on a real error (a config it must not rewrite, a trust rollback that would drop someone else's hooks, an app-server that does not answer, a failed engine install).ps1` use that exit code: a warning with another harness wired does not fail the install. `pregate guide` still applies a reviewed contract after a warning-only setup and says agent-edit protection remains degraded until a harness is wired.
+Setup exits 1 when no harness was wired, or on a real error (a config it must not rewrite, a trust rollback that would drop someone else's hooks, an app-server that does not answer, a failed engine install). `install.sh` and `install.ps1` use that exit code: a warning with another harness wired does not fail the install. `pregate guide` still applies a reviewed contract after a warning-only setup and says agent-edit protection remains degraded until a harness is wired.
 
 `pregate update` still switches the launcher and prepares project reviews in that case. Either command stops when setup prints a line that starts with `ERROR:`.
 
 Local Git commands have a five-second deadline per invocation, including batched object reads. An exceeded deadline terminates the Git process and rejects partial output with an error; it does not select a no-Git inventory or a different revision. This is not a whole-command deadline. Git pack fetching has its separate 60-second clone budget. Hook supervision can terminate the engine earlier within its own budget.
 
->` reads verifier files and returns their checksum; use it as the reviewed binding's verificationHash. `fitness status [--json]` reports current project verification without executing commands and returns 1 for failed or unverified requirements. `fitness run <verifier|--all>` executes only command arrays bound in the reviewed preset; `--all` selects adopted bindings of active rules, leaving unbound requirements unverified.
+`fitness fingerprint <glob...>` reads verifier files and returns their checksum; use it as the reviewed binding's verificationHash. `fitness status [--json]` reports current project verification without executing commands and returns 1 for failed or unverified requirements. `fitness run <verifier|--all>` executes only command arrays bound in the reviewed preset; `--all` selects adopted bindings of active rules, leaving unbound requirements unverified.
 
 It returns 0 when the selected assertions pass, and 1 for a missing selection or nonpassing selected evidence. Timeout is at most 120000 ms. At the configured timeout it forcibly terminates the immediate verifier process, including one that ignores SIGTERM, and rejects its evidence.
 
@@ -209,7 +209,7 @@ The engine also terminates the immediate verifier if either output channel excee
 
 Changed verifier inputs require a reviewed checksum change before execution. Identical commands/input sets/budgets run once for multiple requirements. Evidence is bound to the current contract and selected input tree; edits/additions/deletions invalidate it.
 
-A passing reviewed verifier is bounded evidence, not a general semantic proof.md).
+A passing reviewed verifier is bounded evidence, not a general semantic proof. See [project fitness](features/project-fitness.md).
 
 `report` and `feedback list/draft` default to a seven-day window. `--days` accepts a positive finite number up to 36500. Reports are observations; `check --all` or `audit` evaluates current code. `storage prune --older-than` uses the same positive day bound; preview/recover only draft a plan, and apply requires its digest.
 
@@ -219,27 +219,27 @@ A passing reviewed verifier is bounded evidence, not a general semantic proof.md
 
 In this checkout, enforcing dependency review can reuse a disposable persistent cache of exact resolver reads after validating importer content, policy context, dependency content and path identity. Affected importers are evaluated again; findings and passing verdicts are never cached. Missing, invalid or unavailable cache state falls back to fresh resolution.
 
-`pack add` registers a source and, in the same review, selects its complete methodologies that compile (skipped ones are named; `--source-only` only registers). `pack enable` selects methodologies/rules and adds a missing bundled source in the same review.pregate/packs/project`, as one review.
+`pack add` registers a source and, in the same review, selects its complete methodologies that compile (skipped ones are named; `--source-only` only registers). `pack enable` selects methodologies/rules and adds a missing bundled source in the same review. `rules add "<sentence>"` selects a matching catalog rule or drafts a project rule with generated fixtures into `.pregate/packs/project`, as one review.
 
 `--only` is a comma-separated list of alias IDs. Library update uses the installed engine's bundled source; Git update proposes remote HEAD. Pins never activate automatically.
 
-`scan [--json|--plan]` reads stack/dependency facts and proposes optional packs and custom-rule candidates. Recommendations are advisory; custom candidates are not executable rules.json> --preview`: library/path/Git sources and selected methodologies enter one validated candidate and one human digest approval.
+`scan [--json|--plan]` reads stack/dependency facts and proposes optional packs and custom-rule candidates. Recommendations are advisory; custom candidates are not executable rules. `--plan` emits editable JSON for `pack apply <plan.json> --preview`: library/path/Git sources and selected methodologies enter one validated candidate and one human digest approval.
 
 Scan also reports supported source-file scope coverage and can include a proposed `scope` in that same plan, preserving explicit exclusions. Scope coverage does not prove rule or semantic coverage. Conventional layer folders (domain, application, ports, infra, adapters and similar) under any source root suggest the language's architecture methodology; when the project declares no layers, the plan includes `layers` derived from those folders for review.
 
 Scan and guide name declared layer paths that match no files, because layer rules check nothing there. Frameworks are suggested from `dependencies` and `peerDependencies`. A `devDependencies` entry suggests testing when it names a test runner.
 
-`vue` and `react` are also suggested from `devDependencies`, because a server app often compiles that frontend and does not import the package at runtime.vue` file also suggests Vue, and that file does not add a package owner. A similarly named package, such as `vue-router` or `eslint-plugin-vue`, does not.
+`vue` and `react` are also suggested from `devDependencies`, because a server app often compiles that frontend and does not import the package at runtime. A `.vue` file also suggests Vue, and that file does not add a package owner. A similarly named package, such as `vue-router` or `eslint-plugin-vue`, does not.
 
-*` is present. Exact `svelte` and `@sveltejs/*` dependencies and peer dependencies use the owning package, as other frameworks do. A Svelte devDependency does not.
+Svelte is also suggested when the package name is `svelte`, a `.svelte` file is present, or `svelte.config.*` is present. Exact `svelte` and `@sveltejs/*` dependencies and peer dependencies use the owning package, as other frameworks do. A Svelte devDependency does not.
 
-Astro is suggested only from an exact `astro` dependency or peer dependency.astro` templates. Exact `@tanstack/react-query`, `@tanstack/vue-query`, `@tanstack/solid-query`, `@tanstack/svelte-query`, `@tanstack/angular-query`, and `@tanstack/angular-query-experimental` dependencies and peer dependencies suggest `tanstack-query` in the owning package.
+Astro is suggested only from an exact `astro` dependency or peer dependency. A devDependency, `astro.config.*`, or a `.astro` file does not select it, and the engine does not parse `.astro` templates. Exact `@tanstack/react-query`, `@tanstack/vue-query`, `@tanstack/solid-query`, `@tanstack/svelte-query`, `@tanstack/angular-query`, and `@tanstack/angular-query-experimental` dependencies and peer dependencies suggest `tanstack-query` in the owning package.
 
-A devDependency does not, and neither do `@tanstack/query-core` or the devtools packages on their own. An exact `hono` dependency or peer dependency recommends the Hono pack (`hono/routing` and `hono/middleware`); a devDependency, a package named `hono` that does not depend on `hono`, and a similarly named package do not.github/`, or only in a `scripts/` directory of at most three inventoried files does not suggest a pack.
+A devDependency does not, and neither do `@tanstack/query-core` or the devtools packages on their own. An exact `hono` dependency or peer dependency recommends the Hono pack (`hono/routing` and `hono/middleware`); a devDependency, a package named `hono` that does not depend on `hono`, and a similarly named package do not. A language, dependency, `.vue` file, `.svelte` file, or `svelte.config.*` that appears only under a docs site, examples tree, fixtures tree, or website folder (`docs/`, `packages/docs`, `website/`, `examples/`, `fixtures/`, and those folder names at any depth, including `fixture`), only under `.github/`, or only in a `scripts/` directory of at most three inventoried files does not suggest a pack.
 
-js application at the repository root or in a primary app package such as `apps/web`, a primary Vue app, a primary Svelte app, an Astro app, a TanStack Query app, a Hono app, and a Python project outside those folders. Existing overrides remain. `pack restore` fetches exact committed Git pins, checks namespace/hash/fixtures and changes no preset, lock or local consent.
+The same evidence in primary source still does, including a Next.js application at the repository root or in a primary app package such as `apps/web`, a primary Vue app, a primary Svelte app, an Astro app, a TanStack Query app, a Hono app, and a Python project outside those folders. Existing overrides remain. `pack restore` fetches exact committed Git pins, checks namespace/hash/fixtures and changes no preset, lock or local consent.
 
-It does not choose upstream HEAD.md).
+It does not choose upstream HEAD. See [guided adoption](features/guided-pack-adoption.md).
 
 Fitness bindings can set a positive integer `maxAgeMs`. At that age evidence becomes unverified even on unchanged inputs; future or malformed recording times also fail. Source-only bindings can omit it. Remote drift between runs is not detected: assertions must inspect their declared environment and authenticate external evidence. Optional shadow remains diagnostic; explicitly review enforcing overrides for adopted optional readiness gates.
 

@@ -63,18 +63,22 @@ export function withholdApprovalCode(text: string): string {
 // propose the command so the human gets that harness's prompt. An interactive agy session may
 // propose it so the human gets force_ask. The approval log cannot tell that click from an agent
 // that ran the command itself.
-export function humanApprovalInstructions(command: string, route: "harness" | "terminal" = "terminal"): string[] {
-  if (route === "harness") return [
-    `After reviewing, the human runs in this shell, including a harness ! line: ${command}`,
-    "A code or --yes needs no terminal. Claude Code, Codex, Grok, agy, OpenCode and Cursor can run that command in the agent shell. A bare approve still asks for y on a terminal.",
-    "In an interactive Claude Code parent session, the agent may propose that exact command. Pregate then returns Claude Code's permission prompt: Accept runs the command, Reject runs nothing. A subagent, dontAsk, bypassPermissions, a remote session and CI do not get that prompt.",
-    "In an interactive agy session, the agent may propose that exact command. Pregate then returns force_ask: Accept runs the command, Reject runs nothing. Skip-permissions, always-proceed, Turbo, print mode, a child conversation and CI do not get that prompt and keep the command. Auto, accept-edits, plan and an explicit Default still get it.",
+export function humanApprovalInstructions(command: string, route: "harness" | "terminal" = "terminal", full = false): string[] {
+  if (route === "harness") return full ? [
+    `Approve: ${command}`,
+    "Run it in this shell, including a harness ! line. A bare approve asks for y on a terminal.",
+    "In an interactive Claude Code parent session, the agent may propose that exact command. Pregate then returns Claude Code's permission prompt: Accept runs the command, Reject runs nothing.",
+    "In an interactive agy session, the agent may propose that exact command. Pregate then returns force_ask: Accept runs the command, Reject runs nothing.",
     "The agent must not run the approval command. Ask the human to. The exceptions are those two prompts.",
     "A non-terminal approval is recorded in the approval log as via yes. That record cannot tell a clicked Accept from an agent that ran the command itself.",
+  ] : [
+    `Approve: ${command}`,
+    "Run it in this shell, including a harness ! line. The agent must not run it.",
   ];
-  return [`After reviewing, the human runs in a separate terminal: ${command}`,
-    "Claude Code, Codex, Grok, agy, OpenCode and Cursor each need a separate terminal. A harness ! line has no terminal for this command, so it cannot approve. The command then asks for y on that terminal.",
-    "The agent must not run the approval command. --yes skips the question only where PREGATE_UNATTENDED_APPROVAL=1 is already set in the environment (an unattended CI job)."];
+  return full ? [`Approve in a separate terminal: ${command}`,
+    "A harness ! line has no terminal for this command, so it cannot approve. The command then asks for y on that terminal.",
+    "The agent must not run the approval command. --yes skips the question only where PREGATE_UNATTENDED_APPROVAL=1 is already set in the environment."]
+    : [`Approve in a separate terminal: ${command}`, "The agent must not run it."];
 }
 
 // The launcher arms a separate deadline before validating a contract proposal.

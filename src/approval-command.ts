@@ -53,7 +53,7 @@ export async function approvePending(root: string, yes = false, digest?: string,
   const diff = proposalDiff(proposal);
   const id = sha256(JSON.stringify(proposal));
   const shown = digest !== undefined && approvalCode(id, digest) ? digest : id.slice(0, 12);
-  const shownText = brief ?? [...writeDiffs(root, proposal.writes, false), ...diff.summary, ...presetGlobLines(root, proposal), consentLine(proposal)].join("\n");
+  const shownText = brief ?? [...diff.summary, ...presetGlobLines(root, proposal), consentLine(proposal)].join("\n");
   if (!await approve(shownText, diff.warning, yes, yes)) {
     return { code: 1, text: approvalRefusal({ roots: [root], command: `pregate approve ${shown}` }) };
   }

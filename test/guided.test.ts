@@ -556,7 +556,7 @@ test.skipIf(process.platform === "win32" || python === null)("declining the prod
   expect(p.pendingPreset().enforcement).toBe("advisor"); // answer 1 is advisor for a new project
   const compact = p.cli(["approve", "--preview"]);
   expect(compact.text).not.toContain("core/CORE-INV-048");
-  expect(compact.text).toContain("Full per-rule and file detail: pregate approve --preview --full");
+  expect(compact.text).toContain("Full detail: pregate approve --preview --full");
   const full = p.cli(["approve", "--preview", "--full"]);
   expect(full.code, full.text).toBe(0);
   expect(full.text).toContain(`Digest: ${compactDigest}`);

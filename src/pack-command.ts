@@ -113,14 +113,9 @@ async function updateProject(root: string, args: string[], selection?: UpdateSel
   if (candidate.changes.length === 0 && text === before.replaceAll("\r\n", "\n") && !("errors" in compiled) && compiled.text === lock?.replaceAll("\r\n", "\n")) {
     return { code: 0, text: `Project already current: engine ${VERSIONS.engine}, core ${VERSIONS.core} and registered packs. Contract and consent unchanged.` };
   }
-  const cost = "errors" in compiled ? [] : importReviewCost(root, compiled.lock);
   const result = await applyPreset(root, text, { yes: args.includes("--yes"), preview: !args.includes("--yes") });
   if (result.code === 0 && args.includes("--yes")) discardProposal(root);
-  return { code: result.code, text: [
-    `Installed engine: ${VERSIONS.engine}; project lock: ${lockEngine}.`,
-    ...candidate.changes, ...cost, result.text,
-    ...(result.code === 0 ? ["Approval commits the preset and lock; then run pregate audit."] : []),
-  ].join("\n") };
+  return { code: result.code, text: [...candidate.changes, result.text].join("\n") };
 }
 
 // This engine cannot compile a pin newer than its own, so no review is prepared; the remaining
