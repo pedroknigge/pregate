@@ -70,7 +70,7 @@ function inventory(): string {
   const definitions = packs.flatMap((p) => [...p.definitions.values()].map(({ data }) => data));
   const fitness = definitions.filter((c) => c.impl.kind === "primitive" && c.impl.primitive === "fitness").length;
   const metrics = definitions.filter((c) => c.impl.kind === "primitive" && c.impl.primitive === "metric").length;
-  const rows = packs.map((p) => `| [${p.source.ns}](../${p.path}/REFERENCE.md) | ${p.source.category ?? "unclassified"} | ${p.source.version} | ${p.checks} | ${evidenceLabel(p.source.ns)} | ${methods(p)} |`);
+  const rows = packs.map((p) => `| [${p.source.ns}](../${p.path}/README.md) | ${p.source.category ?? "unclassified"} | ${p.source.version} | ${p.checks} | ${evidenceLabel(p.source.ns)} | ${methods(p)} |`);
   return ["## Bundled library inventory", "", `${packs.length} optional packs; ${count} distinct check IDs. Counts do not measure semantic coverage or precision.`, "",
     "| Checker family | Checks | Evidence needed for enforcement |", "| --- | ---: | --- |",
     `| Project fitness obligations | ${fitness} | Reviewed current project assertions; unbound means UNVERIFIED |`,
@@ -198,8 +198,7 @@ emit("docs/packs.md", ["# Packs, categories and presets", "", generated, "",
   inventory(), "", "## Builtin core", "", `The current core has ${core.methodologies.length} methodologies and ${core.checks} distinct check IDs: ${coreFitness} language-independent project fitness requirements and ${core.checks - coreFitness} general change guards, all active by default. See [the complete core reference](core-catalog.md) and [verification setup](features/project-fitness.md). Clean Code, DDD, architecture, testing and TypeScript policies are optional packs.`, "", presets(), ""].join("\n"));
 emit("docs/core-catalog.md", catalog(core));
 for (const p of packs) {
-  emit(`${p.path}/REFERENCE.md`, catalog(p));
-  section(`${p.path}/README.md`, `## Exact rule contract\n\nCategory: **${p.source.category ?? "unclassified"}**. Version: \`${p.source.version}\`. ${p.checks} distinct check IDs.\n\nMethodologies: ${methods(p)}.\n\n[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.`);
+  section(`${p.path}/README.md`, `## Exact rule contract\n\nCategory: **${p.source.category ?? "unclassified"}**. Version: \`${p.source.version}\`. ${p.checks} distinct check IDs.\n\nMethodologies: ${methods(p)}.\n\nRun \`pregate pack show --library ${p.source.ns} --json\` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.`);
 }
 section("docs/README.md", documentIndex());
 const aliases = packs.flatMap((p) => p.methodologies.flatMap((m) => m.invariants));
@@ -300,4 +299,4 @@ section("docs/benchmarks/hook-latency.md", latencyBaselines());
 if (dirty.length) {
   console.error(`Documentation is stale:\n${dirty.join("\n")}\nRun bun scripts/docs-reference.ts.`);
   process.exitCode = 1;
-} else console.log(`${checking ? "Verified" : "Updated"} command, core, ${packs.length} pack references and skill synopsis.`);
+} else console.log(`${checking ? "Verified" : "Updated"} command, core, ${packs.length} pack summaries and skill synopsis.`);

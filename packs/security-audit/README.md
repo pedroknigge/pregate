@@ -2,7 +2,7 @@
 
 Optional static hardening rules derived from the [Cloudflare security-audit skill](https://github.com/cloudflare/security-audit-skill/tree/c1c8a8c1471069fb0e188eeaff69b8e8db6564a8), reviewed at commit `c1c8a8c1471069fb0e188eeaff69b8e8db6564a8`. This is a PREGATE adaptation. It is not affiliated with or endorsed by Cloudflare. The upstream skill is source material only: selecting this pack does not run its audit workflow, prompts, profiles or validators, and none of them are bundled.
 
-[BACKLOG.md](BACKLOG.md) records the upstream guidance this pack does not turn into checks yet and why. [REFERENCE.md](REFERENCE.md) gives each executable rule's precise scope, defaults, provenance and repairs. See the [pack library](../README.md) and [conversion guide](../../docs/guides/docs-to-rule-pack.md).
+[BACKLOG.md](BACKLOG.md) records the upstream guidance this pack does not turn into checks yet and why. Run `pregate pack show --library security-audit --json` for each executable rule's precise scope, defaults, provenance and repairs. See the [pack library](../README.md) and [conversion guide](../../docs/guides/docs-to-rule-pack.md).
 
 ## What a finding means
 
@@ -89,5 +89,5 @@ Category: **practice**. Version: `1.0.1`. 18 distinct check IDs.
 
 Methodologies: `security-audit/client-and-agents` (preview), `security-audit/obvious-sinks` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library security-audit --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

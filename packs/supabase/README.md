@@ -62,5 +62,5 @@ Category: **library**. Version: `1.2.1`. 10 distinct check IDs.
 
 Methodologies: `supabase/client` (preview), `supabase/storage` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library supabase --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

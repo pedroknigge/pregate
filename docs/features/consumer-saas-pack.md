@@ -105,6 +105,6 @@ health data, children's services and stored payment data.
 38. The product supports the languages and regions that it claims to serve.
 39. Primary user flows meet the accessibility level that the product claims.
 
-The minimum set contains 39 requirements. See the [pack reference](../../packs/consumer-saas/REFERENCE.md)
+The minimum set contains 39 requirements. See the [pack reference](../../packs/consumer-saas/README.md)
 and [evidence/adoption guide](../guides/readiness-packs.md) for commands, applicability
 and the distinction between evidence-gate fixtures and actual product behavior.

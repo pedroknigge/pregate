@@ -135,6 +135,6 @@ when the customer domain requires them, through separately selected domain polic
 56. The product states support hours, severity levels, and response times.
 57. The customer can obtain security answers from a trust page.
 
-The minimum set contains 57 requirements. See the [pack reference](../../packs/enterprise-ready/REFERENCE.md)
+The minimum set contains 57 requirements. See the [pack reference](../../packs/enterprise-ready/README.md)
 and [evidence/adoption guide](../guides/readiness-packs.md) for the implementation,
 scope, commands and remaining product-verification obligations.

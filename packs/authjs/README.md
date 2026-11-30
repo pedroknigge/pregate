@@ -64,5 +64,5 @@ Category: **library**. Version: `1.2.1`. 12 distinct check IDs.
 
 Methodologies: `authjs/config` (preview), `authjs/session` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library authjs --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

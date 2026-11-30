@@ -12,5 +12,5 @@ Category: **practice**. Version: `1.2.0`. 5 distinct check IDs.
 
 Methodologies: `clean-code/clean-code` (complete).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library clean-code --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

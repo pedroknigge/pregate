@@ -72,7 +72,7 @@ Retain the actual plan, framework, runtime, CLI/SDK and compute mode in evidence
 | VERCEL-010–012 | `vercel/functions` | Selected execution model and its current runtime/resource/lifecycle constraints. Applies when functions are used. | Real build/deployment and bounded load/lifecycle assertions; unsupported runtime, exceeded budget and lost required background work must fail. No universal numeric quota is hard-coded. |
 | VERCEL-013–015 | `vercel/recovery` | Plan-dependent eligible rollback targets and deployment/configuration behavior, plus selected recovery policy. | Controlled rollback verifies domains, retained old variables/configuration/cron behavior and compatible external data/services. Rollback must not be described as automatic database rollback. |
 
-See the [generated rule reference](../../packs/vercel/REFERENCE.md) for each stable
+See the [generated rule reference](../../packs/vercel/README.md) for each stable
 ID, check, original source, repair and limits. Select all desired methodologies
 in one batch plan, or individual rules with `pack enable --only`.
 

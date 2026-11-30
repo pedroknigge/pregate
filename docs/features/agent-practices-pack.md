@@ -10,7 +10,7 @@ contains 22 language-independent project-evidence obligations in four separately
 selectable methodologies. It changes neither core defaults nor existing presets.
 
 Read the [pack README](../../packs/agent-practices/README.md),
-[rule reference](../../packs/agent-practices/REFERENCE.md) and
+[rule reference](../../packs/agent-practices/README.md) and
 [project-fitness contract](project-fitness.md). The [documentation index](../README.md)
 is the project hub. `bun scripts/readiness-packs.ts` owns the generated manifests,
 checks and receipt fixtures; this document owns their requirements.

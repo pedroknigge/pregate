@@ -47,5 +47,5 @@ Category: **library**. Version: `1.2.0`. 10 distinct check IDs.
 
 Methodologies: `react-native/platform` (preview), `react-native/security` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library react-native --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

@@ -87,5 +87,5 @@ Category: **library**. Version: `1.3.1`. 12 distinct check IDs.
 
 Methodologies: `mongodb/models` (preview), `mongodb/queries` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library mongodb --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

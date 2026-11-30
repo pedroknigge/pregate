@@ -41,7 +41,7 @@ This is the coverage ledger for [mattpocock](README.md). Source: [all engineerin
 | MP-DEBUG-001 | Direct console call with argument starting [DEBUG-...] | diagnosing-bugs/SKILL.md, Instrument / Cleanup | Ordinary operational logs pass; temporary logs can be intentional during diagnosis. A forced-red mutation diff is not this check |
 | MP-ENUM-001 | TypeScript `enum` or `const enum` outside an ambient declaration | Total TypeScript, Enums Considered Harmful. Locator is not an engineering-skill URL | Literal unions and `as const` objects pass; `declare enum` passes. The engineering skills neither add nor retract this companion |
 
-Each row links to its pinned source in the methodology's generated [reference](REFERENCE.md). No executable slice was added or removed at this pin: `tests.md`, `mocking.md` and the cited codebase-design sections are unchanged, and the diagnosing-bugs instrument/cleanup sections are unchanged. Every check has at least two pass, two fail and one trap fixture. A trap is a violation that must remain observable through a realistic variation, rather than an intentionally uncovered form.
+Each row links to its pinned source in the methodology's pack page; run `pregate pack show --library mattpocock --json` for the exact rules. No executable slice was added or removed at this pin: `tests.md`, `mocking.md` and the cited codebase-design sections are unchanged, and the diagnosing-bugs instrument/cleanup sections are unchanged. Every check has at least two pass, two fail and one trap fixture. A trap is a violation that must remain observable through a realistic variation, rather than an intentionally uncovered form.
 
 ## Outside the engineering ledger
 
@@ -59,9 +59,9 @@ These paths changed between the pins and are not one of the 20 engineering skill
 | Requirement | Existing policy / capability | What remains unverified |
 | --- | --- | --- |
 | Completion uses current passing typecheck/test evidence | [Core fitness reference](../../docs/core-catalog.md) and [project verifier bindings](../../docs/features/project-fitness.md) | Red-before-green order, regular execution and choice of an adequate seam |
-| Tests must actually exercise an assertion | [pstack/proof](../pstack/REFERENCE.md) | Independent truth and observable public behavior |
-| Full suite must remain runnable | [testing/tdd](../testing/REFERENCE.md) | That the suite ran; runner aliases/modifiers outside its slice |
-| Message-chain smell during review | [senior/fowler](../senior/REFERENCE.md) | Whether chaining is inappropriate; upstream code-review labels smells as heuristic |
+| Tests must actually exercise an assertion | [pstack/proof](../pstack/README.md) | Independent truth and observable public behavior |
+| Full suite must remain runnable | [testing/tdd](../testing/README.md) | That the suite ran; runner aliases/modifiers outside its slice |
+| Message-chain smell during review | [senior/fowler](../senior/README.md) | Whether chaining is inappropriate; upstream code-review labels smells as heuristic |
 | Repeated mechanical errors should have checks | [Pack authoring guide](../../docs/guides/docs-to-rule-pack.md) | Whether a particular session establishes a recurring error |
 
 These are references, not dependencies or automatic activation. Existing tests may intentionally be replaced during module deepening, so a no-decrease assertion ratchet is not imported as a universal Matt Pocock rule.

@@ -124,7 +124,7 @@ There are three kinds:
 
 Active interactions are recorded in the lock's `relations`. They are listed by
 `pregate preset show` and in the change review, together with their settle text
-or the preset's `settled` note. Each pack's `REFERENCE.md` lists them per rule.
+or the preset's `settled` note. Run `pregate pack show --library <ns> --json` to list them per rule.
 Relations cover interactions the pack authors reviewed. They do not prove that
 two undeclared rules are compatible. Removing a pack also removes the `settled`
 entries that name its rules.

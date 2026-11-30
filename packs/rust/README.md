@@ -16,5 +16,5 @@ Category: **language**. Version: `1.2.0`. 9 distinct check IDs.
 
 Methodologies: `rust/architecture` (preview), `rust/quality` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library rust --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

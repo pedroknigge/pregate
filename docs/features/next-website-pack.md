@@ -138,6 +138,6 @@ it as provenance and use the qualified statement for requirements 7, 22 and 24.
 53. An image that conveys meaning has alt text.
 54. Text contrast meets WCAG 2.1 AA on a primary screen.
 
-The minimum set contains 54 requested requirements. See the [pack reference](../../packs/next-website/REFERENCE.md)
+The minimum set contains 54 requested requirements. See the [pack reference](../../packs/next-website/README.md)
 and [evidence/adoption guide](../guides/readiness-packs.md). Receipt fixtures test
 admission, not browser behavior; real consumer calibration remains outstanding.
