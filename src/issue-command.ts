@@ -149,27 +149,41 @@ function issuesDir(): string {
   return join(dataHome(), "issues");
 }
 
-function readLatest(root: string): string | null {
-  try {
-    const parsed = JSON.parse(readFileSync(join(issuesDir(), LATEST_NAME), "utf8")) as { roots?: Record<string, { id?: unknown }> };
-    const id = parsed.roots?.[root]?.id;
-    return typeof id === "string" && /^[0-9a-f]{64}$/.test(id) ? id : null;
-  } catch {
-    return null;
+function ownedDraft(root: string, id: string): IssueDraft | null {
+  try { return issueReview(root, id); }
+  catch (e) {
+    if (e instanceof SyntaxError || (e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (e instanceof Error && e.message.startsWith("Issue draft")) return null;
+    throw e;
   }
 }
 
+function readPointer(): { roots?: Record<string, { id?: unknown }> } | null {
+  let text: string;
+  try { text = readFileSync(join(issuesDir(), LATEST_NAME), "utf8"); }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+  try { return JSON.parse(text) as { roots?: Record<string, { id?: unknown }> }; }
+  catch (e) {
+    if (e instanceof SyntaxError) return null;
+    throw e;
+  }
+}
+
+function readLatest(root: string): string | null {
+  const id = readPointer()?.roots?.[root]?.id;
+  return typeof id === "string" && /^[0-9a-f]{64}$/.test(id) ? id : null;
+}
+
 function rememberLatest(root: string, id: string): void {
-  const path = join(issuesDir(), LATEST_NAME);
   const roots: Record<string, { id: string }> = {};
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as { roots?: Record<string, { id?: unknown }> };
-    for (const [key, value] of Object.entries(parsed.roots ?? {})) {
-      if (typeof value?.id === "string" && /^[0-9a-f]{64}$/.test(value.id)) roots[key] = { id: value.id };
-    }
-  } catch { /* a missing or unreadable pointer falls back to file time */ }
+  for (const [key, value] of Object.entries(readPointer()?.roots ?? {})) {
+    if (typeof value?.id === "string" && /^[0-9a-f]{64}$/.test(value.id)) roots[key] = { id: value.id };
+  }
   roots[root] = { id };
-  writeAtomic(path, JSON.stringify({ roots }));
+  writeAtomic(join(issuesDir(), LATEST_NAME), JSON.stringify({ roots }));
 }
 
 function loadDrafts(root: string): { id: string; title: string; at: number }[] {
@@ -180,10 +194,14 @@ function loadDrafts(root: string): { id: string; title: string; at: number }[] {
   for (const name of readdirSync(dir)) {
     if (!/^[0-9a-f]{64}\.json$/.test(name)) continue;
     const id = name.slice(0, 64);
-    let draft: IssueDraft;
-    try { draft = issueReview(root, id); } catch { continue; }
+    const draft = ownedDraft(root, id);
+    if (draft === null) continue;
     let at = 0;
-    try { at = statSync(join(dir, name)).mtimeMs; } catch { continue; }
+    try { at = statSync(join(dir, name)).mtimeMs; }
+    catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw e;
+    }
     found.push({ id, title: draft.title, at });
   }
   found.sort((a, b) => {
