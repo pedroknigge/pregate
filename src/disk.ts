@@ -281,8 +281,10 @@ function whenReleased(run: () => void, waitMs: number, windows: boolean, permane
 function directoryAt(path: string): boolean {
   try {
     return statSync(path).isDirectory();
-  } catch {
-    return false;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return false;
+    throw error;
   }
 }
 
