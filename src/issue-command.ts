@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { approve, humanApprovalInstructions } from "./approval.ts";
 import { dataHome } from "./consent.ts";
@@ -21,7 +21,8 @@ const GH_TIMEOUT_MS = 15_000;
 const GH_OUTPUT_BYTES = 16 * 1024 * 1024;
 const GH_DIAGNOSTIC_BYTES = 4096;
 const LIST_LIMIT = 20;
-const USAGE = "usage: pregate issue list | draft (--last | <event id>) [--include-code | --repro <dir|repro.json>] [--note <expected behavior>] [--title <report title>] | draft --no-event --title <report title> --note <expected behavior> [--repro <dir|repro.json>] | show <digest> | submit <digest> [--yes]";
+const USAGE = "usage: pregate issue list | draft (--last | <event id>) [--include-code | --repro <dir|repro.json>] [--note <expected behavior>] [--title <report title>] | draft --no-event --title <report title> --note <expected behavior> [--repro <dir|repro.json>] | show [<digest>] | submit <digest> [--yes]";
+const LATEST_NAME = "latest.json";
 
 function draftFile(id: string): string {
   if (!/^[0-9a-f]{64}$/.test(id)) throw new Error("Issue draft needs its full SHA-256 digest.");
@@ -39,6 +40,7 @@ export function issueReview(root: string, id: string): IssueDraft {
 function issuePreview(draft: IssueDraft, id: string): string {
   return visible([`Destination: https://github.com/${draft.repo}/issues`, `Includes source code: ${draft.includesCode ? "yes" : "no"}`,
     `Title: ${draft.title}`, "", draft.body, "", `Digest: ${id}`,
+    "To read the latest draft and its digest, run pregate issue show in a human terminal.",
     ...humanApprovalInstructions(`pregate issue submit ${id} --yes`, "harness")].join("\n"));
 }
 
@@ -53,6 +55,7 @@ async function issueAction(root: string, args: string[], runGh: Gh): Promise<Res
     const [sub, id, ...flags] = args;
     if (sub === "draft") return await draftIssue(root, args.slice(1));
     if (sub === "list") return args.length === 1 ? listFindings(root) : { code: 1, text: USAGE };
+    if (sub === "show" && id === undefined) return showLatest(root);
     if (id === undefined || !/^[0-9a-f]{64}$/.test(id)) return { code: 1, text: USAGE };
     if (sub === "show" && flags.length === 0) return { code: 0, text: issuePreview(issueReview(root, id), id) };
     if (sub === "submit" && (flags.length === 0 || (flags.length === 1 && flags[0] === "--yes"))) return await submit(root, id, flags.includes("--yes"), runGh);
@@ -136,22 +139,88 @@ async function draftIssue(root: string, args: string[]): Promise<Result> {
   const content = issueContent(event, { harness, note, code, fingerprint, reproduction, title, versions: VERSIONS });
   const draft: IssueDraft = { root, repo: REPO, fingerprint, ...content };
   const text = JSON.stringify(draft), id = sha256(text);
-  mkdirSync(join(dataHome(), "issues"), { recursive: true });
+  mkdirSync(issuesDir(), { recursive: true });
   writeAtomic(draftFile(id), text);
+  rememberLatest(root, id);
   return { code: 0, text: issuePreview(draft, id) };
+}
+
+function issuesDir(): string {
+  return join(dataHome(), "issues");
+}
+
+function readLatest(root: string): string | null {
+  try {
+    const parsed = JSON.parse(readFileSync(join(issuesDir(), LATEST_NAME), "utf8")) as { roots?: Record<string, { id?: unknown }> };
+    const id = parsed.roots?.[root]?.id;
+    return typeof id === "string" && /^[0-9a-f]{64}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberLatest(root: string, id: string): void {
+  const path = join(issuesDir(), LATEST_NAME);
+  const roots: Record<string, { id: string }> = {};
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as { roots?: Record<string, { id?: unknown }> };
+    for (const [key, value] of Object.entries(parsed.roots ?? {})) {
+      if (typeof value?.id === "string" && /^[0-9a-f]{64}$/.test(value.id)) roots[key] = { id: value.id };
+    }
+  } catch { /* a missing or unreadable pointer falls back to file time */ }
+  roots[root] = { id };
+  writeAtomic(path, JSON.stringify({ roots }));
+}
+
+function loadDrafts(root: string): { id: string; title: string; at: number }[] {
+  const dir = issuesDir();
+  if (!existsSync(dir)) return [];
+  const latest = readLatest(root);
+  const found: { id: string; title: string; at: number }[] = [];
+  for (const name of readdirSync(dir)) {
+    if (!/^[0-9a-f]{64}\.json$/.test(name)) continue;
+    const id = name.slice(0, 64);
+    let draft: IssueDraft;
+    try { draft = issueReview(root, id); } catch { continue; }
+    let at = 0;
+    try { at = statSync(join(dir, name)).mtimeMs; } catch { continue; }
+    found.push({ id, title: draft.title, at });
+  }
+  found.sort((a, b) => {
+    const rank = (item: { id: string; at: number }) => item.id === latest ? Number.POSITIVE_INFINITY : item.at;
+    const byRank = rank(b) - rank(a);
+    if (byRank !== 0) return byRank;
+    return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+  });
+  return found;
+}
+
+function showLatest(root: string): Result {
+  const id = loadDrafts(root)[0]?.id;
+  if (id === undefined) return { code: 1, text: "No issue draft for this repository. Prepare one with pregate issue draft, then run pregate issue show." };
+  return { code: 0, text: issuePreview(issueReview(root, id), id) };
 }
 
 // Newest first, without paths or code: enough to choose an explicit event id.
 function listFindings(root: string): Result {
   const all = findings(root);
-  if (all.length === 0) return { code: 0, text: "No findings recorded for this repository." };
+  const drafts = loadDrafts(root);
+  if (all.length === 0 && drafts.length === 0) return { code: 0, text: "No findings recorded for this repository." };
   const lines = all.slice(0, LIST_LIMIT).map((f) => {
     const { event } = f, rules = [...new Set(event.violations.map((v) => v.rule))];
     const what = event.form ?? (rules.length > 1 ? `${rules[0]} +${rules.length - 1}` : rules[0] ?? "unclassified");
     return `${f.id}  ${new Date(event.at).toISOString().slice(0, 19)}Z  ${event.kind}  ${event.verdict}  ${what}${actionable(f) ? "" : "  (observation only)"}`;
   });
   const older = all.length > LIST_LIMIT ? [`${all.length - LIST_LIMIT} older finding(s) not shown.`] : [];
-  return { code: 0, text: [...lines, ...older, "Draft one with: pregate issue draft <id> [--note <expected behavior>]; observations need --note or --repro."].join("\n") };
+  const draftLines = drafts.slice(0, LIST_LIMIT).map((draft) => {
+    const title = draft.title.replace(/[\r\n]+/g, " ").trim();
+    return `draft  ${new Date(draft.at).toISOString().slice(0, 19)}Z  ${title}`;
+  });
+  const hiddenDrafts = drafts.length > LIST_LIMIT ? [`${drafts.length - LIST_LIMIT} older draft(s) not shown.`] : [];
+  const head = all.length === 0 ? ["No findings recorded for this repository."] : [];
+  const foot = all.length === 0 ? [] : ["Draft one with: pregate issue draft <id> [--note <expected behavior>]; observations need --note or --repro."];
+  if (drafts.length > 0) foot.push("Show the latest draft with: pregate issue show");
+  return { code: 0, text: [...head, ...lines, ...older, ...draftLines, ...hiddenDrafts, ...foot].join("\n") };
 }
 
 async function submit(root: string, id: string, yes: boolean, runGh: Gh): Promise<Result> {

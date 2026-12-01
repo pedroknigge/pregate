@@ -18,7 +18,13 @@ cannot prepare a draft, and a denial there does not ask the agent to run
 still a finding once that directory has a preset.
 
 The preview shows the destination, title, complete body and SHA-256 digest.
-It includes engine/core versions, harness, phase, verdict, cause and recorded
+`pregate issue show` with no argument prints the latest draft for this repository.
+`pregate issue show <digest>` prints that draft. `pregate issue list` lists local
+drafts beside recorded events. A draft line starts with `draft` and names the
+report. It does not print the digest. An agent shell withholds the digest
+(`Digest: withheld until this preview runs in a human terminal`). Run `pregate issue show`
+in a terminal to read it, then submit that digest. The preview names that command.
+The preview includes engine/core versions, harness, phase, verdict, cause and recorded
 rule/check versions. It omits code, local paths, session identifiers and rule
 parameters by default. Legacy events say when versions were not recorded.
 New Pre and Stop observations retain the exact qualified check IDs at observation
