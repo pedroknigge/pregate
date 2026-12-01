@@ -306,7 +306,7 @@ function consentRecord(path: string): { root?: unknown; disabled?: unknown; repo
 }
 
 export function status(root: string | null): string {
-  if (root === null) return "This directory has no preset. Run `pregate init`.";
+  if (root === null) return "This directory has no preset. Run `pregate enable`.";
   if (explicitlyDisabled(root)) return `Local consent is inactive (disabled for ${disabledLabel(root)}) in ${canonical(root)}. ${disabledNotice(root)} The human runs \`pregate enable\`.`;
   return enabled(root)
     ? `Local consent is active in ${canonical(root)} for this worktree or its repository. Consent is not enforced coverage.`

@@ -4,8 +4,9 @@
 
 `bun run scripts/verify-candidate.ts <evidence.json>` runs typecheck, the complete
 suite, the host build with all its pre-checks, native packaged smoke and the
-latency gate in order. The suite runs at four workers: the timing tests measure
-the candidate, not scheduler contention from an 18-worker default. On macOS the
+latency gate in order. The suite runs with one worker at a time: any
+parallelism makes the timing tests measure scheduler contention, not the
+candidate. On macOS the
 latency step is the §8 merge gate the CI macOS job runs: it prepares the frozen
 v0.0.12 reference checkout (`scripts/latency-ref.ts`), reports the absolute
 table with `--inform`, and fails only above 1.31× the reference p95 on the four

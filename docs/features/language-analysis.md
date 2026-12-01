@@ -14,7 +14,7 @@ Parser support is not compiler equivalence.
 
 ## Select policies independently
 
-`pregate init --preview` recommends `python-starter`, `go-starter`, `rust-starter` or `mixed-starter`
+`pregate guide --preview` recommends `python-starter`, `go-starter`, `rust-starter` or `mixed-starter`
 from source files and project metadata. Mixed initialization includes only detected
 Python/Go/Rust packs and adds JS/TS clean-code when applicable. Rust files and Cargo
 metadata inform discovery. Quality starts in shadow;

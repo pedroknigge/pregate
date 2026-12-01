@@ -14,6 +14,7 @@ for (const script of [...scripts, "readme-catalog.ts", "latency-gate.ts"]) cpSyn
 cpSync(join(source, "src/cli.ts"), join(root, "src/cli.ts"));
 cpSync(join(source, "src/capabilities.ts"), join(root, "src/capabilities.ts"));
 cpSync(join(source, "src/init-presets.ts"), join(root, "src/init-presets.ts"));
+cpSync(join(source, "src/pack-evidence.ts"), join(root, "src/pack-evidence.ts"));
 mkdirSync(join(root, "src/harness"));
 cpSync(join(source, "src/harness/codex.ts"), join(root, "src/harness/codex.ts"));
 mkdirSync(join(root, "bench"));

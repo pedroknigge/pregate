@@ -27,7 +27,7 @@ if (process.argv[2] === "legacy") VERSIONS.engine = "0.2.7";
 updateAndContinue().then(result => { console.log(result.text); process.exit(result.code); });\n`);
   const compiled = Bun.spawnSync([process.execPath, "build", entry, "--compile", "--minify", ...(WINDOWS ? [] : ["--bytecode"]),
     "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv", "--define=PREGATE_TEST_BUILD=false", `--target=bun-${hostTarget()}`, `--outfile=${driver}`],
-  { cwd: root, stdout: "pipe", stderr: "pipe", timeout: 120_000 });
+  { cwd: area, stdout: "pipe", stderr: "pipe", timeout: 120_000 });
   if (compiled.exitCode !== 0) throw new Error(compiled.stderr.toString());
 }, 150_000);
 afterAll(() => removeTree(area));

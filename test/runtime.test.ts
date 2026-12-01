@@ -15,7 +15,7 @@ beforeAll(() => {
   // Exercise the entry points' descriptor read with real pipes and a compiled runtime.
   writeFileSync(source, 'import { readFileSync, writeSync } from "node:fs"; writeSync(1, readFileSync(0)); process.exit(0);\n');
   writeFileSync(input, payload);
-  const built = Bun.spawnSync([process.execPath, "build", source, "--compile", "--minify", "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv", `--outfile=${binary}`], { stdout: "pipe", stderr: "pipe" });
+  const built = Bun.spawnSync([process.execPath, "build", source, "--compile", "--minify", "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv", `--outfile=${binary}`], { cwd: area, stdout: "pipe", stderr: "pipe" });
   expect(built.exitCode, built.stderr.toString()).toBe(0);
 });
 afterAll(() => removeTree(area));

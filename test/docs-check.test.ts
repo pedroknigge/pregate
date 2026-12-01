@@ -99,6 +99,7 @@ test("living docs do not claim there is no npm package", () => {
     join(ROOT, "CHANGELOG.md"),
     ...walk(join(ROOT, "docs/guides")),
     join(ROOT, "docs/releases/0.0.21.md"),
+    join(ROOT, "docs/releases/0.0.22.md"),
   ];
   for (const file of roots) {
     const rel = file.slice(ROOT.length + 1);

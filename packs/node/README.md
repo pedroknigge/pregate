@@ -85,5 +85,5 @@ Category: **library**. Version: `1.5.0`. 32 distinct check IDs.
 
 Methodologies: `node/internals` (complete), `node/operations` (preview), `node/runtime` (complete), `node/security` (complete).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library node --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

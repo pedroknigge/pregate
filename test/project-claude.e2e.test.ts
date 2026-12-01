@@ -254,7 +254,7 @@ describe("project-local Claude setup", () => {
     expect(readFileSync(target, "utf8")).toBe(before);
     enable(project, i.data);
 
-    const diagnosis = run([engine, "doctor"], i, project);
+    const diagnosis = run([engine, "doctor", "--verbose"], i, project);
     expect(diagnosis.code, diagnosis.stdout + diagnosis.stderr).toBe(0);
     expect(diagnosis.stdout).toContain(`Project scope: repository-owned Claude hooks in .claude/settings.json run the project launcher for engine ${pkg.version}.`);
     expect(diagnosis.stdout).toContain("Workspace trust and policy consent are separate.");
@@ -266,7 +266,7 @@ describe("project-local Claude setup", () => {
     expect(readFileSync(settingsPath, "utf8")).toBe(once);
 
     writeFileSync(join(i.home, ".claude.json"), "{}\n");
-    const untrusted = run([engine, "doctor"], i, project);
+    const untrusted = run([engine, "doctor", "--verbose"], i, project);
     expect(untrusted.stdout).toContain("Claude workspace trust is not accepted");
     expect(untrusted.stdout).toContain("does not grant policy consent");
     expect(untrusted.stdout).toContain("Policy consent is active");

@@ -94,6 +94,8 @@ jobs:
         env:
           PREGATE_E2E_SIGSTORE: "1"
         run: bun test --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e}.test.ts'
+      - name: No build scratch
+        run: bun scripts/no-build-scratch.ts
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -136,6 +138,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: End to end
         run: bun test test/e2e.test.ts
+      - name: No build scratch
+        run: bun scripts/no-build-scratch.ts
   # Fetches got and zod at pinned commits (network) and audits them with the auto-detected contract.
   budget:
     runs-on: ubuntu-latest
@@ -218,18 +222,21 @@ jobs:
           test "${{ needs.e2e.result }}" = "success"
           test "${{ needs.budget.result }}" = "success"
           test "${{ needs.candidate.result }}" = "success"
-  # The Windows suite runs in three jobs. A hosted Windows runner starts a compiled engine several
-  # times slower than Linux, and one job ran 29 to 45 minutes against a 45-minute limit. The
-  # steps that do not depend on the shard run in the first one. The job named `windows` below is
-  # the required check: it passes only when every shard passed.
+  # The Windows suite runs in five jobs. A hosted Windows runner starts a compiled engine several
+  # times slower than Linux. Count-based `--shard` put the slowest files in one job: on run
+  # 46663307964, shard 2/3 was still passing tests when the 30-minute limit cancelled it, while
+  # shard 3/3 finished in about 14 minutes. scripts/windows-shards.ts assigns files from the
+  # durations measured on that run and leaves shard 1 lighter, because the steps that do not
+  # depend on the shard run there. The job named `windows` below is the required check: it
+  # passes only when every shard passed.
   windows-suite:
-    name: windows (${{ matrix.shard }}/3)
+    name: windows (${{ matrix.shard }}/5)
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -317,13 +324,23 @@ jobs:
       # Four of the ignored suites execute POSIX shell fixtures; native Windows equivalents are in
       # supervisor.e2e and windows-distribution.e2e. bench-latency.e2e runs scripts/bench.ts, which
       # the `latency (windows-latest)` job runs on this platform with the gate. Every other suite
-      # runs here once, runtime, onboarding and the native bootstrap included.
+      # runs here once, runtime, onboarding and the native bootstrap included. The file list is
+      # the duration-balanced shard, not bun's count-based --shard.
       - name: Unit and native end-to-end tests
         id: windows-suite
+        shell: pwsh
         # Each file gets a fresh global object; the selected tests stay unchanged. The hosted Windows
         # runner starts a compiled engine several times slower than macOS or Linux, so a test with no
         # deadline of its own gets 20 s here in place of Bun's 5 s. A suite's own deadline still wins.
-        run: bun test --isolate --timeout 20000 --shard=${{ matrix.shard }}/3 --path-ignore-patterns 'test/{launcher.e2e,machine.e2e,dist.e2e,default-contract-budget.e2e,e2e,repo-hygiene.e2e,bench-latency.e2e}.test.ts'
+        run: |
+          $files = @(bun scripts/windows-shards.ts files ${{ matrix.shard }})
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = @($files | Where-Object { $_ -ne "" })
+          if ($files.Count -lt 1) { throw "Windows shard ${{ matrix.shard }} has no test files" }
+          bun test --isolate --timeout 20000 @files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: No build scratch
+        run: bun scripts/no-build-scratch.ts
       # Preserve the full-suite failure. Independent fresh processes help distinguish
       # a repeatable product defect from an accumulated test-runtime failure.
       - name: Diagnose failing Windows suites in fresh processes

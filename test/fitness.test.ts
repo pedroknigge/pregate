@@ -28,7 +28,7 @@ test("fitness bind prepares one reviewed binding without executing or changing a
     "--inputs", "verify.ts", "--rationale", "The existing architecture test checks this exact boundary requirement.", "--timeout-ms", "1000", "--preview"];
   const result = project.run(...flags);
   expect(result.status).toBe(0); expect(result.stdout).toContain("Digest:");
-  expect(result.stdout).toContain("verificationHash");
+  expect(project.run("approve", "--preview", "--full").stdout).toContain("verificationHash");
   expect([PRESET, LOCK].map(path => readFileSync(join(project.root, path), "utf8"))).toEqual(original);
   expect(existsSync(join(project.root, "ran-verifier"))).toBe(false);
   expect(project.run(...flags.filter(flag => flag !== "--preview")).status).toBe(1);

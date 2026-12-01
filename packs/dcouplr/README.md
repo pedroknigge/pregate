@@ -79,7 +79,7 @@ Fourteen independently selectable methodologies:
   These eight conditions require application assertions. CORS is not authorization,
   diagnostic recordings are not immutable audit logs and Mermaid is not an HTML sanitizer.
 
-The [exact reference](REFERENCE.md) lists every rule, default and limit. The
+Run `pregate pack show --library dcouplr --json` for every rule, default and limit. The
 [remaining coverage](BACKLOG.md) separates facts not yet checked from this slice.
 The [public API inventory](API-COVERAGE.json) records all 115 exported names,
 154 reachable named contracts and 529 member-signature occurrences in the pinned
@@ -451,5 +451,5 @@ Category: **library**. Version: `1.27.1`. 82 distinct check IDs.
 
 Methodologies: `dcouplr/delivery` (preview), `dcouplr/events` (preview), `dcouplr/factories` (preview), `dcouplr/factory-runtime` (preview), `dcouplr/logging` (preview), `dcouplr/managed-components` (preview), `dcouplr/messages` (preview), `dcouplr/observability` (preview), `dcouplr/queue-runtime` (preview), `dcouplr/queues` (preview), `dcouplr/runtime` (preview), `dcouplr/saga-runtime` (preview), `dcouplr/sagas` (preview), `dcouplr/utility-runtime` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library dcouplr --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

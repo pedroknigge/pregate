@@ -267,8 +267,8 @@ test("digest approval preserves disabled update and adoption consent while bindi
     expect(enabled(root)).toBe(false);
     const activation = await applyPreset(root, readFileSync(path, "utf8"), { preview: true, activate: true });
     expect(activation.code).toBe(0);
-    expect(activation.text).toContain("enables local worktree consent");
-    expect(activation.text).toContain("Working engine, launcher and hooks are required");
+    expect(activation.text).toContain("records the contract and local consent");
+    expect(activation.text).toContain("pregate status and pregate doctor verify protection");
     const reviewed = proposal(root);
     expect(reviewed.pending.activate).toBe(true);
     expect((await approvePending(root, true, reviewed.digest)).code).toBe(0);
@@ -286,6 +286,15 @@ test("scan inventories an explicit project without changing cwd, adding a contra
     expect(result.code, result.text).toBe(0);
     expect(JSON.parse(result.text).root).toBe(root);
     expect(JSON.parse(result.text).recommendations.map((item: { ns: string }) => item.ns)).toEqual(["drizzle", "nextjs", "react", "typescript"]);
+    const short = await scan([], root);
+    expect(short.code, short.text).toBe(0);
+    expect(short.text.trimEnd().split("\n")).toHaveLength(5);
+    expect(short.text).toContain("Packs: drizzle");
+    expect(short.text).not.toContain("This is scope coverage");
+    const full = await scan(["--verbose"], root);
+    expect(full.code, full.text).toBe(0);
+    expect(full.text).toContain("This is scope coverage");
+    expect(full.text).toContain("nextjs [no evidence]: package.json declares next");
     expect(process.cwd()).toBe(cwd);
     expect(existsSync(join(root, PRESET))).toBe(false);
     expect(enabled(root)).toBe(false);

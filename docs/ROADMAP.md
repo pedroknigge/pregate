@@ -1,12 +1,12 @@
 # Product roadmap
 
-0.0.21 / core 0.0.1 is the public release. macOS ARM64 is stable. Linux and Windows
+0.0.22 / core 0.0.1 is the public release. macOS ARM64 is stable. Linux and Windows
 builds stay experimental until native release validation passes. See the
 [v0.0.1 release notes](releases/0.0.1.md). Star counts are not an acceptance
 criterion; useful activation and repeated use need actual independent users
 before making adoption claims.
 
-Latency figures from before this public line are not measurements of the 0.0.21
+Latency figures from before this public line are not measurements of the 0.0.22
 binaries. Re-run the benchmark in this tree before quoting a number.
 
 ## Proposed public pack distribution
@@ -47,7 +47,7 @@ stable release. License and engine compatibility belong in the catalog metadata.
 After adoption or restoration, offline checks still need matching local engine
 and pack sources. Lock-only verification would need its own integrity design.
 
-This is a proposed distribution change. 0.0.21 still embeds the optional
+This is a proposed distribution change. 0.0.22 still embeds the optional
 packs in the engine. External discovery, selected-version cache lookup, exact
 restoration and grouped migration need verification before removing those
 bundled assets.
@@ -106,7 +106,7 @@ approval. Resolve those before expanding enforcement or making release claims.
 | Instruction file to rules (`compile`, `compile apply`) | Prose the agent could skip becomes rules that run before the write | Command tests with approval and firing rules; one trial on a production repository in an isolated clone (three rules from real lines, findings equal to a text search); no live-agent measurement |
 | Layers with evidence (`guide`, `layers`, `layers apply`) | The reviewer sees what a layer map flags today before approving it | Pure and command tests; the trial map reported 250 existing breaks and refused paths that matched no file |
 | Promotion raised at SessionStart; `Agent loop` in `report`; promotion of rules with findings under no-new | The path from advisor to enforce does not depend on memory, and the effect on the agent is one line | Unit and gate tests over recorded events; no field data yet |
-| Quiet unbound requirements; coverage breakdown in `status` and `doctor` | The first session shows what is checked, not what is not adopted | Status, audit and briefing tests; JSON and `--full` unchanged |
+| Quiet unbound requirements; coverage breakdown in `status --verbose` and `doctor --verbose` | The first session shows what is checked, not what is not adopted | Status, audit and briefing tests; JSON and `--full` unchanged |
 | Context-aware dependency checks | Configuration and barrel changes cannot silently weaken architecture | Pre/Stop/index/base regressions with independent baselines |
 | Complete standalone mode | A user can protect a folder without first setting up Git | Real CLI and launcher workflows without Git |
 | Active benchmark and measured optimization | Published timings describe work actually performed | Blocking canary, stage evidence, representative percentiles, unchanged budgets |

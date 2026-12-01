@@ -1,0 +1,5 @@
+tools/*.jar
+.tlc/
+alloy/out/
+alloy/out-*/
+__pycache__/

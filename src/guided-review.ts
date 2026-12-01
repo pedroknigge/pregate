@@ -10,6 +10,7 @@ import { humanApprovalInstructions } from "./approval.ts";
 import { protectionStatus } from "./status.ts";
 import { deadGlobLines, deriveLayers, layerEvidence, layerEvidenceLines, newBreak, scopeCoverage, scopeCoverageText } from "./onboard.ts";
 import { repoFiles } from "./init.ts";
+import { evidenceLabel } from "./pack-evidence.ts";
 
 export function protectionReadiness(root: string): string {
   const status = protectionStatus(null);
@@ -68,18 +69,18 @@ export function guidedReview(proposal: Proposal, digest: string, activate: boole
   const imports = importReviewCost(proposal.root, lock).filter(line => line.startsWith("Interactive import rules"));
   return { warning: diff.warning, text: [
     `Project: ${proposal.root}`, `Engine ${lock.engine}; core ${lock.core}.`,
+    ...humanApprovalInstructions(`pregate approve ${digest.slice(0, 12)}`, "harness"),
     ...degraded(proposal.root),
     `Scope includes: ${lock.scope.include.join(", ")}. Excludes: ${lock.scope.exclude.join(", ") || "none"}.`,
     ...scopeCoverageText(scopeCoverage(files, lock.scope)), ...deadGlobLines(preset, () => Object.keys(files)),
-    `Packs: ${sources.map((source: { ns: string; version?: string; path?: string; ref?: string }) => `${source.ns}${source.version ? "@" + source.version : source.path ? " (local " + source.path + ")" : " (Git " + source.ref + ")"}`).join(", ")}.`,
+    `Packs: ${sources.map((source: { ns: string; version?: string; path?: string; ref?: string }) => `${source.ns}${source.version ? "@" + source.version : source.path ? " (local " + source.path + ")" : " (Git " + source.ref + ")"} · ${evidenceLabel(source.ns)}`).join(", ")}.`,
     ...layerLines(proposal.root, lock, files),
     `Rules: ${count("enforce")} block, ${count("advisor")} advise, ${count("shadow")} observe${bindings.length ? `; ${requirements} evidence requirements` : ""}.`,
     ...imports,
     `Debt policy: ${lock.ratchet}. ${activate ? "Approval activates this worktree." : "Local consent is preserved; this approval does not enable protection."}`,
     ...diff.summary,
     ...bindings.map(([name, binding]) => `Project verifier ${name}: ${JSON.stringify(binding.command)}; inputs ${binding.inputs.join(", ")}.`),
-    `Digest: ${digest}`, "Full source/rule changes: pregate approve --preview --full (from this project).",
-    ...humanApprovalInstructions(`pregate approve ${digest.slice(0, 12)}`, "harness"),
-    "This approval applies exactly the displayed candidate digest; any contract, source or review change rejects it.",
+    `Digest: ${digest}`,
+    "Full detail: pregate approve --preview --full",
   ].join("\n") };
 }

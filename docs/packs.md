@@ -2,7 +2,7 @@
 
 Generated from the current CLI and source manifests by `bun scripts/docs-reference.ts`. Do not edit this section by hand.
 
-Source inventory for engine `0.0.21`. Check [release notes](releases/0.0.1.md) and `pack list --library` on the installed engine before adoption.
+Source inventory for engine `0.0.22`. Check [release notes](releases/0.0.1.md) and `pack list --library` on the installed engine before adoption.
 
 ## Categories
 
@@ -40,56 +40,56 @@ For one combined selection, use `guide --preview --packs <ns,ns>` or an edited `
 
 These are implementation counts, not a certified enforce-ready total. Prefer stable conditions to prescribed mechanisms; keep contextual policies optional and heuristics advisory until admitted. See [invariant enforcement criteria](guides/invariant-enforcement.md).
 
-| Pack | Category | Version | Checks | Methodologies and manifest status |
-| --- | --- | --- | ---: | --- |
-| [agent-practices](../packs/agent-practices/REFERENCE.md) | practice | 1.0.0 | 22 | `agent-practices/behavior-testing` (preview), `agent-practices/domain-ownership` (preview), `agent-practices/launch-safety` (preview), `agent-practices/security-review` (preview) |
-| [angular](../packs/angular/REFERENCE.md) | library | 1.2.0 | 11 | `angular/components` (preview), `angular/rxjs` (preview) |
-| [architecture](../packs/architecture/REFERENCE.md) | pattern | 1.4.1 | 25 | `architecture/anti-corruption` (complete), `architecture/clean-architecture` (complete), `architecture/cqrs` (complete), `architecture/dependency-rule` (complete), `architecture/functional-core-imperative-shell` (preview), `architecture/hexagonal` (complete), `architecture/layered` (complete), `architecture/modular-monolith` (complete), `architecture/repository` (complete), `architecture/structure` (complete), `architecture/vertical-slice` (complete) |
-| [astro](../packs/astro/REFERENCE.md) | library | 1.0.0 | 7 | `astro/config` (preview), `astro/content` (preview), `astro/routing` (preview) |
-| [authjs](../packs/authjs/REFERENCE.md) | library | 1.2.1 | 12 | `authjs/config` (preview), `authjs/session` (preview) |
-| [clean-code](../packs/clean-code/REFERENCE.md) | practice | 1.2.0 | 5 | `clean-code/clean-code` (complete) |
-| [consumer-saas](../packs/consumer-saas/REFERENCE.md) | invariants | 1.0.0 | 39 | `consumer-saas/readiness` (preview) |
-| [dcouplr](../packs/dcouplr/REFERENCE.md) | library | 1.27.1 | 82 | `dcouplr/delivery` (preview), `dcouplr/events` (preview), `dcouplr/factories` (preview), `dcouplr/factory-runtime` (preview), `dcouplr/logging` (preview), `dcouplr/managed-components` (preview), `dcouplr/messages` (preview), `dcouplr/observability` (preview), `dcouplr/queue-runtime` (preview), `dcouplr/queues` (preview), `dcouplr/runtime` (preview), `dcouplr/saga-runtime` (preview), `dcouplr/sagas` (preview), `dcouplr/utility-runtime` (preview) |
-| [ddd](../packs/ddd/REFERENCE.md) | pattern | 1.1.0 | 3 | `ddd/ddd-tactical` (preview) |
-| [design-invariants](../packs/design-invariants/REFERENCE.md) | invariants | 1.0.0 | 48 | `design-invariants/architecture` (preview), `design-invariants/code-quality` (preview), `design-invariants/design-principles` (preview), `design-invariants/domain-state` (preview), `design-invariants/error-handling` (preview), `design-invariants/package-principles` (preview), `design-invariants/performance-and-data` (preview), `design-invariants/process` (preview), `design-invariants/security` (preview), `design-invariants/testing` (preview) |
-| [drizzle](../packs/drizzle/REFERENCE.md) | library | 1.3.1 | 12 | `drizzle/queries` (preview), `drizzle/schema` (preview) |
-| [enterprise-ready](../packs/enterprise-ready/REFERENCE.md) | invariants | 1.0.0 | 57 | `enterprise-ready/readiness` (preview) |
-| [express](../packs/express/REFERENCE.md) | library | 1.2.1 | 12 | `express/middleware` (preview), `express/requests` (preview) |
-| [firebase](../packs/firebase/REFERENCE.md) | library | 1.2.0 | 11 | `firebase/auth` (preview), `firebase/firestore` (preview) |
-| [go](../packs/go/REFERENCE.md) | language | 1.2.0 | 10 | `go/architecture` (complete), `go/effects` (complete), `go/quality` (complete) |
-| [hono](../packs/hono/REFERENCE.md) | library | 1.0.0 | 4 | `hono/middleware` (preview), `hono/routing` (preview) |
-| [javascript](../packs/javascript/REFERENCE.md) | language | 1.2.2 | 19 | `javascript/esm` (complete), `javascript/legacy` (complete), `javascript/safety` (complete) |
-| [maintainability](../packs/maintainability/REFERENCE.md) | practice | 1.3.0 | 216 | `maintainability/engineering` (preview), `maintainability/future-humans` (preview), `maintainability/maintainability` (complete), `maintainability/proxies` (preview) |
-| [mattpocock](../packs/mattpocock/REFERENCE.md) | practice | 1.1.1 | 7 | `mattpocock/design` (preview), `mattpocock/diagnosis` (preview), `mattpocock/testing` (preview) |
-| [mongodb](../packs/mongodb/REFERENCE.md) | library | 1.3.1 | 12 | `mongodb/models` (preview), `mongodb/queries` (preview) |
-| [musk](../packs/musk/REFERENCE.md) | process | 1.0.1 | 5 | `musk/algorithm` (complete) |
-| [nestjs](../packs/nestjs/REFERENCE.md) | library | 1.3.0 | 13 | `nestjs/controllers` (preview), `nestjs/providers` (preview), `nestjs/transport` (preview) |
-| [next-website](../packs/next-website/REFERENCE.md) | library | 1.0.0 | 54 | `next-website/readiness` (preview) |
-| [nextjs](../packs/nextjs/REFERENCE.md) | library | 1.5.1 | 22 | `nextjs/rendering` (preview), `nextjs/routing` (preview) |
-| [node](../packs/node/REFERENCE.md) | library | 1.5.0 | 32 | `node/internals` (complete), `node/operations` (preview), `node/runtime` (complete), `node/security` (complete) |
-| [nuxt](../packs/nuxt/REFERENCE.md) | library | 1.3.0 | 15 | `nuxt/data` (preview), `nuxt/security` (preview), `nuxt/server` (preview) |
-| [postgres](../packs/postgres/REFERENCE.md) | library | 1.2.0 | 11 | `postgres/client` (preview), `postgres/safety` (preview) |
-| [prisma](../packs/prisma/REFERENCE.md) | library | 1.3.0 | 14 | `prisma/client` (preview), `prisma/writes` (preview) |
-| [pstack](../packs/pstack/REFERENCE.md) | process | 1.2.1 | 97 | `pstack/boundaries` (preview), `pstack/effects` (preview), `pstack/operations` (preview), `pstack/playbooks` (preview), `pstack/principles` (preview), `pstack/proof` (preview), `pstack/reader-load` (preview), `pstack/workspace` (preview) |
-| [python](../packs/python/REFERENCE.md) | language | 1.4.0 | 25 | `python/architecture` (preview), `python/effects` (preview), `python/legacy` (preview), `python/quality` (preview) |
-| [react](../packs/react/REFERENCE.md) | library | 1.2.1 | 14 | `react/components` (preview), `react/hooks` (preview) |
-| [react-native](../packs/react-native/REFERENCE.md) | library | 1.2.0 | 10 | `react-native/platform` (preview), `react-native/security` (preview) |
-| [redis](../packs/redis/REFERENCE.md) | library | 1.2.1 | 11 | `redis/client` (preview), `redis/keys` (preview) |
-| [rust](../packs/rust/REFERENCE.md) | language | 1.2.0 | 9 | `rust/architecture` (preview), `rust/quality` (preview) |
-| [security-audit](../packs/security-audit/REFERENCE.md) | practice | 1.0.1 | 18 | `security-audit/client-and-agents` (preview), `security-audit/obvious-sinks` (preview) |
-| [senior](../packs/senior/REFERENCE.md) | practice | 1.3.0 | 13 | `senior/fowler` (complete), `senior/style` (complete) |
-| [solana](../packs/solana/REFERENCE.md) | library | 1.2.0 | 12 | `solana/key-custody` (preview), `solana/kit-client` (preview), `solana/pda-safety` (preview), `solana/rpc-env` (preview), `solana/tx-safety` (preview) |
-| [supabase](../packs/supabase/REFERENCE.md) | library | 1.2.1 | 10 | `supabase/client` (preview), `supabase/storage` (preview) |
-| [svelte](../packs/svelte/REFERENCE.md) | library | 1.2.0 | 13 | `svelte/runes` (preview), `svelte/stores` (preview) |
-| [sveltekit](../packs/sveltekit/REFERENCE.md) | library | 1.2.0 | 12 | `sveltekit/data` (preview), `sveltekit/routing` (preview) |
-| [tailwind](../packs/tailwind/REFERENCE.md) | library | 1.2.1 | 9 | `tailwind/classes` (preview) |
-| [tanstack-query](../packs/tanstack-query/REFERENCE.md) | library | 1.0.0 | 2 | `tanstack-query/client` (preview), `tanstack-query/keys` (preview) |
-| [testing](../packs/testing/REFERENCE.md) | practice | 1.2.2 | 4 | `testing/tdd` (preview) |
-| [trpc](../packs/trpc/REFERENCE.md) | library | 1.3.0 | 13 | `trpc/client` (preview), `trpc/router` (preview) |
-| [typescript](../packs/typescript/REFERENCE.md) | language | 1.4.0 | 37 | `typescript/anti-evasion` (preview), `typescript/async-results` (preview), `typescript/checked` (preview), `typescript/compiler` (preview), `typescript/discipline` (preview), `typescript/framework-entries` (preview), `typescript/legacy` (preview), `typescript/named-exports` (preview), `typescript/strict-types` (preview) |
-| [vercel](../packs/vercel/REFERENCE.md) | library | 1.0.0 | 15 | `vercel/configuration` (preview), `vercel/cron` (preview), `vercel/environment` (preview), `vercel/functions` (preview), `vercel/protection` (preview), `vercel/recovery` (preview) |
-| [vibe-proof](../packs/vibe-proof/REFERENCE.md) | practice | 1.1.0 | 17 | `vibe-proof/hygiene` (preview), `vibe-proof/secrets` (preview), `vibe-proof/transport` (preview) |
-| [vue](../packs/vue/REFERENCE.md) | library | 1.2.1 | 11 | `vue/reactivity` (preview), `vue/sfc` (preview) |
+| Pack | Category | Version | Checks | Evidence | Methodologies and manifest status |
+| --- | --- | --- | ---: | --- | --- |
+| [agent-practices](../packs/agent-practices/README.md) | practice | 1.0.0 | 22 | no evidence | `agent-practices/behavior-testing` (preview), `agent-practices/domain-ownership` (preview), `agent-practices/launch-safety` (preview), `agent-practices/security-review` (preview) |
+| [angular](../packs/angular/README.md) | library | 1.2.0 | 11 | no evidence | `angular/components` (preview), `angular/rxjs` (preview) |
+| [architecture](../packs/architecture/README.md) | pattern | 1.4.1 | 25 | measured 12/12 | `architecture/anti-corruption` (complete), `architecture/clean-architecture` (complete), `architecture/cqrs` (complete), `architecture/dependency-rule` (complete), `architecture/functional-core-imperative-shell` (preview), `architecture/hexagonal` (complete), `architecture/layered` (complete), `architecture/modular-monolith` (complete), `architecture/repository` (complete), `architecture/structure` (complete), `architecture/vertical-slice` (complete) |
+| [astro](../packs/astro/README.md) | library | 1.0.0 | 7 | no evidence | `astro/config` (preview), `astro/content` (preview), `astro/routing` (preview) |
+| [authjs](../packs/authjs/README.md) | library | 1.2.1 | 12 | no evidence | `authjs/config` (preview), `authjs/session` (preview) |
+| [clean-code](../packs/clean-code/README.md) | practice | 1.2.0 | 5 | measured 7/16 | `clean-code/clean-code` (complete) |
+| [consumer-saas](../packs/consumer-saas/README.md) | invariants | 1.0.0 | 39 | no evidence | `consumer-saas/readiness` (preview) |
+| [dcouplr](../packs/dcouplr/README.md) | library | 1.27.1 | 82 | no evidence | `dcouplr/delivery` (preview), `dcouplr/events` (preview), `dcouplr/factories` (preview), `dcouplr/factory-runtime` (preview), `dcouplr/logging` (preview), `dcouplr/managed-components` (preview), `dcouplr/messages` (preview), `dcouplr/observability` (preview), `dcouplr/queue-runtime` (preview), `dcouplr/queues` (preview), `dcouplr/runtime` (preview), `dcouplr/saga-runtime` (preview), `dcouplr/sagas` (preview), `dcouplr/utility-runtime` (preview) |
+| [ddd](../packs/ddd/README.md) | pattern | 1.1.0 | 3 | no evidence | `ddd/ddd-tactical` (preview) |
+| [design-invariants](../packs/design-invariants/README.md) | invariants | 1.0.0 | 48 | no evidence | `design-invariants/architecture` (preview), `design-invariants/code-quality` (preview), `design-invariants/design-principles` (preview), `design-invariants/domain-state` (preview), `design-invariants/error-handling` (preview), `design-invariants/package-principles` (preview), `design-invariants/performance-and-data` (preview), `design-invariants/process` (preview), `design-invariants/security` (preview), `design-invariants/testing` (preview) |
+| [drizzle](../packs/drizzle/README.md) | library | 1.3.1 | 12 | no evidence | `drizzle/queries` (preview), `drizzle/schema` (preview) |
+| [enterprise-ready](../packs/enterprise-ready/README.md) | invariants | 1.0.0 | 57 | no evidence | `enterprise-ready/readiness` (preview) |
+| [express](../packs/express/README.md) | library | 1.2.1 | 12 | below bar 5/14 | `express/middleware` (preview), `express/requests` (preview) |
+| [firebase](../packs/firebase/README.md) | library | 1.2.0 | 11 | no evidence | `firebase/auth` (preview), `firebase/firestore` (preview) |
+| [go](../packs/go/README.md) | language | 1.2.0 | 10 | measured 16/16 | `go/architecture` (complete), `go/effects` (complete), `go/quality` (complete) |
+| [hono](../packs/hono/README.md) | library | 1.0.0 | 4 | no evidence | `hono/middleware` (preview), `hono/routing` (preview) |
+| [javascript](../packs/javascript/README.md) | language | 1.2.2 | 19 | measured 16/17 | `javascript/esm` (complete), `javascript/legacy` (complete), `javascript/safety` (complete) |
+| [maintainability](../packs/maintainability/README.md) | practice | 1.3.0 | 216 | measured 10/17 | `maintainability/engineering` (preview), `maintainability/future-humans` (preview), `maintainability/maintainability` (complete), `maintainability/proxies` (preview) |
+| [mattpocock](../packs/mattpocock/README.md) | practice | 1.1.1 | 7 | measured 11/12 | `mattpocock/design` (preview), `mattpocock/diagnosis` (preview), `mattpocock/testing` (preview) |
+| [mongodb](../packs/mongodb/README.md) | library | 1.3.1 | 12 | no evidence | `mongodb/models` (preview), `mongodb/queries` (preview) |
+| [musk](../packs/musk/README.md) | process | 1.0.1 | 5 | measured 15/15 | `musk/algorithm` (complete) |
+| [nestjs](../packs/nestjs/README.md) | library | 1.3.0 | 13 | no evidence | `nestjs/controllers` (preview), `nestjs/providers` (preview), `nestjs/transport` (preview) |
+| [next-website](../packs/next-website/README.md) | library | 1.0.0 | 54 | no evidence | `next-website/readiness` (preview) |
+| [nextjs](../packs/nextjs/README.md) | library | 1.5.1 | 22 | no evidence | `nextjs/rendering` (preview), `nextjs/routing` (preview) |
+| [node](../packs/node/README.md) | library | 1.5.0 | 32 | measured 13/15 | `node/internals` (complete), `node/operations` (preview), `node/runtime` (complete), `node/security` (complete) |
+| [nuxt](../packs/nuxt/README.md) | library | 1.3.0 | 15 | no evidence | `nuxt/data` (preview), `nuxt/security` (preview), `nuxt/server` (preview) |
+| [postgres](../packs/postgres/README.md) | library | 1.2.0 | 11 | no evidence | `postgres/client` (preview), `postgres/safety` (preview) |
+| [prisma](../packs/prisma/README.md) | library | 1.3.0 | 14 | no evidence | `prisma/client` (preview), `prisma/writes` (preview) |
+| [pstack](../packs/pstack/README.md) | process | 1.2.1 | 97 | below bar 5/17 | `pstack/boundaries` (preview), `pstack/effects` (preview), `pstack/operations` (preview), `pstack/playbooks` (preview), `pstack/principles` (preview), `pstack/proof` (preview), `pstack/reader-load` (preview), `pstack/workspace` (preview) |
+| [python](../packs/python/README.md) | language | 1.4.0 | 25 | small sample 3/3 | `python/architecture` (preview), `python/effects` (preview), `python/legacy` (preview), `python/quality` (preview) |
+| [react](../packs/react/README.md) | library | 1.2.1 | 14 | no evidence | `react/components` (preview), `react/hooks` (preview) |
+| [react-native](../packs/react-native/README.md) | library | 1.2.0 | 10 | small sample 1/1 | `react-native/platform` (preview), `react-native/security` (preview) |
+| [redis](../packs/redis/README.md) | library | 1.2.1 | 11 | no evidence | `redis/client` (preview), `redis/keys` (preview) |
+| [rust](../packs/rust/README.md) | language | 1.2.0 | 9 | no evidence | `rust/architecture` (preview), `rust/quality` (preview) |
+| [security-audit](../packs/security-audit/README.md) | practice | 1.0.1 | 18 | no evidence | `security-audit/client-and-agents` (preview), `security-audit/obvious-sinks` (preview) |
+| [senior](../packs/senior/README.md) | practice | 1.3.0 | 13 | measured 13/17 | `senior/fowler` (complete), `senior/style` (complete) |
+| [solana](../packs/solana/README.md) | library | 1.2.0 | 12 | no evidence | `solana/key-custody` (preview), `solana/kit-client` (preview), `solana/pda-safety` (preview), `solana/rpc-env` (preview), `solana/tx-safety` (preview) |
+| [supabase](../packs/supabase/README.md) | library | 1.2.1 | 10 | no evidence | `supabase/client` (preview), `supabase/storage` (preview) |
+| [svelte](../packs/svelte/README.md) | library | 1.2.0 | 13 | no evidence | `svelte/runes` (preview), `svelte/stores` (preview) |
+| [sveltekit](../packs/sveltekit/README.md) | library | 1.2.0 | 12 | no evidence | `sveltekit/data` (preview), `sveltekit/routing` (preview) |
+| [tailwind](../packs/tailwind/README.md) | library | 1.2.1 | 9 | no evidence | `tailwind/classes` (preview) |
+| [tanstack-query](../packs/tanstack-query/README.md) | library | 1.0.0 | 2 | no evidence | `tanstack-query/client` (preview), `tanstack-query/keys` (preview) |
+| [testing](../packs/testing/README.md) | practice | 1.2.2 | 4 | no evidence | `testing/tdd` (preview) |
+| [trpc](../packs/trpc/README.md) | library | 1.3.0 | 13 | no evidence | `trpc/client` (preview), `trpc/router` (preview) |
+| [typescript](../packs/typescript/README.md) | language | 1.4.0 | 37 | below bar 7/16 | `typescript/anti-evasion` (preview), `typescript/async-results` (preview), `typescript/checked` (preview), `typescript/compiler` (preview), `typescript/discipline` (preview), `typescript/framework-entries` (preview), `typescript/legacy` (preview), `typescript/named-exports` (preview), `typescript/strict-types` (preview) |
+| [vercel](../packs/vercel/README.md) | library | 1.0.0 | 15 | no evidence | `vercel/configuration` (preview), `vercel/cron` (preview), `vercel/environment` (preview), `vercel/functions` (preview), `vercel/protection` (preview), `vercel/recovery` (preview) |
+| [vibe-proof](../packs/vibe-proof/README.md) | practice | 1.1.0 | 17 | below bar 6/15 | `vibe-proof/hygiene` (preview), `vibe-proof/secrets` (preview), `vibe-proof/transport` (preview) |
+| [vue](../packs/vue/README.md) | library | 1.2.1 | 11 | no evidence | `vue/reactivity` (preview), `vue/sfc` (preview) |
 
 ## Builtin core
 
@@ -97,9 +97,9 @@ The current core has 2 methodologies and 68 distinct check IDs: 64 language-inde
 
 ## Preset recipes
 
-`init` and `guide --preset` accept only: `backend-clean-ddd`, `functional-ts`, `legacy-safe`, `integrity-only`, `python-starter`, `go-starter`, `rust-starter`, `mixed-starter`. Other JSON files are example contracts (copy or `preset apply`; see [preset recipes](../packs/presets/README.md)). `guide` starts new projects in advisor mode (the agent sees findings; nothing blocks); `--enforcement enforce` blocks and `--enforcement shadow` observes silently. Existing projects keep their recorded mode. Legacy `init` starts optional rules in shadow when a starter recipe is selected. All 68 core requirements are active by default; the heuristic requirements among them start advisory (`warn`), the rest enforce. Use `fitness plan` to group missing evidence and `fitness bind <id[,id]> ... --preview` for requirements genuinely covered by one assertion. Unbound requirements stay active and unverified without blocking work, while adopted assertions require current passing evidence. Review effective scope and policy after approval.
+`guide --preset` accepts only: `backend-clean-ddd`, `functional-ts`, `legacy-safe`, `integrity-only`, `python-starter`, `go-starter`, `rust-starter`, `mixed-starter`. Other JSON files are example contracts (copy or `preset apply`; see [preset recipes](../packs/presets/README.md)). `guide` starts new projects in advisor mode (the agent sees findings; nothing blocks); `--enforcement enforce` blocks and `--enforcement shadow` observes silently. Existing projects keep their recorded mode. The legacy `init --preset` starts optional rules in shadow when a starter recipe is selected. All 68 core requirements are active by default; the heuristic requirements among them start advisory (`warn`), the rest enforce. Use `fitness plan` to group missing evidence and `fitness bind <id[,id]> ... --preview` for requirements genuinely covered by one assertion. Unbound requirements stay active and unverified without blocking work, while adopted assertions require current passing evidence. Review effective scope and policy after approval.
 
-| Recipe | `init` / `guide --preset` | Recipe enforcement | Methodologies |
+| Recipe | `guide --preset` | Recipe enforcement | Methodologies |
 | --- | --- | --- | --- |
 | [backend-clean-ddd](../catalog/presets/backend-clean-ddd.json) | yes | enforce | `clean-code/clean-code`, `architecture/clean-architecture`, `ddd/ddd-tactical`, `testing/tdd`, `core/pregate-integrity`, `typescript/anti-evasion` |
 | [functional-ts](../catalog/presets/functional-ts.json) | yes | enforce | `clean-code/clean-code`, `architecture/functional-core-imperative-shell`, `testing/tdd`, `core/pregate-integrity`, `typescript/anti-evasion` |

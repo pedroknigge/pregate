@@ -211,7 +211,7 @@ async function prepare(directory: string, selection: Selection): Promise<Result>
     const folded = await foldNewProject(info.root, { ...selection, compiles }, layers);
     if ("code" in folded) return folded;
     const prepared = await init(["--preview", ...(selection.preset ? ["--preset", selection.preset] : [])], {
-      packs: names, customPacks: selection.customPacks, methodologies, overrides: recommendationOverrides(selectedRecommendations), ...(draft ? { customDraft: draft } : {}),
+      packs: names, customPacks: selection.customPacks, methodologies, overrides: recommendationOverrides(selectedRecommendations) , ...(draft ? { customDraft: draft } : {}),
       ...(folded.layers ? { layers: folded.layers } : {}),
       ...(folded.explicitLayers ? { explicitLayers: true } : {}),
       ...(folded.instructionRules.length ? { instructionRules: folded.instructionRules } : {}),

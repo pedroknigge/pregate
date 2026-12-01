@@ -39,3 +39,11 @@ export function skillProblems(): string[] {
   return skillFiles().flatMap((file) => !existsSync(file) ? [`Missing /pregate skill at ${file}; run pregate setup.`]
     : readFileSync(file, "utf8") !== skillText() ? [`Stale /pregate skill at ${file}; run pregate setup.`] : []);
 }
+
+// The report names one cause, not one line per harness home: the fix (pregate setup) rewrites
+// every copy, so the exact paths add noise without a different action.
+export function skillProblemSummary(): string | null {
+  const count = skillProblems().length;
+  if (count === 0) return null;
+  return `The /pregate skill is missing or stale in ${count} harness folder${count === 1 ? "" : "s"}.`;
+}

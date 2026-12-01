@@ -1,6 +1,6 @@
 # redis
 
-TypeScript client-side Redis pack (node-redis / ioredis). Source version **1.2.1**, for engine **0.0.21**. The engine parses only TS/JS. Rules requiring key-lifetime intent or multi-statement tracking are off; naming conventions are advisory. Server-side policy (ACL users, persistence, eviction, cluster) needs the server config and lives in [BACKLOG.md](BACKLOG.md).
+TypeScript client-side Redis pack (node-redis / ioredis). Source version **1.2.1**, for the **0.0.21** engine. The engine parses only TS/JS. Rules requiring key-lifetime intent or multi-statement tracking are off; naming conventions are advisory. Server-side policy (ACL users, persistence, eviction, cluster) needs the server config and lives in [BACKLOG.md](BACKLOG.md).
 
 ## User control
 
@@ -53,5 +53,5 @@ Category: **library**. Version: `1.2.1`. 11 distinct check IDs.
 
 Methodologies: `redis/client` (preview), `redis/keys` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library redis --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

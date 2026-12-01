@@ -102,6 +102,18 @@ test("the same facts always return the same candidates", () => {
   expect(JSON.stringify(detectExclusions(input))).toBe(JSON.stringify(forward));
 });
 
+test("a wildcard-first layer glob blocks exclusion proposals", () => {
+  const found = detectExclusions(facts({
+    dirs: [
+      dir("src/domain/generated", { files: 2, generatedHeaders: 2 }),
+      dir("src/generated", { files: 2, generatedHeaders: 2 }),
+      dir("dist", { files: 1 }),
+    ],
+    layerGlobs: ["**/domain/**"],
+  }));
+  expect(found).toEqual([]);
+});
+
 test("a layer path and an existing exclude are not proposed", () => {
   const found = detectExclusions(facts({
     dirs: [

@@ -24,7 +24,7 @@ import { ENGINE_FILE, homeDir, WINDOWS } from "./platform.ts";
 import { powershellCommand, PS_MODULES, psQuote } from "./windows-command.ts";
 import { slash } from "./paths.ts";
 import { stateDir } from "./state.ts";
-import { installSkill, removeSkill, skillProblems } from "./skill.ts";
+import { installSkill, removeSkill, skillProblems, skillProblemSummary } from "./skill.ts";
 import type { HarnessId } from "./types.ts";
 import { latestRelease } from "./release-download.ts";
 import { verifiedEngineExtract } from "./release-install.ts";
@@ -494,14 +494,14 @@ function unregister(file: string, t: Target, p: Paths): Line | null {
 // registration: the registered command, literal, through $SHELL -c, has to deny in that harness's
 // dialect. Where no registration exists the canary would only reach the missing-launcher fallback,
 // so it is skipped with one line instead of failing once per harness.
-export async function doctor(): Promise<Result> {
+export async function doctor(verbose = false): Promise<Result> {
   const p = paths();
   const found = detect(p);
   // Codex and agy without a binary do not run here; the shared files stay checked for IDE apps.
   const checked = new Map([...found].filter(([h, bin]) => bin !== null || SHARED.includes(h)));
   const ci = describeCi(canonical(process.cwd()));
   const root = findRoot(canonical(process.cwd()), () => true);
-  const { coverageLead, protectionStatus } = await import("./status.ts");
+  const { coverageLead, coverageSummary, protectionStatus } = await import("./status.ts");
   // `project hooks` and `project setup` both write .claude/settings.json, and the bytes differ.
   // The hooks registration is what register.ts calls exact. The setup registration is what
   // project-claude.ts calls exact. Doctor follows the one that matches. Cursor and Antigravity
@@ -517,17 +517,23 @@ export async function doctor(): Promise<Result> {
   // Harnesses that still depend on the machine installation.
   const machine = new Map([...checked].filter(([h]) => !standalone.has(h)));
   const optional = standalone.size > 0 && machine.size === 0;
-  const lines = [...coverageLead(protectionStatus(root)).map((text) => ok(text))];
+  const health = protectionStatus(root, !verbose);
+  const coverage = verbose ? coverageLead(health).map((text) => ok(text)) : [ok(coverageSummary(health))];
+  const lines = [...coverage];
   if (setupExact) {
     lines.push(globalInstalled(p, true));
-    lines.push(...skillProblems().map((text) => info(`${text} Repository hooks do not use the global companion skill.`)));
-  } else lines.push(...installation(p, optional));
+    if (verbose) lines.push(...skillProblems().map((text) => info(`${text} Repository hooks do not use the global companion skill.`)));
+    else {
+      const skills = skillProblemSummary();
+      if (skills !== null) lines.push(info(`${skills} Repository hooks do not use the global companion skill.`));
+    }
+  } else lines.push(...installation(p, optional, verbose));
   lines.push(ok(status(root)), ci.providers.length === 0 ? info(ci.text) : ok(ci.text));
   if (found.size === 0 && setupExact) lines.push(info("No global harness home was found. This project uses repository-owned Claude hooks."));
   else if (found.size === 0 && standalone.size === 0) lines.push(fail("No harness found; PREGATE gates nothing on this machine."));
   else if (checked.size === 0 && setupExact) lines.push(info("No harness binary is on PATH. Repository Claude hooks are still checked below."));
   else if (checked.size === 0 && standalone.size === 0) lines.push(warn("No harness with its binary on PATH; PREGATE gates nothing yet."));
-  for (const [h, bin] of found) lines.push(versionOf(h, bin));
+  if (verbose) for (const [h, bin] of found) lines.push(versionOf(h, bin));
   if (setupExact) {
     lines.push(...setup.lines);
     // The setup file is owned by the project-hooks matcher but is not that registration.
@@ -564,10 +570,12 @@ export async function doctor(): Promise<Result> {
       : warn("Claude PreToolUse is missing onFailure block. On Claude Code >= 2.1.295 a hook that cannot start or times out fails open. Run pregate setup."));
   }
   const codexBin = machine.get("codex");
-  if (codexBin) lines.push(m.codexHooks === null ? fail("Codex has no hooks.json; run pregate setup.") : await trustOf(p, codexBin));
-  else if (found.has("codex") && !standalone.has("codex")) lines.push(codexOffPath(p));
+  if (verbose) {
+    if (codexBin) lines.push(m.codexHooks === null ? fail("Codex has no hooks.json; run pregate setup.") : await trustOf(p, codexBin));
+    else if (found.has("codex") && !standalone.has("codex")) lines.push(codexOffPath(p));
+  }
   const projectCodexBin = found.get("codex");
-  if (root !== null && projectCodexBin && registered(read(join(root, PROJECT_CODEX_HOOKS)), "project-codex", p.data)) {
+  if (verbose && root !== null && projectCodexBin && registered(read(join(root, PROJECT_CODEX_HOOKS)), "project-codex", p.data)) {
     lines.push(await projectCodexTrust(p, root, projectCodexBin));
   }
   if (machine.has("agy") && m.agyHooks === null) lines.push(fail("agy has no pregate-global plugin; run pregate setup."));
@@ -582,26 +590,46 @@ export async function doctor(): Promise<Result> {
     : setupExact ? info(`pregate on PATH is not the global launcher (${cli ?? "none"}). This project runs its repository launcher and does not fall back to PATH.`)
     : optional ? info(`pregate on PATH is not the global launcher (${cli ?? "none"}); the project hooks do not use PATH.`)
       : warn(`pregate on PATH is not ${p.link} (${cli ?? "none"}); add ${dirname(p.link)} to PATH.`));
-  lines.push(which("gh") !== null && spawn(["gh", "auth", "status"]).exit === 0 ? ok("gh authenticated; private release fallback is available.")
+  if (verbose) lines.push(which("gh") !== null && spawn(["gh", "auth", "status"]).exit === 0 ? ok("gh authenticated; private release fallback is available.")
     : warn("Public releases use anonymous HTTPS. Private pilot releases require gh auth login and repository read access; no release access was tested."));
-  if (setupExact && setup.consentActive && setup.preCommand !== null && root !== null) lines.push(projectCanary(root, setup.preCommand));
-  // The canary exercises the registered command (MH-27). Where no registration exists the call only
-  // reaches the missing-launcher fallback that the lines above already report, so the canary could
-  // not pass: one skip line instead of one guaranteed failure per harness.
-  const unregistered = [...machine.keys()].filter((h) => !canaryTarget(m, p, h));
-  if (unregistered.length > 0) lines.push(info(`Runtime canary skipped for ${unregistered.join(", ")}: no PREGATE registration to exercise; run pregate setup.`));
-  for (const h of machine.keys()) if (canaryTarget(m, p, h)) lines.push(canary(p, h));
-  return report(lines);
+  // The canaries execute a hook per harness and cost about two seconds each. They are the proof
+  // that a registration works, so they stay in --verbose; the default doctor is a fast install
+  // check and says that it did not run them.
+  if (verbose) {
+    if (setupExact && setup.consentActive && setup.preCommand !== null && root !== null) lines.push(projectCanary(root, setup.preCommand));
+    // Where no registration exists the canary could only reach the missing-launcher fallback that
+    // the lines above already report: one skip line instead of one failure per harness.
+    const unregistered = [...machine.keys()].filter((h) => !canaryTarget(m, p, h));
+    if (unregistered.length > 0) lines.push(info(`Runtime canary skipped for ${unregistered.join(", ")}: no PREGATE registration to exercise; run pregate setup.`));
+    for (const h of machine.keys()) if (canaryTarget(m, p, h)) lines.push(canary(p, h));
+  }
+  return report(verbose ? lines : [...coverage, ...doctorSummary(lines.slice(coverage.length))]);
+}
+
+// A diagnostic for a person in a hurry: the problems, then one line that says how to see the
+// rest. The coverage summary stays first, so "no problems" never hides unverified requirements.
+function doctorSummary(lines: Line[]): Line[] {
+  const problems = lines.filter((line) => line.level === "fail" || line.level === "warn");
+  const errors = problems.filter((line) => line.level === "fail").length;
+  const warnings = problems.length - errors;
+  const count = `${errors} error${errors === 1 ? "" : "s"}, ${warnings} warning${warnings === 1 ? "" : "s"}`;
+  return [
+    ...problems,
+    problems.length === 0
+      ? ok("No installation problems found. Harness versions, runtime canaries and deep trust were not checked; pregate doctor --verbose runs them.")
+      : info(`${count} above. Harness versions, runtime canaries and deep trust were not checked; pregate doctor --verbose runs them.`),
+  ];
 }
 
 // The global launcher and the companion skills. `optional`: every harness checked here gets its
 // registration from the project, so their absence is stated and is not an error.
-function installation(p: Paths, optional: boolean): Line[] {
-  const launcher = installed(p), skills = skillProblems();
-  if (!optional) return [launcher, ...skills.map(fail)];
+function installation(p: Paths, optional: boolean, verbose: boolean): Line[] {
+  const launcher = installed(p), skills = skillProblems(), summary = skillProblemSummary();
+  if (!optional) return [launcher, ...(verbose ? skills.map(fail) : summary === null ? [] : [fail(`${summary} Run pregate setup.`)])];
   return [
     launcher.level === "fail" ? info(`No global installation (${p.launcher}); this project runs its own launcher.`) : launcher,
-    ...(skills.length === 0 ? [] : [info(`The /pregate companion skills are missing or stale in ${skills.length} harness folders; only pregate setup installs them.`)]),
+    ...(summary === null ? [] : [info(`${summary} Only pregate setup installs it.`)]),
+    ...(verbose && summary !== null ? skills.map((text) => info(text)) : []),
   ];
 }
 

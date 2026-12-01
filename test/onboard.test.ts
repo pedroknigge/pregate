@@ -282,8 +282,8 @@ test("preset request preview validates a bounded adaptation and requires exact h
   const digest = preview.stdout.toString().match(/Digest: ([0-9a-f]{64})/)![1]!;
   expect(preview.stdout.toString()).toContain(`pregate approve ${digest.slice(0, 12)}`);
   expect(preview.stdout.toString()).toContain("FCIS-IO-001");
-  expect(preview.stdout.toString()).toContain("Pending human review. The active contract still applies.");
-  expect(preview.stdout.toString()).toContain("show this review to the user and wait for approval. Preserve the proposed files.");
+  expect(preview.stdout.toString()).toContain("The active contract still applies until approval.");
+  expect(preview.stdout.toString()).toContain("The agent must not run it.");
   expect([presetPath, lockPath].map(path => readFileSync(path, "utf8"))).toEqual(before);
   // Only the pending review is new: status names its code; protection and consent are unchanged.
   const pendingStatus = JSON.parse(cli(root, "status", "--json").stdout.toString());
@@ -582,7 +582,7 @@ test("initial preview works without Git, can be reviewed from a subdirectory and
   const review = cli(join(root, "src"), "approve", "--preview");
   expect(review.exitCode).toBe(0);
   expect(review.stdout.toString()).toContain("pregate approve " + digest.slice(0, 12));
-  expect(review.stdout.toString()).toContain("A code or --yes needs no terminal.");
+  expect(review.stdout.toString()).toContain("Run it in this shell, including a harness ! line.");
   mkdirSync(join(root, ".pregate"));
   writeFileSync(join(root, ".pregate/pregate.lock.json"), "{}\n");
   expect(cli(root, "approve", "--yes", "--digest", digest).exitCode).toBe(1);

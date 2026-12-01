@@ -1,6 +1,6 @@
 ---
 name: pregate
-description: "0.0.21 — PREGATE: set a project up, read its status, check changes, explain a rule, and fix or report a finding"
+description: "0.0.22 — PREGATE: set a project up, read its status, check changes, explain a rule, and fix or report a finding"
 ---
 
 # PREGATE
@@ -11,7 +11,7 @@ yourself, answer in the user's language, and give one next action. Keep a
 summary under eight lines. Say "rule", "informs" and "blocks"; leave out lock,
 digest, ratchet and pack unless the user asks how it works.
 
-Skill version: 0.0.21.
+Skill version: 0.0.22.
 
 ## What blocks
 
@@ -50,7 +50,7 @@ machine.
 
 **See what is on.** `pregate status` answers in three lines: the state, what
 needs attention, and the next step. Relay those lines. `pregate status
---verbose` and `pregate doctor` have the detail when something is wrong.
+--verbose` and `pregate doctor --verbose` have the detail when something is wrong.
 
 **Check the work.** `pregate check` judges the changed files; `pregate check
 --all` judges every file. CI runs the same command, and CI is where a pull

@@ -1,6 +1,6 @@
 # solana
 
-Hackathon pack for the Superteam AR Solana stack (Anchor + @solana/kit v8 + Triton + devnet). Source version **1.2.0**, for engine **0.0.21**. TypeScript client only: the engine parses TS/JS, so Anchor/Rust program rules wait for a Rust language pack and live in BACKLOG.md until then.
+Hackathon pack for the Superteam AR Solana stack (Anchor + @solana/kit v8 + Triton + devnet). Source version **1.2.0**, for the **0.0.21** engine. TypeScript client only: the engine parses TS/JS, so Anchor/Rust program rules wait for a Rust language pack and live in BACKLOG.md until then.
 
 ## User control
 
@@ -65,5 +65,5 @@ Category: **library**. Version: `1.2.0`. 12 distinct check IDs.
 
 Methodologies: `solana/key-custody` (preview), `solana/kit-client` (preview), `solana/pda-safety` (preview), `solana/rpc-env` (preview), `solana/tx-safety` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library solana --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

@@ -8,7 +8,7 @@ The harness is Cursor. Each file is one user-facing surface of the checkout CLI.
 | Edit gate | [edit-gate.md](edit-gate.md) | Cursor `Write` on `preToolUse` |
 | Shell gate | [shell-gate.md](shell-gate.md) | Cursor `Shell` on `preToolUse` |
 | Pack enable | [pack-enable.md](pack-enable.md) | `pregate pack enable <ns/methodology>` |
-| Doctor | [doctor.md](doctor.md) | `pregate doctor` and `pregate --version` |
+| Doctor | [doctor.md](doctor.md) | `pregate doctor --verbose` and `pregate --version` |
 | Fitness status | [fitness.md](fitness.md) | `pregate fitness status` |
 | Demo | [demo.md](demo.md) | `pregate demo` refuses an unknown language |
 | Session rebase | [session-rebase.md](session-rebase.md) | `pregate session rebase` with no baseline |

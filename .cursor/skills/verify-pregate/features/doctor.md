@@ -1,6 +1,6 @@
 # Doctor
 
-`pregate doctor` reads the isolated home and the current directory. `pregate --version` prints the engine and core versions. Neither command enables a project.
+`pregate doctor --verbose` reads the isolated home and the current directory. The default form prints only problems and one summary line. `pregate --version` prints the engine and core versions. Neither command enables a project.
 
 ## Sub-features
 
@@ -11,7 +11,7 @@
 
 ## How to get to it (user POV)
 
-The human runs `pregate doctor` and `pregate --version` after install or update. Doctor lists harness homes, hook files, and consent for the directory they are in. A missing global harness install is an error on a machine that is supposed to gate Cursor. In this skill the home is empty on purpose, so that error is the expected read of an isolated home, not a failed compile.
+The human runs `pregate doctor` and `pregate --version` after install or update; `pregate doctor --verbose` prints every harness home, hook file and consent line. Doctor lists harness homes, hook files, and consent for the directory they are in. A missing global harness install is an error on a machine that is supposed to gate Cursor. In this skill the home is empty on purpose, so that error is the expected read of an isolated home, not a failed compile.
 
 ## Driving it with Cursor
 
@@ -22,7 +22,7 @@ version=$(bun -p 'require("./package.json").version')
 core=$(bun -p 'require("./catalog/source.json").version')
 test "$("$PREGATE" --version)" = "pregate $version (core $core)"
 test "$(command -v pregate)" = "$PREGATE"
-doctor_text=$("$PREGATE" doctor || true)
+doctor_text=$("$PREGATE" doctor --verbose || true)
 printf '%s\n' "$doctor_text" | grep -F "ERROR: No harness found; PREGATE gates nothing on this machine."
 ```
 

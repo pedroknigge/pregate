@@ -422,7 +422,7 @@ describe("legacy cleanup and the machine commands", () => {
     expect(setup.code, `${setup.stdout}\n${setup.stderr}`).toBe(0);
     expect(readFileSync(join(i.home, ".claude/settings.json"), "utf8")).toContain("PreToolUse");
     expect(tree()).toEqual(before);
-    const both = pregate(i, project, "doctor");
+    const both = pregate(i, project, "doctor", "--verbose");
     expect(both.stdout).toContain("Claude Code hooks: project-local and global.");
     const uninstall = pregate(i, project, "uninstall", "--yes");
     expect(uninstall.code, `${uninstall.stdout}\n${uninstall.stderr}`).toBe(0);
@@ -437,12 +437,12 @@ describe("doctor and status name the scope of the Claude Code registration", () 
   test("neither, project-local only, both, and global only are four distinct reports", () => {
     const i = isolated();
     const project = gitProject(i, "repo");
-    const neither = pregate(i, project, "doctor");
+    const neither = pregate(i, project, "doctor", "--verbose");
     expect(scopeLine(neither)).toEqual([expect.stringContaining("WARNING: Claude Code hooks: neither project-local nor global.")]);
     expect(statusScope(i, project)).toBe("none");
 
     expect(pregate(i, project, ...HOOKS, "--yes").code).toBe(0);
-    const local = pregate(i, project, "doctor");
+    const local = pregate(i, project, "doctor", "--verbose");
     expect(scopeLine(local)).toEqual([expect.stringContaining("Claude Code hooks: project-local only.")]);
     expect(local.stdout).toContain(`Project launcher matches the reviewed template and engine ${PIN} is cached. No project canary ran`);
     // A healthy project-local setup with an untouched home is not an error: the global parts are stated.
@@ -457,14 +457,14 @@ describe("doctor and status name the scope of the Claude Code registration", () 
     expect(status.stdout).toContain("Claude Code hooks are project-local");
 
     put(join(i.home, ".claude/settings.json"), globalRegistration(i));
-    const both = pregate(i, project, "doctor");
+    const both = pregate(i, project, "doctor", "--verbose");
     expect(scopeLine(both)).toEqual([expect.stringContaining("WARNING: Claude Code hooks: project-local and global.")]);
     expect(scopeLine(both)[0]).toContain("every tool call is evaluated twice");
     expect(statusScope(i, project)).toBe("both");
     expect(pregate(i, project, "status", "--verbose").stdout).toContain("every tool call is evaluated twice");
 
     const other = gitProject(i, "other");
-    const global = pregate(i, other, "doctor");
+    const global = pregate(i, other, "doctor", "--verbose");
     expect(scopeLine(global)).toEqual([expect.stringContaining("INFO: Claude Code hooks: global only")]);
     expect(statusScope(i, other)).toBe("global");
   });
@@ -476,19 +476,19 @@ describe("doctor and status name the scope of the Claude Code registration", () 
     const edited = JSON.parse(clean) as Json;
     edited.hooks.PreToolUse[0].matcher = "Bash";
     writeFileSync(join(project, SETTINGS), JSON.stringify(edited, null, 2));
-    const modified = pregate(i, project, "doctor");
+    const modified = pregate(i, project, "doctor", "--verbose");
     expect(modified.code).toBe(1);
     expect(modified.stdout).toContain("ERROR: .claude/settings.json: PREGATE project hooks are missing, modified or written for another platform");
     expect(modified.stdout).not.toContain("project-local only");
 
     writeFileSync(join(project, SETTINGS), JSON.stringify({ ...(JSON.parse(clean) as Json), disableAllHooks: true }, null, 2));
-    expect(pregate(i, project, "doctor").stdout).toContain("ERROR: .claude/settings.json: disableAllHooks disables the PREGATE project hooks.");
+    expect(pregate(i, project, "doctor", "--verbose").stdout).toContain("ERROR: .claude/settings.json: disableAllHooks disables the PREGATE project hooks.");
     expect((JSON.parse(pregate(i, project, "status", "--json").stdout) as Json).harnesses.find((h: Json) => h.id === "claude-code").configured).toBe(false);
 
     writeFileSync(join(project, SETTINGS), clean);
     const launcher = join(project, ".pregate/bin", WINDOWS ? "pregate.cmd" : "pregate");
     writeFileSync(launcher, `${readFileSync(launcher, "utf8")}\n`);
-    expect(pregate(i, project, "doctor").stdout).toContain("ERROR: The project launcher in .pregate/bin differs from the reviewed template");
+    expect(pregate(i, project, "doctor", "--verbose").stdout).toContain("ERROR: The project launcher in .pregate/bin differs from the reviewed template");
   });
 });
 
@@ -748,7 +748,7 @@ describe("pregate project hooks --harness codex", () => {
     expect(setup.code, `${setup.stdout}\n${setup.stderr}`).toBe(0);
     expect(readFileSync(join(i.home, ".codex/hooks.json"), "utf8")).toContain("PreToolUse");
     expect(tree()).toEqual(before);
-    expect(pregate(i, project, "doctor").stdout).toContain("Codex hooks: project-local and global.");
+    expect(pregate(i, project, "doctor", "--verbose").stdout).toContain("Codex hooks: project-local and global.");
     const uninstall = pregate(i, project, "uninstall", "--yes");
     expect(uninstall.code, `${uninstall.stdout}\n${uninstall.stderr}`).toBe(0);
     expect(tree()).toEqual(before);
@@ -766,12 +766,12 @@ describe("doctor and status name the scope of the Codex registration", () => {
     const i = isolated();
     const project = gitProject(i, "repo");
     // No Codex on this machine: the absence is information, not a warning.
-    expect(scopeLine(pregate(i, project, "doctor"))).toEqual([expect.stringContaining("INFO: Codex hooks: neither project-local nor global.")]);
+    expect(scopeLine(pregate(i, project, "doctor", "--verbose"))).toEqual([expect.stringContaining("INFO: Codex hooks: neither project-local nor global.")]);
     expect(status(i, project).codexHooks).toBe("none");
     expect(status(i, project).codexHookReview).toBeNull();
 
     expect(pregate(i, project, ...CODEX, "--yes").code).toBe(0);
-    const local = pregate(i, join(project, BELOW), "doctor");
+    const local = pregate(i, join(project, BELOW), "doctor", "--verbose");
     expect(scopeLine(local)).toEqual([expect.stringContaining("WARNING: Codex hooks: project-local only.")]);
     expect(scopeLine(local)[0]).toContain("Codex config.toml does not mark this project trusted (trust_level: no record).");
     expect(scopeLine(local)[0]).toContain(UNKNOWN);
@@ -781,7 +781,7 @@ describe("doctor and status name the scope of the Codex registration", () => {
 
     // The one trust fact that is read: the project entry of the user's Codex config.
     put(join(i.home, ".codex/config.toml"), `[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`);
-    const marked = pregate(i, project, "doctor");
+    const marked = pregate(i, project, "doctor", "--verbose");
     expect(scopeLine(marked)).toEqual([expect.stringContaining("INFO: Codex hooks: project-local only.")]);
     expect(scopeLine(marked)[0]).toContain("Codex config.toml marks this project trusted.");
     expect(scopeLine(marked)[0]).toContain(UNKNOWN);
@@ -798,7 +798,7 @@ describe("doctor and status name the scope of the Codex registration", () => {
     expect(text).not.toMatch(/Harnesses gated: [^.]*codex/);
 
     put(join(i.home, ".codex/hooks.json"), codexGlobalRegistration(i));
-    const both = pregate(i, project, "doctor");
+    const both = pregate(i, project, "doctor", "--verbose");
     expect(scopeLine(both)).toEqual([expect.stringContaining("WARNING: Codex hooks: project-local and global.")]);
     expect(scopeLine(both)[0]).toContain("every tool call is evaluated twice");
     expect(scopeLine(both)[0]).toContain(UNKNOWN);
@@ -806,7 +806,7 @@ describe("doctor and status name the scope of the Codex registration", () => {
     expect(pregate(i, project, "status", "--verbose").stdout).toContain("every tool call is evaluated twice. Codex review state unknown");
 
     const other = gitProject(i, "other");
-    expect(scopeLine(pregate(i, other, "doctor"))).toEqual([expect.stringContaining("INFO: Codex hooks: global only")]);
+    expect(scopeLine(pregate(i, other, "doctor", "--verbose"))).toEqual([expect.stringContaining("INFO: Codex hooks: global only")]);
     expect(status(i, other).codexHooks).toBe("global");
     expect(status(i, other).codexHookReview).toBeNull();
   });
@@ -818,7 +818,7 @@ describe("doctor and status name the scope of the Codex registration", () => {
     const edited = JSON.parse(clean) as Json;
     edited.hooks.PreToolUse[0].matcher = "^Bash$";
     writeFileSync(join(project, CODEX_HOOKS), JSON.stringify(edited, null, 2));
-    const modified = pregate(i, project, "doctor");
+    const modified = pregate(i, project, "doctor", "--verbose");
     expect(modified.code).toBe(1);
     expect(modified.stdout).toContain("ERROR: .codex/hooks.json: PREGATE project hooks are missing, modified or written for another platform");
     expect(modified.stdout).not.toContain("project-local only");
@@ -826,7 +826,7 @@ describe("doctor and status name the scope of the Codex registration", () => {
     writeFileSync(join(project, CODEX_HOOKS), clean);
     const launcher = join(project, ".pregate/bin", WINDOWS ? "pregate.cmd" : "pregate");
     writeFileSync(launcher, `${readFileSync(launcher, "utf8")}\n`);
-    expect(pregate(i, project, "doctor").stdout).toContain("ERROR: The project launcher in .pregate/bin differs from the reviewed template");
+    expect(pregate(i, project, "doctor", "--verbose").stdout).toContain("ERROR: The project launcher in .pregate/bin differs from the reviewed template");
   });
 });
 
@@ -1064,11 +1064,11 @@ describe("doctor and status name the scope of the Cursor registration", () => {
   test("neither, project-local only, both, and global only are four distinct reports", () => {
     const i = isolated();
     const project = gitProject(i, "repo");
-    expect(scopeLine(pregate(i, project, "doctor"))).toEqual([expect.stringContaining("INFO: Cursor hooks: neither project-local nor global.")]);
+    expect(scopeLine(pregate(i, project, "doctor", "--verbose"))).toEqual([expect.stringContaining("INFO: Cursor hooks: neither project-local nor global.")]);
     expect(status(i, project).cursorHooks).toBe("none");
 
     expect(pregate(i, project, ...CURSOR, "--yes").code).toBe(0);
-    const local = pregate(i, project, "doctor");
+    const local = pregate(i, project, "doctor", "--verbose");
     expect(scopeLine(local)).toEqual([expect.stringContaining("Cursor hooks: project-local only.")]);
     expect(local.stdout).toContain(`Project launcher matches the reviewed template and engine ${PIN} is cached.`);
     expect(local.stdout).not.toContain("ERROR:");
@@ -1079,23 +1079,23 @@ describe("doctor and status name the scope of the Cursor registration", () => {
     expect(pregate(i, project, "status", "--verbose").stdout).toContain("Cursor hooks are project-local; Cursor runs them in a trusted workspace.");
 
     put(join(i.home, ".cursor/hooks.json"), merge(null, "cursor", i.data.replaceAll("\\", "/"))!);
-    const both = pregate(i, project, "doctor");
+    const both = pregate(i, project, "doctor", "--verbose");
     expect(scopeLine(both)).toEqual([expect.stringContaining("WARNING: Cursor hooks: project-local and global.")]);
     expect(scopeLine(both)[0]).toContain("every tool call is evaluated twice");
     expect(status(i, project).cursorHooks).toBe("both");
 
     const other = gitProject(i, "other");
-    expect(scopeLine(pregate(i, other, "doctor"))).toEqual([expect.stringContaining("INFO: Cursor hooks: global only")]);
+    expect(scopeLine(pregate(i, other, "doctor", "--verbose"))).toEqual([expect.stringContaining("INFO: Cursor hooks: global only")]);
     expect(status(i, other).cursorHooks).toBe("global");
   });
 
   test("Cursor also runs the project's Claude Code registration: alone it is named, beside the native one it is a double", () => {
     const i = isolated();
     const project = registered(i, "repo");
-    expect(scopeLine(pregate(i, project, "doctor"))).toEqual([expect.stringContaining("INFO: Cursor hooks: project-local through .claude/settings.json, which Cursor imports")]);
+    expect(scopeLine(pregate(i, project, "doctor", "--verbose"))).toEqual([expect.stringContaining("INFO: Cursor hooks: project-local through .claude/settings.json, which Cursor imports")]);
     expect(status(i, project).cursorHooks).toBe("project");
     expect(pregate(i, project, ...CURSOR, "--yes").code).toBe(0);
-    const double = scopeLine(pregate(i, project, "doctor"));
+    const double = scopeLine(pregate(i, project, "doctor", "--verbose"));
     expect(double).toEqual([expect.stringContaining("INFO: Cursor hooks: .cursor/hooks.json and .claude/settings.json of this project both register PREGATE")]);
     expect(double[0]).toContain("evaluated once");
     expect(status(i, project).cursorHooks).toBe("both");
@@ -1108,7 +1108,7 @@ describe("doctor and status name the scope of the Cursor registration", () => {
     const edited = cursorHooksOf(project);
     edited.hooks.preToolUse[0].matcher = "^Write$";
     writeFileSync(join(project, CURSOR_HOOKS), JSON.stringify(edited, null, 2));
-    const modified = pregate(i, project, "doctor");
+    const modified = pregate(i, project, "doctor", "--verbose");
     expect(modified.code).toBe(1);
     expect(modified.stdout).toContain("ERROR: .cursor/hooks.json: PREGATE project hooks are missing, modified or written for another platform");
     expect(modified.stdout).not.toContain("project-local only");
@@ -1247,15 +1247,15 @@ describe("pregate project hooks --harness agy", () => {
     expect(pregate(i, project, ...AGY, "--yes").code).toBe(0);
     expect(status(project).agyHooks).toBe("project");
     expect(status(project).harnesses.find((h: Json) => h.id === "agy").configured).toBe(true);
-    expect(pregate(i, project, "doctor").stdout).toContain("Antigravity hooks: project-local only.");
+    expect(pregate(i, project, "doctor", "--verbose").stdout).toContain("Antigravity hooks: project-local only.");
 
     const pluginDir = join(i.home, ".gemini/config/plugins/pregate-global");
     for (const [f, text] of Object.entries(agyPlugin(i.data.replaceAll("\\", "/"), pkg.version))) put(join(pluginDir, f), text);
     expect(status(project).agyHooks).toBe("both");
-    expect(pregate(i, project, "doctor").stdout).toContain("WARNING: Antigravity hooks: project-local and global.");
+    expect(pregate(i, project, "doctor", "--verbose").stdout).toContain("WARNING: Antigravity hooks: project-local and global.");
 
     const other = gitProject(i, "other");
     expect(status(other).agyHooks).toBe("global");
-    expect(pregate(i, other, "doctor").stdout).toContain("INFO: Antigravity hooks: global only");
+    expect(pregate(i, other, "doctor", "--verbose").stdout).toContain("INFO: Antigravity hooks: global only");
   });
 });

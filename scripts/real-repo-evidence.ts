@@ -470,7 +470,7 @@ function main(): number {
     const repos = examined.map((item) => item.report);
     const doctorRoot = examined.find((item) => item.report.enabled)?.root ?? "";
     const doctor = doctorRoot === "" ? { code: 1, stdout: "", stderr: "no enabled repository to run doctor in" }
-      : spawn([bin, "doctor"], doctorRoot, env, HOOK_MS);
+      : spawn([bin, "doctor", "--verbose"], doctorRoot, env, HOOK_MS);
     const report: Report = {
       pregateVersion: parsed.engine,
       coreVersion: parsed.core,

@@ -15,6 +15,7 @@ import { grammars } from "./gate.ts";
 import { git } from "./git.ts";
 import { hasRepository } from "./workspace.ts";
 import { librarySources } from "./library.ts";
+import { evidenceLabel } from "./pack-evidence.ts";
 import { librarySource } from "./library.ts";
 import { packCatalog, patternsOf } from "./compile.ts";
 import { grammarOf, languageApplies } from "./languages.ts";
@@ -376,8 +377,32 @@ function scanPlan(applicable: Recommendation[], validPreset: Preset | null, scop
 }
 
 export async function scan(args: string[], directory = process.cwd()) {
-  if (args.length > 1 || (args.length === 1 && !["--json", "--plan"].includes(args[0]!))) return { code: 1, text: "usage: pregate scan [--json|--plan]" };
+  if (args.length > 1 || (args.length === 1 && !["--json", "--plan", "--verbose"].includes(args[0]!))) return { code: 1, text: "usage: pregate scan [--json|--plan|--verbose]" };
   return scanReport(args, directory);
+}
+
+function scanSummary(input: {
+  root: string;
+  languages: string[];
+  coverage: { inScope: number; inventoried: number; outsideScope: unknown[]; excluded: unknown[]; unsupported: unknown[] } | null;
+  recommendations: { ns: string; methodologies: string[]; scopeProblems?: string[] }[];
+  hasScope: boolean;
+}): string {
+  const { root, languages, coverage } = input;
+  const applicable = input.recommendations.filter((item) => !item.scopeProblems?.length);
+  const withheld = input.recommendations.filter((item) => item.scopeProblems?.length);
+  const scopeLine = coverage === null ? "Scope: unavailable; no schema-valid contract."
+    : `Scope: ${coverage.inScope}/${coverage.inventoried} parser-supported files in scope; ${coverage.outsideScope.length} outside; ${coverage.excluded.length} excluded; ${coverage.unsupported.length} without parser.`;
+  const packLine = applicable.length === 0 ? "Packs: none inferred."
+    : `Packs: ${applicable.map((item) => `${item.ns} (${item.methodologies.join(", ")}) · ${evidenceLabel(item.ns)}`).join("; ")}.${withheld.length === 0 ? "" : ` Withheld: ${withheld.map((item) => item.ns).join(", ")}.`}`;
+  return [
+    `Scan: ${root}. Languages: ${languages.join(", ") || "none detected"}.`,
+    scopeLine,
+    packLine,
+    input.hasScope || applicable.length > 0 ? "Next: pregate scan --plan > plan.json, then pregate pack apply plan.json --preview."
+      : "Next: pregate pack list --library, or author a tested custom pack; do not apply an empty plan.",
+    "After approval: pregate audit.",
+  ].join("\n");
 }
 
 async function scanReport(args: string[], directory: string) {
@@ -402,13 +427,14 @@ async function scanReport(args: string[], directory: string) {
       limits: ["Dependency and folder detection is advisory; no pack is activated.", "Unsupported languages remain uncovered; a pack does not install a parser.", "Custom candidates require tested rules and review; no inferred architecture is certified."] };
     if (args[0] === "--plan") return { code: 0, text: JSON.stringify(plan, null, 2) };
     if (args[0] === "--json") return { code: 0, text: JSON.stringify(result, null, 2) };
+    if (args[0] !== "--verbose") return { code: 0, text: visible(scanSummary({ root, languages: stack.languages, coverage, recommendations, hasScope: scope !== undefined })) };
     return { code: 0, text: visible([
       `Scan: ${root}. Languages: ${stack.languages.join(", ") || "none detected"}.`,
       ...(coverage === null ? ["Scope coverage unavailable: no schema-valid project preset. Diagnose the contract before adoption."] : [
         ...(coverageState === "proposed" ? ["Proposed source scope only: no contract is active. Counts use the default recipe and detected roots; review scope and packs together."] : []), ...scopeCoverageText(coverage)]),
       ...(scope === undefined ? [] : ["The proposed plan includes detected source roots and preserves recipe or project exclusions. Nothing is activated."]),
       ...presetWarnings, ...(plan.layers ? ["The proposed plan includes layers derived from the detected folders. Review their paths and allowed imports."] : []),
-      ...recommendations.map((item) => `${item.ns}: ${item.reasons.join("; ")}\n  ${item.methodologies.join(", ")}${item.scope ? `\n  Owning packages: ${item.scope.include.join(", ")}; nested exclusions: ${item.scope.exclude.join(", ") || "none"}` : ""}${item.scopeProblems?.length ? `\n  Withheld from automatic plan: ${item.scopeProblems.join(" ")}` : ""}`),
+      ...recommendations.map((item) => `${item.ns} [${evidenceLabel(item.ns)}]: ${item.reasons.join("; ")}\n  ${item.methodologies.join(", ")}${item.scope ? `\n  Owning packages: ${item.scope.include.join(", ")}; nested exclusions: ${item.scope.exclude.join(", ") || "none"}` : ""}${item.scopeProblems?.length ? `\n  Withheld from automatic plan: ${item.scopeProblems.join(" ")}` : ""}`),
       ...customCandidates.map((item) => `Custom-pack candidate: ${item.evidence}. ${item.suggestion}`),
       `Documentation: ${documentation.scanned.length} files reviewed; ${documentation.skipped.length} outside the bounded scan.`,
       `Custom pack idea: ${documentation.customPack.ns}. ${documentation.customPack.reason}`,

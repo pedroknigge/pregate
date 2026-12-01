@@ -50,7 +50,7 @@ machine.
 
 **See what is on.** `pregate status` answers in three lines: the state, what
 needs attention, and the next step. Relay those lines. `pregate status
---verbose` and `pregate doctor` have the detail when something is wrong.
+--verbose` and `pregate doctor --verbose` have the detail when something is wrong.
 
 **Check the work.** `pregate check` judges the changed files; `pregate check
 --all` judges every file. CI runs the same command, and CI is where a pull

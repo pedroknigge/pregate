@@ -125,7 +125,7 @@ contract or sources no longer match the preview, the stale/invalid response asks
 for `pregate guide --preview` to prepare a fresh review. Run these commands in the
 named project; never copy a digest from a different pending proposal.
 
-For a first-time project, `pregate init --preview` prepares the same review flow
+For a first-time project, `pregate enable` applies the advisor contract, and `pregate guide --preview` prepares the same review flow
 without creating a preset, lock or local consent. `approve` can find this initial
 proposal from a project subdirectory before a preset exists. See
 [initialization](initialization.md).

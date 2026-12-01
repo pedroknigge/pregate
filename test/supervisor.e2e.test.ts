@@ -783,7 +783,7 @@ if (WINDOWS) {
 
   test("Windows doctor canary, update of an installed engine and uninstall preserve the repository", async () => {
     const lock = readFileSync(join(repo, ".pregate/pregate.lock.json"), "utf8");
-    expect(cli("doctor").stdout).toContain("claude-code: canary denied");
+    expect(cli("doctor", "--verbose").stdout).toContain("claude-code: canary denied");
     expect(cli("update", "--engine", pkg.version).code).toBe(0);
     expect(cli("update", "--version", pkg.version).code).toBe(0);
     expect(readFileSync(join(repo, ".pregate/pregate.lock.json"), "utf8")).toBe(lock);

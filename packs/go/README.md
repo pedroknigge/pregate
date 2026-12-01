@@ -24,5 +24,5 @@ Category: **language**. Version: `1.2.0`. 10 distinct check IDs.
 
 Methodologies: `go/architecture` (complete), `go/effects` (complete), `go/quality` (complete).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library go --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

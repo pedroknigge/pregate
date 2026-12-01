@@ -1,6 +1,6 @@
 # postgres
 
-TypeScript client-side pack for PostgreSQL access via node-postgres (`pg` / `pg-pool`), postgres.js, and compatible `.query` clients. Source version **1.2.0**, for engine **0.0.21**. TypeScript client only: the engine parses TS/JS, so server-side SQL rules (RLS policies, index selection, migrations) wait for a SQL grammar and live in BACKLOG.md until then.
+TypeScript client-side pack for PostgreSQL access via node-postgres (`pg` / `pg-pool`), postgres.js, and compatible `.query` clients. Source version **1.2.0**, for the **0.0.21** engine. TypeScript client only: the engine parses TS/JS, so server-side SQL rules (RLS policies, index selection, migrations) wait for a SQL grammar and live in BACKLOG.md until then.
 
 Relation to `vibe-proof/security/sql-interpolation`: that rule matches template `${}` inside `.(query|execute|raw|unsafe)(`, so it already fires on `pool.query`/`` ` `` `` `client.query` templates. This pack does not duplicate it. PG-CONCAT-001 complements it by catching `+` string concatenation in query arguments, which the template-only shape misses; its template arm is a second spelling of the same concat family.
 
@@ -63,5 +63,5 @@ Category: **library**. Version: `1.2.0`. 11 distinct check IDs.
 
 Methodologies: `postgres/client` (preview), `postgres/safety` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library postgres --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

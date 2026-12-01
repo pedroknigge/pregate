@@ -2,7 +2,7 @@
 
 Optional engineering practice rules derived from [Matt Pocock's engineering skills](https://github.com/mattpocock/skills/tree/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering), reviewed at commit `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`. This is a PREGATE adaptation, not an official Matt Pocock pack. Upstream skills are source material; selecting this pack does not invoke their workflows.
 
-The complete review of all 20 skills and their companion references is in [INVARIANTS.md](INVARIANTS.md). [BACKLOG.md](BACKLOG.md) records the requirements the current engine cannot establish. [REFERENCE.md](REFERENCE.md) gives each executable rule's precise scope, defaults, provenance and repairs. See the [pack library](../README.md) and [conversion guide](../../docs/guides/docs-to-rule-pack.md).
+The complete review of all 20 skills and their companion references is in [INVARIANTS.md](INVARIANTS.md). [BACKLOG.md](BACKLOG.md) records the requirements the current engine cannot establish. Run `pregate pack show --library mattpocock --json` for each executable rule's precise scope, defaults, provenance and repairs. See the [pack library](../README.md) and [conversion guide](../../docs/guides/docs-to-rule-pack.md).
 
 The conversation review and
 [domain-language guide](../../docs/guides/domain-language.md) show how to combine
@@ -73,5 +73,5 @@ Category: **practice**. Version: `1.1.1`. 7 distinct check IDs.
 
 Methodologies: `mattpocock/design` (preview), `mattpocock/diagnosis` (preview), `mattpocock/testing` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library mattpocock --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

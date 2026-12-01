@@ -390,7 +390,7 @@ test("pending contracts can be reviewed in the harness and only the reviewed dig
   const next = JSON.stringify({ ...JSON.parse(readFileSync(join(root, PRESET), "utf8")), enforcement: "shadow" });
   expect((await onPreEdit([{ session, callId: "propose", tool: "Write", path: join(root, PRESET), edit: { form: "full", content: next }, from: null }])).verdict).toBe("deny");
   const preview = pendingReview(root), digest = idOf(preview.text);
-  expect(preview.text).toContain('+{"');
+  expect(preview.text).toContain("Writes: .pregate/preset.json");
   expect(preview.text).toContain(`pregate approve ${digest.slice(0, 12)}`);
   expect((await approvePending(root, true, "0".repeat(64))).code).toBe(1);
   expect(readFileSync(join(root, PRESET), "utf8")).not.toBe(next);

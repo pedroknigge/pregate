@@ -186,7 +186,7 @@ export function renderPrecision(report: PrecisionReport): string {
     "",
     intro(report),
     "",
-    `Engine ${report.engine}, core ${report.core}.`,
+    `The ${report.engine} engine, core ${report.core}.`,
     "",
     "Labeled sample: " + sampleSummary(report) + ". Packs that do not appear in that sample are unmeasured.",
     "",

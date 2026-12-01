@@ -45,12 +45,14 @@ export function pendingReview(root: string, digest?: string, full = false, globs
   if (!currentProposal(proposal)) throw new Error("The contract or proposed files changed since preview. Nothing applied. Run pregate guide --preview to prepare a fresh review.");
   const id = sha256(JSON.stringify(proposal));
   if (digest !== undefined && !approvalCode(id, digest)) throw new Error(digestMismatch(root));
-  return { code: 0, text: [...reviewLines(root, proposal, full, globs),
+  return { code: 0, text: [
+    ...humanApprovalInstructions(`pregate approve ${id.slice(0, 12)}`, "harness", full),
+    ...reviewLines(root, proposal, full, globs),
     ...(proposal.replaced === undefined ? [] : [`This review replaces the earlier pending proposal ${proposal.replaced}; that code no longer approves anything.`]),
-    "Pending human review. The active contract still applies.",
-    `Digest: ${id}`, ...humanApprovalInstructions(`pregate approve ${id.slice(0, 12)}`, "harness"), ...engineNote(proposal),
-    ...(full ? [] : ["Full per-rule and file detail: pregate approve --preview --full"]),
-    "Agent next step: show this review to the user and wait for approval. Preserve the proposed files. In an interactive Claude Code parent session, or an interactive agy session, you may propose the exact command above so the human gets the permission prompt. Accept runs it. Reject runs nothing. The agent must not run the approval command in any other session. The human runs the command above in this shell."].join("\n") };
+    ...(full ? [] : ["The active contract still applies until approval."]),
+    `Digest: ${id}`, ...engineNote(proposal),
+    ...(full ? [] : ["Full detail: pregate approve --preview --full"]),
+  ].join("\n") };
 }
 
 // A review prepared by another engine than the installed launcher runs (a source checkout, another
@@ -65,8 +67,11 @@ export function engineNote(proposal: Proposal, installed = launcherVersion(dataH
 // What one proposal changes: the WARNING, file diffs, contract summary and consent line.
 function reviewLines(root: string, proposal: Proposal, full = false, globs = true): string[] {
   const diff = proposalDiff(proposal);
-  return [...(diff.warning ? ["WARNING: this may weaken protection."] : []), ...writeDiffs(root, proposal.writes, full),
-    ...diff.summary, ...(globs ? presetGlobLines(root, proposal) : []), ...(full ? ["Per-rule changes:", ...diff.lines] : []), consentLine(proposal)];
+  if (!full) return [...(diff.warning ? ["WARNING: this may weaken protection."] : []), ...diff.summary,
+    `Writes: ${proposal.writes.map((w) => relativePath(root, w.path)).join(", ")}`,
+    ...(globs ? presetGlobLines(root, proposal) : []), consentLine(proposal)];
+  return [...(diff.warning ? ["WARNING: this may weaken protection."] : []), ...writeDiffs(root, proposal.writes, true),
+    ...diff.summary, ...(globs ? presetGlobLines(root, proposal) : []), "Per-rule changes:", ...diff.lines, consentLine(proposal)];
 }
 
 // Globs the proposed preset writes that match no project file (#66); none when the preset is unchanged.
@@ -177,7 +182,7 @@ export function batchReview(batch: Batch, pending = true, globs = true): { text:
 export const BATCH_STALE = "The batch approval no longer matches its preview; nothing applied. Rerun pregate update --projects <path...> --preview, or approve each project with its own code.";
 
 export function consentLine(proposal: Proposal): string {
-  return proposal.activate === false ? "Local consent is preserved; this approval does not enable protection." : "This approval enables local worktree consent. Working engine, launcher and hooks are required for agent-edit protection; verify pregate status and pregate doctor.";
+  return proposal.activate === false ? "Local consent is preserved; this approval does not enable protection." : "This approval records the contract and local consent; pregate status and pregate doctor verify protection.";
 }
 
 // Checker updates count as routine only for namespaces bundled by both the current and proposed preset.

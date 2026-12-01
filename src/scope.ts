@@ -139,11 +139,12 @@ function protectedPath(path: string): boolean {
 }
 
 // A layer glob names the source under its literal prefix. Excluding that folder, anything inside
-// it, or an ancestor that contains it would drop gated source. A bare `**` names no folder.
+// it, or an ancestor that contains it would drop gated source. A glob with no literal prefix
+// (`**` or `**/domain/**`) can overlap any folder, so it blocks every exclusion proposal.
 function dropsLayer(dir: string, globs: string[]): boolean {
   for (const glob of globs) {
     const head = literalHead(glob);
-    if (head === "") continue;
+    if (head === "") return true;
     if (dir === head || dir.startsWith(`${head}/`) || head.startsWith(`${dir}/`)) return true;
   }
   return false;

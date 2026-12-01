@@ -34,5 +34,5 @@ Category: **library**. Version: `1.0.0`. 7 distinct check IDs.
 
 Methodologies: `astro/config` (preview), `astro/content` (preview), `astro/routing` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library astro --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

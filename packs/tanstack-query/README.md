@@ -40,5 +40,5 @@ Category: **library**. Version: `1.0.0`. 2 distinct check IDs.
 
 Methodologies: `tanstack-query/client` (preview), `tanstack-query/keys` (preview).
 
-[Every rule's severity, defaults, provenance, repair guidance and limits](REFERENCE.md). The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
+Run `pregate pack show --library tanstack-query --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

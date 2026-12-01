@@ -9,16 +9,23 @@ import { partition } from "../scripts/test-split.ts";
 const ROOT = join(import.meta.dir, "..");
 
 test("unit and e2e scripts partition every test file once", () => {
-  const { all, unit, e2e } = partition(ROOT);
+  const { all, unit, e2e, fast, slow } = partition(ROOT);
   expect(unit.length + e2e.length).toBe(all.length);
   expect(new Set([...unit, ...e2e]).size).toBe(all.length);
+  expect(fast.length + slow.length).toBe(unit.length);
+  expect(new Set([...fast, ...slow, ...e2e]).size).toBe(all.length);
   expect(e2e).toContain("e2e.test.ts");
   expect(e2e.some((file) => file.endsWith(".e2e.test.ts"))).toBe(true);
   expect(unit).toContain("e2e-real-evidence.test.ts");
   expect(unit).toContain("harness/grok.test.ts");
   expect(unit.some((file) => file === "e2e.test.ts" || file.endsWith(".e2e.test.ts"))).toBe(false);
+  expect(fast.some((file) => file === "e2e.test.ts" || file.endsWith(".e2e.test.ts"))).toBe(false);
+  expect(slow).toContain("demo.test.ts");
+  expect(fast).not.toContain("demo.test.ts");
+  expect(pkg.scripts["test:fast"]).toBe("bun scripts/test-split.ts fast");
   expect(pkg.scripts["test:unit"]).toBe("bun scripts/test-split.ts unit");
   expect(pkg.scripts["test:e2e"]).toBe("bun scripts/test-split.ts e2e");
+  expect(pkg.scripts["test:release"]).toBe("bun run typecheck && bun test");
 });
 
 test("bun run clean removes dist and every bun-build scratch name", () => {
