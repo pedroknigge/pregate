@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { compile } from "../src/compile.ts";
@@ -121,6 +121,41 @@ test("drafts need one evidence selector; --no-event carries only the reporter's 
   expect(reviewed.body).toContain(`Engine: ${VERSIONS.engine}`);
   for (const omitted of ["Phase:", "Verdict:", "Cause:", "syntax", "private-token", root]) expect(reviewed.body).not.toContain(omitted);
   expect(reviewed.fingerprint).not.toBe(issueReview(root, idOf((await issue(["draft", "--last", "--title", "Setup wizard loops", "--note", "Expected setup to finish."])).text)).fingerprint);
+}));
+
+test("issue show without a digest opens the latest draft, and list marks drafts without the digest", () => isolated(async (root) => {
+  const missing = await issue(["show"]);
+  expect(missing.code).toBe(1);
+  expect(missing.text).toContain("No issue draft for this repository");
+  expect(missing.text).not.toContain("usage:");
+  expect((await issue(["show", "--json"])).text).toContain("usage:");
+  const first = await issue(["draft", "--no-event", "--title", "Setup wizard loops", "--note", "Expected setup to finish."]);
+  const firstId = idOf(first.text);
+  const second = await issue(["draft", "--no-event", "--title", "Later report", "--note", "Expected the later report."]);
+  const secondId = idOf(second.text);
+  expect((await issue(["show"])).text).toBe((await issue(["show", secondId])).text);
+  expect((await issue(["show", firstId])).text).toBe(first.text);
+  const listed = (await issue(["list"])).text;
+  const draftLines = listed.split("\n").filter((line) => line.startsWith("draft "));
+  expect(draftLines).toHaveLength(2);
+  expect(draftLines[0]).toContain("Later report");
+  expect(draftLines[1]).toContain("Setup wizard loops");
+  expect(listed).toContain("Show the latest draft with: pregate issue show");
+  expect(listed).not.toContain(firstId);
+  expect(listed).not.toContain(secondId);
+  const foreign = { root: `${root}-other`, repo: REPO, title: "Other repository", body: "foreign", fingerprint: "cd".repeat(32), includesCode: false };
+  const foreignText = JSON.stringify(foreign);
+  const foreignId = sha256(foreignText);
+  const foreignPath = join(dataHome(), "issues", `${foreignId}.json`);
+  writeFileSync(foreignPath, foreignText);
+  const future = new Date(Date.now() + 120_000);
+  utimesSync(foreignPath, future, future);
+  utimesSync(join(dataHome(), "issues", `${firstId}.json`), future, future);
+  expect(idOf((await issue(["show"])).text)).toBe(secondId);
+  expect((await issue(["list"])).text).not.toContain("Other repository");
+  rmSync(join(dataHome(), "issues", "latest.json"));
+  expect(idOf((await issue(["show"])).text)).toBe(firstId);
+  expect((await issue(["list"])).text.split("\n").find((line) => line.startsWith("draft "))).toContain("Setup wizard loops");
 }));
 
 test("explicit report context controls the reviewed title and dedup without rewriting recorded evidence", () => isolated(async (root) => {
