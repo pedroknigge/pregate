@@ -59,6 +59,16 @@ test("an error that is not a sharing lock fails without waiting", inTemp((dir) =
   expect(performance.now() - started).toBeLessThan(500);
 }));
 
+test("a rename onto a directory fails without waiting", inTemp((dir) => {
+  writeFileSync(join(dir, "a"), "engine");
+  mkdirSync(join(dir, "dir"));
+  const started = performance.now();
+  expect(() => renameReleased(join(dir, "a"), join(dir, "dir"), 10_000, true)).toThrow();
+  expect(performance.now() - started).toBeLessThan(500);
+  expect(existsSync(join(dir, "a"))).toBe(true);
+  expect(existsSync(join(dir, "dir"))).toBe(true);
+}));
+
 test.skipIf(!WINDOWS)("a rename waits for another process to release the file, then completes", inTemp(async (dir) => {
   const from = join(dir, "pregate.exe.1.tmp.exe"), to = join(dir, "pregate.exe");
   writeFileSync(from, "engine");

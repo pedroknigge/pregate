@@ -5,9 +5,10 @@
 // Durations in windows-shard-durations.json are per-file wall times from that run's logs
 // (the gap between bun's `##[group]` lines). Seven files had not finished: shard 2 was
 // cancelled during supervisor.e2e, and the six files after it never started. Those, and
-// this planner's own test, use the allowances named in ESTIMATED. Shard 1 also type-checks,
-// checks the docs, builds the Windows archive and dogfoods, so the packer treats that
-// setup as time already used.
+// this planner's own test, use the allowances named in ESTIMATED. atomic-write is recorded
+// as 5s: on that run it spent 761s retrying a rename onto a directory, which is not a
+// sharing lock. Shard 1 also type-checks, checks the docs, builds the Windows archive and
+// dogfoods, so the packer treats that setup as time already used.
 import { Glob } from "bun";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

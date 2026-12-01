@@ -166,7 +166,7 @@
     "test/project-launcher.e2e.test.ts": 27,
     "test/project-setup-api.test.ts": 5,
     "test/property/architecture.test.ts": 1,
-    "test/property/atomic-write.test.ts": 761,
+    "test/property/atomic-write.test.ts": 5,
     "test/property/drizzle.test.ts": 1,
     "test/property/harness-versions.test.ts": 1,
     "test/property/next-route.test.ts": 1,
