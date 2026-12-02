@@ -41,7 +41,8 @@ usage:
   pregate issue list
   pregate issue draft (--last | <event id>) [--include-code | --repro <dir|repro.json>] [--note <text>] [--title <text>]
   pregate issue draft --no-event --title <text> --note <text> [--repro <dir|repro.json>]
-  pregate issue show | submit <digest> [--yes]
+  pregate issue show [<digest>]
+  pregate issue submit <digest> [--yes]
   pregate pack list [--library] [--category invariants|language|pattern|library|practice|process] [--json]
   pregate pack show [--library] <ns|methodology> [--json] | show --path <dir> [--json]
   pregate pack add --library <ns> [--source-only] [--preview|--yes]
@@ -164,6 +165,8 @@ Stop does not compare contracts, `check --staged` prints a `PREGATE NOTE contrac
 `pregate approve` with a code or `--yes` applies in the harness shell with no terminal. A bare `pregate approve` still asks for `y`. `setup/update/uninstall` change the global installation; `install` adds selected Git and CI backstops (`--ci github`, `--ci vercel`, or `--ci github,vercel`).
 
 Issue submission publishes to PREGATE's native GitHub repository.
+
+`pregate issue list` prints recorded events and local drafts. A draft line starts with `draft` and names the report. It does not print the digest. `pregate issue show` prints the latest draft for this repository, and `pregate issue show <digest>` prints that draft. The digest appears in a human terminal. An agent shell sees it withheld. `pregate issue submit <digest> --yes` publishes the reviewed draft.
 
 Digest-bound approval: review `pregate approve --preview` (the approval command, the mode, one line per pack, every loosening or removal, the written paths and the digest; `--full` adds the whole diff and every per-rule change), then the human runs the displayed `pregate approve <code>` (the first 12 hex digits of the digest) in this shell, including a harness `!` line, on Claude Code, Codex, Grok, Cursor, OpenCode and agy. A code or `--yes` (optional `--digest`) needs no terminal. An agent could run that command.
 

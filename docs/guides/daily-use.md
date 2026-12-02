@@ -357,7 +357,11 @@ does not turn all files into a syntax gate.
 `dispute --last` prepares a local candidate fixture retaining the observed source
 and baseline. It does not change active rules. `issue draft --last --note "Expected behavior"`,
 from a directory that has a preset, prepares an offline report to PREGATE's GitHub
-repository. Inspect `issue show <digest>`.
+repository. `issue list` shows recorded events and local drafts. A draft line
+starts with `draft`. `issue show` prints the latest draft, and `issue show <digest>`
+prints one draft. Run `issue show` in a terminal to read the digest. An agent
+shell leaves the digest out.
+
 Ordinary drafts omit source by default; `--include-code` or a public `--repro`
 requires explicit review. Only human-approved `issue submit <digest> --yes`
 publishes. Auth/network failures preserve drafts; interrupted publication retains

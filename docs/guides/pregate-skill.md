@@ -33,7 +33,7 @@ Grok has no supported SessionStart context channel; explicitly load `/pregate`.
 | “Why did this rule fire?” | Run `pregate explain <rule>` before it argues with the rule or changes code for it. |
 | “Change the rules” | Describe the change to you: switch a rule off, exclude a folder, make a rule block. The agent does not edit `.pregate/preset.json`. You edit the preset, or run `pregate guide --preview` and apply it with `pregate approve --yes`. A looser contract is reviewed in the pull request, where `pregate check --ratchet` in CI holds it. |
 | “Update it” or “Switch it off” | You run `pregate update`. Projects need nothing after it. You run `pregate disable` for one checkout, or `pregate disable --project` for every checkout. |
-| “This finding is wrong” | Say which rule, which file and why it does not apply. With your agreement, `pregate issue draft --last` prepares a report without source code, and you send it with `pregate issue submit`. |
+| “This finding is wrong” | Say which rule, which file and why it does not apply. With your agreement, `pregate issue draft --last` prepares a report without source code. You read the latest draft with `pregate issue show` and send it with `pregate issue submit`. |
 
 These are prompts, not slash subcommands. The agent gives you one next action
 and keeps its summary short.
