@@ -5,6 +5,7 @@ A release is the tag `v<version>` where `<version>` is the `version` field of `p
 ## Before the tag
 
 - `package.json`, the installers, and the changelog name the same version.
+- `PREGATE_HYGIENE_FULL=1 bun test test/repo-hygiene.e2e.test.ts` passes on the release commit; CI runs it on every push to main.
 - `bun scripts/docs-reference.ts --check` matches the generated references.
 - [Candidate verification](../features/release-verification.md) has a record for this commit.
 
