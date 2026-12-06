@@ -47,6 +47,7 @@
     "test:property": "bun test test/property",
     "test:release": "bun run typecheck && bun test",
     "site:check": "bun scripts/site-check.ts",
+    "deadcode": "bunx knip@5.88.1",
     "typecheck": "tsc",
     "bench": "bun run scripts/bench.ts",
     "clean": "rm -rf dist *.bun-build .*.bun-build .bun-build"
