@@ -214,7 +214,7 @@
       "id": "version",
       "summary": "Prints the engine version and the core version. It does not enable a project.",
       "cli": "--version",
-      "test": "a fresh clone has no node_modules entry, no symlink outside the repo, and prints the package version"
+      "test": "a fresh clone installs, type-checks, builds and prints the package version"
     },
     {
       "id": "hook",

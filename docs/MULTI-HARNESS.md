@@ -16,7 +16,7 @@ distinct from current real harness interaction evidence.
 
 **Sources of truth.** The contracts verified live today: `docs/research/harness-{codex,cursor,grok,agy}-live.md` and `test/payloads/{codex,cursor,grok,agy}/`. OpenCode's is [harness-opencode-live](research/harness-opencode-live.md), with `test/payloads/opencode/`. The distribution pattern: `docs/research/distribution-patterns.md`. The MVP: `docs/ARCHITECTURE.md` (§10, O1–O41) and `docs/SPEC.md` §14. If this document contradicts `distribution-patterns.md`, this one wins, because it was written against the live contracts. Examples: Grok does not read `~/.cursor/hooks.json` in 1.0.48, agy uses a plugin and not `~/.gemini/config/hooks.json`, and Cursor and Grok always read `~/.claude/settings.json`, with their native payload.
 
-0.0.20 is the published release. The notes below are the harness design. Pack counts and acceptance evidence are in [packs](packs.md) and the [changelog](../CHANGELOG.md), not in a pre-rename version number.
+See [ROADMAP.md](ROADMAP.md) for the published release. The notes below are the harness design. Pack counts and acceptance evidence are in [packs](packs.md) and the [changelog](../CHANGELOG.md), not in a pre-rename version number.
 Under [D29/O60](ARCHITECTURE.md), human commands prompt on /dev/tty (or CONIN$ on Windows);
 interactive Claude Code and agy use enforced native permissions. Codex, Cursor,
 Grok and headless sessions deny contract edits and direct the human to
@@ -663,7 +663,7 @@ What the session gate does not see and is left for Stop (where it exists), pre-c
 - **§5.4:** layout (MH-18) and releases (MH-32).
 - **O11:** bounded by MH-13.
 - **O25:** `payload-unrecognized` names the harness and the tool.
-- **SPEC §14.6:** Codex, Cursor, and agy are in the current public release (0.0.20). `hashline_edit` stays in v2.
+- **SPEC §14.6:** Codex, Cursor, and agy were in the 0.0.20 public release. `hashline_edit` stays in v2.
 
 ---
 

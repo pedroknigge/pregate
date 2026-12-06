@@ -38,6 +38,8 @@ bun run typecheck
 bun test
 ```
 
+`bun run deadcode` runs knip with `knip.json`. It reports no unused file, export or dependency; a new finding names a real entry point to add or code to remove.
+
 `bun test` signs and verifies release archives offline. It uses the cosign shim at
 `test/shims/cosign` (a fixed path in this repository). It does not download cosign, does
 not copy a cosign binary into a temporary directory, and does not contact Sigstore.

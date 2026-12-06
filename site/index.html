@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PREGATE — AGENTS.md is a suggestion. Pregate makes it a rule.</title>
+  <meta name="description" content="Pregate checks an AI coding agent's edit against your project's own rules before the edit is written, and tells the agent why it fails and how to fix it. One contract for six harnesses, your git hook and CI.">
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="index, follow">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://pedroknigge.github.io/pregate/">
+  <meta property="og:site_name" content="PREGATE">
+  <meta property="og:title" content="PREGATE — AGENTS.md is a suggestion. Pregate makes it a rule.">
+  <meta property="og:description" content="Pregate turns AGENTS.md into rules checked before the write, and the same contract in CI.">
+  <meta property="og:image" content="https://pedroknigge.github.io/pregate/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PREGATE — AGENTS.md is a suggestion. Pregate makes it a rule.">
+  <meta name="twitter:description" content="Pregate turns AGENTS.md into rules checked before the write, and the same contract in CI.">
+  <meta name="twitter:image" content="https://pedroknigge.github.io/pregate/assets/og.png">
+  <link rel="canonical" href="https://pedroknigge.github.io/pregate/">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+  <noscript><style>
+    [data-reveal] { opacity: 1 !important; transform: none !important; }
+  </style></noscript>
+  <script>document.documentElement.classList.add('js')</script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PREGATE",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "macOS arm64 (stable); Linux and Windows (experimental)",
+    "softwareVersion": "0.0.23",
+    "description": "Pregate checks an AI coding agent's edit against your project's own rules before the edit is written, and tells the agent why it fails and how to fix it.",
+    "downloadUrl": "https://github.com/pedroknigge/pregate/releases",
+    "license": "https://opensource.org/license/mit",
+    "author": { "@type": "Person", "name": "Pedro Knigge", "url": "https://github.com/pedroknigge" },
+    "sameAs": [
+      "https://github.com/pedroknigge/pregate",
+      "https://www.npmjs.com/package/pregate"
+    ],
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="nav__inner">
+      <a class="brand" href="#top" aria-label="PREGATE home">
+        <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M2 12h7" stroke="#f5a623" stroke-width="2.5" fill="none"></path>
+          <path d="M7.5 8.5l4 3.5-4 3.5" stroke="#f5a623" stroke-width="2.5" fill="none"></path>
+          <rect x="15" y="3" width="3" height="18" fill="currentColor"></rect>
+          <rect x="20" y="3" width="1.5" height="18" fill="currentColor"></rect>
+        </svg>
+        <span class="brand__name">PREGATE</span>
+      </a>
+
+      <nav class="nav__links" aria-label="Primary">
+        <a href="#why">Why</a>
+        <a href="#how">How</a>
+        <a href="#harnesses">Harnesses</a>
+        <a href="#start">Start</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav__end">
+        <a class="nav__gh" href="https://github.com/pedroknigge/pregate">GitHub <span aria-hidden="true">↗</span></a>
+        <a class="btn btn--white btn--sm" href="#install">Install</a>
+        <button class="nav__menu" type="button" id="menu-button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="nav__mobile" id="mobile-menu" hidden>
+      <a href="#why">Why</a>
+      <a href="#how">How</a>
+      <a href="#harnesses">Harnesses</a>
+      <a href="#start">Start</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/pedroknigge/pregate">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero__bg" aria-hidden="true">
+        <div class="hero__grid"></div>
+        <div class="hero__glow"></div>
+      </div>
+
+      <div class="wrap hero__inner">
+        <a class="pill" href="https://github.com/pedroknigge/pregate/releases/tag/v0.0.23">
+          <span class="dot dot--amber"></span>
+          PREGATE 0.0.23 is out
+          <span class="pill__arrow" aria-hidden="true">→</span>
+        </a>
+
+        <h1 class="hero__title">
+          <span>AGENTS.md is a suggestion.</span>
+          <span class="dim">Pregate makes it a rule.</span>
+        </h1>
+
+        <p class="hero__lead">Pregate checks an AI coding agent's edit against your project's own rules before the edit is written, and tells the agent why it fails and how to fix it. One contract for six harnesses, your git hook and CI.</p>
+
+        <div class="hero__actions">
+          <button class="btn btn--white btn--lg" type="button" data-copy="npm i -g pregate">
+            <span class="btn__cmd">npm i -g pregate</span>
+            <span class="copy-label">Copy</span>
+          </button>
+          <a class="btn btn--outline btn--lg" href="#how">See how it works <span aria-hidden="true">→</span></a>
+        </div>
+
+        <p class="hero__meta">macOS arm64 stable <span>·</span> Linux and Windows experimental <span>·</span> MIT licensed</p>
+
+        <div class="hero-panel gate-panel">
+          <input class="sr-input" type="radio" name="gate-mode" id="gate-bad" checked>
+          <input class="sr-input" type="radio" name="gate-mode" id="gate-good">
+
+          <div class="hero-panel__bar">
+            <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="hero-panel__title">pregate · my-project</span>
+            <div class="gate-switch" role="radiogroup" aria-label="Pregate state">
+              <label for="gate-bad">Compile</label>
+              <label for="gate-good">Gate</label>
+            </div>
+            <span class="badge badge--amber gate-badge gate-badge--bad"><span class="dot dot--amber"></span>1 rule</span>
+            <span class="badge badge--red gate-badge gate-badge--good"><span class="dot dot--red"></span>Blocked</span>
+          </div>
+
+          <div class="gate-state gate-state--bad">
+            <div class="hero-panel__body">
+              <div class="hero-panel__code">
+                <div class="panel-label"><span>AGENTS.md</span><span>5 statements</span></div>
+                <div class="compile-file">
+                  <div class="compile-line compile-line--rule"><span class="compile-line__n">L2</span><span>Do not import <code>moment</code>. Use <code>date-fns</code>.</span></div>
+                  <div class="compile-line compile-line--review"><span class="compile-line__n">L3</span><span>Never use <code>console.log</code> in <code>src/</code>.</span></div>
+                  <div class="compile-line compile-line--stay"><span class="compile-line__n">L4</span><span>Write clear code.</span></div>
+                  <div class="compile-line compile-line--stay"><span class="compile-line__n">L5</span><span>Run the tests before you finish.</span></div>
+                </div>
+                <div class="gate-write-line gate-write-line--good">✓ Never edits your AGENTS.md.</div>
+              </div>
+
+              <div class="hero-panel__stream">
+                <div class="panel-label"><span>Compile result</span><span>1 rule · 1 example · 2 stay</span></div>
+                <div class="compile-result">
+                  <div class="compile-group">
+                    <div class="compile-group__head"><span>Rules (1)</span><span class="badge badge--green">staged</span></div>
+                    <p>L2 → project rule: no import of package <code>moment</code>; cases generated.</p>
+                  </div>
+                  <div class="compile-group">
+                    <div class="compile-group__head"><span>Need one example (1)</span><span class="badge badge--amber">review</span></div>
+                    <p>L3 → <span class="compile-command">pregate rules add "Never use console.log in src/." --fail "&lt;bad code&gt;" --pass "&lt;good code&gt;"</span></p>
+                    <p>The agent completes the example; the human reads the review.</p>
+                  </div>
+                  <div class="compile-group">
+                    <div class="compile-group__head"><span>Stay in AGENTS.md (2)</span><span class="badge badge--gray">guidance</span></div>
+                    <p>L4 Write clear code. L5 Run the tests before you finish.</p>
+                    <p>No check on a file decides these.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="gate-state gate-state--good">
+            <div class="hero-panel__body">
+              <div class="hero-panel__code">
+                <div class="panel-label"><span>Edit</span><span>src/domain/order.ts</span></div>
+                <pre><code data-lang="ts">// src/domain/order.ts
+import { db } from '../infra/db'
+
+export class Order {
+  // ...
+}</code></pre>
+                <div class="gate-write-line gate-write-line--bad">✕ Blocked: architecture/CA-DEP-001.</div>
+              </div>
+
+              <div class="hero-panel__stream">
+                <div class="panel-label"><span>Finding</span><span>enforced rule</span></div>
+                <div class="gate-result">
+                  <span class="badge badge--red">architecture/CA-DEP-001</span>
+                  <p class="gate-edge">DomainModel <span>→</span> Infrastructure</p>
+                  <div class="finding">
+                    <div class="finding__block">
+                      <span class="finding__label finding__label--why">Why</span>
+                      <p class="finding__text">An inner layer that imports an outer one cannot be tested, reused or kept stable without dragging the details along.</p>
+                    </div>
+                    <div class="finding__block">
+                      <span class="finding__label finding__label--fix">Fix</span>
+                      <p class="finding__text">Declare what the inner layer needs as a port in a layer it may import, implement it in the outer layer, and wire both in the composition root the preset declares.</p>
+                    </div>
+                    <div class="finding__block">
+                      <span class="finding__label finding__label--avoid">Avoid</span>
+                      <p class="finding__text">Barrels and re-exports that tunnel the same edge, type-only imports, require calls and path aliases that point at the same outer module.</p>
+                    </div>
+                  </div>
+                  <div class="gate-ci"><span class="dot dot--blue"></span>The same contract runs in CI.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-panel__foot">
+            <span>never edits the file</span>
+            <span>six harnesses</span>
+            <span>CI reads the same contract</span>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><span class="stat__value">6</span><span class="stat__label">agent harnesses</span></div>
+          <div class="stat"><span class="stat__value">0</span><span class="stat__label">rules block by default</span></div>
+          <div class="stat"><span class="stat__value">555</span><span class="stat__label">static checks</span></div>
+          <div class="stat"><span class="stat__value">150ms</span><span class="stat__label">p95 hook budget</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="why">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">The problem</span>
+          <div class="sec-head__row">
+            <h2>A suggestion is not a check.</h2>
+            <div class="sec-head__lead">
+              <p>An agent can skip an instruction in AGENTS.md. A rule in a Pregate contract is checked on every edit, and CI checks the same contract again.</p>
+              <p>Pregate works alongside your linters, tests, CI and review. It does not replace them, and it does not prove that code is correct.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="principles">
+          <div class="card principle" data-reveal>
+            <span class="eyebrow">Compile</span>
+            <h3>From AGENTS.md to a rule.</h3>
+            <p>AGENTS.md, CLAUDE.md and .cursorrules become rules with pass and fail cases. Pregate never edits the instruction file.</p>
+          </div>
+          <div class="card principle" data-reveal style="--d:1">
+            <span class="eyebrow">Check</span>
+            <h3>Before the edit lands.</h3>
+            <p>Layers, banned packages and import cycles are checked before the write. A denial names Why, Fix and Avoid.</p>
+          </div>
+          <div class="card principle" data-reveal style="--d:2">
+            <span class="eyebrow">Ratchet</span>
+            <h3>No clean tree first.</h3>
+            <p>Existing violations stay known debt. Only new ones are reported. A rename with the same body keeps its debt and gets no new finding.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">How it works</span>
+          <div class="sec-head__row">
+            <h2>From AGENTS.md to a check.</h2>
+            <div class="sec-head__lead">
+              <p>One review compiles what can be checked, derives layers from the code and stages the contract. The agent prepares; the engine verifies; the human approves.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="gate-flow gate-flow--four" data-reveal>
+          <div class="card flow-card">
+            <span class="eyebrow">01 · Instruction</span>
+            <h3>AGENTS.md.</h3>
+            <p>Rules, examples and guidance are separated. The file is never edited.</p>
+            <span class="badge badge--amber">text, sorted</span>
+          </div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="card flow-card">
+            <span class="eyebrow">02 · Contract</span>
+            <h3>Cases prove it.</h3>
+            <p>A rule is kept only when code that must fail fails and code that must pass passes.</p>
+            <span class="badge badge--green">fail + pass</span>
+          </div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="card flow-card">
+            <span class="eyebrow">03 · Edit gate</span>
+            <h3>Before the write.</h3>
+            <p>Layers, packages, cycles. A denial names Why, Fix and Avoid for the next attempt.</p>
+            <span class="badge badge--red">enforced</span>
+          </div>
+          <span class="flow-arrow" aria-hidden="true"></span>
+          <div class="card flow-card">
+            <span class="eyebrow">04 · CI</span>
+            <h3>The same contract.</h3>
+            <p><code>check --ratchet</code> runs against the PR base. A loosened contract is rejected.</p>
+            <span class="badge badge--blue">--ratchet</span>
+          </div>
+        </div>
+
+        <div class="gate-proof">
+          <div class="card terminal" data-ui data-reveal>
+            <div class="terminal-bar">
+              <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>pregate compile</span>
+              <span class="badge badge--amber">AGENTS.md</span>
+            </div>
+            <pre><code data-lang="text">$ pregate compile AGENTS.md
+Rules (1):
+  L2 "Do not import `moment`. Use `date-fns`." -> project rule:
+     no import of the package moment; cases generated
+Need one example (1):
+  L3 "Never use `console.log` in `src/`." -> pregate rules add
+     "Never use console.log in src/." --fail "&lt;bad code&gt;"
+     --pass "&lt;good code&gt;"
+Stay in AGENTS.md (2):
+  L4 "Write clear code." -> guidance or an agent action;
+     no check on a file decides it
+  L5 "Run the tests before you finish." -> guidance or an
+     agent action; no check on a file decides it</code></pre>
+          </div>
+
+          <div class="card note-card" data-reveal style="--d:1">
+            <span class="eyebrow">The human approves</span>
+            <p>A preview does not apply a contract. Approval is bound to a SHA-256 digest of the exact preview, and a human gives it in a terminal.</p>
+            <pre><code data-lang="text">pregate guide --preview
+pregate approve &lt;code&gt;</code></pre>
+            <p>The agent can prepare the review. Only a human can approve it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="adopt">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">Adopt</span>
+          <div class="sec-head__row">
+            <h2>Adopt on a messy tree.</h2>
+            <div class="sec-head__lead">
+              <p>Existing violations become known debt. New ones are reported. A rule starts in advisor mode and only a human promotes it to a block.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="ratchet-grid">
+          <div class="card ratchet-card" data-reveal>
+            <span class="eyebrow">No new debt</span>
+            <p style="color: var(--text-2); font-size: 13px; line-height: 1.6; margin-top: 8px;">The record follows the code. A function renamed from <code>parseBody</code> to <code>parseBody2</code> with the same body keeps its old debt and gets no new finding.</p>
+            <div class="ratchet-list">
+              <div class="ratchet-row ratchet-row--known"><span>parseBody · legacy</span><span>known debt</span></div>
+              <div class="ratchet-row ratchet-row--ok"><span><code>parseBody2</code> · renamed</span><span>0 new</span></div>
+              <div class="ratchet-row ratchet-row--new"><span><code>ui → infra</code> · new edge</span><span>reported</span></div>
+            </div>
+            <div class="step-command" style="margin-top: 14px;">pregate audit --plan</div>
+          </div>
+
+          <div class="card note-card" data-reveal style="--d:1">
+            <span class="eyebrow">Advisor first</span>
+            <p><code>pregate enable</code> starts in advisor mode. A finding informs; nothing blocks. When an advisor rule reports nothing for a week of real edits, Pregate proposes to make it block.</p>
+            <pre><code data-lang="text">Pregate is on in /path/to/your/project:
+advisor mode. 0 rules block, 24 inform.
+Needs attention: no agent harness has Pregate
+hooks on this machine, so no agent is checked.
+Next: pregate setup.</code></pre>
+            <p>A human approves each promotion with <code>pregate promote --preview</code>.</p>
+          </div>
+        </div>
+
+        <div class="gate-proof" style="margin-top: 20px;">
+          <div class="card terminal" data-ui data-reveal>
+            <div class="terminal-bar">
+              <span class="window-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span>CI / merge</span>
+              <span class="badge badge--blue">github · vercel</span>
+            </div>
+            <pre><code data-lang="text">pregate install --git-hook --ci github
+# or --ci vercel, or --ci github,vercel
+pregate check --ratchet</code></pre>
+          </div>
+          <div class="card note-card" data-reveal style="--d:1">
+            <span class="eyebrow">The boundary</span>
+            <p>Protect <code>.pregate/</code> and <code>.github/workflows/</code> with CODEOWNERS and required reviews, or a pull request can rewrite the workflow that runs the check.</p>
+            <p>Protect <code>vercel.json</code> and the build script the same way if you use the Vercel route.</p>
+            <p>This is the line that holds for every path. A local hook can be bypassed; the required CI check is the contract.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="harnesses">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">Harnesses</span>
+          <div class="sec-head__row">
+            <h2>One contract. Six harnesses.</h2>
+            <div class="sec-head__lead">
+              <p>Pregate checks edits in Claude Code, Codex CLI, Cursor, Grok Build, Antigravity and OpenCode. Git pre-commit and CI read the same contract.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="principles">
+          <div class="card principle" data-reveal>
+            <span class="eyebrow">Claude Code</span>
+            <h3>Hooks + session context.</h3>
+            <div class="harness-status"><span class="badge badge--green">hooks</span><span class="badge badge--green">session start</span><span class="badge badge--amber">advisory</span></div>
+          </div>
+          <div class="card principle" data-reveal style="--d:1">
+            <span class="eyebrow">Codex CLI</span>
+            <h3>Hooks + session context.</h3>
+            <p>Minimum supported version 0.167.0.</p>
+            <div class="harness-status"><span class="badge badge--green">hooks</span><span class="badge badge--green">session start</span><span class="badge badge--amber">advisory</span></div>
+          </div>
+          <div class="card principle" data-reveal style="--d:2">
+            <span class="eyebrow">Cursor</span>
+            <h3>Hooks + session context.</h3>
+            <div class="harness-status"><span class="badge badge--green">hooks</span><span class="badge badge--green">session start</span><span class="badge badge--amber">advisory</span></div>
+          </div>
+          <div class="card principle" data-reveal>
+            <span class="eyebrow">Grok Build</span>
+            <h3>Hooks, no session context.</h3>
+            <p>Grok Build has no session-start context.</p>
+            <div class="harness-status"><span class="badge badge--green">hooks</span><span class="badge badge--gray">no session start</span><span class="badge badge--amber">advisory</span></div>
+          </div>
+          <div class="card principle" data-reveal style="--d:1">
+            <span class="eyebrow">Antigravity (agy)</span>
+            <h3>Hooks + session context.</h3>
+            <div class="harness-status"><span class="badge badge--green">hooks</span><span class="badge badge--green">session start</span><span class="badge badge--amber">advisory</span></div>
+          </div>
+          <div class="card principle" data-reveal style="--d:2">
+            <span class="eyebrow">OpenCode</span>
+            <h3>Hooks + session context.</h3>
+            <div class="harness-status"><span class="badge badge--green">hooks</span><span class="badge badge--green">session start</span><span class="badge badge--amber">advisory</span></div>
+          </div>
+        </div>
+
+        <p class="section-note">Pregate is a CLI plus harness hooks. A repository uses it when <code>.pregate/preset.json</code> exists. A contract committed by someone else does not activate hooks; a human runs <code>pregate enable</code> in the project.</p>
+      </div>
+    </section>
+
+    <section class="section" id="packs">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">Packs</span>
+          <div class="sec-head__row">
+            <h2>Optional packs, measured honestly.</h2>
+            <div class="sec-head__lead">
+              <p>A contract has a small core, your own rules and layers, and optional packs for languages, frameworks and practices. The packs are not equally validated.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="stats stats--three" data-reveal>
+          <div class="stat"><span class="stat__value">555</span><span class="stat__label">static checks</span></div>
+          <div class="stat"><span class="stat__value">645</span><span class="stat__label">fitness obligations</span></div>
+          <div class="stat"><span class="stat__value">48</span><span class="stat__label">optional packs</span></div>
+        </div>
+
+        <div class="gate-proof" style="margin-top: 20px;">
+          <div class="card note-card" data-reveal>
+            <span class="eyebrow">Counts, not a quality claim</span>
+            <p>Some packs have labeled findings on real repositories. Many have none. Read the measured numbers in rule precision before you select a pack, and inspect it with <code>pregate pack list --library</code>.</p>
+            <p>A pack with no measured evidence is labeled <code>no evidence</code>. It remains available and can be removed with <code>pregate pack disable</code>.</p>
+            <p>Fitness obligations stay unverified, and do not block, until a project binds a command.</p>
+          </div>
+          <div class="card code-card" data-reveal style="--d:1">
+            <div class="card-bar"><span class="card-bar__dot"></span><span class="card-bar__title">Choose packs</span><span class="tag">preview only</span></div>
+            <pre><code data-lang="text">pregate pack list --library
+pregate guide --preview --packs typescript,node
+pregate pack disable &lt;name&gt;</code></pre>
+            <p class="card-note">Categories: invariants · language · library · pattern · practice · process.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="proof">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">What it adds</span>
+          <div class="sec-head__row">
+            <h2>What a linter does not do.</h2>
+            <div class="sec-head__lead">
+              <p>Pregate works alongside ESLint, tests and review. It adds the pre-write rule, the contract and the no-new line.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card card" data-reveal>
+          <div class="table-card__head"><span>What you get</span><span class="tag">a linter or AGENTS.md vs Pregate</span></div>
+          <table class="compare-table">
+            <thead>
+              <tr><th scope="col"></th><th scope="col">Linter / AGENTS.md</th><th scope="col">Pregate</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Blocks the write</th><td><span class="dash">—</span></td><td><span class="check">✓</span></td></tr>
+              <tr><th scope="row">CI import rules</th><td><span class="check">✓</span></td><td><span class="check">✓</span></td></tr>
+              <tr><th scope="row">Architecture + banned packages</th><td><span class="dash">varies</span></td><td><span class="check">✓</span></td></tr>
+              <tr><th scope="row">Why / Fix / Avoid</th><td><span class="dash">—</span></td><td><span class="check">✓</span></td></tr>
+              <tr><th scope="row">No-new debt ratchet</th><td><span class="dash">—</span></td><td><span class="check">✓</span></td></tr>
+              <tr><th scope="row">Compiles AGENTS.md</th><td><span class="dash">—</span></td><td><span class="check">✓</span></td></tr>
+              <tr><th scope="row">Proves the code is correct</th><td><span class="dash">—</span></td><td><span class="dash">—</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="section-note">Neither one proves correctness. Keep your linters, tests and review. Pregate adds a boundary before the write and the same contract at the merge.</p>
+      </div>
+    </section>
+
+    <section class="section" id="start">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">Start</span>
+          <div class="sec-head__row">
+            <h2>Start in advisor mode.</h2>
+            <div class="sec-head__lead">
+              <p>Install, enable, read the status. Nothing blocks until a human promotes a rule. The install changes global agent settings; the project activation is separate.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="start-grid">
+          <ol class="steps" data-reveal>
+            <li>
+              <span class="step__num">01</span>
+              <div><h3>Install.</h3><p>macOS arm64 stable; Linux and Windows experimental.</p><div class="step-command">npm i -g pregate</div></div>
+            </li>
+            <li>
+              <span class="step__num">02</span>
+              <div><h3>Enable, as a human.</h3><p>In the project. It proposes a contract for the stack it finds.</p><div class="step-command">pregate enable</div></div>
+            </li>
+            <li>
+              <span class="step__num">03</span>
+              <div><h3>Read the status.</h3><p>Advisor mode: findings inform, nothing blocks.</p><div class="step-command">pregate status</div></div>
+            </li>
+            <li>
+              <span class="step__num">04</span>
+              <div><h3>Promote, later.</h3><p>When a rule reports nothing for a week, propose enforcement.</p><div class="step-command">pregate promote --preview</div></div>
+            </li>
+          </ol>
+
+          <div class="card note-card" data-reveal style="--d:1">
+            <span class="eyebrow">Advisor sample</span>
+            <pre><code data-lang="text">Pregate is on in /path/to/your/project:
+advisor mode. 0 rules block, 24 inform.
+Needs attention: no agent harness has Pregate
+hooks on this machine, so no agent is checked.
+Next: pregate setup.</code></pre>
+            <p>The second line appears only when something needs attention. Run <code>pregate setup</code> to install hooks for the agents on this machine.</p>
+            <p>The 150 ms p95 budget is measured on the reference machine. It is not a guarantee on every machine.</p>
+          </div>
+        </div>
+
+        <div class="human-grid">
+          <div class="card human-card human-card--agent" data-reveal>
+            <span class="eyebrow">The agent can prepare</span>
+            <h3>Preview, inspect, propose.</h3>
+            <p>The agent may run the commands that inspect or prepare a review.</p>
+            <ul>
+              <li>pregate guide --preview</li>
+              <li>pregate status</li>
+              <li>pregate explain &lt;rule&gt;</li>
+              <li>pregate check --stdin --path &lt;file&gt; --format agent</li>
+              <li>pregate audit</li>
+              <li>pregate layers --json</li>
+              <li>pregate compile &lt;file&gt;</li>
+              <li>pregate rules add "&lt;sentence&gt;"</li>
+              <li>pregate promote --preview</li>
+            </ul>
+          </div>
+          <div class="card human-card human-card--human" data-reveal style="--d:1">
+            <span class="eyebrow">Only a human can apply</span>
+            <h3>Approve, enable, disable.</h3>
+            <p>Approval is bound to a digest and given in a terminal. The agent does not apply the contract.</p>
+            <ul>
+              <li>pregate approve</li>
+              <li>pregate enable</li>
+              <li>pregate disable</li>
+              <li>pregate uninstall</li>
+            </ul>
+            <p style="margin-top: 12px;">A hook blocks two things only: an edit that breaks an enforced rule, and an agent that acts on Pregate itself. Everything else is a one-line <code>PREGATE NOTE</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="wrap">
+        <div class="sec-head">
+          <span class="eyebrow">FAQ</span>
+          <div class="sec-head__row">
+            <h2>Questions, answered.</h2>
+            <div class="sec-head__lead">
+              <p>The limits and the guarantees, in one place.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq">
+          <div class="faq__list" data-reveal>
+            <details class="faq__item" name="faq" open>
+              <summary><span>Is Pregate a linter?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>No. Pregate evaluates its own rules and works alongside ESLint, tests and review. It does not run ESLint, Ruff or Semgrep, and it is not a vulnerability scanner.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>Is it a security boundary?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>No. Pregate is not a sandbox. A local hook can be bypassed; the required CI check is the line. Protect <code>.pregate/</code>, the workflow and the build script with CODEOWNERS and required reviews.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>Does it prove my code is correct?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>No. A passing check means the rules you selected did not find a violation. It does not prove the change is right. Keep your tests, review and linters.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>Does it block by default?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>No. <code>pregate enable</code> starts in advisor mode: 0 rules block, 24 inform. A human promotes a rule after the evidence is there. The local hook blocks only enforced rules and actions on Pregate itself.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>Which languages does it parse?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>TypeScript and JavaScript; Python, Go and Rust need explicit language rules. .astro, .java, .kt, .swift and .dart are not parsed. A framework pack is not a parser for that framework's templates.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>Are the packs equally validated?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>No. Read rule precision before you select a pack. A pack with no measured evidence is labeled <code>no evidence</code>; it stays available and can be removed with <code>pregate pack disable</code>. Fitness obligations stay unverified until a project binds a command.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>Does it replace AGENTS.md?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>No. Pregate compiles what can be checked and leaves guidance in the file. It never edits AGENTS.md, CLAUDE.md or .cursorrules.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>Which platforms are stable?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>macOS Apple silicon is stable. Linux and Windows are experimental test builds. Intel Mac archives are produced but are not declared stable.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>How fast is the hook?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>The Pre hook has a 150 ms p95 budget on the reference machine. A passing CI job does not mean that budget was met elsewhere.</p>
+            </details>
+            <details class="faq__item" name="faq">
+              <summary><span>How does approval work?</span><span class="faq__sign" aria-hidden="true"></span></summary>
+              <p>A preview does not apply a contract. The approval is bound to a SHA-256 digest of the exact preview, and a human gives it in a terminal. The agent can prepare the review; it cannot approve it.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta" id="install">
+      <div class="wrap">
+        <div class="cta-card" data-reveal>
+          <div class="cta-card__grid" aria-hidden="true"></div>
+          <div class="cta-card__glow" aria-hidden="true"></div>
+          <h2>Before the write.<br><span class="dim">Make it a rule.</span></h2>
+          <p>Install Pregate. Start in advisor. Promote when the evidence is there.</p>
+          <div class="cta-card__actions">
+            <button class="btn btn--white btn--lg" type="button" data-copy="npm i -g pregate">
+              <span class="btn__cmd">npm i -g pregate</span>
+              <span class="copy-label">Copy</span>
+            </button>
+            <a class="btn btn--outline btn--lg" href="https://github.com/pedroknigge/pregate/tree/main/docs">Read the docs <span aria-hidden="true">→</span></a>
+          </div>
+          <p class="cta-card__meta">0.0.23 <span>·</span> MIT licensed <span>·</span> macOS arm64 stable <span>·</span> Linux and Windows experimental</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="#top" aria-label="PREGATE home">
+            <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2 12h7" stroke="#f5a623" stroke-width="2.5" fill="none"></path>
+              <path d="M7.5 8.5l4 3.5-4 3.5" stroke="#f5a623" stroke-width="2.5" fill="none"></path>
+              <rect x="15" y="3" width="3" height="18" fill="currentColor"></rect>
+              <rect x="20" y="3" width="1.5" height="18" fill="currentColor"></rect>
+            </svg>
+            <span class="brand__name">PREGATE</span>
+          </a>
+          <p>Where suggestions become rules.</p>
+          <span class="status"><span class="dot dot--amber"></span>0.0.23</span>
+        </div>
+
+        <div class="footer__cols">
+          <div>
+            <p class="footer__title">Product</p>
+            <a href="#why">Why</a>
+            <a href="#how">How</a>
+            <a href="#adopt">Adopt</a>
+            <a href="#harnesses">Harnesses</a>
+          </div>
+          <div>
+            <p class="footer__title">Docs</p>
+            <a href="https://github.com/pedroknigge/pregate/blob/main/docs/guarantees.md">Guarantees</a>
+            <a href="https://github.com/pedroknigge/pregate/blob/main/docs/CLI.md">CLI</a>
+            <a href="https://github.com/pedroknigge/pregate/blob/main/docs/guides/rule-precision.md">Rule precision</a>
+            <a href="https://github.com/pedroknigge/pregate/blob/main/docs/packs.md">Packs</a>
+          </div>
+          <div>
+            <p class="footer__title">Project</p>
+            <a href="https://github.com/pedroknigge/pregate">GitHub</a>
+            <a href="https://github.com/pedroknigge/pregate/releases">Releases</a>
+            <a href="https://github.com/pedroknigge/pregate/issues">Issues</a>
+            <a href="https://github.com/pedroknigge/pregate/blob/main/LICENSE">License</a>
+          </div>
+          <div>
+            <p class="footer__title">More</p>
+            <a href="#start">Start</a>
+            <a href="#faq">FAQ</a>
+            <a href="https://github.com/pedroknigge/pregate/blob/main/CHANGELOG.md">Changelog</a>
+            <a href="https://www.npmjs.com/package/pregate">npm</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer__bottom">
+        <span>© 2026 Pedro Knigge. MIT licensed.</span>
+        <span class="footer__bottom-right">
+          <span class="mono-muted">Not a linter. Not a security boundary.</span>
+          <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="sr-only" id="copy-status" aria-live="polite"></div>
+  <script src="assets/main.js" defer></script>
+</body>
+</html>

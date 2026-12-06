@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/types.ts",
+    "src/embedded.ts",
+    "src/library-assets.ts",
+    "src/project-updates.ts",
+    "scripts/*.ts",
+    "test/**/*.test.ts",
+    "test/demo-path-run.ts",
+    "test/fixtures/codex-app-server.ts",
+    "test/signing-decoy-check.ts",
+    "site/assets/main.js"
+  ],
+  "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"],
+  "ignore": ["test/demo-repo/**"],
+  "ignoreDependencies": ["web-tree-sitter"],
+  "ignoreExportsUsedInFile": true,
+  "includeEntryExports": false
+}
