@@ -1,12 +1,12 @@
 # Product roadmap
 
-0.0.22 / core 0.0.1 is the public release. macOS ARM64 is stable. Linux and Windows
+0.0.23 / core 0.0.1 is the public release. macOS ARM64 is stable. Linux and Windows
 builds stay experimental until native release validation passes. See the
 [v0.0.1 release notes](releases/0.0.1.md). Star counts are not an acceptance
 criterion; useful activation and repeated use need actual independent users
 before making adoption claims.
 
-Latency figures from before this public line are not measurements of the 0.0.22
+Latency figures from before this public line are not measurements of the 0.0.23
 binaries. Re-run the benchmark in this tree before quoting a number.
 
 ## Proposed public pack distribution
@@ -47,7 +47,7 @@ stable release. License and engine compatibility belong in the catalog metadata.
 After adoption or restoration, offline checks still need matching local engine
 and pack sources. Lock-only verification would need its own integrity design.
 
-This is a proposed distribution change. 0.0.22 still embeds the optional
+This is a proposed distribution change. 0.0.23 still embeds the optional
 packs in the engine. External discovery, selected-version cache lookup, exact
 restoration and grouped migration need verification before removing those
 bundled assets.

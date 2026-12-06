@@ -1,7 +1,7 @@
 {
   "name": "python-starter",
   "version": "1.0.0",
-  "engine": "0.0.22",
+  "engine": "0.0.23",
   "sources": [
     {
       "ns": "core",

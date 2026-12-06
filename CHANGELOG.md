@@ -5,6 +5,30 @@ All notable changes to **Pregate** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.23] - 2026-12-06
+
+Patch release that parallelizes the test loop, publishes the project site and removes stale release claims. No rule, check, catalog or runtime behavior changed.
+
+### Changed
+
+- `bun run test:fast` runs independent test files in worker processes. On the reference machine it went from 354–540 s to 87 s, with 8,529 pass, 8 skip and 0 fail. `PREGATE_TEST_WORKERS` overrides the worker count; six is the measured stable point on an 18-core machine. The compiled and end-to-end files stay sequential because they assert real git and build deadlines.
+- `test/isolate-process.ts` sets a 20 s default test timeout in the preload. Repository-wide scans and git spawns no longer fail at five seconds under load; a file that needs longer still sets its own timeout.
+- The CI unit suite runs in three time-balanced shards, one runner each. `scripts/unit-timings.json` balances the slices by measured time. The Windows shards and the required aggregator are unchanged.
+- Windows no longer builds the previous release for the informational latency ratio. The step could not fail the job, and Linux measures the same comparison. The fixed-baseline gate still runs on Windows.
+- The install guide, Windows verification guide, README, roadmap, SPEC, presets and lock name 0.0.23.
+
+### Added
+
+- `site/` is published to GitHub Pages on a push to `main`, and the README links to it.
+- `scripts/site-check.ts` pins the page to `package.json`: the JSON-LD version, the release link and every `0.0.x` string. The CI documentation step and the deploy run it.
+- The site has an Open Graph image, canonical URL and image metadata.
+
+### Removed
+
+- `site/assets/styles.css` drops 918 lines of dead selectors from sections that are no longer in the page. Every class the HTML or script uses still has a rule; the page was checked at 1440, 768 and 390 pixels.
+- The dead host-table script leaves `site/assets/main.js`.
+- `docs/ARCHITECTURE.md` and `docs/MULTI-HARNESS.md` no longer name 0.0.20 as the current release. They point to the roadmap and the releases.
+
 ## [0.0.22] - 2026-11-30
 
 Patch release that makes the default CLI shorter, labels the evidence behind every optional pack, and adds a fast local test profile.
