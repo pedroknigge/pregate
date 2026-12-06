@@ -13,7 +13,7 @@ Patch release that parallelizes the test loop, publishes the project site and re
 
 - `bun run test:fast` runs independent test files in worker processes. On the reference machine it went from 354–540 s to 47 s on a quiet run (87 s under load), with 8,529 pass, 8 skip and 0 fail. `PREGATE_TEST_WORKERS` overrides the worker count; six is the measured stable point on an 18-core machine. The compiled and end-to-end files stay sequential because they assert real git and build deadlines.
 - `test/isolate-process.ts` sets a 20 s default test timeout in the preload. Repository-wide scans and git spawns no longer fail at five seconds under load; a file that needs longer still sets its own timeout.
-- The CI unit suite runs in three shards, one runner each. `scripts/unit-timings.json` orders the slices by measured time. The first run finished in 5:43, 7:28 and 10:35; the Windows suite is now the longest job at 16:06. The required aggregator is unchanged.
+- The CI unit suite runs in three shards, one runner each. `scripts/unit-timings.json` orders the slices by measured time. The final run finished in 5:49, 6:27 and 8:08; the Windows latency job is the longest at 12:38, and the full run took 13:00. The required aggregator is unchanged.
 - The Windows suite uses Bun's `--shard` with `scripts/windows-timings.json`. The custom planner, its durations file and its test are gone.
 - `test/repo-hygiene.e2e.test.ts` splits the tracked-tree check from the fresh-clone install, typecheck and build. The tracked-tree half runs in every unit shard; the full half runs on a push to main and on the release commit with `PREGATE_HYGIENE_FULL=1`.
 - `bun run deadcode` runs knip with `knip.json`, which reports no unused file, export or dependency.
