@@ -13,7 +13,7 @@ Patch release that parallelizes the test loop, publishes the project site and re
 
 - `bun run test:fast` runs independent test files in worker processes. On the reference machine it went from 354–540 s to 47 s on a quiet run (87 s under load), with 8,529 pass, 8 skip and 0 fail. `PREGATE_TEST_WORKERS` overrides the worker count; six is the measured stable point on an 18-core machine. The compiled and end-to-end files stay sequential because they assert real git and build deadlines.
 - `test/isolate-process.ts` sets a 20 s default test timeout in the preload. Repository-wide scans and git spawns no longer fail at five seconds under load; a file that needs longer still sets its own timeout.
-- The CI unit suite runs in three time-balanced shards, one runner each. `scripts/unit-timings.json` balances the slices by measured time. The Windows shards and the required aggregator are unchanged.
+- The CI unit suite runs in three shards, one runner each. `scripts/unit-timings.json` orders the slices by measured time. The first run finished in 5:43, 7:28 and 10:35; the Windows suite is now the longest job at 16:06. The Windows shards and the required aggregator are unchanged.
 - Windows no longer builds the previous release for the informational latency ratio. The step could not fail the job, and Linux measures the same comparison. The fixed-baseline gate still runs on Windows.
 - The install guide, Windows verification guide, README, roadmap, SPEC, presets and lock name 0.0.23.
 
