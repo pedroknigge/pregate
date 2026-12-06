@@ -2,11 +2,24 @@
 // `test/*.test.ts` misses `test/harness/` and drops `test/e2e.test.ts` from both halves:
 // `grep -v e2e` excludes it, and `*.e2e.test.ts` does not name it. `e2e-real-evidence.test.ts`
 // is a unit file whose name contains "e2e"; it stays in the fast half.
+import { availableParallelism } from "node:os";
 import { Glob } from "bun";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
+
+// Files are independent processes under --parallel. Six workers is the measured stable point
+// on an 18-core machine: 87 s for the fast profile instead of 354-540 s, with zero failures.
+// Twelve workers contend on shared git and cache state; a two-core runner gets two workers.
+// PREGATE_TEST_WORKERS overrides the count.
+// The compiled and end-to-end profiles stay sequential: they assert real git deadlines and
+// build times, and worker contention makes those assertions fail.
+export function workers(): number {
+  const requested = Number(process.env.PREGATE_TEST_WORKERS);
+  if (Number.isInteger(requested) && requested > 0) return requested;
+  return Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
+}
 
 // Compiled-engine and process-heavy unit files. They are not e2e by name, but a local loop that
 // builds or drives the engine is not a fast loop. The fast profile state is explicit and tested.
@@ -34,15 +47,19 @@ export function partition(root = ROOT): { all: string[]; unit: string[]; e2e: st
 
 if (import.meta.main) {
   const which = process.argv[2];
-  const { unit, e2e, fast, slow } = partition();
-  const files = which === "unit" ? unit : which === "e2e" ? e2e : which === "fast" ? fast : null;
+  const { all, unit, e2e, fast } = partition();
+  const files = which === "unit" ? unit : which === "e2e" ? e2e : which === "fast" ? fast : which === "all" ? all : null;
   if (files === null || files.length === 0) {
-    console.error("usage: bun scripts/test-split.ts unit|e2e|fast");
+    console.error("usage: bun scripts/test-split.ts all|unit|e2e|fast");
     process.exit(2);
   }
   if (which === "fast") {
-    console.error(`FAST PROFILE: ${fast.length}/${fast.length + slow.length + e2e.length} test files. It does not build a binary, run an end-to-end hook, or measure latency. Use bun run test:release before release.`);
+    console.error(`FAST PROFILE: ${fast.length}/${all.length} test files. It does not build a binary, run an end-to-end hook, or measure latency. Use bun run test:release before release.`);
   }
-  const result = spawnSync(process.execPath, ["test", ...files.map((file) => join("test", file))], { cwd: ROOT, stdio: "inherit" });
+  // Only the fast profile runs files in parallel. The compiled and end-to-end profiles assert
+  // real deadlines, so a loaded machine turns them into false failures.
+  const parallel = which === "fast" ? workers() : null;
+  console.error(parallel === null ? `${(which ?? "all").toUpperCase()}: ${files.length} test files, sequential.` : `${(which ?? "all").toUpperCase()}: ${files.length} test files, ${parallel} workers.`);
+  const result = spawnSync(process.execPath, ["test", ...(parallel === null ? [] : [`--parallel=${parallel}`, "--timeout=20000"]), ...files.map((file) => join("test", file))], { cwd: ROOT, stdio: "inherit" });
   process.exit(result.status ?? 1);
 }

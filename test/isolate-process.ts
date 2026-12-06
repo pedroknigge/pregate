@@ -1,3 +1,4 @@
+import { setDefaultTimeout } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
 import * as fs from "node:fs";
 import * as fsp from "node:fs/promises";
@@ -9,6 +10,11 @@ import { isAbsolute, join, resolve } from "node:path";
 // point every later file at a temporary repo, so relative catalog reads and
 // build macros fail. Directory changes stay in the test that made them. The
 // operating-system directory stays the repository root.
+// A compiled check or a repository-wide scan can exceed five seconds under load and on a
+// two-core runner. The default is a floor, not an expectation: a hung test still fails at 20 s.
+// A file that needs longer calls setDefaultTimeout itself.
+setDefaultTimeout(20_000);
+
 const installed = Symbol.for("pregate.isolate-process");
 if (Reflect.get(globalThis, installed) === true) {
   // A second preload evaluation must not wrap the wrappers.
