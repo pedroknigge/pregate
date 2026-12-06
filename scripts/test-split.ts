@@ -10,7 +10,7 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dir, "..");
 
 // Files are independent processes under --parallel. Six workers is the measured stable point
-// on an 18-core machine: 87 s for the fast profile instead of 354-540 s, with zero failures.
+// on an 18-core machine: 47 s for the fast profile instead of 354-540 s, with zero failures.
 // Twelve workers contend on shared git and cache state; a two-core runner gets two workers.
 // PREGATE_TEST_WORKERS overrides the count.
 // The compiled and end-to-end profiles stay sequential: they assert real git deadlines and

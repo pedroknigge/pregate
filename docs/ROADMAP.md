@@ -224,9 +224,9 @@ behavior, useful tests and reduced effort on subsequent changes.
 
 ## Research requiring real evidence
 
-0.0.20 is the published release. The
+0.0.20 was the published release when this item was recorded. The
 [guided scan/batch approval/audit workflow](features/guided-pack-adoption.md)
-is delivered; it is not pending onboarding work.
+was delivered then; it is not pending onboarding work.
 
 Independent labels and complete consumer calibration remain. The first paired construction
 and change experiment is recorded:
