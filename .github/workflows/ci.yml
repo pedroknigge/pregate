@@ -32,6 +32,13 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Three shards, each on its own runner. Compiled and end-to-end files assert real git and
+    # build deadlines; a quiet runner keeps those assertions meaningful. scripts/unit-timings.json
+    # was measured on the reference machine and balances the shards by time, not by file count.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -74,8 +81,10 @@ jobs:
           git config --global commit.gpgsign false
       - run: bun install --frozen-lockfile
       - name: Typecheck
+        if: matrix.shard == 1
         run: bun run typecheck
       - name: Documentation matches CLI and rule manifests
+        if: matrix.shard == 1
         run: |
           bun scripts/core-invariants.ts --check
           bun scripts/readiness-packs.ts --check
@@ -87,13 +96,15 @@ jobs:
           bun scripts/corrections.ts --check
           bun scripts/feature-map.ts --check
           bun scripts/quick-fix.ts --check
+          bun scripts/site-check.ts
       # Real Sigstore coverage. The default suite stays offline unless this variable is set.
       - name: Install cosign
         uses: sigstore/cosign-installer@cad07c2e89fa2edd6e2d7bab4c1aa38e53f76003 # v4.1.1
-      - name: Unit tests
+      - name: Unit tests (shard ${{ matrix.shard }}/3)
         env:
           PREGATE_E2E_SIGSTORE: "1"
-        run: bun test --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e}.test.ts'
+        # --shard splits by measured time. --timeout matches the preload floor for local runs.
+        run: bun test --shard=${{ matrix.shard }}/3 --timings=scripts/unit-timings.json --timeout=20000 --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e}.test.ts'
       - name: No build scratch
         run: bun scripts/no-build-scratch.ts
   e2e:
@@ -302,6 +313,8 @@ jobs:
           bun scripts/feature-map.ts --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           bun scripts/quick-fix.ts --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun scripts/site-check.ts
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       # The demo keeps its own empty GOCACHE (no network, no user cache). Compiling this module
       # once first loads the toolchain and the standard library into the OS cache, which is the
@@ -522,11 +535,13 @@ jobs:
             --only "200 lines, second touch" \
             --only "2,000 lines, first touch" \
             --only "2,000 lines, second touch"
-      # Informational on Linux and Windows. The absolute gate above compares with a fixed number.
-      # This step times the last release's engine and this one in turn on the same runner and
-      # reports the ratio. It cannot fail the job. macOS uses that ratio as its merge gate, above.
+      # Informational on Linux. The absolute gate above compares with a fixed number. This step
+      # times the last release's engine and this one in turn on the same runner and reports the
+      # ratio. It cannot fail the job. macOS uses that ratio as its merge gate, above. Windows
+      # does not run it: the Linux number answers the same question, and the Windows reference
+      # build added about eight minutes to a job whose fixed baseline is the gate.
       - name: Latency against the last release (informational)
-        if: runner.os != 'macOS'
+        if: runner.os == 'Linux'
         continue-on-error: true
         shell: bash
         run: |
