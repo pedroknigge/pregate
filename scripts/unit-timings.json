@@ -185,7 +185,6 @@
     "test/maintainability-proxies.test.ts": 17,
     "test/rust.test.ts": 17,
     "test/progress.test.ts": 15,
-    "test/windows-shards.test.ts": 14,
     "test/clean-architecture-next.test.ts": 13,
     "test/dependency-since.test.ts": 13,
     "test/gated-harnesses.test.ts": 13,
