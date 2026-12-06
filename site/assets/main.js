@@ -474,18 +474,6 @@
     });
   }
 
-  /* ---------- host table labels ---------- */
-
-  const hostTable = document.querySelector('.host-table');
-  if (hostTable) {
-    const heads = [...hostTable.querySelectorAll('thead th')].map((th) => th.textContent.trim());
-    hostTable.querySelectorAll('tbody tr').forEach((row) => {
-      row.querySelectorAll('td').forEach((cell, index) => {
-        cell.setAttribute('data-label', heads[index + 1] || '');
-      });
-    });
-  }
-
   /* ---------- active nav section ---------- */
 
   const navLinks = $$('.nav__links a');
