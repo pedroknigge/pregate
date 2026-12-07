@@ -202,6 +202,25 @@ direct hook route; they do not prove Guardian-path behavior on an old Codex.
 `pregate doctor` prints an explicit warning when the Codex binary on `PATH` is
 below 0.167.0.
 
+The tested Codex CLI is **0.174.0** (macOS, 2026-12-08). `apply_patch` file paths
+in that release are relative to the payload's top-level `cwd`. Pregate resolves
+Add, Update, Delete, and Move against that directory. A `..` segment may climb
+only as far as the project root (the nearest `.git` or `.pregate/preset.json` at
+or above `cwd`). A path that would leave that root does not parse. A relative
+`.pregate/` path is `protected-path`, the same as the absolute path.
+
+Codex **0.173.0** and newer block a synchronous hook that crashes, hangs past its
+timeout, or returns invalid JSON when the handler sets `onFailure` to `block`.
+Pregate sets that key on the global and project Codex PreToolUse handlers. Stop
+and SessionStart do not. When `pregate setup` or `pregate project hooks` detects
+a Codex older than 0.173.0, the key is omitted, because an unknown key can
+invalidate that hooks document. `pregate doctor --verbose` warns in both cases:
+the key is missing on a new enough Codex, or it is present on an older one.
+
+Project-local Codex hooks (`.codex/hooks.json`) load only for a trusted project.
+A headless session needs `codex exec --trust`. `pregate doctor` and `pregate status`
+say so. The command does not mark the project trusted.
+
 ### Known gaps
 
 These tests stay skipped unless `PREGATE_RUN_KNOWN_GAPS` is set. They record a limit rather than a passing attack.

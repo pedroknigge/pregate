@@ -110,7 +110,11 @@ Codex CLI **0.167.0** is the minimum supported version. Before 0.167.0, Codex's
 direct Guardian review path evaluated approval policy on recorded `exec_command`
 calls without running PreToolUse hooks first ([openai/codex#58368](https://github.com/openai/codex/pull/58368)),
 so a PREGATE deny could be bypassed when policy would otherwise skip review.
-`pregate doctor` warns on Codex versions below 0.167.0.
+`pregate doctor` warns on Codex versions below 0.167.0. The tested CLI is
+**0.174.0**. That release sends `apply_patch` paths relative to the payload `cwd`,
+and from **0.173.0** a PreToolUse handler with `onFailure: "block"` denies a hook
+that crashes, times out, or returns invalid JSON. Project-local `.codex/hooks.json`
+loads only for a trusted project; headless `codex exec` needs `--trust`.
 
 Stop checks the resulting tree against the retained session baseline, including
 changes committed during the session. `report --json` exposes that snapshot's

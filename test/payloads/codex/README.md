@@ -69,5 +69,17 @@ openai/codex#57198 (and #57203 for permission and post-tool hooks) puts the comm
 Sanitized the same way as the 0.159.2 captures: repo → `/home/user/project`, the outside directory → `/home/user/outside`, `CODEX_HOME` → `/home/user/.codex`, rollout timestamp → `2026-11-02T00-00-00`, `session_id` / `turn_id` → stable ULID-shaped ids (0.166 session ids are not UUIDs). The direct `call_*` tool ids are the ones this capture sent; they are not secrets. Compact JSON, no trailing newline.
 
 Not captured: `PermissionRequest` (`codex exec` never asks: "Escalation is unavailable in this session"),
-`PreCompact`/`PostCompact`, `Interrupt`, MCP tools, `write_stdin`, a relative path inside `apply_patch`
-(the model always wrote absolute paths), `*** End of File`, multi-hunk `@@ <context>` headers.
+`PreCompact`/`PostCompact`, `Interrupt`, MCP tools, `write_stdin`, `*** End of File`, multi-hunk `@@ <context>` headers.
+
+## Codex 0.174.0
+
+Reconstructed from PreToolUse payloads captured 2026-12-08 from Codex CLI **0.174.0** on macOS. The live process sends `tool_name` `apply_patch` and a patch whose file paths are **relative to the top-level `cwd`**. Top-level keys are `cwd`, `hook_event_name`, `model`, `permission_mode`, `session_id`, `tool_input`, `tool_name`, `tool_use_id`, `transcript_path`, and `turn_id`. A subagent child adds `agent_id` and `agent_type`. These files use the same sanitized paths as the earlier captures (`/home/user/project`). They are the verified shape, not a byte-for-byte copy of one machine's rollout.
+
+| File | Event | What it shows |
+|---|---|---|
+| `pre-apply-patch-174-relative.json` | PreToolUse `apply_patch` | `*** Add File: src/e1.ts` resolved against `cwd` |
+| `pre-apply-patch-174-multi.json` | PreToolUse `apply_patch` | two `*** Add File` operations in one call |
+| `pre-apply-patch-174-subagent.json` | PreToolUse `apply_patch` | the same relative add from a child, with `agent_id` and `agent_type` |
+| `pre-collaboration-list-174.json` | PreToolUse `collaborationlist_agents` | `tool_input` `{}`. `collaborationspawn_agent` is `pre-spawn-agent.json` (`task_name`, `message`) and `collaborationwait_agent` is `pre-wait-agent.json`. None of the three writes a file |
+
+`onFailure: "block"` is accepted on synchronous hooks from Codex **0.173.0**. A crash, a hang past the timeout, and invalid JSON were blocked on 0.174.0. Project-local `.codex/hooks.json` is loaded only for a trusted project; headless `codex exec` needs `--trust`.

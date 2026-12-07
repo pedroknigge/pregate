@@ -445,6 +445,19 @@ describe("doctor", () => {
     expect(out.code, out.stdout + out.stderr).toBe(0);
   });
 
+  test("Codex 0.172 omits onFailure and Codex 0.174 sets block", () => {
+    const script = (version: string) => `#!/bin/sh\n[ "$1" = --version ] && { echo 'codex-cli ${version}'; exit 0; }\nexec '${process.execPath}' '${APP_SERVER}' "$@"\n`;
+    const old = machine(["codex"], { codex: script("0.172.0") });
+    ok(pregate(old, "setup"), "setup 0.172");
+    expect(json(old.hooks).hooks.PreToolUse.at(-1).hooks[0].onFailure).toBeUndefined();
+    expect(pregate(old, "doctor", "--verbose").stdout).toContain("0.172.0 is below 0.173.0");
+    const next = machine(["codex"], { codex: script("0.174.0") });
+    ok(pregate(next, "setup"), "setup 0.174");
+    expect(json(next.hooks).hooks.PreToolUse.at(-1).hooks[0].onFailure).toBe("block");
+    expect(json(next.hooks).hooks.Stop.at(-1).hooks[0].onFailure).toBeUndefined();
+    expect(pregate(next, "doctor", "--verbose").stdout).toContain("Codex PreToolUse sets onFailure block");
+  });
+
   test("Codex below 0.167.0 warns that Guardian review could skip PreToolUse hooks", () => {
     const m = machine(["codex"], {
       codex: `#!/bin/sh\n[ "$1" = --version ] && { echo 'codex-cli 0.166.0'; exit 0; }\nexec '${process.execPath}' '${APP_SERVER}' "$@"\n`,

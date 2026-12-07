@@ -11,7 +11,7 @@ import { describeCi } from "./ci/detect.ts";
 import { consentedPlaces, consentedRoots, dataHome, disable, enable, enabled, status } from "./consent.ts";
 import { findRoot } from "./disk.ts";
 import { launcherVersion } from "./admission.ts";
-import { cliVersion, TESTED as CODEX_TESTED } from "./harness/codex.ts";
+import { cliVersion, ON_FAILURE_SINCE as CODEX_ON_FAILURE_SINCE, TESTED as CODEX_TESTED } from "./harness/codex.ts";
 import { cliVersion as opencodeCliVersion, TESTED as OPENCODE_TESTED } from "./harness/opencode.ts";
 import { cliVersion as claudeCliVersion, ON_FAILURE_SINCE } from "./harness/claude.ts";
 import { compareVersions, ENGINE_VERSION, REPO } from "./product.ts";
@@ -20,7 +20,7 @@ import { HARNESSES } from "./harness/profile.ts";
 import { isObject, type Payload, parse } from "./harness/wire.ts";
 import { HARNESS_NAMES } from "./shell.ts";
 import { FAIL_CLOSED_SINCE } from "./harness/grok.ts";
-import { AGY_PLUGIN, AGY_PROJECT_HOOK, agyPlugin, codexProjectTrust, cursorStartOwned, cursorStopOwned, drift, exact, gated, hookCommand, type MachineFiles, merge, mergeOpencode, opencodeState, ownedCommand, projectSwitchesOff, registered, sharedPreFailClosed, type Target, unmerge, unmergeOpencode } from "./register.ts";
+import { AGY_PLUGIN, AGY_PROJECT_HOOK, agyPlugin, codexPreOnFailure, codexProjectTrust, cursorStartOwned, cursorStopOwned, drift, exact, gated, hookCommand, type MachineFiles, merge, mergeOpencode, opencodeState, ownedCommand, projectSwitchesOff, registered, sharedPreFailClosed, type Target, unmerge, unmergeOpencode } from "./register.ts";
 import { ENGINE_FILE, homeDir, WINDOWS } from "./platform.ts";
 import { powershellCommand, PS_MODULES, psQuote } from "./windows-command.ts";
 import { slash } from "./paths.ts";
@@ -116,7 +116,8 @@ async function codex(p: Paths, bin: string | null): Promise<Line> {
   const file = join(p.codexHome, "hooks.json");
   const target = canonical(file);
   const before = read(target);
-  const after = merge(before, "codex", p.data);
+  const version = bin === null ? null : cliVersion(spawn([bin, "--version"], 15_000).stdout);
+  const after = merge(before, "codex", p.data, version);
   if (after === null) return fail(`${file} must be a JSON object with event arrays; left unchanged. Fix it and rerun pregate setup.`);
   if (bin === null) {
     rewrite(target, before, after);
@@ -534,7 +535,11 @@ export async function doctor(verbose = false): Promise<Result> {
   else if (found.size === 0 && standalone.size === 0) lines.push(fail("No harness found; PREGATE gates nothing on this machine."));
   else if (checked.size === 0 && setupExact) lines.push(info("No harness binary is on PATH. Repository Claude hooks are still checked below."));
   else if (checked.size === 0 && standalone.size === 0) lines.push(warn("No harness with its binary on PATH; PREGATE gates nothing yet."));
-  if (verbose) for (const [h, bin] of found) lines.push(versionOf(h, bin));
+  if (verbose) {
+    for (const [h, bin] of found) lines.push(versionOf(h, bin));
+    const codexBin = found.get("codex");
+    if (codexBin) lines.push(codexFailureMode(p, root, codexBin));
+  }
   if (setupExact) {
     lines.push(...setup.lines);
     // The setup file is owned by the project-hooks matcher but is not that registration.
@@ -681,7 +686,8 @@ function codexScope(p: Paths, root: string | null, present: boolean, inspectable
   const level = local ? codexProjectTrust(read(join(p.codexHome, "config.toml")), root!) : null;
   const lines: Line[] = [];
   const fix = "pregate project hooks --harness codex --preview";
-  const trust = level === "trusted" ? "Codex config.toml marks this project trusted." : `Codex config.toml does not mark this project trusted (trust_level: ${level ?? "no record"}).`;
+  const load = "Project-local Codex hooks load only for a trusted project. A headless session needs `codex exec --trust`.";
+  const trust = level === "trusted" ? `Codex config.toml marks this project trusted. ${load}` : `Codex config.toml does not mark this project trusted (trust_level: ${level ?? "no record"}). ${load}`;
   const review = `${trust} ${inspectable ? "Effective project hook review is queried below through Codex app-server." : "Hook review state unknown: check `/hooks` in Codex."}`;
   if (!local && owned(text, "project-codex", p.data)) lines.push(fail(`${PROJECT_CODEX_HOOKS}: PREGATE project hooks are missing, modified or written for another platform; run ${fix}.`));
   if (local && global) lines.push(warn(`Codex hooks: project-local and global. When Codex runs both registrations, every tool call is evaluated twice. Keep one: remove the PREGATE groups from ${PROJECT_CODEX_HOOKS}, or the global ones (pregate uninstall removes them for every harness). ${review}`));
@@ -871,6 +877,27 @@ function versionOf(h: HarnessId, bin: string | null): Line {
 
 // A Codex home without the binary on PATH: an IDE's bundled Codex still reads hooks.json, so a home
 // without the PREGATE groups is not reported as healthy.
+// Codex >= 0.173 blocks a PreToolUse hook that crashes, times out, or returns invalid JSON when
+// onFailure is block. A detected older CLI omits the key, because that key can invalidate its
+// hooks document. Exit 0 with empty stdout still allows on either release.
+function codexFailureMode(p: Paths, root: string | null, bin: string): Line {
+  const cli = cliVersion(spawn([bin, "--version"], 15_000).stdout);
+  const values = [read(join(p.codexHome, "hooks.json")), root === null ? null : read(join(root, PROJECT_CODEX_HOOKS))]
+    .map(codexPreOnFailure).filter((value): value is string => value !== null);
+  if (cli === null || values.length === 0) return info("Codex onFailure was not checked: the CLI version or the PREGATE PreToolUse handler was not readable.");
+  const old = compareVersions(cli, CODEX_ON_FAILURE_SINCE) < 0;
+  if (old && values.some((value) => value !== "")) {
+    return warn(`codex ${cli} is below ${CODEX_ON_FAILURE_SINCE}. onFailure can invalidate hooks.json on that Codex. Run pregate setup so the key is omitted. A PreToolUse crash, timeout, or invalid JSON fails open until Codex is ${CODEX_ON_FAILURE_SINCE} or newer.`);
+  }
+  if (old) {
+    return warn(`codex ${cli} is below ${CODEX_ON_FAILURE_SINCE}. onFailure block is omitted because that key can invalidate hooks.json. A PreToolUse hook that crashes, times out, or returns invalid JSON fails open. Upgrade Codex.`);
+  }
+  if (values.some((value) => value !== "block")) {
+    return warn(`Codex PreToolUse is missing onFailure block. Codex ${CODEX_ON_FAILURE_SINCE} and newer denies a hook that crashes, times out, or returns invalid JSON. Run pregate setup.`);
+  }
+  return ok(`Codex PreToolUse sets onFailure block (Codex >= ${CODEX_ON_FAILURE_SINCE} denies a hook that crashes, times out, or returns invalid JSON; exit 0 still allows).`);
+}
+
 function codexOffPath(p: Paths): Line {
   const file = join(p.codexHome, "hooks.json");
   if (!registered(read(file), "codex", p.data)) {
@@ -1139,7 +1166,8 @@ function slots(text: string, data: string, target: "codex" | "project-codex" = "
   const hooks = parse(text)?.hooks;
   return Object.entries(SNAKE).flatMap(([event, snake]) => {
     const list = isObject(hooks) ? hooks[event] : null;
-    const g = Array.isArray(list) ? list.findIndex((x) => exact(x, target, data)) : -1;
+    // 0.172 omits onFailure; 0.173 and a CLI that was not read set it. Either group is ours.
+    const g = Array.isArray(list) ? list.findIndex((x) => exact(x, target, data) || exact(x, target, data, "0.172.0")) : -1;
     return g < 0 ? [] : [`${snake}:${g}:0`];
   });
 }

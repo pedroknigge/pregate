@@ -1,3 +1,4 @@
+import { codexOnFailure } from "./harness/codex.ts";
 import { isObject, parse, type Payload } from "./harness/wire.ts";
 import { pathKey, slash } from "./paths.ts";
 import type { HarnessId, HookKind } from "./types.ts";
@@ -234,7 +235,7 @@ export function unmergeOpencode(text: string, dir: string): { text: string; shif
 // ── merge ───────────────────────────────────────────────────────────────────────────
 
 // null: the text is not a JSON object, or an event is not an array; nothing is written then.
-export function merge(text: string | null, t: Target, data: string): string | null {
+export function merge(text: string | null, t: Target, data: string, codexVersion?: string | null): string | null {
   const root = text === null ? {} : parse(text);
   if (root === null) return null;
   if (t === "cursor" || t === "project-cursor") {
@@ -247,7 +248,7 @@ export function merge(text: string | null, t: Target, data: string): string | nu
   }
   const hooks = root.hooks ?? {};
   if (!isObject(hooks)) return null;
-  for (const [event, group] of Object.entries(ours(t, data))) {
+  for (const [event, group] of Object.entries(ours(t, data, codexVersion))) {
     const list = hooks[event] ?? [];
     if (!Array.isArray(list)) return null;
     // In place, so that no foreign group changes index (Codex trust is per index, MH-24).
@@ -289,8 +290,25 @@ export function unmerge(text: string, t: Target, data: string): { text: string; 
 }
 
 // Exactly what setup writes (command, timeout and matcher): only such a group gets Codex trust.
-export function exact(group: unknown, t: Target, data: string): boolean {
-  return Object.values(ours(t, data)).some((o) => Bun.deepEquals(o, group, true));
+export function exact(group: unknown, t: Target, data: string, codexVersion?: string | null): boolean {
+  const loose = t === "codex" || t === "project-codex";
+  return Object.entries(ours(t, data, codexVersion)).some(([event, expected]) => sameGroup(group, expected, loose && event === "PreToolUse"));
+}
+
+// The onFailure value on the Codex PreToolUse handler this installation owns.
+// "" : the handler is present and the key is absent. null: no such handler.
+export function codexPreOnFailure(text: string | null): string | null {
+  const hooks = parse(text ?? "")?.hooks;
+  const list = isObject(hooks) ? hooks.PreToolUse : null;
+  if (!Array.isArray(list)) return null;
+  for (const group of list) {
+    const handlers = hooksOf(group);
+    for (const handler of handlers) {
+      if (!isObject(handler) || typeof handler.command !== "string" || !commandScript(handler.command).includes("--harness codex")) continue;
+      return typeof handler.onFailure === "string" ? handler.onFailure : "";
+    }
+  }
+  return null;
 }
 
 // The shared PreToolUse group setup writes, with failClosed on its command handler. A registration
@@ -345,7 +363,7 @@ export function projectCursorHookOwned(text: string | null, kind: HookKind): boo
 }
 
 // Problems in human language; empty: none. `trust`: codex-trust.json.
-export function drift(m: MachineFiles, repo: RepoFiles | null, data: string, trust: Record<string, string>): string[] {
+export function drift(m: MachineFiles, repo: RepoFiles | null, data: string, trust: Record<string, string>, codexVersion?: string | null): string[] {
   const out: string[] = [];
   m.claude.forEach((text, i) => {
     const where = i === 0 ? "~/.claude/settings.json" : "$CLAUDE_CONFIG_DIR/settings.json";
@@ -357,7 +375,7 @@ export function drift(m: MachineFiles, repo: RepoFiles | null, data: string, tru
   if (m.cursorHooks !== null && !cursorStartOwned(m.cursorHooks, data)) out.push("~/.cursor/hooks.json: PREGATE SessionStart hook missing or modified; run pregate setup.");
   // An absent hooks.json is drift only once setup has trusted it: without it, Codex is not set up.
   if (m.codexHooks !== null || Object.keys(trust).length > 0) {
-    for (const [event, at] of Object.entries(placed(m.codexHooks, "codex", data))) {
+    for (const [event, at] of Object.entries(placed(m.codexHooks, "codex", data, codexVersion))) {
       if (at < 0) {
         out.push(`Codex hooks.json: PREGATE ${event} hook missing or modified; run pregate setup.`);
         continue;
@@ -429,7 +447,7 @@ function cleanProjectAgyHooks(text: string, data: string): boolean {
 }
 
 // What setup registers, by event: a group; agy's lifecycle events take flat handlers.
-function ours(t: Target, data: string): Record<string, object> {
+function ours(t: Target, data: string, codexVersion?: string | null): Record<string, object> {
   const h: HarnessId = t === "shared" || t === "project" ? "claude-code" : t === "project-codex" ? "codex" : t === "project-cursor" ? "cursor" : t === "project-agy" ? "agy" : t;
   const project = t === "project" || t === "project-codex" || t === "project-cursor" || t === "project-agy";
   const run = (sub: Sub, timeout: number) => ({
@@ -448,9 +466,12 @@ function ours(t: Target, data: string): Record<string, object> {
   // Claude Code >= 2.1.295 denies a command hook that cannot start, times out, exits outside 0 and 2,
   // or prints invalid JSON when onFailure is block. Exit 0 with empty stdout is not a failure, so a
   // directory that was never enabled still allows. Older Claude ignores the unknown key. The field is
-  // not Claude's failClosed spelling and is not set on Stop or SessionStart. Codex, Cursor, and agy
-  // files do not get it: an unknown key can invalidate a strict hooks document.
+  // not Claude's failClosed spelling and is not set on Stop or SessionStart.
+  // Codex >= 0.173.0 blocks the same three failures when the key is block. A detected older Codex
+  // does not get the key: an unknown key can invalidate that hooks document. Cursor and agy still
+  // do not get it.
   const claudePre = t === "shared" || t === "project" ? { ...preHook, onFailure: "block" } : preHook;
+  const codexPre = (t === "codex" || t === "project-codex") && codexOnFailure(codexVersion) ? { ...preHook, onFailure: "block" } : preHook;
   // Grok Build >= 1.0.71 denies a PreToolUse hook that crashes or times out when the handler sets
   // failClosed (xAI changelog, measured on 1.0.77 from this shared file and from ~/.grok/hooks).
   // 1.0.70 ignores the unknown key. Stop and SessionStart do not get it: Grok ignores it there.
@@ -458,7 +479,7 @@ function ours(t: Target, data: string): Record<string, object> {
   // An allow stays empty stdout. On 1.0.77 that still lets the tool run, including a checkout
   // where pregate enable was never run. Cursor's import of this field is still recorded as forced
   // off and was not re-measured. The timeout stays 120.
-  const pre = { matcher: MATCHER[t], hooks: [t === "shared" ? { ...claudePre, failClosed: true } : claudePre] };
+  const pre = { matcher: MATCHER[t], hooks: [t === "shared" ? { ...claudePre, failClosed: true } : t === "codex" || t === "project-codex" ? codexPre : claudePre] };
   if (t === "agy" || t === "project-agy") {
     return { PreToolUse: pre, PostInvocation: run("post-invocation", 15), Stop: run("stop", 60), SessionStart: run("session-start", 15) };
   }
@@ -492,21 +513,52 @@ function hooksOf(group: unknown): unknown[] {
 }
 
 // Every group setup writes for `t` is in `text`, unchanged.
-export function registered(text: string | null, t: Target, data: string): boolean {
+export function registered(text: string | null, t: Target, data: string, codexVersion?: string | null): boolean {
   if (t === "agy" || t === "project-agy") {
     const entry = parse(text ?? "")?.[t === "agy" ? AGY_PLUGIN : AGY_PROJECT_HOOK];
     return Bun.deepEquals(entry, named(t, data), true);
   }
-  return Object.values(placed(text, t, data)).every((at) => at >= 0);
+  return Object.values(placed(text, t, data, codexVersion)).every((at) => at >= 0);
 }
 
 // Event → index of the group setup writes; -1: missing or changed.
-function placed(text: string | null, t: Target, data: string): Record<string, number> {
+function placed(text: string | null, t: Target, data: string, codexVersion?: string | null): Record<string, number> {
   const hooks = parse(text ?? "")?.hooks;
-  return Object.fromEntries(Object.entries(ours(t, data)).map(([event, group]) => {
+  const loose = t === "codex" || t === "project-codex";
+  return Object.fromEntries(Object.entries(ours(t, data, codexVersion)).map(([event, group]) => {
     const list = isObject(hooks) ? hooks[event] : null;
-    return [event, Array.isArray(list) ? list.findIndex((g) => Bun.deepEquals(g, group, true)) : -1];
+    return [event, Array.isArray(list) ? list.findIndex((g) => sameGroup(g, group, loose && event === "PreToolUse")) : -1];
   }));
+}
+
+// Codex 0.172 omits onFailure and Codex 0.173 sets it. Either shape is still this installation's
+// group; doctor names a mismatch with the installed CLI instead of calling the file foreign.
+function sameGroup(group: unknown, expected: object, loose: boolean): boolean {
+  if (Bun.deepEquals(group, expected, true)) return true;
+  if (!loose || !Bun.deepEquals(dropOnFailure(group), dropOnFailure(expected), true)) return false;
+  const value = onFailureOf(group);
+  return value === "" || value === "block";
+}
+
+function onFailureOf(group: unknown): string {
+  const handlers = hooksOf(group);
+  for (const handler of handlers) {
+    if (!isObject(handler) || !Object.hasOwn(handler, "onFailure")) continue;
+    return typeof handler.onFailure === "string" ? handler.onFailure : "invalid";
+  }
+  return "";
+}
+
+function dropOnFailure(group: unknown): unknown {
+  if (!isObject(group) || !Array.isArray(group.hooks)) return group;
+  return {
+    ...group,
+    hooks: group.hooks.map((handler) => {
+      if (!isObject(handler) || !Object.hasOwn(handler, "onFailure")) return handler;
+      const { onFailure: _onFailure, ...rest } = handler;
+      return rest;
+    }),
+  };
 }
 
 function hooksOff(text: string | null): boolean {

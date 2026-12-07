@@ -229,7 +229,7 @@ function harnessLine(s: Status): string {
   const open = s.harnesses.filter((h) => !h.configured).map((h) => h.id);
   const scope = s.claudeCodeHooks === "project" ? " Claude Code hooks are project-local (.claude/settings.json of this project)."
     : s.claudeCodeHooks === "both" ? " Claude Code hooks are registered in this project and globally: every tool call is evaluated twice." : "";
-  const review = " Codex review state unknown: check `/hooks` in Codex.";
+  const review = " Codex review state unknown: check `/hooks` in Codex. Project-local hooks load only for a trusted project; a headless session needs codex exec --trust.";
   const codex = s.codexHooks === "project" ? ` Codex hooks are project-local (.codex/hooks.json of this project).${review}`
     : s.codexHooks === "both" ? ` Codex hooks are registered in this project and globally: when Codex runs both, every tool call is evaluated twice.${review}` : "";
   const cursor = s.cursorHooks === "project" ? " Cursor hooks are project-local; Cursor runs them in a trusted workspace."

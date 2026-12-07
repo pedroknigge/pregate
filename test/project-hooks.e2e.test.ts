@@ -774,6 +774,7 @@ describe("doctor and status name the scope of the Codex registration", () => {
     const local = pregate(i, join(project, BELOW), "doctor", "--verbose");
     expect(scopeLine(local)).toEqual([expect.stringContaining("WARNING: Codex hooks: project-local only.")]);
     expect(scopeLine(local)[0]).toContain("Codex config.toml does not mark this project trusted (trust_level: no record).");
+    expect(scopeLine(local)[0]).toContain("codex exec --trust");
     expect(scopeLine(local)[0]).toContain(UNKNOWN);
     expect(local.stdout).toContain(`Project launcher matches the reviewed template and engine ${PIN} is cached. No project canary ran`);
     expect(local.stdout).not.toContain("ERROR:");

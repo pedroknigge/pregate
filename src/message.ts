@@ -72,7 +72,7 @@ const CAUSE_EN: Record<Cause, string> = {
   "protected-path": "protected configuration or state. Inspect the contract with `pregate preset diagnose --json` or `pregate preset show --json`. Inspect harness settings with one literal cat -- /absolute/path/to/settings.json command; changes require human review.",
   "request-invalid": "the request does not validate against schema/request.v1.json. Fix the JSON and resend it.",
   "tool-will-fail": "the text to replace is not in the current file, or is not unique. Re-read the file and resend the edit.",
-  "cannot-reconstruct": "PREGATE cannot evaluate this edit. Resend it as an exact replacement or a full write of the file; a patch needs absolute paths and exact context lines, and a write over 128 KiB goes in pieces.",
+  "cannot-reconstruct": "PREGATE cannot evaluate this edit. Resend it as an exact replacement or a full write of the file; a patch needs exact context lines, and a write over 128 KiB goes in pieces. A relative Codex path is resolved against the payload cwd. A .. segment that leaves the project root is not accepted.",
   "syntax": "the edited range does not parse. Fix the syntax error and resend.",
   "unresolvable-import": "an import in a restricted layer cannot be resolved (unknown path or alias, more than 3 re-export hops, or an invalid tsconfig). Import by a path that resolves inside the repo.",
   "shell-write": "this command writes a project file, or runs a script that does. Write files with the edit tool (Write, Edit, apply_patch) so the change is evaluated.",

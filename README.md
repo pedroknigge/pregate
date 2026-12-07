@@ -119,7 +119,7 @@ Supported harnesses, from `src/capabilities.ts`. A harness that is not in this t
 
 Grok Build has no session-start context.
 
-Codex CLI 0.167.0 is the minimum supported version (`src/harness/codex.ts`).
+Codex CLI 0.167.0 is the minimum supported version (`src/harness/codex.ts`). 0.174.0 is the tested release: `apply_patch` paths are relative to the payload `cwd`, and PreToolUse sets `onFailure` to `block` from 0.173.0.
 
 Parsed languages, from `src/capabilities.ts`. This is the whole parser list.
 
