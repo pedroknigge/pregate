@@ -12,6 +12,7 @@ import { consentedPlaces, consentedRoots, dataHome, disable, enable, enabled, st
 import { findRoot } from "./disk.ts";
 import { launcherVersion } from "./admission.ts";
 import { cliVersion, TESTED as CODEX_TESTED } from "./harness/codex.ts";
+import { cliVersion as opencodeCliVersion, TESTED as OPENCODE_TESTED } from "./harness/opencode.ts";
 import { cliVersion as claudeCliVersion, ON_FAILURE_SINCE } from "./harness/claude.ts";
 import { compareVersions, ENGINE_VERSION, REPO } from "./product.ts";
 import { VERSIONS } from "./versions.ts";
@@ -859,6 +860,10 @@ function versionOf(h: HarnessId, bin: string | null): Line {
         `claude-code ${cli} is below ${ON_FAILURE_SINCE}. onFailure block is ignored, so a PreToolUse hook that crashes or times out fails open, including in Code Mode. Upgrade Claude Code.`,
       );
     }
+  }
+  if (h === "opencode") {
+    const cli = opencodeCliVersion(r.stdout);
+    if (cli === OPENCODE_TESTED) return ok(`opencode ${cli} (shell cwd and code-mode children tested; base payloads ${verified}).`);
   }
   return v.includes(verified) ? ok(`${h} ${verified}.`)
     : warn(`${h}: version ${v || `unknown (exit ${r.exit})`}; hooks verified with ${verified}. A changed payload shape may leave some calls unchecked, with a payload-unrecognized note.`);

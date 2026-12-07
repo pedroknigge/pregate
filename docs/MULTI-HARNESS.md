@@ -327,24 +327,32 @@ Every verdict still comes from `src/gate.ts`.
   launcher second; with neither, a pre call is denied instead of passing.
 - **Payload.** `{ hook_event_name, session_id, cwd, tool_name, tool_use_id, tool_input }`, plus
   `agent_id`, `codemode`, `opencode_version` and `stop_hook_active` where the API has them. The shim
-  resolves a relative `filePath`, `path` or `workdir` against `ctx.location.directory` and fills a
-  missing `workdir`, because the engine reads absolute paths only. `codemode` is forwarded only when
+  resolves a relative `filePath`, `path`, `workdir` or shell `cwd` against `ctx.location.directory`
+  and fills a missing `workdir` when the shell names neither directory, because the engine reads
+  absolute paths only. `codemode` is forwarded only when
   it is a boolean. `opencode_version` is `ctx.app.version`.
 - **Tool names.** `write`, `edit`, `patch`, `shell`, `execute` and a shell `automation_create` are
-  decoded; the read-only set is ignored and every other name is refused as `payload-unrecognized`.
-  `write` and `edit` accept `filePath` (2.2.7) or `path` (2.4.0), and refuse the call when both are
-  present. The set is closed on purpose: a built-in whose name differs is denied (fail closed) until
-  a release adds it, and the observed names are recorded in
-  [harness-opencode-live](research/harness-opencode-live.md). `patch` uses the Codex grammar plus
-  OpenCode's optional `*** Environment ID:` header.
+  decoded; the read-only set (`subagent` included) is ignored and every other name is
+  `payload-unrecognized`. Since 0.0.14 that cause is a `PREGATE NOTE` under the default and a deny
+  only when the project sets `"uncertainty": "closed"`. `write` and `edit` accept `filePath`
+  (2.2.7) or `path` (2.4.0), and refuse the call when both are present. The observed names are
+  recorded in [harness-opencode-live](research/harness-opencode-live.md). `patch` uses the Codex
+  grammar plus OpenCode's optional `*** Environment ID:` header.
+- **Shell directory.** `workdir` is the command directory. OpenCode 2.4.5 also accepts `cwd` as
+  that directory when `workdir` is absent (anomalyco/opencode#68184); if both are set, `workdir`
+  is what runs. A shell with only `command` — the code-mode child captured on 2.4.5 — runs in the
+  session directory. The shim resolves a relative `cwd` the same way it resolves `workdir`.
 - **`execute` (code mode).** From OpenCode 2.4.0, `execute.before` fires again for each tool call
   inside the script, with its own call id and `codemode: true`. The script itself is not a file
   change. Each child call is judged with the normal write, edit and shell rules. Below 2.4.0, or
   when `opencode_version` or a boolean `codemode` is missing, the script stays one opaque call and
   the adapter reports `cannot-reconstruct`. A capture on 2.4.0 with `OPENCODE_FLAGS=full_codemode`
   is in `test/payloads/opencode/capture/`. Without that flag, `write` and `shell` are not inside the
-  script; they are direct calls, which this adapter already judges. The plugin peer dependency is
-  `@opencode/plugin` 2.4.0.
+  script; they are direct calls, which this adapter already judges. The outer `execute` and the
+  parent `subagent` are not file changes; each child call is gated on its own. A 2.4.5 capture
+  (2026-12-08, macOS) is in `test/payloads/opencode/capture/2.4.5/`. The plugin peer dependency is
+  `@opencode/plugin` 2.4.5. The shim's own launcher deadline is 30 seconds: past that it throws and
+  the call is blocked. OpenCode does not apply a deadline of its own.
 - **A shell automation is denied.** `automation_create` with `action.type` `shell` is `shell-admin`.
   OpenCode approves that command at creation and later runs it with `Shell.Service`, which does not
   call `execute.before` again. A prompt or code automation stays `payload-unrecognized`.

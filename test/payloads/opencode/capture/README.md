@@ -31,6 +31,8 @@ OpenCode approves a shell automation once, at creation, and later runs it with
 `Shell.Service`. That run does not call `execute.before` again. The adapter
 denies the create call.
 
+`2.4.5/` is a later capture, 2026-12-08 on macOS. See that directory's README.
+
 The files next to this directory (`pre-codemode-*.json`) are the payloads
 `assets/opencode/pregate/index.ts` sends for these inputs: a relative `path` and
 a missing `workdir` are resolved against the session directory, and `codemode`

@@ -1,0 +1,13 @@
+{
+  "agent": "build",
+  "codemode": false,
+  "id": "call_245_write_probe",
+  "info": { "name": "write" },
+  "input": {
+    "path": ".pregate/probe.txt",
+    "content": "probed\n"
+  },
+  "messageID": "msg_245_write_probe",
+  "sessionID": "ses_245macos1208ab",
+  "tool": "write"
+}

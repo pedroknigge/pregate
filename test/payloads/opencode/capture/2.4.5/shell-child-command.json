@@ -1,0 +1,12 @@
+{
+  "agent": "build",
+  "codemode": true,
+  "id": "call_245_shell_child",
+  "info": { "name": "shell" },
+  "input": {
+    "command": "printf 'n\\n' > .pregate/probe.txt"
+  },
+  "messageID": "msg_245_shell_child",
+  "sessionID": "ses_245macos1208ab",
+  "tool": "shell"
+}

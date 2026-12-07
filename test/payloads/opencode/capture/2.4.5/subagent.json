@@ -1,0 +1,10 @@
+{
+  "agent": "build",
+  "codemode": false,
+  "id": "call_245_subagent",
+  "info": { "name": "subagent" },
+  "input": {},
+  "messageID": "msg_245_subagent",
+  "sessionID": "ses_245macos1208ab",
+  "tool": "subagent"
+}

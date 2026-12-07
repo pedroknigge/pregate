@@ -16,7 +16,7 @@ Markers: **[V]** verified here, **[E2E]** not verified and left to a real sessio
 
 | Hook | Shape | Use |
 | --- | --- | --- |
-| `tool.hook("execute.before")` | `{ tool, sessionID, agent, messageID, id, input }`; from 2.4.0 also `codemode` (boolean) and `info` (the tool definition); `input` mutable **[V]** | the pre event |
+| `tool.hook("execute.before")` | `{ tool, sessionID, agent, messageID, id, input }`; from 2.4.0 also `codemode` (boolean) and `info` (the tool definition); `input` mutable **[V]** | the pre event. OpenCode does not time out this hook **[V, 2.4.5]** |
 | `tool.hook("execute.after")` | the same plus `status` and `result` **[V]** | the advice |
 | `session.hook("prompt")` | `{ sessionID, messageID, prompt, metadata?, delivery }` **[V]** | the briefing |
 | `session.hook("experimental.idle")` | `{ sessionID, background }` **[V]** | the Stop |
@@ -43,17 +43,22 @@ with no model credit left, reported only the plugin-contributed `patch`, so **th
 not settled**. The observed input keys on 2.2.7 are `write {filePath, content}`, `edit {filePath, oldString,
 newString, replaceAll?}`, `patch {patchText}`, `shell {command, workdir?, timeout?, background?}`.
 On 2.4.0, `write` and `edit` name the file `path` (captured). The adapter accepts either key, and
-refuses a call that sends both.
+refuses a call that sends both. On 2.4.5 a direct shell is `{command, workdir}` and also accepts
+`cwd` in place of `workdir` (the shell tool honors `cwd` as `workdir`, anomalyco/opencode#68184).
+A code-mode child shell is often `{command}` only and runs in the session directory.
 
 `patch` accepts the Codex `*** Begin Patch` grammar with an optional `*** Environment ID:` header. **[V]**
 
-The adapter is a **closed set** on purpose: a name it does not know is refused as
-`payload-unrecognized`, which fails that call and tells the user. So a built-in tool whose name differs
-from the list above is denied until a release adds it. That is the fail-closed direction, and it is
-also the reason the list lives in one place (`src/harness/opencode.ts`).
+The adapter classifies tools in one place (`src/harness/opencode.ts`). A name it does not know is
+`payload-unrecognized`. Since 0.0.14 that cause is one `PREGATE NOTE` line under the default
+(uncertainty left open) and the call proceeds. It denies only when the project sets
+`"uncertainty": "closed"`. `subagent` and the outer `execute` script are known non-writing calls:
+the child write or shell is its own `execute.before` and is gated there. A subagent's child write
+arrives with `agent` `general`.
 
 `execute` is code mode: one call runs a script that may call tools itself. No hook of 2.2.7 sees those
-nested calls, so below 2.4.0 the adapter still denies the script as `cannot-reconstruct`. OpenCode
+nested calls, so below 2.4.0 the adapter reports the script as `cannot-reconstruct` (a note under the
+default, a deny when uncertainty is closed). OpenCode
 2.4.0 fires `execute.before` again for each tool call inside the script, with its own call id and
 `codemode: true`. **[V, captured 2026-11-23, opencode 2.4.0, `OPENCODE_FLAGS=full_codemode`]** The
 captures are in `test/payloads/opencode/capture/`. Without `full_codemode`, `write` and `shell` are
@@ -61,6 +66,23 @@ not in the script; they are direct calls. From 2.4.0 the script itself is not a 
 child call is judged with the normal rules. `write` and `edit` name the file `path` on 2.4.0
 (`filePath` on 2.2.7). An `automation_create` whose action is `shell` is denied: that command runs
 later through `Shell.Service` and does not call `execute.before` again.
+
+## OpenCode 2.4.5, captured 2026-12-08 on macOS **[V]**
+
+`opencode --version` printed `2.4.5`. The plugin pin is `@opencode/plugin` 2.4.5. `TESTED` in
+`src/harness/opencode.ts` is that CLI. `VERIFIED` stays `2.2.7` and `CODEMODE_SINCE` stays `2.4.0`.
+
+`execute.before` carried `agent`, `codemode`, `id`, `info`, `input`, `messageID`, `sessionID` and
+`tool`. Direct calls: `write` `{path, content}`, `edit` `{path, oldString, newString}`, `shell`
+`{command, workdir}`. With `OPENCODE_FLAGS=full_codemode`, the outer `execute` has `input.code` and
+`codemode: false`; each child write or shell fires its own `execute.before` with `codemode: true`.
+The child shell's input was only `{command}`. A shell input that names `cwd` instead of `workdir`
+is the same directory. The fixtures are `test/payloads/opencode/capture/2.4.5/`.
+
+A plugin that throws blocks that call. OpenCode does not time out a hook: a plugin that hung for
+40 seconds was not killed, and the call proceeded when the plugin returned. Pregate's shim kills
+the launcher at 30 seconds and throws, so that call is blocked even though OpenCode would have
+waited. Writes to `.pregate/probe.txt` and an empty `catch` were blocked in that session.
 
 ## Not verified `[E2E]`
 

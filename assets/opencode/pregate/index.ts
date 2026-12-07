@@ -10,8 +10,10 @@
 // A project without .pregate/preset.json is inert, so the plugin costs nothing elsewhere.
 // `plugins` in opencode.json names the folder that holds this file; see `pregate setup`.
 //
-// Written against @opencode/plugin 2.4.0 (see package.json). execute.before may set `codemode`.
+// Written against @opencode/plugin 2.4.5 (see package.json). execute.before may set `codemode`.
 // This file forwards that boolean and ctx.app.version. It does not decide whether a script may run.
+// OpenCode does not time out a hook. The spawn below does: after TIMEOUT_MS the launcher is killed
+// and this hook throws, which blocks that one call.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
@@ -74,6 +76,11 @@ function run(file: string, event: string, payload: Payload, cwd: string): Out {
   const r = batch
     ? spawnSync(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", `"${[file, ...args].map(quoteCmd).join(" ")}"`], { ...options, windowsVerbatimArguments: true })
     : spawnSync(file, args, options);
+  // OpenCode waits on a hook with no deadline of its own. A launcher that is still running at
+  // TIMEOUT_MS is killed here, and the throw below blocks the tool call.
+  if (r.error instanceof Error && (r.error as { code?: string }).code === "ETIMEDOUT") {
+    return { status: null, stdout: "", stderr: `PREGATE could not evaluate: the launcher timed out after ${TIMEOUT_MS / 1000}s; the call is blocked` };
+  }
   // A process that never started has no stderr. The spawn error is that line, so the caller
   // reports why the launcher did not run.
   const stderr = r.stderr !== null && r.stderr !== "" ? r.stderr : r.error instanceof Error ? r.error.message : "";
@@ -86,15 +93,18 @@ function absolute(path: string): boolean {
 
 // A tool may name a file relative to the session directory. The engine reads absolute paths only,
 // so the shim resolves them against the same directory the tool resolves them against.
-// 2.2.7 uses filePath. 2.4.0 uses path.
+// 2.2.7 uses filePath. 2.4.0 uses path. 2.4.5 accepts `cwd` as an alias of `workdir`, and a
+// code-mode child shell may send only `command`.
 function located(input: unknown, dir: string): Payload {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return {};
   const copy: Payload = { ...(input as Payload) };
-  for (const key of ["filePath", "path", "workdir"]) {
+  for (const key of ["filePath", "path", "workdir", "cwd"]) {
     const value = copy[key];
     if (typeof value === "string" && value !== "" && !absolute(value)) copy[key] = resolve(dir, value);
-    else if (key === "workdir" && value === undefined && copy.command !== undefined) copy[key] = dir;
   }
+  // A lone `cwd` is the directory OpenCode will run. Filling `workdir` with the session directory
+  // on top of it would judge the wrong place. Only a shell with neither key runs in the session.
+  if (copy.command !== undefined && copy.workdir === undefined && copy.cwd === undefined) copy.workdir = dir;
   return copy;
 }
 
