@@ -5,6 +5,12 @@ All notable changes to **Pregate** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `pregate issue show` with no argument prints the latest draft for this repository. On a human terminal that preview includes the digest, so a person can submit a report an agent prepared. `pregate issue list` lists those drafts next to recorded events; each draft line starts with `draft` and does not include the digest. An agent shell still sees `Digest: withheld until this preview runs in a human terminal`. `pregate issue show <digest>` is unchanged (#175).
+
 ## [0.0.23] - 2026-12-06
 
 Patch release that parallelizes the test loop, publishes the project site and removes stale release claims. No rule, check, catalog or runtime behavior changed.

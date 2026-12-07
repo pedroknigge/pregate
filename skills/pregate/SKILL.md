@@ -86,8 +86,9 @@ with another engine version is judged from the same preset.
 ## When a finding is wrong
 
 Tell the user which rule, which file and why it does not apply. With their
-agreement, `pregate issue draft --last` prepares a report without source code;
-the user sends it with `pregate issue submit`. To silence a rule in this
+agreement, `pregate issue draft --last` prepares a report without source code.
+The user reads the latest draft with `pregate issue show` and sends it with
+`pregate issue submit`. To silence a rule in this
 project, the user changes the preset as described above.
 
 Every command: `pregate --help --all`.

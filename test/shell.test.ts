@@ -93,7 +93,7 @@ test("issue and feedback descriptions can name protected paths and bypass flags 
 });
 
 test("issue list and evidence-free drafts are read-only; anything else after list is not", () => {
-  for (const command of ["pregate issue list", 'pregate issue draft --no-event --title "Setup loops" --note "Expected setup to finish."']) expect(guard(command, ROOT, ctx)).toBeNull();
+  for (const command of ["pregate issue list", "pregate issue show", 'pregate issue draft --no-event --title "Setup loops" --note "Expected setup to finish."']) expect(guard(command, ROOT, ctx)).toBeNull();
   expect(guard("pregate issue list --yes", ROOT, ctx)).toBeNull();
   for (const command of ["pregate issue list > src/a.ts", 'pregate issue "$(echo list)"']) expect(guard(command, ROOT, ctx)).toBeNull();
 });

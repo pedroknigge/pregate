@@ -81,7 +81,8 @@ const USAGE = `usage:
   pregate issue list
   pregate issue draft (--last | <event id>) [--include-code | --repro <dir|repro.json>] [--note <text>] [--title <text>]
   pregate issue draft --no-event --title <text> --note <text> [--repro <dir|repro.json>]
-  pregate issue show | submit <digest> [--yes]
+  pregate issue show [<digest>]
+  pregate issue submit <digest> [--yes]
   pregate pack list [--library] [--category invariants|language|pattern|library|practice|process] [--json]
   pregate pack show [--library] <ns|methodology> [--json] | show --path <dir> [--json]
   pregate pack add --library <ns> [--source-only] [--preview|--yes]
