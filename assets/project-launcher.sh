@@ -88,7 +88,12 @@ fail_closed() {
     exit 0 ;;
   post-invocation)
     exit 0 ;;
-  *) why="PREGATE could not evaluate: $hint; report it to the user" ;;
+  *) why="PREGATE could not evaluate: $hint; report it to the user"
+    if [ "$hook_harness" = agy ]; then
+      text=$(printf '%s' "$why" | tr '\n\r' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g')
+      printf '{"decision":"deny","reason":"%s"}\n' "$text"
+      exit 0
+    fi ;;
   esac
   printf '%.256s\n' "$why" >&2
   exit 2
@@ -118,13 +123,16 @@ if [ "$hook_event" = pre ]; then
     pre_in=$(mktemp 2>/dev/null) || exit 0
     cat > "$pre_in" || { rm -f "$pre_in"; exit 0; }
     pre_candidates=$(mktemp 2>/dev/null) || { rm -f "$pre_in"; exit 0; }
-    sed -n 's/.*"workspacePaths":\["\([^"\\]*\)".*/\1/p' "$pre_in" >>"$pre_candidates" 2>/dev/null
-    grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$pre_in" 2>/dev/null \
+    pre_flat=$(mktemp 2>/dev/null) || { rm -f "$pre_in" "$pre_candidates"; exit 0; }
+    tr '\n\r' '  ' <"$pre_in" >"$pre_flat" || { rm -f "$pre_in" "$pre_candidates" "$pre_flat"; exit 0; }
+    workspace=$(sed -n 's/.*"workspacePaths"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"\\]*\)".*/\1/p' "$pre_flat") || workspace=
+    [ -n "$workspace" ] && printf '%s\n' "$workspace" >>"$pre_candidates"
+    grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$pre_flat" 2>/dev/null \
       | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$pre_candidates"
     while IFS= read -r candidate; do
       [ -n "$candidate" ] && consented "$candidate" && enforced=1 && break
     done <"$pre_candidates"
-    rm -f "$pre_candidates"
+    rm -f "$pre_candidates" "$pre_flat"
     if [ -z "$enforced" ]; then
       rm -f "$pre_in"
       # Cursor's native preToolUse treats empty stdout as a failure when failClosed is set.

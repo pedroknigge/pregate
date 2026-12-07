@@ -182,7 +182,7 @@ describe("agy", () => {
       "pregate-global": {
         enabled: true,
         PreToolUse: [{
-          matcher: "^(write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|create_file|delete_file|rename_file|notebook_edit|run_command|send_command_input|manage_task)$",
+          matcher: "^(write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|create_file|delete_file|rename_file|notebook_edit|run_command|send_command_input|manage_task|run_workflow|invoke_subagent)$",
           hooks: [{ type: "command", command: HOOK_COMMAND["pre agy"], timeout: 120 }],
         }],
         PostInvocation: [{ type: "command", command: HOOK_COMMAND["post-invocation agy"], timeout: 15 }],

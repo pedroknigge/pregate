@@ -72,6 +72,17 @@ Not captured in 1.5.3: `create_file`, `delete_file`, `rename_file` and `notebook
 | `stop-user-canceled.json` | Stop | `terminationReason:"USER_CANCELED"`, `continuationActive:false` |
 | `stop-continuation-active.json` | Stop | `continuationActive:true`, `executionNum:1` |
 
+## agy 1.5.25 (captured 2026-12-08)
+
+`agy` **1.5.25**, macOS, adds `rootConversationId` on the envelope. `edit_file` may send `Edits: [{Target, Replacement}, ...]` instead of one `Target`/`Replacement` (1.5.22+). `run_workflow` is `{Description, Script, WaitMsBeforeAsync}`. `invoke_subagent` is `{Prompt, Role, TypeName}`. A child agent's `write_file` is its own PreToolUse, with the child's `conversationId` and the parent's `rootConversationId`. User and workspace `hooks.json` PreToolUse hooks fail open on a crash, a timeout, invalid JSON, or an unrecognized decision; a deny is exit 0 and `{"decision":"deny","reason"}`. Organization-required hooks stay fail-closed. These files use that captured shape, sanitized the same way as the earlier captures (paths and ids replaced).
+
+| File | Event | What it shows |
+|---|---|---|
+| `pre-edit_file-edits.json` | PreToolUse `edit_file` | `Edits[]` of `{Target, Replacement}`, applied in order |
+| `pre-run_workflow.json` | PreToolUse `run_workflow` | parent workflow; child writes are separate PreToolUse calls |
+| `pre-invoke_subagent-prompt.json` | PreToolUse `invoke_subagent` | `{Prompt, Role, TypeName}` |
+| `pre-write_file-child.json` | PreToolUse `write_file` in a child | `conversationId` differs from `rootConversationId` |
+
 ## Not captured
 
 - **`multi_replace_file_content`**: in 1.2.14 the tool is rejected with `unknown tool: "multi_replace_file_content"`.

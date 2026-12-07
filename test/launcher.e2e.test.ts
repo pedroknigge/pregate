@@ -131,6 +131,15 @@ function deniedPre(o: Out): string {
   expect(o.stderr.length).toBeLessThanOrEqual(257);
   return o.stderr.slice(0, -1);
 }
+// agy 1.5.25 fails open on exit 2. A closed preset still denies, on stdout, at exit 0.
+function deniedAgyPre(o: Out): string {
+  expect(o.code, o.stdout + o.stderr).toBe(0);
+  expect(o.stderr).toBe("");
+  const body = JSON.parse(o.stdout) as { decision: string; reason: string };
+  expect(body.decision).toBe("deny");
+  expect(Object.keys(body).sort()).toEqual(["decision", "reason"]);
+  return body.reason;
+}
 const evaluate = (why: string): string => `PREGATE could not evaluate: ${why}; report it to the user`;
 
 // The engine was SIGKILLed: once the orphan is reaped, its pid is gone.
@@ -347,7 +356,8 @@ test("every event passes a missing engine with the note; where uncertainty is cl
     }
     expect(notedPre(run(hook(sh, i, "stop", HARNESSES["claude-code"]), payload("stop-reentry.json")))).toBe(noted(NOT_INSTALLED));
     for (const [id, h] of Object.entries(HARNESSES)) {
-      expect(deniedPre(pre(sh, i, {}, h, CLOSED))).toBe(evaluate(NOT_INSTALLED));
+      const closedPre = pre(sh, i, {}, h, CLOSED);
+      expect(h.flag === "agy" ? deniedAgyPre(closedPre) : deniedPre(closedPre)).toBe(evaluate(NOT_INSTALLED));
       const stop = run(hook(sh, i, "stop", h), payload(h.stop), h.env, CLOSED);
       const start = h.start === null ? null : run(hook(sh, i, "session-start", h), payload(h.start), h.env, CLOSED);
       if (id !== "claude-code") {
@@ -620,7 +630,8 @@ test.each(COMMAND_SHELLS)("with the launcher missing, empty or not executable, P
     }
     // agy: the plugin folder is the cwd and there is no project variable; only workspacePaths[0] counts.
     const call = (raw: string): Out => run([sh, "-c", command(i, "pre", "agy")], raw, {}, OUTSIDE);
-    expect(call(agy(JSON.stringify([CLOSED_BELOW, OUTSIDE])))).toMatchObject({ code: 2, stdout: "", stderr: MISSING });
+    const closedAgy = call(agy(JSON.stringify([CLOSED_BELOW, OUTSIDE])));
+    expect(deniedAgyPre(closedAgy)).toBe("PREGATE could not evaluate: its launcher is missing; report it to the user");
     neutral(call(agy(JSON.stringify([BELOW, OUTSIDE]))));
     neutral(call(agy(JSON.stringify([OUTSIDE, CLOSED]))));
     neutral(call(agy(undefined)));

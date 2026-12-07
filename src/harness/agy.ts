@@ -5,10 +5,11 @@ import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, pars
 // call to agy's own permission flow, so it is the only neutral: "allow" would skip that flow.
 // SessionStart injects the session briefing as a systemMessage; PostInvocation delivers non-blocking
 // Pre warnings and terminates halted turns with an errorMessage. 1.5.3+ adds hookEventName, cwd and
-// write_file/edit_file; 1.5.6 adds SessionStart, continuationActive and manage_task; 1.2.14 shapes
+// write_file/edit_file; 1.5.6 adds SessionStart, continuationActive and manage_task; 1.5.22+ edit_file
+// sends Edits[]; 1.5.25 adds rootConversationId, run_workflow and invoke_subagent. 1.2.14 shapes
 // remain accepted.
 
-export const VERIFIED = "1.5.6";
+export const VERIFIED = "1.5.25";
 
 const BAD: Cause = "payload-unrecognized";
 const EVENT_NAMES: Record<HookKind, readonly string[]> = {
@@ -19,6 +20,9 @@ const NOTES = ["Description", "Instruction", "TargetLintErrorIds", "ArtifactMeta
 const READ_ONLY_TASK_ACTIONS = new Set(["list", "status", "kill"]);
 
 const UNCAPTURED = new Set(["multi_replace_file_content", "create_file", "delete_file", "rename_file", "notebook_edit"]);
+// The parent call does not write. A child write_file or edit_file is its own PreToolUse.
+const NON_WRITING = new Set(["run_workflow", "invoke_subagent"]);
+const WHOLE: [number, number] = [1, Number.MAX_SAFE_INTEGER];
 
 // SessionStart supplies the session briefing once; legacy PreInvocation supplies it on invocation 0.
 export function decode(event: HookKind, raw: string, _env: HookEnv): HookEvent | Rejected | null {
@@ -81,6 +85,8 @@ function sessionOf(p: Payload): Session | null {
   if (!valid) return null;
   const session: Session = { id: p.conversationId as string, harness: "agy", agentId: null, turnId: null, interactive: false };
   if (typeof p.parentConversationId === "string" && p.parentConversationId !== "") session.child = true;
+  // 1.5.25 names the root conversation on the child. The same id is the parent, not a child.
+  if (typeof p.rootConversationId === "string" && p.rootConversationId !== "" && p.rootConversationId !== p.conversationId) session.child = true;
   return session;
 }
 
@@ -97,6 +103,7 @@ function tool(p: Payload, session: Session): HookEvent | Rejected | "ignore" | n
   }
   // Only the command line and where it runs decide what runs; the wait before going async does not.
   // Without a Cwd agy picks a workspace, and which one among several is not known (MH-06).
+  if (NON_WRITING.has(call.name)) return "ignore";
   if (call.name === "run_command") {
     const w = p.workspacePaths as string[];
     const cwd = a.Cwd !== undefined && a.Cwd !== "" ? a.Cwd : absolute(p.cwd) ? p.cwd : w.length === 1 ? w[0] : null;
@@ -114,22 +121,21 @@ function editOf(tool: string, a: Payload): Edit | null {
   // No captured shape [V]: what these write cannot be rebuilt, so the call is refused inside a root.
   if (UNCAPTURED.has(tool)) return unknown;
   if (tool === "write_file") {
+    // An unknown key is not a missing field: the call is a write whose result cannot be rebuilt.
+    if (!knownKeys(a, ["Path", "Content", "Append", "Overwrite", ...NOTES])) return unknown;
     if (typeof a.Content !== "string" || !flag(a.Append) || !flag(a.Overwrite)) return null;
     if (!keys(a, ["Path", "Content"], ["Append", "Overwrite", ...NOTES]) || (a.Append === true && a.Overwrite === true)) return unknown;
     return a.Append === true ? { form: "append", text: a.Content } : { form: "full", content: a.Content };
   }
-  if (tool === "edit_file") {
-    if (typeof a.Target !== "string" || typeof a.Replacement !== "string") return null;
-    // Whether agy fails, takes the first or takes every match of a repeated Target is not verified.
-    // A range over the whole file makes a missing or repeated Target unknown instead of a failure.
-    return keys(a, ["Path", "Target", "Replacement"], NOTES) ? { form: "oldnew", old: a.Target, neu: a.Replacement, all: false, lines: [1, Number.MAX_SAFE_INTEGER] } : unknown;
-  }
+  if (tool === "edit_file") return editFile(a, unknown);
   if (tool === "write_to_file") {
+    if (!knownKeys(a, ["TargetFile", "CodeContent", "Append", "Overwrite", ...NOTES])) return unknown;
     if (typeof a.CodeContent !== "string" || !flag(a.Append) || !flag(a.Overwrite)) return null;
     if (!keys(a, ["TargetFile", "CodeContent"], ["Append", "Overwrite", ...NOTES]) || (a.Append === true && a.Overwrite === true)) return unknown;
     return a.Append === true ? { form: "append", text: a.CodeContent } : { form: "full", content: a.CodeContent };
   }
   if (tool !== "replace_file_content") return null;
+  if (!knownKeys(a, ["TargetFile", "TargetContent", "ReplacementContent", "StartLine", "EndLine", "AllowMultiple", ...NOTES])) return unknown;
   if (typeof a.TargetContent !== "string" || typeof a.ReplacementContent !== "string" || !flag(a.AllowMultiple)) return null;
   const ranged = a.StartLine !== undefined || a.EndLine !== undefined;
   const range = count(a.StartLine) && count(a.EndLine) && 1 <= a.StartLine && a.StartLine <= a.EndLine;
@@ -137,6 +143,36 @@ function editOf(tool: string, a: Payload): Edit | null {
   if (!closed || (ranged && !range)) return unknown;
   const lines: [number, number] | null = ranged ? [a.StartLine as number, a.EndLine as number] : null;
   return { form: "oldnew", old: a.TargetContent, neu: a.ReplacementContent, all: a.AllowMultiple === true, lines };
+}
+
+// 1.5.22+ sends Edits[] instead of one Target/Replacement. Both together is not a captured shape.
+function editFile(a: Payload, unknown: Edit): Edit | null {
+  if (!knownKeys(a, ["Path", "Target", "Replacement", "Edits", ...NOTES])) return unknown;
+  const multi = a.Edits !== undefined;
+  const single = a.Target !== undefined || a.Replacement !== undefined;
+  if (multi && single) return unknown;
+  if (multi) return editsOf(a, unknown);
+  if (typeof a.Target !== "string" || typeof a.Replacement !== "string") return null;
+  // Whether agy fails, takes the first or takes every match of a repeated Target is not verified.
+  // A range over the whole file makes a missing or repeated Target unknown instead of a failure.
+  return keys(a, ["Path", "Target", "Replacement"], NOTES) ? { form: "oldnew", old: a.Target, neu: a.Replacement, all: false, lines: WHOLE } : unknown;
+}
+
+function editsOf(a: Payload, unknown: Edit): Edit | null {
+  if (!Array.isArray(a.Edits)) return null;
+  if (a.Edits.length === 0) return unknown;
+  const steps: Edit[] = [];
+  for (const item of a.Edits) {
+    if (!isObject(item)) return null;
+    if (typeof item.Target !== "string" || typeof item.Replacement !== "string") return null;
+    if (!keys(item, ["Target", "Replacement"], [])) return unknown;
+    steps.push({ form: "oldnew", old: item.Target, neu: item.Replacement, all: false, lines: WHOLE });
+  }
+  return typeof a.Path === "string" ? { form: "sequence", steps } : null;
+}
+
+function knownKeys(a: Payload, allowed: string[]): boolean {
+  return Object.keys(a).every((k) => allowed.includes(k));
 }
 
 // `dirs` holds every directory the call names, so a refused call inside a root is still denied (MH-06).

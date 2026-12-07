@@ -15,6 +15,7 @@ import { canonical, findRoot, readStdin, STDIN_TIMEOUT } from "./disk.ts";
 import { slash } from "./paths.ts";
 import { checkpoint } from "./progress.ts";
 import { blank, NO_COMMAND } from "./product.ts";
+import { uncertaintyAllows } from "./uncertainty.ts";
 
 // Empty arguments open the guide only on an interactive terminal. Redirected input retains the
 // `hook auto` protocol (§13.7). There is no
@@ -214,10 +215,27 @@ function dispatch(e: HookEvent, gate: Gate): Decision | Promise<Decision> {
 
 // No top-level await: `--bytecode` does not allow it (§5.4). A rejection is the same fail-closed
 // exit as any other unforeseen failure: code 1, which the launcher denies and never turns into an allow.
+// agy 1.5.25 fails open on that non-zero exit, so an agy Pre answers on stdout instead.
 main(process.argv.slice(2)).then((code) => {
   process.exit(code);
 }, (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
+  if (agyPreArgv()) {
+    const reason = `PREGATE could not evaluate: ${message}; report it to the user`;
+    if (uncertaintyAllows([])) {
+      writeAll(2, `PREGATE NOTE engine-failure: ${message}. This call was not checked. Not blocked.\n`);
+      process.exit(0);
+    }
+    writeAll(1, JSON.stringify({ decision: "deny", reason }) + "\n");
+    process.exit(0);
+  }
   writeAll(2, `pregate: ${message}\n`);
   process.exit(1);
 });
+
+function agyPreArgv(): boolean {
+  const args = process.argv;
+  const hook = args.indexOf("hook");
+  const harness = args.indexOf("--harness");
+  return hook >= 0 && args[hook + 1] === "pre" && harness >= 0 && args[harness + 1] === "agy";
+}

@@ -24,7 +24,7 @@ hook configuration do not mean every project assertion has evidence.
 | Codex | stderr, exit 2 | `pregate approve` with a code or `--yes` in this shell, including a `!` line | Yes | Yes | `systemMessage` |
 | Cursor | Deny JSON, exit 0 | Same command; Shell Mode has no trusted human-origin marker, and the command is allowed anyway | Yes | No | No supported channel |
 | Grok | Compact deny JSON and stderr, exit 2 | `pregate approve` with a code or `--yes` in this shell, including a `!` line | No | No | No supported channel |
-| agy | Deny JSON, exit 0 | Same command; the hook cannot identify an interactive parent, and the command is allowed anyway | Yes | No | No supported channel |
+| agy | Deny JSON `{"decision":"deny","reason"}`, exit 0. Since 1.5.25 a non-zero exit fails open for user and workspace hooks | Same command; the hook cannot identify an interactive parent, and the command is allowed anyway | Yes | No | No supported channel |
 | OpenCode | stderr, exit 2, thrown by the plugin | `pregate approve` with a code or `--yes` in this shell, including a `!` line | Yes | Yes | No supported channel |
 
 A nonblocking Claude Stop emits no
