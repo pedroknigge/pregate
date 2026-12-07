@@ -6,7 +6,7 @@ import { enabled } from "./consent.ts";
 import { pendingRoot } from "./proposal.ts";
 import { blank, ENGINE_VERSION, NO_COMMAND } from "./product.ts";
 import { eventOf } from "./harness/claude.ts";
-import { enabledWire, isObject, parse } from "./harness/wire.ts";
+import { enabledWire, hookJsonObject, isObject, parse } from "./harness/wire.ts";
 import { nativePreAllow } from "./harness/cursor.ts";
 import { HARNESSES, profile } from "./harness/profile.ts";
 import type { Decision, Emission, HarnessId } from "./types.ts";
@@ -175,6 +175,8 @@ async function engineEmission(run: EngineRun): Promise<Emission> {
     r.stderr = progress.stderr;
     if (r.code !== 0 && r.code !== 2) throw new Error((r.code === -1 ? "the engine timed out" : `the engine failed (exit ${r.code})`) + progress.detail);
     if (r.code === 2 && r.stderr.trim() === "") throw new Error("the engine denied without a reason");
+    // Exit 0 with invalid JSON is not a hook failure Claude blocks. Drop it and use the failure path.
+    if (r.code === 0 && run.harness === "claude-code" && !hookJsonObject(r.stdout)) throw new Error("the engine printed invalid JSON");
     return { exit: r.code, stdout: r.stdout, stderr: r.stderr };
   } catch (e) {
     // fail-closed: only for a project whose preset says "uncertainty": "closed". A call with no

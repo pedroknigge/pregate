@@ -195,6 +195,31 @@ function failedPre(sh: string, i: Install, why: string, env: Env = {}, h = HARNE
 }
 const NOT_INSTALLED = `engine ${VERSION} is not installed; reinstall PREGATE`;
 
+test("claude exit 0 with invalid JSON does not forward it", () => {
+  const truncated = install({ [VERSION]: `/bin/cat >/dev/null; printf '{'; exit 0` });
+  const interleaved = install({ [VERSION]: `/bin/cat >/dev/null; printf '%s\n' 'PREGATE-CHECKPOINT input' '{"a":1}'; exit 0` });
+  const whole = install({ [VERSION]: `/bin/cat >/dev/null; printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"n"}}'; exit 0` });
+  for (const sh of SHELLS) {
+    for (const bad of [truncated, interleaved]) {
+      const open = pre(sh, bad, {}, HARNESSES["claude-code"]);
+      expect(open.code, open.stdout + open.stderr).toBe(0);
+      expect(open.stdout).toBe("");
+      expect(open.stderr).toContain("the engine printed invalid JSON");
+      expect(open.stderr).toContain("Not blocked.");
+      const closed = pre(sh, bad, {}, HARNESSES["claude-code"], CLOSED);
+      expect(closed.code, closed.stdout + closed.stderr).toBe(2);
+      expect(closed.stdout).toBe("");
+      expect(closed.stderr).toContain("the engine printed invalid JSON");
+      expect(closed.stderr).not.toContain("Not blocked.");
+    }
+    expect(pre(sh, whole, {}, HARNESSES["claude-code"])).toMatchObject({
+      code: 0,
+      stdout: '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"n"}}\n',
+      stderr: "",
+    });
+  }
+});
+
 test("the engine's exit 0 and 2 pass through byte for byte", () => {
   const allow = install({ [VERSION]: `/bin/cat >/dev/null; printf '{"additionalContext":"w"}'; printf 'note' >&2; exit 0` });
   const deny = install({ [VERSION]: `/bin/cat >/dev/null; printf '{"decision":"deny"}\\n'; printf 'PREGATE DENY x\\nmore\\n' >&2; exit 2` });

@@ -37,7 +37,7 @@ Global `setup` installs engines under `<DATA>/<version>/`, launcher under `<DATA
 > The step that breaks the invariant does not propagate.
 
 > **Conventions**
-> - **[V]** marks a behavior verified in official documentation or in source code. For Claude Code the source is the raw markdown at `https://code.claude.com/docs/en/<page>.md` (latest version in the changelog as of 2026-10-01: **v2.1.287**). For the other harnesses, the verified matrix in `docs/research/harnesses-2026-10-01.json` and `harnesses-grok-2026-10-01.json`.
+> - **[V]** marks a behavior verified in official documentation or in source code. For Claude Code the source is the raw markdown at `https://code.claude.com/docs/en/<page>.md` (latest version in the changelog as of 2026-10-01: **v2.1.287**). The adapter's payload contract was checked again against Claude Code **2.1.339** captured on 2026-12-08 (`src/harness/claude.ts`). For the other harnesses, the verified matrix in `docs/research/harnesses-2026-10-01.json` and `harnesses-grok-2026-10-01.json`.
 > - **(to verify)** marks an assumption that must be confirmed with a contract test against the installed version before implementation.
 > - **[MVP] / [v1] / [v1.1] / [v2]** indicates in which delivery each capability appears.
 > - **U1–U11** are user decisions (Appendix A; in `docs/inputs/decisiones-usuario.md` they appear as D1–D11). They override anything else in this document. **DD-NN** are design decisions (Appendix B).

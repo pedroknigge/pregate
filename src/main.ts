@@ -4,11 +4,11 @@ import { writeAll } from "./write-all.ts";
 import { eventOf } from "./harness/claude.ts";
 import { nativePreAllow } from "./harness/cursor.ts";
 import { HARNESSES, profile, subagentEvent } from "./harness/profile.ts";
-import { wireOf, type Place } from "./harness/wire.ts";
+import { hookJsonObject, wireOf, type Place } from "./harness/wire.ts";
 import { enforcedHere } from "./consent.ts";
 import { pendingRoot } from "./proposal.ts";
 import { literalPaths } from "./shell.ts";
-import type { Decision, HarnessId, HookEnv, HookEvent, HookKind, Rejected } from "./types.ts";
+import type { Decision, Emission, HarnessId, HookEnv, HookEvent, HookKind, Rejected } from "./types.ts";
 import { homeDir } from "./platform.ts";
 import { dormantNotice, inert, told } from "./admission.ts";
 import { canonical, findRoot, readStdin, STDIN_TIMEOUT } from "./disk.ts";
@@ -26,6 +26,10 @@ type Gate = typeof import("./gate.ts");
 
 async function main(argv: string[]): Promise<number> {
   if (argv.length === 0 && process.stdin.isTTY && process.stdout.isTTY && !process.env.CI) argv = ["guide"];
+  if (argv[0] === "--hook-json") {
+    const input = await readStdin();
+    return hookJsonObject(input.text) ? 0 : 1;
+  }
   if (argv[0] === "--supervise") return superviseEngine(argv);
   if (argv.length > 0 && argv[0] !== "hook") {
     const { run } = await import("./cli.ts");
@@ -77,10 +81,7 @@ async function main(argv: string[]): Promise<number> {
   const replyFlag = harness === "cursor" ? flag === "cursor" && kind === "pre" : subagent;
   const decision = "cause" in e ? rejection(e, harness, gate, input.timedOut) : await dispatch(e, gate);
   const out = adapter.encode(e.kind, wireOf(decision, scopeDirs(e), place), replyFlag);
-  // One write per channel: the launcher captures them to files.
-  if (out.stdout !== "") writeAll(1, out.stdout);
-  if (out.stderr !== "") writeAll(2, out.stderr);
-  return out.exit;
+  return writeEmission(harness, out);
 }
 
 // The supervisor runs the engine as a child under a deadline and relays its two channels.
@@ -90,9 +91,24 @@ async function superviseEngine(argv: string[]): Promise<number> {
   const startedAt = performance.now();
   const input = await readStdin();
   const { supervise } = await import("./supervisor.ts");
-  const out = await supervise(argv[1]!, argv[2]!, argv.slice(3), input.bytes, { startedAt, inputTimeout: input.timedOut, invalid: input.invalid });
-  if (out.stdout) writeAll(1, out.stdout);
-  if (out.stderr) writeAll(2, out.stderr);
+  const hookArgs = argv.slice(3);
+  const out = await supervise(argv[1]!, argv[2]!, hookArgs, input.bytes, { startedAt, inputTimeout: input.timedOut, invalid: input.invalid });
+  const at = hookArgs.indexOf("--harness");
+  const named = at >= 0 ? hookArgs[at + 1] ?? "" : "claude-code";
+  const harness: HarnessId = Object.hasOwn(HARNESSES, named) ? named as HarnessId : "claude-code";
+  return writeEmission(harness, out);
+}
+
+// Exit 0 is success in Claude Code. Invalid JSON on that exit lets the tool run, including when
+// onFailure is "block". A decision that should deny still leaves as exit 2, or as exit 1 when the
+// JSON could not be finished: the launcher turns exit 1 into the preset's failure result.
+function writeEmission(harness: HarnessId, out: Emission): number {
+  if (harness === "claude-code" && out.exit === 0 && !hookJsonObject(out.stdout)) {
+    writeAll(2, "the engine printed invalid JSON\n");
+    return 1;
+  }
+  if (out.stdout !== "") writeAll(1, out.stdout);
+  if (out.stderr !== "") writeAll(2, out.stderr);
   return out.exit;
 }
 
@@ -114,8 +130,7 @@ function dormant(e: HookEvent | Rejected | null, adapter: (typeof HARNESSES)[Har
   const line = dormantNotice(e.cwd);
   if (line === null) return 0;
   const out = adapter.encode("session-start", wireOf(told(null, line), scopeDirs(e), place));
-  if (out.stdout !== "") writeAll(1, out.stdout);
-  return 0;
+  return writeEmission(e.session?.harness ?? "claude-code", out);
 }
 
 async function nativeCursorOwned(kind: "stop" | "session-start"): Promise<boolean> {

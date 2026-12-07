@@ -74,7 +74,8 @@ test("doctor default is the project summary, the problems and one line; --verbos
   expect(full.stdout).toContain("Enforced (deny):");
   expect(full.stdout).toContain("Hook supervision:");
   expect(full.stdout).toContain(": canary denied");
-  expect(full.stdout).toContain("2.1.287 is below 2.1.295");
+  expect(full.stdout).toContain("claude-code 2.1.339.");
+  expect(full.stdout).not.toContain("below 2.1.295");
 });
 
 type Json = Record<string, any>;
@@ -432,7 +433,7 @@ describe("doctor", () => {
     ok(pregate(m, "setup"), "setup");
     const out = pregate(m, "doctor", "--verbose");
     expect(out.stdout).not.toContain("below 2.1.295");
-    expect(out.stdout).toContain("hooks verified with 2.1.287");
+    expect(out.stdout).toContain("hooks verified with 2.1.339");
     expect(out.code, out.stdout + out.stderr).toBe(0);
   });
 
@@ -440,7 +441,7 @@ describe("doctor", () => {
     const m = machine(["claude-code"], { claude: "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Claude Code'\nexit 0\n" });
     ok(pregate(m, "setup"), "setup");
     const out = pregate(m, "doctor", "--verbose");
-    expect(out.stdout).toContain("hooks verified with 2.1.287");
+    expect(out.stdout).toContain("hooks verified with 2.1.339");
     expect(out.stdout).not.toContain("below 2.1.295");
     expect(out.code, out.stdout + out.stderr).toBe(0);
   });

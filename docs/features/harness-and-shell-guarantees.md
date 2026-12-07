@@ -46,6 +46,8 @@ Stop outcomes are retained in local events when recording succeeds. Review
 requirements; a native permission packet is not proof of a successful UI prompt.
 A literal `pregate approve` with a code or `--yes` is allowed from the harness shell on every adapter above, including a `!` line. An agent could run it. The approval log records a non-terminal confirmation as `via: "yes"`. An interactive Claude Code parent turns that allowed command into `permissionDecision: "ask"` first. An interactive agy session turns it into `decision: "force_ask"`. The other adapters do not. A denial of any other approval attempt tells the agent to ask the human, and in that Claude parent or agy session it may propose the literal command. Other control commands stay on a separate terminal. Cursor's Shell Mode still reaches the same gated Pre as agent tools. See the native observations and limits.
 
+Claude Code 2.1.339 is the version whose PreToolUse shapes this adapter decodes: `effort` on the envelope, Write `{file_path, content}`, Edit `{file_path, old_string, new_string, replace_all}`, Bash `{command, description}`, and Agent `{description, prompt, subagent_type, run_in_background}`. Agent and Code Mode's REPL tool do not write a file. A write inside a subagent or a REPL script arrives as its own PreToolUse under Write, Edit, or Bash. REPL is not on the matcher. Exit 0 with invalid JSON is not blocked by `onFailure: "block"`; the hook path exits 0 only with empty stdout or one JSON object.
+
 Hook inputs must be valid UTF-8, at most 16 MiB and reach EOF within five seconds
 after the engine starts reading. Rejected input cannot redirect to another engine
 version. Supervisor Pre failures use the selected adapter's denial format,
