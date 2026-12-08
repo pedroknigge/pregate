@@ -1,5 +1,4 @@
-import { existsSync } from "node:fs";
-import { join, posix, win32 } from "node:path";
+import { posix, win32 } from "node:path";
 import { pathKey, slash } from "../paths.ts";
 import { compareVersions } from "../product.ts";
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, Hunk, ProposedChange, Rejected, Session } from "../types.ts";
@@ -104,7 +103,7 @@ function tool(p: Payload, session: Session, cwd: string, env: HookEnv): HookEven
   const base = { session, callId: `${p.tool_use_id}~${(require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(input.command).digest("hex").slice(0, 12)}`, tool: p.tool_name };
   if (p.tool_name === "Bash") return { kind: "pre-command", command: { ...base, command: input.command, cwd } };
   if (p.tool_name !== "apply_patch") return null;
-  const ops = patch(input.command, cwd);
+  const ops = patch(input.command, cwd, env.projectRoot);
   if (ops !== null) return { kind: "pre-edit", changes: ops.map((o): ProposedChange => ({ ...base, ...o })) };
   // The agent can resend the patch. Until then, the files it names locate the call.
   const r = refuse("pre", p, env);
@@ -119,7 +118,7 @@ type Op = Pick<ProposedChange, "path" | "edit" | "from">;
 // around the patch, a first hunk without @@, whitespace around markers). What does not parse exactly
 // is never read another way: null. Checked against Codex's own apply_patch: lines split as Rust's lines() splits them, an
 // empty line inside a hunk is an empty context line, and Add content ends in \n.
-function patch(text: string, cwd: string): Op[] | null {
+function patch(text: string, cwd: string, rootOf: HookEnv["projectRoot"]): Op[] | null {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 3 || lines[0] !== BEGIN || lines.at(-1) !== END) return null;
   const ops: Op[] = [];
@@ -127,7 +126,7 @@ function patch(text: string, cwd: string): Op[] | null {
   for (let i = 1; i < lines.length - 1;) {
     const line = lines[i++]!;
     const kind = [ADD, DELETE, UPDATE].find((m) => line.startsWith(m));
-    const path = kind === undefined ? null : locate(cwd, line.slice(kind.length));
+    const path = kind === undefined ? null : locate(cwd, line.slice(kind.length), rootOf);
     if (path === null) return null;
     if (kind === ADD) {
       let content = "";
@@ -141,7 +140,7 @@ function patch(text: string, cwd: string): Op[] | null {
     }
     let to: string | null = null;
     if (lines[i]!.startsWith(MOVE)) {
-      to = locate(cwd, lines[i]!.slice(MOVE.length));
+      to = locate(cwd, lines[i]!.slice(MOVE.length), rootOf);
       if (to === null) return null;
       i++;
     }
@@ -189,21 +188,21 @@ function hunkAt(lines: string[], i: number): { hunk: Hunk; next: number } | null
 
 // Absolute paths stay as Codex spelled them: a `.` or `..` segment is not rewritten.
 // A relative path is resolved against the payload `cwd`. `..` may climb only as far as the
-// project root (the nearest `.git` or `.pregate/preset.json` at or above `cwd`, otherwise
-// `cwd` itself). A path that would leave that root does not parse, the same as an absolute
-// path that still contains `..`.
+// project root the shell reports (`HookEnv.projectRoot`); without that answer, `cwd` is the
+// boundary. A path that would leave that root does not parse, the same as an absolute path
+// that still contains `..`.
 function isSpelledAbsolute(path: string): boolean {
   return absolute(path);
 }
 
-function locate(cwd: string, raw: string): string | null {
+function locate(cwd: string, raw: string, rootOf: HookEnv["projectRoot"]): string | null {
   if (EDGE.test(raw)) return null;
   if (isSpelledAbsolute(raw)) return raw;
   if (/^(?:\/|[a-z]:[\\/]|\\\\|\/\/)/i.test(raw)) return null;
   if (raw.split(/[\\/]/).some((part) => part === "")) return null;
   const paths = /^[a-z]:|^\/\//i.test(slash(cwd)) ? win32 : posix;
   const start = slash(paths.resolve(cwd));
-  const root = boundary(start, paths);
+  const root = boundary(start, paths, rootOf);
   const floor = root.split("/").filter((part) => part !== "").length;
   const drive = /^[a-z]:$/i.test(start.split("/")[0] ?? "") ? 1 : 0;
   const walk = start.split("/").filter((part) => part !== "");
@@ -221,15 +220,13 @@ function locate(cwd: string, raw: string): string | null {
   return absolute(out) ? out : null;
 }
 
-function boundary(start: string, paths: typeof posix | typeof win32): string {
-  let dir = start;
-  for (let i = 0; i < 40; i++) {
-    if (existsSync(join(dir, ".git")) || existsSync(join(dir, ".pregate", "preset.json"))) return dir;
-    const parent = slash(paths.dirname(dir));
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return start;
+// The shell names the project root. Without that answer, the payload cwd is the boundary.
+function boundary(start: string, paths: typeof posix | typeof win32, rootOf: HookEnv["projectRoot"]): string {
+  const found = rootOf === undefined ? null : rootOf(start);
+  if (found === null) return start;
+  const root = slash(paths.resolve(found));
+  const prefix = root.endsWith("/") ? root : `${root}/`;
+  return start === root || start.startsWith(prefix) ? root : start;
 }
 
 function optional(v: unknown): boolean {

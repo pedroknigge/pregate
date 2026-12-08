@@ -7,7 +7,7 @@ const DIR = join(import.meta.dir, "../../src/harness");
 const ALLOWED: Record<string, readonly string[]> = {
   "agy.ts": ["./wire.ts", "../types.ts"],
   "claude.ts": ["./wire.ts", "../types.ts"],
-  "codex.ts": ["./wire.ts", "../types.ts", "../paths.ts", "node:path", "node:crypto"],
+  "codex.ts": ["./wire.ts", "../types.ts", "../paths.ts", "../product.ts", "node:path", "node:crypto"],
   "cursor.ts": ["./wire.ts", "../types.ts"],
   "grok.ts": ["./wire.ts", "../types.ts"],
   "opencode.ts": ["./wire.ts", "../types.ts", "../paths.ts", "../product.ts", "node:path"],

@@ -57,6 +57,9 @@ export interface HookEnv {
   grokEvent: string | null;        // GROK_HOOK_EVENT; null when unset or empty
   projectDir: string | null;       // the harness's project dir variable: a hint for the root, never trusted alone
   remote: boolean;                 // CLAUDE_CODE_REMOTE = "true"
+  // The shell looks up the project root. The core does not touch the filesystem.
+  // Null: no root at or above that directory. Absent: the caller did not look.
+  projectRoot?: (dir: string) => string | null;
 }
 export interface Session {
   id: string;                      // the harness's own id; state keys it together with `harness` (MH-05)

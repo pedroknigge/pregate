@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide } from "../../src/decide.ts";
+import { findRoot } from "../../src/disk.ts";
 import { cliVersion, codexOnFailure, decode, encode, ON_FAILURE_SINCE, TESTED, VERIFIED } from "../../src/harness/codex.ts";
 import { enabledWire } from "../../src/harness/wire.ts";
 import type { Decision, DecideInput, Edit, Emission, HookEvent, HookKind, Lock, ProposedChange, Rejected, Severity, Violation } from "../../src/types.ts";
@@ -313,7 +314,7 @@ describe("patch: relative paths resolve against cwd", () => {
       ...json("pre-apply-patch-174-relative.json"),
       cwd: join(import.meta.dir, "../payloads"),
       tool_input: { command: body("*** Add File: ../codex/README.md", "+x") },
-    }), ENV) as Extract<HookEvent, { kind: "pre-edit" }>;
+    }), { ...ENV, projectRoot: (dir) => findRoot(dir, () => true) }) as Extract<HookEvent, { kind: "pre-edit" }>;
     expect(nested.changes[0]?.path.endsWith("/test/codex/README.md")).toBe(true);
   });
 });
