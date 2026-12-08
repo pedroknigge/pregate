@@ -36,16 +36,14 @@ const STEPS: Record<string, string[]> = {
 
 interface Step { name: string; exit: number | null; seconds: number; summary: string[]; full: string[] }
 
-function main(): number {
-  const args = process.argv.slice(2);
-  const skipAt = args.indexOf("--skip");
-  const skip = skipAt < 0 ? [] : (args[skipAt + 1] ?? "").split(",");
-  const out = args[0];
-  if (out === undefined || out.startsWith("-") || args.length !== (skipAt < 0 ? 1 : 3) || skip.some((s) => !(s in STEPS))) {
-    throw new Error(`usage: verify-candidate.ts <evidence.json> [--skip ${Object.keys(STEPS).join(",")}]`);
-  }
+// `evidence/` is gitignored, so a fresh clone has no version folder. The directory has to exist
+// before a step runs: a failed step writes `${out}.${name}.log` during the loop, and the record
+// is written after it.
+export function recordEvidence(out: string, commands: Record<string, string[]>, skip: readonly string[] = []): number {
+  const target = resolve(out);
+  mkdirSync(dirname(target), { recursive: true });
   const steps: Step[] = [];
-  for (const [name, command] of Object.entries(STEPS)) {
+  for (const [name, command] of Object.entries(commands)) {
     if (skip.includes(name)) {
       steps.push({ name, exit: null, seconds: 0, summary: ["skipped by request"], full: [] });
       continue;
@@ -62,13 +60,20 @@ function main(): number {
     bun: Bun.version, target: hostTarget(), finished: new Date().toISOString(), steps,
     verdict: steps.every((s) => s.exit === 0) ? "pass" : steps.some((s) => s.exit !== null && s.exit !== 0) ? "fail" : "incomplete",
   };
-  // A fresh clone has no evidence/ directory: it is gitignored. Create the version folder so the
-  // release checklist works without a manual mkdir.
-  const target = resolve(out);
-  mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, JSON.stringify(record, null, 2) + "\n");
   console.log(`${record.verdict}: evidence written to ${target}`);
   return record.verdict === "pass" ? 0 : 1;
+}
+
+function main(): number {
+  const args = process.argv.slice(2);
+  const skipAt = args.indexOf("--skip");
+  const skip = skipAt < 0 ? [] : (args[skipAt + 1] ?? "").split(",");
+  const out = args[0];
+  if (out === undefined || out.startsWith("-") || args.length !== (skipAt < 0 ? 1 : 3) || skip.some((s) => !(s in STEPS))) {
+    throw new Error(`usage: verify-candidate.ts <evidence.json> [--skip ${Object.keys(STEPS).join(",")}]`);
+  }
+  return recordEvidence(out, STEPS, skip);
 }
 
 // The last lines that state a result: test counts, latency verdict, smoke and build outcomes.
@@ -85,4 +90,4 @@ function git(...args: string[]): string {
   return Bun.spawnSync(["git", ...args], { cwd: ROOT, stdout: "pipe" }).stdout.toString().trim();
 }
 
-process.exit(main());
+if (import.meta.main) process.exit(main());
