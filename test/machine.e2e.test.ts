@@ -402,11 +402,8 @@ describe("doctor", () => {
     const m = machine(ALL);
     ok(pregate(m, "setup"), "setup");
     const out = pregate(m, "doctor", "--verbose");
-    for (const h of ALL) {
-      if (h === "claude-code") {
-        expect(out.stdout).toContain(`WARNING: claude-code ${HARNESSES[h].VERIFIED} is below 2.1.295.`);
-      } else expect(out.stdout).toContain(`${h} ${HARNESSES[h].VERIFIED}.`);
-    }
+    for (const h of ALL) expect(out.stdout).toContain(`${h} ${HARNESSES[h].VERIFIED}.`);
+    expect(out.stdout).not.toContain("is below 2.1.295");
     expect(out.stdout).toContain(`Launcher at ${m.launcher} with engine ${pkg.version}.`);
     expect(out.stdout).toContain("Codex runs the PREGATE hooks (trusted).");
     expect(out.stdout).toContain(`pregate on PATH: ${m.link}.`);

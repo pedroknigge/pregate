@@ -106,12 +106,13 @@ test("without consent records, Stop reaches the engine only after a session reac
   mkdirSync(join(bare, version), { recursive: true });
   copyFileSync(process.execPath, join(bare, version, ENGINE_FILE));
   const engine = join(area, "reached-engine.ts");
-  writeFileSync(engine, `process.stdout.write("engine reached");`);
+  const reached = "{\"reached\":true}\n";
+  writeFileSync(engine, `process.stdout.write(${JSON.stringify(reached)});`);
   const stop = JSON.stringify({ hook_event_name: "Stop", cwd: root, session_id: "removed" });
   const inert = { exit: 0 as const, stdout: "", stderr: "" };
   expect(await supervise(bare, version, [engine, "stop"], stop)).toEqual(inert);
   markReached(bare);
-  expect(await supervise(bare, version, [engine, "stop"], stop)).toEqual({ exit: 0, stdout: "engine reached", stderr: "" });
+  expect(await supervise(bare, version, [engine, "stop"], stop)).toEqual({ exit: 0, stdout: reached, stderr: "" });
   expect(await supervise(bare, version, [engine, "pre"], raw)).toEqual(inert);
 });
 
