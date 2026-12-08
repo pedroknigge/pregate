@@ -520,6 +520,33 @@ fi
 # A timer or a cancellation arriving now must not append a second output after the engine's.
 trap '' USR1 USR2 TERM HUP
 
+# Claude Code 2.1.339 lets a tool run when a hook exits 0 with invalid JSON, including with
+# onFailure "block". Empty stdout is the neutral. One JSON object is a decision. Anything else
+# is an engine failure: the preset's uncertainty decides the note or the deny, and the bad
+# bytes are not forwarded. The current engine binary answers --hook-json. A shell double
+# (the launcher tests) is checked with python3 when /usr/bin has it.
+json_object() {
+  [ ! -s "$1" ] && return 0
+  bin=$data/$version/pregate
+  sig=$(head -c 2 "$bin" 2>/dev/null || true)
+  if [ -x "$bin" ] && [ -s "$bin" ] && [ "$sig" != "#!" ]; then
+    "$bin" --hook-json <"$1"
+    return $?
+  fi
+  if [ -x /usr/bin/python3 ]; then
+    /usr/bin/python3 -c 'import json,sys
+text=sys.stdin.read().strip()
+if text=="": sys.exit(0)
+try:
+    value=json.loads(text)
+except Exception:
+    sys.exit(1)
+sys.exit(0 if isinstance(value, dict) else 1)' <"$1"
+    return $?
+  fi
+  return 0
+}
+
 case $rc in
 0|2)
   cleanerr="$tmp/cleanerr"
@@ -529,6 +556,9 @@ case $rc in
   fi
   # Codex runs the tool on an exit 2 whose stderr is empty (MH-15).
   [ $rc = 0 ] || grep -q '[^[:space:]]' "$cleanerr" || fail_closed "the engine denied without a reason" "the engine denied without a reason"
+  # Exit 2 already blocks. Claude Code treats exit 0 plus invalid JSON as success, so that
+  # case is an engine failure. Other harnesses have their own stdout contracts.
+  [ "$rc" -ne 0 ] || [ -z "$claude" ] || json_object "$tmp/out" || fail_closed "the engine printed invalid JSON" "the engine printed invalid JSON"
   [ -s "$tmp/out" ] && cat "$tmp/out"
   [ -s "$cleanerr" ] && cat "$cleanerr" >&4
   exit $rc ;;

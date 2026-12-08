@@ -23,6 +23,7 @@
     "test/bench-audit.e2e.test.ts": 1000,
     "test/catalog.test.ts": 1000,
     "test/catch-all.test.ts": 1000,
+    "test/claude-code-21339.e2e.test.ts": 90000,
     "test/ci-provider.test.ts": 1000,
     "test/ci-template.e2e.test.ts": 1000,
     "test/ci-vercel.e2e.test.ts": 7000,

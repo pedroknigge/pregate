@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { decide } from "../../src/decide.ts";
 import { cliVersion, decode, encode, eventOf, ON_FAILURE_SINCE } from "../../src/harness/claude.ts";
-import { enabledWire } from "../../src/harness/wire.ts";
+import { enabledWire, hookJsonObject } from "../../src/harness/wire.ts";
 import type { Decision, DecideInput, Emission, HookEvent, HookKind, Lock, Rejected, Severity, Violation } from "../../src/types.ts";
 import { contract, ENV } from "./contract.ts";
 
-// The Claude Code contract (ARCHITECTURE §8): real payloads captured from Claude Code 2.1.287 in
+// The Claude Code contract (ARCHITECTURE §8): real payloads captured from Claude Code 2.1.339 in
 // test/payloads, decoded to exact events; decisions from the real policy, encoded to exact output.
+// Older captures from 2.1.287 and 2.1.322 stay in the same directory. pre-repl.json is synthetic:
+// Code Mode's REPL input is `tool_input.code`, and that tool does not write a file.
 
 const PAYLOADS = `${import.meta.dir}/../payloads`;
 const PROJECT = "/home/user/project";
@@ -71,6 +73,15 @@ describe("decode: captured payloads", () => {
       event: "pre",
       out: { kind: "pre-command", command: { session: main, callId: call(5), tool: "Bash", command: "echo captured", cwd: PROJECT } },
     },
+    // 2.1.339 sends description beside command. It does not change what runs.
+    "pre-bash-description.json": {
+      event: "pre",
+      out: { kind: "pre-command", command: { session: main, callId: call(8), tool: "Bash", command: "echo captured", cwd: PROJECT } },
+    },
+    // The child Write is its own PreToolUse. This call writes nothing.
+    "pre-agent.json": { event: "pre", out: null },
+    // Synthetic REPL: official input is tool_input.code. Nested writes use Write, Edit, and Bash.
+    "pre-repl.json": { event: "pre", out: null },
     "pre-monitor.json": {
       event: "pre", out: {
         kind: "pre-command", command: {
@@ -163,6 +174,27 @@ describe("decode: captured payloads", () => {
 
   test("the envelope admits keys it does not read", () => {
     expect(decode("stop", raw({ ...json("stop.json"), something_new: 1 }), ENV)).toMatchObject({ kind: "stop" });
+  });
+
+  test("effort is tolerated on the envelope and inside a strict edit", () => {
+    for (const level of ["low", "medium", "high", "xhigh", "max"]) {
+      expect(decode("pre", raw({ ...json("pre-write.json"), effort: { level } }), ENV)).toMatchObject({ kind: "pre-edit" });
+      expect(decode("stop", raw({ ...json("stop.json"), effort: { level } }), ENV)).toMatchObject({ kind: "stop" });
+    }
+    expect(decode("pre", raw({ ...json("pre-write.json"), effort: "medium" }), ENV)).toMatchObject({ kind: "pre-edit" });
+    expect(decode("session-start", raw({ ...json("session-start.json"), effort: { level: "high" } }), ENV)).toMatchObject({ kind: "session-start" });
+    const write = json("pre-write.json");
+    const edit = json("pre-edit.json");
+    expect(decode("pre", raw({ ...write, tool_input: { ...(write.tool_input as object), effort: { level: "medium" } } }), ENV)).toMatchObject({ kind: "pre-edit" });
+    expect(firstChange(decode("pre", raw({ ...edit, tool_input: { ...(edit.tool_input as object), effort: { level: "low" } } }), ENV)).edit).toMatchObject({ form: "oldnew" });
+  });
+
+  test("Agent and REPL are known non-writing calls, including extra input keys", () => {
+    expect(decode("pre", payload("pre-agent.json"), ENV)).toBeNull();
+    expect(decode("pre", payload("pre-repl.json"), ENV)).toBeNull();
+    const agent = json("pre-agent.json");
+    expect(decode("pre", raw({ ...agent, tool_input: { ...(agent.tool_input as object), model: "sonnet" } }), ENV)).toBeNull();
+    expect(decode("pre", raw({ ...json("pre-repl.json"), tool_input: { code: "1", timeout: 5 } }), ENV)).toBeNull();
   });
 });
 
@@ -443,8 +475,20 @@ describe("encode", () => {
     expect((o.hookSpecificOutput as { additionalContext: string }).additionalContext).toContain("PREGATE NOTE payload-unrecognized");
   });
 
+  test("exit 0 stdout is empty or one JSON object", () => {
+    expect(hookJsonObject("")).toBe(true);
+    expect(hookJsonObject(" \n")).toBe(true);
+    expect(hookJsonObject('{"a":1}\n')).toBe(true);
+    expect(hookJsonObject("{")).toBe(false);
+    expect(hookJsonObject('{"a":')).toBe(false);
+    expect(hookJsonObject('note\n{"a":1}\n')).toBe(false);
+    expect(hookJsonObject('{"a":1}{"b":2}')).toBe(false);
+    expect(hookJsonObject("[]")).toBe(false);
+  });
+
   test("claude --version below 2.1.295 is a semver, and a line with none is unknown", () => {
     expect(ON_FAILURE_SINCE).toBe("2.1.295");
+    expect(cliVersion("2.1.339 (Claude Code)\n")).toBe("2.1.339");
     expect(cliVersion("2.1.330 (Claude Code)\n")).toBe("2.1.330");
     expect(cliVersion("2.1.287 (Claude Code)")).toBe("2.1.287");
     expect(cliVersion("2.1.294-beta.1 (Claude Code)")).toBe("2.1.294-beta.1");

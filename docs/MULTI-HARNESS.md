@@ -596,6 +596,8 @@ Defects found and fixed:
 
 `VERIFIED` moved only for agy (1.5.3), whose payloads were captured again. The other adapters passed with their recorded payload contracts unchanged, and their `VERIFIED` stays at the version whose payloads are in `test/payloads`.
 
+**6.6 Claude Code payload contract, 2026-12-08.** `VERIFIED` for Claude Code is **2.1.339**. The PreToolUse shapes were captured on macOS that day: envelope keys `cwd`, `effort`, `hook_event_name`, `permission_mode`, `prompt_id`, `session_id`, `tool_input`, `tool_name`, `tool_use_id`, `transcript_path` (plus `agent_id` and `agent_type` in a subagent). Write, Edit, and Bash match the rows above; Bash also sends `description`. No `MultiEdit` tool appeared. Agent is `{description, prompt, subagent_type, run_in_background}` and is not a write: the child's Write is a separate PreToolUse. Code Mode's REPL tool takes `tool_input.code` and does not write a file; nested calls use their usual names, so REPL is not added to the matcher. A live `scripts/e2e-real.ts` session was not run for 2.1.339. The launcher suite and `test/claude-code-21339.e2e.test.ts` drive the recorded fixtures. On this version, `onFailure: "block"` blocks a hook crash and a timeout. Exit 0 with invalid JSON lets the write through, so the launcher does not emit it.
+
 **Ledger of every [E2E] and extra in §6.3.** PASS confirms what was observed; pending/not offered keeps the conservative option and does **not** close W12 completely or authorize D20.
 
 | Item | Real result / decision |

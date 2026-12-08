@@ -12,6 +12,14 @@ export function parse(raw: string): Payload | null {
   }
 }
 
+// Claude Code treats exit 0 as success. Invalid JSON on that exit does not block the tool, even
+// when onFailure is "block" (observed on 2.1.339). Empty stdout is the neutral allow. Anything
+// else on stdout has to be one JSON object, with only whitespace around it.
+export function hookJsonObject(stdout: string): boolean {
+  const text = stdout.trim();
+  return text === "" || parse(text) !== null;
+}
+
 export function isObject(v: unknown): v is Payload {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }

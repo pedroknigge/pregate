@@ -132,6 +132,9 @@ describe("merge", () => {
     expect(sharedPre.hooks[0].command).toBe(HOOK_COMMAND["pre claude-code"]);
     const matcher = new RegExp(obj(merge(null, "shared", DATA)).hooks.PreToolUse[0].matcher);
     for (const tool of ["write", "search_replace", "hashline_edit", "run_terminal_command"]) expect(matcher.test(tool)).toBe(true);
+    // Agent and REPL do not write. Nested Code Mode calls still match Write, Edit, and Bash.
+    expect(matcher.test("Agent")).toBe(false);
+    expect(matcher.test("REPL")).toBe(false);
   });
 
   for (const bad of ["{", "[]", "null", '{"hooks":[]}', '{"hooks":{"Stop":{}}}']) {
