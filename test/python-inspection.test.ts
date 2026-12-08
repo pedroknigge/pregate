@@ -1,10 +1,14 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { nodeInspection, pythonInspection } from "../src/python-inspection.ts";
 import { pathWithoutWindowsApps, pythonCommand } from "./host-command.ts";
 import { removeTree } from "./remove-tree.ts";
+
+// Four Node spawns on a hosted Windows runner exceeded the 20 s floor once (20.19 s). This is a
+// per-file budget, not a weaker assertion: a hung process still fails at 60 s.
+setDefaultTimeout(60_000);
 
 const inspect = (source: string) => pythonInspection(["-I", "-c", source].map(text => ({ text, literal: true })));
 

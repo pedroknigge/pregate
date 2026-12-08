@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,6 +7,9 @@ import pkg from "../package.json" with { type: "json" };
 import { partition } from "../scripts/test-split.ts";
 
 const ROOT = join(import.meta.dir, "..");
+
+// The clean test starts a Bun process. A loaded machine must not turn that into a 5 s failure.
+setDefaultTimeout(20_000);
 
 test("unit and e2e scripts partition every test file once", () => {
   const { all, unit, e2e, fast, slow } = partition(ROOT);

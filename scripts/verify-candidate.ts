@@ -2,8 +2,8 @@
 // suite, the host build with its pre-checks, native packaged smoke and latency. It writes one
 // JSON record with the exact commit, tree state, Bun version and each step's outcome. Internal:
 // it is not shipped. Usage: bun run scripts/verify-candidate.ts <evidence.json> [--skip <step,step>]
-import { writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { hostTarget } from "./build.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -62,8 +62,12 @@ function main(): number {
     bun: Bun.version, target: hostTarget(), finished: new Date().toISOString(), steps,
     verdict: steps.every((s) => s.exit === 0) ? "pass" : steps.some((s) => s.exit !== null && s.exit !== 0) ? "fail" : "incomplete",
   };
-  writeFileSync(resolve(out), JSON.stringify(record, null, 2) + "\n");
-  console.log(`${record.verdict}: evidence written to ${resolve(out)}`);
+  // A fresh clone has no evidence/ directory: it is gitignored. Create the version folder so the
+  // release checklist works without a manual mkdir.
+  const target = resolve(out);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, JSON.stringify(record, null, 2) + "\n");
+  console.log(`${record.verdict}: evidence written to ${target}`);
   return record.verdict === "pass" ? 0 : 1;
 }
 
