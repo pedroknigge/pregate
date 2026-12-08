@@ -122,7 +122,7 @@ describe("merge", () => {
   test("a file that does not exist gets only our groups", () => {
     const fresh = obj(merge(null, "codex", DATA));
     expect(Object.keys(fresh)).toEqual(["hooks"]);
-    expect(fresh.hooks.PreToolUse).toEqual([{ matcher: "^(apply_patch|Bash)$", hooks: [{ type: "command", command: HOOK_COMMAND["pre codex"], timeout: 120 }] }]);
+    expect(fresh.hooks.PreToolUse).toEqual([{ matcher: "^(apply_patch|Bash)$", hooks: [{ type: "command", command: HOOK_COMMAND["pre codex"], timeout: 120, onFailure: "block" }] }]);
     expect(fresh.hooks.Stop).toEqual([{ hooks: [{ type: "command", command: HOOK_COMMAND["stop codex"], timeout: 60 }] }]);
     expect(fresh.hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: HOOK_COMMAND["session-start codex"], timeout: 15 }] }]);
     const sharedPre = obj(merge(null, "shared", DATA)).hooks.PreToolUse[0];
@@ -237,6 +237,10 @@ describe("agy", () => {
 test("exact: an extra key, another timeout or another matcher is not ours", () => {
   const g = obj(merge(null, "codex", DATA)).hooks.PreToolUse[0];
   expect(exact(g, "codex", DATA)).toBe(true);
+  const omitted = { ...g, hooks: [{ ...g.hooks[0] }] };
+  delete omitted.hooks[0].onFailure;
+  expect(exact(omitted, "codex", DATA)).toBe(true);
+  expect(exact({ ...g, hooks: [{ ...g.hooks[0], onFailure: "continue" }] }, "codex", DATA)).toBe(false);
   expect(exact({ ...g, statusMessage: "x" }, "codex", DATA)).toBe(false);
   expect(exact({ ...g, matcher: "*" }, "codex", DATA)).toBe(false);
   expect(exact({ ...g, hooks: [{ ...g.hooks[0], timeout: 600 }] }, "codex", DATA)).toBe(false);
@@ -427,8 +431,15 @@ describe("project", () => {
     for (const t of ["project", "codex", "project-codex"] as const) {
       const handler = obj(merge(null, t, DATA)).hooks.PreToolUse[0].hooks[0];
       expect(handler.failClosed).toBeUndefined();
-      expect(handler.onFailure).toBe(t === "project" ? "block" : undefined);
+      expect(handler.onFailure).toBe("block");
       expect(handler.timeout).toBe(120);
+    }
+    expect(obj(merge(null, "codex", DATA, "0.172.0")).hooks.PreToolUse[0].hooks[0].onFailure).toBeUndefined();
+    expect(obj(merge(null, "project-codex", DATA, "0.172.9")).hooks.PreToolUse[0].hooks[0].onFailure).toBeUndefined();
+    expect(obj(merge(null, "codex", DATA, "0.173.0")).hooks.PreToolUse[0].hooks[0].onFailure).toBe("block");
+    expect(obj(merge(null, "codex", DATA, null)).hooks.PreToolUse[0].hooks[0].onFailure).toBe("block");
+    for (const event of ["Stop", "SessionStart", "SubagentStart", "SubagentStop"]) {
+      expect(obj(merge(null, "codex", DATA)).hooks[event][0].hooks[0].onFailure).toBeUndefined();
     }
     for (const event of ["Stop", "SubagentStop", "SessionStart", "SubagentStart"]) {
       expect(obj(merge(null, "project", DATA)).hooks[event][0].hooks[0].onFailure).toBeUndefined();

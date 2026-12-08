@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { decide } from "../../src/decide.ts";
-import { cliVersion, decode, encode, TESTED, VERIFIED } from "../../src/harness/codex.ts";
+import { findRoot } from "../../src/disk.ts";
+import { cliVersion, codexOnFailure, decode, encode, ON_FAILURE_SINCE, TESTED, VERIFIED } from "../../src/harness/codex.ts";
 import { enabledWire } from "../../src/harness/wire.ts";
 import type { Decision, DecideInput, Edit, Emission, HookEvent, HookKind, Lock, ProposedChange, Rejected, Severity, Violation } from "../../src/types.ts";
 import { contract, ENV } from "./contract.ts";
@@ -19,22 +21,33 @@ const BAD = "payload-unrecognized";
 const payload = (name: string): string => readFileSync(`${DIR}/${name}`, "utf8");
 const json = (name: string): Record<string, unknown> => JSON.parse(payload(name)) as Record<string, unknown>;
 const patch166 = (json("pre-apply-patch-166.json").tool_input as { command: string }).command;
+const patch174 = (json("pre-apply-patch-174-relative.json").tool_input as { command: string }).command;
+const patch174Multi = (json("pre-apply-patch-174-multi.json").tool_input as { command: string }).command;
+const patch174Sub = (json("pre-apply-patch-174-subagent.json").tool_input as { command: string }).command;
 const raw = (o: unknown): string => JSON.stringify(o);
 const tag = (id: string, command: string): string => `${id}~${createHash("sha256").update(command).digest("hex").slice(0, 12)}`;
 const S166 = "01a00000-0000-7000-8000-000000000166";
 const T166 = "01a00000-0000-7000-8000-000000000167";
 const session166 = (turn: string | null) => ({ id: S166, harness: "codex" as const, agentId: null, turnId: turn, interactive: false });
+const S174 = "01a00000-0000-7000-8000-000000000174";
+const T174 = "01a00000-0000-7000-8000-000000000175";
+const session174 = (turn: string | null) => ({ id: S174, harness: "codex" as const, agentId: null, turnId: turn, interactive: false });
 const sid = (n: number): string => `00000000-0000-4000-8000-00000000000${n}`;
 const turn = (n: string): string => `00000000-0000-4000-8000-a00000000${n}`;
 const exec = (n: string): string => `exec-00000000-0000-4000-8000-c00000000${n}`;
 const session = (n: number, t: string | null) => ({ id: sid(n), harness: "codex" as const, agentId: null, turnId: t === null ? null : turn(t), interactive: false });
 const causeOf = (e: HookEvent | Rejected | null): string | null => (e !== null && "cause" in e ? e.cause : null);
 
-test("VERIFIED minimum is 0.167.0", () => {
+test("VERIFIED minimum is 0.167.0 and onFailure starts at 0.173.0", () => {
   expect(VERIFIED).toBe("0.167.0");
   expect(cliVersion("codex-cli 0.166.0")).toBe("0.166.0");
-  expect(TESTED).toBe("0.167.1");
+  expect(TESTED).toBe("0.174.0");
   expect(cliVersion(`codex-cli ${TESTED}`)).toBe(TESTED);
+  expect(ON_FAILURE_SINCE).toBe("0.173.0");
+  expect(codexOnFailure("0.172.0")).toBe(false);
+  expect(codexOnFailure("0.173.0")).toBe(true);
+  expect(codexOnFailure(TESTED)).toBe(true);
+  expect(codexOnFailure(null)).toBe(true);
 });
 const hunk = (old: string[], neu: string[], anchor: string | null = null, eof = false) => ({ anchor, old, neu, eof });
 
@@ -123,6 +136,37 @@ describe("decode: captured payloads", () => {
         ],
       },
     },
+    "pre-apply-patch-174-relative.json": {
+      event: "pre", out: {
+        kind: "pre-edit", changes: [{
+          session: session174(T174), callId: tag("call_174rel0000000000001", patch174),
+          tool: "apply_patch", path: `${PROJECT}/src/e1.ts`, edit: { form: "full", content: "export const n = 1;\n" }, from: null,
+        }],
+      },
+    },
+    "pre-apply-patch-174-multi.json": {
+      event: "pre", out: {
+        kind: "pre-edit", changes: [
+          {
+            session: session174(T174), callId: tag("call_174multi00000000001", patch174Multi),
+            tool: "apply_patch", path: `${PROJECT}/src/e1.ts`, edit: { form: "full", content: "export const a = 1;\n" }, from: null,
+          },
+          {
+            session: session174(T174), callId: tag("call_174multi00000000001", patch174Multi),
+            tool: "apply_patch", path: `${PROJECT}/src/e2.ts`, edit: { form: "full", content: "export const b = 2;\n" }, from: null,
+          },
+        ],
+      },
+    },
+    "pre-apply-patch-174-subagent.json": {
+      event: "pre", out: {
+        kind: "pre-edit", changes: [{
+          session: { ...session174(T174), agentId: "00000000-0000-4000-8000-b00000000174" },
+          callId: tag("call_174sub0000000000001", patch174Sub),
+          tool: "apply_patch", path: `${PROJECT}/src/e1.ts`, edit: { form: "full", content: "export const sub = 1;\n" }, from: null,
+        }],
+      },
+    },
     "session-start-166.json": { event: "session-start", out: { kind: "session-start", session: session166(null), cwd: PROJECT } },
     "stop-166.json": { event: "stop", out: { kind: "stop", session: session166(T166), cwd: PROJECT, reentry: false } },
     "stop.json": { event: "stop", out: { kind: "stop", session: session(1, "101"), cwd: PROJECT, reentry: false } },
@@ -130,6 +174,7 @@ describe("decode: captured payloads", () => {
     "stop-reentry.json": { event: "stop", out: { kind: "stop", session: session(4, "401"), cwd: PROJECT, reentry: true } },
     "pre-spawn-agent.json": { unregistered: UNMATCHED },
     "pre-wait-agent.json": { unregistered: UNMATCHED },
+    "pre-collaboration-list-174.json": { unregistered: UNMATCHED },
     "post-apply-patch-add-update.json": { unregistered: UNREGISTERED },
     "post-apply-patch-move.json": { unregistered: UNREGISTERED },
     "post-bash.json": { unregistered: UNREGISTERED },
@@ -194,8 +239,17 @@ describe("decode: anything else is rejected as payload-unrecognized", () => {
     for (const input of [{}, { command: ["ls"] }, { command, workdir: "/tmp" }]) expect(causeOf(decode("pre", raw({ ...p, tool_input: input }), ENV))).toBe(BAD);
   });
 
-  test.each(["collaborationspawn_agent", "Edit", "Write", "apply_patch "])("tool_name %p is outside the registered set", (tool) => {
+  test.each(["Edit", "Write", "apply_patch "])("tool_name %p is outside the registered set", (tool) => {
     expect(causeOf(decode("pre", raw({ ...json("pre-bash.json"), tool_name: tool }), ENV))).toBe(BAD);
+  });
+
+  test("collaboration tools are known and write nothing", () => {
+    for (const file of ["pre-spawn-agent.json", "pre-wait-agent.json", "pre-collaboration-list-174.json"]) {
+      expect(decode("pre", payload(file), ENV)).toBeNull();
+    }
+    for (const tool_name of ["collaborationspawn_agent", "collaborationlist_agents", "collaborationwait_agent"]) {
+      expect(decode("pre", raw({ ...json("pre-bash.json"), tool_name, tool_input: { task_name: "t", message: "m" } }), ENV)).toBeNull();
+    }
   });
 
   test.each([
@@ -227,6 +281,43 @@ const changes = (command: string): Pick<ProposedChange, "path" | "edit" | "from"
   return e.changes.map(({ path, edit, from }) => ({ path, edit, from }));
 };
 const edits = (command: string): Edit[] => changes(command).map((c) => c.edit);
+
+describe("patch: relative paths resolve against cwd", () => {
+  test("Add, Update, Delete and Move use the payload cwd", () => {
+    expect(changes(body("*** Add File: src/e1.ts", "+export const n = 1;"))).toEqual([
+      { path: `${PROJECT}/src/e1.ts`, edit: { form: "full", content: "export const n = 1;\n" }, from: null },
+    ]);
+    expect(changes(body("*** Delete File: src/b.ts"))).toEqual([{ path: `${PROJECT}/src/b.ts`, edit: { form: "delete" }, from: null }]);
+    expect(changes(body("*** Update File: src/a.ts", "@@", "-a", "+b"))).toEqual([
+      { path: A, edit: { form: "hunks", hunks: [hunk(["a"], ["b"])] }, from: null },
+    ]);
+    expect(changes(body("*** Update File: src/a.ts", "*** Move to: src/c.ts", "@@", "-a", "+b"))).toEqual([
+      { path: A, edit: { form: "delete" }, from: null },
+      { path: `${PROJECT}/src/c.ts`, edit: { form: "hunks", hunks: [hunk(["a"], ["b"])] }, from: A },
+    ]);
+  });
+
+  test("two Add File operations are both changes", () => {
+    expect(changes(body("*** Add File: src/e1.ts", "+a", "*** Add File: src/e2.ts", "+b")).map((c) => c.path)).toEqual([
+      `${PROJECT}/src/e1.ts`, `${PROJECT}/src/e2.ts`,
+    ]);
+  });
+
+  test(".. that stays inside the project root is the file it names", () => {
+    expect(changes(body("*** Add File: src/../.pregate/x", "+a"))).toEqual([
+      { path: `${PROJECT}/.pregate/x`, edit: { form: "full", content: "a\n" }, from: null },
+    ]);
+  });
+
+  test("a nested cwd still resolves .. that stays inside the project root", () => {
+    const nested = decode("pre", raw({
+      ...json("pre-apply-patch-174-relative.json"),
+      cwd: join(import.meta.dir, "../payloads"),
+      tool_input: { command: body("*** Add File: ../codex/README.md", "+x") },
+    }), { ...ENV, projectRoot: (dir) => findRoot(dir, () => true) }) as Extract<HookEvent, { kind: "pre-edit" }>;
+    expect(nested.changes[0]?.path.endsWith("/test/codex/README.md")).toBe(true);
+  });
+});
 
 describe("patch: what parses", () => {
   test("@@ with context anchors its hunk; hunks keep their order; End of File marks the last one [V]", () => {
@@ -274,14 +365,13 @@ describe("patch: what parses", () => {
 
 describe("patch: what does not parse is denied as cannot-reconstruct, never read another way", () => {
   const CASES: [string, string][] = [
-    ["a relative path", body("*** Add File: src/a.ts", "+a")],
     ["a .. segment", body(`*** Add File: ${PROJECT}/x/../a.ts`, "+a")],
     ["a . segment", body(`*** Delete File: ${PROJECT}/./a.ts`)],
     ["an empty segment", body(`*** Delete File: ${PROJECT}//a.ts`)],
     ["trailing whitespace in a path, which Codex trims [V]", body(`*** Add File: ${A} `, "+a")],
     ["U+0085 at the end of a path, which Rust trims", body(`*** Add File: ${A}\u0085`, "+a")],
     ["whitespace before a header, which Codex accepts [V]", body(`  *** Add File: ${A}`, "+a")],
-    ["a relative move destination", body(`*** Update File: ${A}`, "*** Move to: b.ts", "@@", "-a", "+b")],
+    ["a relative path that leaves the project root", body("*** Add File: ../outside.ts", "+a")],
     ["a move destination with trailing whitespace [V]", body(`*** Update File: ${A}`, `*** Move to: ${B} `, "@@", "-a", "+b")],
     ["a heredoc around the patch, which Codex accepts [V]", `<<'EOF'\n${body(`*** Add File: ${A}`, "+a")}\nEOF`],
     ["a first hunk without @@, which Codex accepts [V]", body(`*** Update File: ${A}`, "-a", "+b")],

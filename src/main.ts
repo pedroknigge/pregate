@@ -11,7 +11,7 @@ import { literalPaths } from "./shell.ts";
 import type { Decision, HarnessId, HookEnv, HookEvent, HookKind, Rejected } from "./types.ts";
 import { homeDir } from "./platform.ts";
 import { dormantNotice, inert, told } from "./admission.ts";
-import { canonical, readStdin, STDIN_TIMEOUT } from "./disk.ts";
+import { canonical, findRoot, readStdin, STDIN_TIMEOUT } from "./disk.ts";
 import { slash } from "./paths.ts";
 import { checkpoint } from "./progress.ts";
 import { blank, NO_COMMAND } from "./product.ts";
@@ -101,6 +101,8 @@ function harnessEnv(): HookEnv {
     grokEvent: process.env.GROK_HOOK_EVENT || null,
     projectDir: process.env.CLAUDE_PROJECT_DIR || process.env.CURSOR_PROJECT_DIR || process.env.GROK_WORKSPACE_ROOT || null,
     remote: process.env.CLAUDE_CODE_REMOTE === "true",
+    // Codex resolves a relative patch against this root. The lookup stays in the shell.
+    projectRoot: (dir) => findRoot(dir, () => true),
   };
 }
 

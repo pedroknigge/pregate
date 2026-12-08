@@ -1,5 +1,6 @@
 import { posix, win32 } from "node:path";
 import { pathKey, slash } from "../paths.ts";
+import { compareVersions } from "../product.ts";
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, Hunk, ProposedChange, Rejected, Session } from "../types.ts";
 import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
 
@@ -13,8 +14,18 @@ import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, pars
 // The payload has no version field and the same shape as 0.159.2, so an older CLI cannot be told
 // apart and is not supported.
 export const VERIFIED = "0.167.0";
-// Latest CLI exercised by the native project-hooks and child-lifecycle scenario.
-export const TESTED = "0.167.1";
+// Latest CLI exercised against captured PreToolUse payloads. 0.174.0 (macOS, 2026-12-08)
+// sends apply_patch with relative paths and accepts onFailure on synchronous hooks.
+export const TESTED = "0.174.0";
+// Codex 0.173.0 is the first release that blocks a synchronous hook on crash, timeout, or
+// invalid JSON when the handler sets onFailure to block. Older releases can reject the whole
+// hooks document for an unknown key, so the registration omits it there.
+export const ON_FAILURE_SINCE = "0.173.0";
+
+// null or a version that was not read: include the key. A detected older CLI omits it.
+export function codexOnFailure(version: string | null | undefined): boolean {
+  return version === undefined || version === null || compareVersions(version, ON_FAILURE_SINCE) >= 0;
+}
 
 const CLI_VERSION = /^codex(?:-cli)?\s+(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b/;
 
@@ -25,6 +36,8 @@ export function cliVersion(versionText: string): string | null {
 }
 
 const BAD: Cause = "payload-unrecognized";
+// These tools do not write a file. The child session's apply_patch is its own PreToolUse.
+const QUIET = new Set(["collaborationspawn_agent", "collaborationlist_agents", "collaborationwait_agent"]);
 const EVENTS: Record<string, HookKind> = { PreToolUse: "pre", Stop: "stop", SubagentStop: "stop", SessionStart: "session-start", SubagentStart: "session-start" };
 const BEGIN = "*** Begin Patch";
 const END = "*** End Patch";
@@ -48,7 +61,9 @@ export function decode(event: HookKind, raw: string, env: HookEnv): HookEvent | 
     if (event === "session-start") return { kind: "session-start", session, cwd: p.cwd };
     return typeof p.stop_hook_active === "boolean" ? { kind: "stop", session, cwd: p.cwd, reentry: p.stop_hook_active } : refuse(event, p, env);
   }
-  return tool(p, session, p.cwd, env) ?? refuse(event, p, env);
+  const read = tool(p, session, p.cwd, env);
+  if (read === "ignore") return null;
+  return read ?? refuse(event, p, env);
 }
 
 export function encode(kind: HookEvent["kind"], scoped: WireDecision, subagent = false): ReturnType<typeof deliver> {
@@ -79,15 +94,16 @@ function refuse(event: HookKind, p: Payload | null, env: HookEnv): Rejected {
 // The registration matches ^(apply_patch|Bash)$. `tool_input` is still only `{command}`: Codex puts the
 // resolved workdir in the top-level `cwd` (Bash), not in a second key. apply_patch has no tool cwd, so
 // its `cwd` stays the session directory. An extra tool_input key is still refused.
-function tool(p: Payload, session: Session, cwd: string, env: HookEnv): HookEvent | Rejected | null {
+function tool(p: Payload, session: Session, cwd: string, env: HookEnv): HookEvent | Rejected | "ignore" | null {
   const input = p.tool_input;
   if (typeof p.tool_name !== "string" || typeof p.tool_use_id !== "string" || !isObject(input)) return null;
+  if (QUIET.has(p.tool_name)) return "ignore";
   if (!keys(input, ["command"], []) || typeof input.command !== "string") return null;
   // Code mode reuses one exec-<uuid> for every tool call of a script [V]: the input tells them apart.
   const base = { session, callId: `${p.tool_use_id}~${(require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(input.command).digest("hex").slice(0, 12)}`, tool: p.tool_name };
   if (p.tool_name === "Bash") return { kind: "pre-command", command: { ...base, command: input.command, cwd } };
   if (p.tool_name !== "apply_patch") return null;
-  const ops = patch(input.command);
+  const ops = patch(input.command, cwd, env.projectRoot);
   if (ops !== null) return { kind: "pre-edit", changes: ops.map((o): ProposedChange => ({ ...base, ...o })) };
   // The agent can resend the patch. Until then, the files it names locate the call.
   const r = refuse("pre", p, env);
@@ -102,7 +118,7 @@ type Op = Pick<ProposedChange, "path" | "edit" | "from">;
 // around the patch, a first hunk without @@, whitespace around markers). What does not parse exactly
 // is never read another way: null. Checked against Codex's own apply_patch: lines split as Rust's lines() splits them, an
 // empty line inside a hunk is an empty context line, and Add content ends in \n.
-function patch(text: string): Op[] | null {
+function patch(text: string, cwd: string, rootOf: HookEnv["projectRoot"]): Op[] | null {
   const lines = text.trim().split(/\r?\n/);
   if (lines.length < 3 || lines[0] !== BEGIN || lines.at(-1) !== END) return null;
   const ops: Op[] = [];
@@ -110,8 +126,8 @@ function patch(text: string): Op[] | null {
   for (let i = 1; i < lines.length - 1;) {
     const line = lines[i++]!;
     const kind = [ADD, DELETE, UPDATE].find((m) => line.startsWith(m));
-    const path = kind === undefined ? "" : line.slice(kind.length);
-    if (!valid(path)) return null;
+    const path = kind === undefined ? null : locate(cwd, line.slice(kind.length), rootOf);
+    if (path === null) return null;
     if (kind === ADD) {
       let content = "";
       for (; lines[i]!.startsWith("+"); i++) content += `${lines[i]!.slice(1)}\n`;
@@ -122,8 +138,12 @@ function patch(text: string): Op[] | null {
       ops.push({ path, edit: { form: "delete" }, from: null });
       continue;
     }
-    const to = lines[i]!.startsWith(MOVE) ? lines[i++]!.slice(MOVE.length) : null;
-    if (to !== null && !valid(to)) return null;
+    let to: string | null = null;
+    if (lines[i]!.startsWith(MOVE)) {
+      to = locate(cwd, lines[i]!.slice(MOVE.length), rootOf);
+      if (to === null) return null;
+      i++;
+    }
     const hunks: Hunk[] = [];
     for (let at = lines[i]!; at === "@@" || at.startsWith("@@ "); at = lines[i]!) {
       const read = hunkAt(lines, i);
@@ -166,9 +186,47 @@ function hunkAt(lines: string[], i: number): { hunk: Hunk; next: number } | null
   return { hunk: h, next: i };
 }
 
-// Absolute and normalized, with no whitespace at an edge for Codex to trim away.
-function valid(path: string): boolean {
-  return absolute(path) && !EDGE.test(path);
+// Absolute paths stay as Codex spelled them: a `.` or `..` segment is not rewritten.
+// A relative path is resolved against the payload `cwd`. `..` may climb only as far as the
+// project root the shell reports (`HookEnv.projectRoot`); without that answer, `cwd` is the
+// boundary. A path that would leave that root does not parse, the same as an absolute path
+// that still contains `..`.
+function isSpelledAbsolute(path: string): boolean {
+  return absolute(path);
+}
+
+function locate(cwd: string, raw: string, rootOf: HookEnv["projectRoot"]): string | null {
+  if (EDGE.test(raw)) return null;
+  if (isSpelledAbsolute(raw)) return raw;
+  if (/^(?:\/|[a-z]:[\\/]|\\\\|\/\/)/i.test(raw)) return null;
+  if (raw.split(/[\\/]/).some((part) => part === "")) return null;
+  const paths = /^[a-z]:|^\/\//i.test(slash(cwd)) ? win32 : posix;
+  const start = slash(paths.resolve(cwd));
+  const root = boundary(start, paths, rootOf);
+  const floor = root.split("/").filter((part) => part !== "").length;
+  const drive = /^[a-z]:$/i.test(start.split("/")[0] ?? "") ? 1 : 0;
+  const walk = start.split("/").filter((part) => part !== "");
+  for (const part of raw.split(/[\\/]/)) {
+    if (part === ".") continue;
+    if (part === "..") {
+      if (walk.length <= floor || walk.length <= drive) return null;
+      walk.pop();
+      continue;
+    }
+    if (part.includes(":") || EDGE.test(part)) return null;
+    walk.push(part);
+  }
+  const out = drive === 1 ? walk.join("/") : `/${walk.join("/")}`;
+  return absolute(out) ? out : null;
+}
+
+// The shell names the project root. Without that answer, the payload cwd is the boundary.
+function boundary(start: string, paths: typeof posix | typeof win32, rootOf: HookEnv["projectRoot"]): string {
+  const found = rootOf === undefined ? null : rootOf(start);
+  if (found === null) return start;
+  const root = slash(paths.resolve(found));
+  const prefix = root.endsWith("/") ? root : `${root}/`;
+  return start === root || start.startsWith(prefix) ? root : start;
 }
 
 function optional(v: unknown): boolean {

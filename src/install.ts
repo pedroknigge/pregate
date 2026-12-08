@@ -10,6 +10,7 @@ import { validateContract } from "./contract.ts";
 import { grammars, sourcesOf } from "./contract-diagnostic.ts";
 import { canonical, findRoot, writeAtomic } from "./disk.ts";
 import { git } from "./git.ts";
+import { cliVersion } from "./harness/codex.ts";
 import { isObject, parse } from "./harness/wire.ts";
 import { mergeProjectClaude, projectLauncherRel, projectOwnedCommand } from "./project-claude.ts";
 import { clock, LOCK, PRESET, readText, VERSIONS } from "./admission.ts";
@@ -260,7 +261,7 @@ export const PROJECT_SETTINGS = ".claude/settings.json";
 export const PROJECT_CODEX_HOOKS = ".codex/hooks.json";
 export const PROJECT_CURSOR_HOOKS = ".cursor/hooks.json";
 export const PROJECT_AGY_HOOKS = ".agents/hooks.json";
-const CODEX_REVIEW = "No Codex trust is recorded and the Codex home is not written. Codex runs a hook only after its own review: start Codex in this project and review the hooks with /hooks. A changed definition needs that review again. Until then, treat Codex as not gated in this project.";
+const CODEX_REVIEW = "No Codex trust is recorded and the Codex home is not written. Codex runs a hook only after its own review: start Codex in this project and review the hooks with /hooks. A changed definition needs that review again. Until then, treat Codex as not gated in this project. Project-local hooks load only for a trusted project; a headless session needs codex exec --trust.";
 const CURSOR_REVIEW = "Cursor runs project hooks only in a trusted workspace. Its cloud agents load this file from the repository too: there the hooks check nothing until an engine is cached (pregate prepare) and a local consent record exists on that machine; a call is let through meanwhile.";
 const PROJECT_HOOKS: Record<string, { target: "project" | "project-codex" | "project-cursor" | "project-agy"; file: string; name: string; note: string }> = {
   "claude-code": { target: "project", file: PROJECT_SETTINGS, name: "Claude Code", note: "" },
@@ -270,6 +271,13 @@ const PROJECT_HOOKS: Record<string, { target: "project" | "project-codex" | "pro
 };
 
 // "ready": every launcher file is the reviewed template. "differs": a launcher is there and is not.
+function codexCliVersion(): string | null {
+  const bin = Bun.which("codex");
+  if (bin === null) return null;
+  const ran = Bun.spawnSync([bin, "--version"], { stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 15_000 });
+  return cliVersion(ran.stdout.toString());
+}
+
 export function projectLauncherState(root: string): "ready" | "differs" | "missing" {
   const writes = launcherWrites(root);
   if (writes.every((w) => w.before === w.after)) return "ready";
@@ -290,7 +298,7 @@ export async function projectHooks(args: string[]): Promise<{ code: number; text
   const path = join(root, harness.file);
   const { name, note } = harness;
   const before = readText(path);
-  const after = merge(before, harness.target, dataHome());
+  const after = merge(before, harness.target, dataHome(), harness.target === "project-codex" ? codexCliVersion() : undefined);
   const shape = harness.target === "project-agy" ? "a JSON object" : "a JSON object with event arrays";
   if (after === null) return { code: 1, text: `${path} must be ${shape}; left unchanged. Fix it and rerun pregate project hooks.` };
   if (after === before) return { code: 0, text: `${name} hooks in ${path} already run the project launcher; nothing changed.${note}` };
