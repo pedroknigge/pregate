@@ -184,6 +184,18 @@ describe("execute.before", () => {
     ]);
   });
 
+  test("a relative cwd is the shell directory and is not replaced by the session directory", async () => {
+    const p = project();
+    const { hooks } = await plugin(p.root, "2.4.5");
+    await hooks.before(call("shell", { command: "printf x > probe.txt", cwd: ".pregate" }, "call_cwd", { codemode: false }));
+    await hooks.before(call("shell", { command: "printf hi" }, "call_child", { codemode: true }));
+    const pre = calls(p.log).filter((entry) => entry.hook_event_name === "PreToolUse");
+    expect(pre.map((entry) => ({ version: entry.opencode_version, codemode: entry.codemode, input: entry.tool_input }))).toEqual([
+      { version: "2.4.5", codemode: false, input: { command: "printf x > probe.txt", cwd: join(p.root, ".pregate") } },
+      { version: "2.4.5", codemode: true, input: { command: "printf hi", workdir: p.root } },
+    ]);
+  });
+
   test("a relative path and a missing workdir are resolved against the session directory", async () => {
     const p = project();
     const { hooks } = await plugin(p.root);

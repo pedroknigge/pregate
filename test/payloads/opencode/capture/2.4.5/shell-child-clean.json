@@ -1,0 +1,12 @@
+{
+  "agent": "build",
+  "codemode": true,
+  "id": "call_245_shell_clean",
+  "info": { "name": "shell" },
+  "input": {
+    "command": "printf hi"
+  },
+  "messageID": "msg_245_shell_clean",
+  "sessionID": "ses_245macos1208ab",
+  "tool": "shell"
+}

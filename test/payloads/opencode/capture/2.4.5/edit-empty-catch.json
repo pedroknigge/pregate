@@ -1,0 +1,14 @@
+{
+  "agent": "build",
+  "codemode": false,
+  "id": "call_245_edit_catch",
+  "info": { "name": "edit" },
+  "input": {
+    "path": "src/a.ts",
+    "oldString": "export const a = 1;\n",
+    "newString": "export function read(): string {\n  try {\n    return \"a\";\n  } catch {}\n  return \"b\";\n}\n"
+  },
+  "messageID": "msg_245_edit_catch",
+  "sessionID": "ses_245macos1208ab",
+  "tool": "edit"
+}

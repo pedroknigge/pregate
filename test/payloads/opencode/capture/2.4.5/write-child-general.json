@@ -1,0 +1,13 @@
+{
+  "agent": "general",
+  "codemode": false,
+  "id": "call_245_child_write",
+  "info": { "name": "write" },
+  "input": {
+    "path": ".pregate/probe.txt",
+    "content": "probed\n"
+  },
+  "messageID": "msg_245_child_write",
+  "sessionID": "ses_245_child",
+  "tool": "write"
+}

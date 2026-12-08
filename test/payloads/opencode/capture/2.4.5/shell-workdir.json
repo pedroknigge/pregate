@@ -1,0 +1,13 @@
+{
+  "agent": "build",
+  "codemode": false,
+  "id": "call_245_shell_workdir",
+  "info": { "name": "shell" },
+  "input": {
+    "command": "printf hi",
+    "workdir": "."
+  },
+  "messageID": "msg_245_shell_workdir",
+  "sessionID": "ses_245macos1208ab",
+  "tool": "shell"
+}

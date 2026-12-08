@@ -1,0 +1,14 @@
+{
+  "hook_event_name": "PreToolUse",
+  "session_id": "ses_245macos1208ab",
+  "cwd": "/home/user/project",
+  "tool_name": "shell",
+  "tool_use_id": "call_245_shell_cwd",
+  "tool_input": {
+    "command": "printf x > probe.txt",
+    "cwd": "/home/user/project/.pregate"
+  },
+  "agent_id": "build",
+  "codemode": false,
+  "opencode_version": "2.4.5"
+}

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `pregate issue show` with no argument prints the latest draft for this repository. On a human terminal that preview includes the digest, so a person can submit a report an agent prepared. `pregate issue list` lists those drafts next to recorded events; each draft line starts with `draft` and does not include the digest. An agent shell still sees `Digest: withheld until this preview runs in a human terminal`. `pregate issue show <digest>` is unchanged (#175).
+- OpenCode 2.4.5: a code-mode child shell whose input is only `{command}` is judged in the session directory, and a shell that names `cwd` instead of `workdir` uses that directory. The plugin peer dependency is `@opencode/plugin` 2.4.5. The shim still kills a launcher that exceeds 30 seconds and throws, which blocks the call; OpenCode itself does not time out `execute.before`. `subagent` and the outer `execute` script stay non-writing, and each child call is gated on its own. The harness note now says an unknown OpenCode tool is a `payload-unrecognized` note under the default, which has been the hook result since 0.0.14.
 
 ## [0.0.23] - 2026-12-06
 

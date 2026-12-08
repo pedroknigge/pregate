@@ -474,6 +474,15 @@ describe("doctor", () => {
     expect(out.stdout).toContain("WARNING: grok: version grok 9.9.9; hooks verified with 1.0.49.");
   });
 
+  test("OpenCode 2.4.5 is the tested CLI and does not warn about an unverified payload", () => {
+    const m = machine(["opencode"], { opencode: version("opencode", "2.4.5") });
+    ok(pregate(m, "setup"), "setup");
+    const out = pregate(m, "doctor", "--verbose");
+    expect(out.code, out.stdout + out.stderr).toBe(0);
+    expect(out.stdout).toContain("opencode 2.4.5 (shell cwd and code-mode children tested; base payloads 2.2.7).");
+    expect(out.stdout).not.toContain("hooks verified with 2.2.7");
+  });
+
   test("OpenCode drift: a disabled entry, a changed plugin and a missing entry", () => {
     const m = machine(["opencode"]);
     const config = join(m.home, ".config/opencode/opencode.json");
@@ -483,7 +492,7 @@ describe("doctor", () => {
     const clean = ok(pregate(m, "doctor", "--verbose"), "doctor");
     expect(clean.stdout).toContain("Harnesses gated: opencode.");
     expect(clean.stdout).toContain("opencode: canary denied in its native dialect.");
-    expect(readFileSync(join(dir, "package.json"), "utf8")).toContain('"@opencode/plugin": "2.4.0"');
+    expect(readFileSync(join(dir, "package.json"), "utf8")).toContain('"@opencode/plugin": "2.4.5"');
 
     // The human's switch: setup left it off, and doctor names it.
     put(config, JSON.stringify({ ...json(config), plugins: [`-${dir}`] }));
@@ -499,7 +508,7 @@ describe("doctor", () => {
     ok(pregate(m, "setup"), "setup repairs the plugin");
     expect(plugin()).toBe(source);
     const pin = readFileSync(join(dir, "package.json"), "utf8");
-    writeFileSync(join(dir, "package.json"), pin.replace("2.4.0", "2.2.7"));
+    writeFileSync(join(dir, "package.json"), pin.replace("2.4.5", "2.2.7"));
     expect(pregate(m, "doctor", "--verbose").stdout).toContain(`${dir}/package.json: the OpenCode peer pin differs from the reviewed one; run pregate setup.`);
     ok(pregate(m, "setup"), "setup restores the pin");
     expect(readFileSync(join(dir, "package.json"), "utf8")).toBe(pin);

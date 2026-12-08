@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { decide } from "../../src/decide.ts";
-import { cliVersion, CODEMODE_SINCE, decode, encode, VERIFIED } from "../../src/harness/opencode.ts";
+import { cliVersion, CODEMODE_SINCE, decode, encode, TESTED, VERIFIED } from "../../src/harness/opencode.ts";
 import { enabledWire } from "../../src/harness/wire.ts";
 import type { Decision, DecideInput, Edit, Emission, HookEvent, HookKind, Lock, ProposedChange, Rejected, Severity, Violation } from "../../src/types.ts";
 import { contract, ENV } from "./contract.ts";
@@ -22,17 +22,20 @@ const json = (name: string): Record<string, unknown> => JSON.parse(payload(name)
 const raw = (o: unknown): string => JSON.stringify(o);
 const session = { id: SID, harness: "opencode" as const, agentId: null, turnId: null, interactive: false };
 const live = { id: LIVE, harness: "opencode" as const, agentId: "build", turnId: null, interactive: false };
+const mac = { id: "ses_245macos1208ab", harness: "opencode" as const, agentId: "build", turnId: null, interactive: false };
 const call = (n: number): string => `call_000000000000000${n}`;
 const A = `${PROJECT}/src/a.ts`;
 const B = `${PROJECT}/src/b.ts`;
 const causeOf = (e: HookEvent | Rejected | null): string | null => (e !== null && "cause" in e ? e.cause : null);
 const hunk = (old: string[], neu: string[], anchor: string | null = null, eof = false) => ({ anchor, old, neu, eof });
 
-test("VERIFIED is the base payload CLI; code mode children start at 2.4.0", () => {
+test("VERIFIED is the base payload CLI; code mode children start at 2.4.0; 2.4.5 is the tested CLI", () => {
   expect(VERIFIED).toBe("2.2.7");
   expect(CODEMODE_SINCE).toBe("2.4.0");
+  expect(TESTED).toBe("2.4.5");
   expect(cliVersion("2.2.7")).toBe("2.2.7");
   expect(cliVersion("2.4.0")).toBe("2.4.0");
+  expect(cliVersion("2.4.5")).toBe("2.4.5");
   expect(cliVersion("2.2.7\n")).toBe("2.2.7");
   expect(cliVersion("opencode 2.2.7")).toBeNull();
 });
@@ -111,6 +114,36 @@ describe("decode: the payloads the plugin sends", () => {
     "pre-codemode-automation.json": {
       event: "pre", out: { cause: "shell-admin", kind: "pre-edit", reentry: false, session: live, dirs: [ROOT] },
     },
+    // OpenCode 2.4.5. A code-mode child shell with only command uses the session directory.
+    "pre-245-shell-command.json": {
+      event: "pre", out: {
+        kind: "pre-command", command: {
+          session: mac, callId: "call_245_shell_command", tool: "shell",
+          command: "printf 'n\\n' > .pregate/probe.txt", cwd: PROJECT,
+        },
+      },
+    },
+    // `cwd` is the directory the shell runs in when `workdir` is absent.
+    "pre-245-shell-cwd.json": {
+      event: "pre", out: {
+        kind: "pre-command", command: {
+          session: mac, callId: "call_245_shell_cwd", tool: "shell",
+          command: "printf x > probe.txt", cwd: `${PROJECT}/.pregate`,
+        },
+      },
+    },
+    // The script and the parent subagent write nothing. Their children are separate calls.
+    "pre-245-execute.json": { event: "pre", out: null },
+    "pre-245-subagent.json": { event: "pre", out: null },
+    "pre-245-child-write.json": {
+      event: "pre", out: {
+        kind: "pre-edit", changes: [{
+          session: { ...mac, id: "ses_245_child", agentId: "general" },
+          callId: "call_245_child_write", tool: "write", path: `${PROJECT}/.pregate/probe.txt`,
+          edit: { form: "full", content: "probed\n" }, from: null,
+        }],
+      },
+    },
     // A tool this adapter does not know is untrusted input, and its path locates the call.
     "pre-unknown-tool.json": {
       event: "pre", out: { cause: BAD, kind: "pre-edit", reentry: false, session, dirs: [`${PROJECT}/src/a.ipynb`, PROJECT] },
@@ -134,6 +167,20 @@ describe("decode: the payloads the plugin sends", () => {
     const extra = json("pre-codemode-script.json");
     (extra.tool_input as Record<string, unknown>).extra = true;
     expect(causeOf(decode("pre", raw(extra), ENV))).toBe("cannot-reconstruct");
+  });
+
+  test("workdir wins when cwd is also set, and a non-string directory is refused", () => {
+    const both = json("pre-shell.json");
+    (both.tool_input as Record<string, unknown>).cwd = "/tmp/elsewhere";
+    expect(decode("pre", raw(both), ENV)).toMatchObject({ kind: "pre-command", command: { cwd: PROJECT } });
+    const typed = json("pre-245-shell-cwd.json");
+    (typed.tool_input as Record<string, unknown>).cwd = 1;
+    expect(causeOf(decode("pre", raw(typed), ENV))).toBe(BAD);
+    const missing = json("pre-write.json");
+    delete (missing as { cwd?: unknown }).cwd;
+    (missing as { tool_name: string; tool_input: Record<string, unknown> }).tool_name = "shell";
+    (missing as { tool_input: Record<string, unknown> }).tool_input = { command: "printf hi" };
+    expect(causeOf(decode("pre", raw(missing), ENV))).toBe(BAD);
   });
 
   test("a shell automation is denied even when the stored command is a clean printf", () => {
@@ -222,7 +269,7 @@ describe("decode: anything else is rejected as payload-unrecognized", () => {
     ["write", { filePath: `${PROJECT}/x/../a.ts`, content: "x" }],
     ["edit", { filePath: `${PROJECT}/./a.ts`, oldString: "a", newString: "b" }],
     ["shell", {}], ["shell", { command: ["ls"] }], ["shell", { command: "ls", workdir: "relative" }],
-    ["shell", { command: "ls", cwd: "/tmp" }], ["patch", { patchText: 1 }], ["patch", {}],
+    ["shell", { command: "ls", cwd: "relative" }], ["patch", { patchText: 1 }], ["patch", {}],
   ] as [string, Record<string, unknown>][])("%s with %j is refused", (tool_name, tool_input) => {
     const p = { ...json("pre-write.json"), tool_name, tool_input };
     expect(causeOf(decode("pre", raw(p), ENV))).toBe(BAD);

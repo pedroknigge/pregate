@@ -16,6 +16,9 @@ export const VERIFIED = "2.2.7";
 // required before a script can be treated as a no-op, so this stays separate from VERIFIED:
 // doctor still accepts the 2.2.7 deny-all contract.
 export const CODEMODE_SINCE = "2.4.0";
+// Latest CLI exercised by the 2026-12-08 macOS capture: a code-mode child shell with only
+// `command`, and `cwd` as an alias of `workdir` (anomalyco/opencode#68184).
+export const TESTED = "2.4.5";
 
 const CLI_VERSION = /^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b/;
 
@@ -41,7 +44,8 @@ const EDGE = /^[\s\u0085]|[\s\u0085]$/;
 const HEADER = /^\s*\*\*\* (?:Add File|Delete File|Update File|Move to): (.+)$/gm;
 
 // Tools that change no file and run no command: their call is read and ignored, never refused.
-// `subagent` passes because every tool call of the child session reaches this same shim [E2E].
+// `subagent` passes because every tool call of the child session reaches this same shim. OpenCode
+// 2.4.5 fires that child write as its own execute.before with agent "general" [captured 2026-12-08].
 const READ_ONLY: ReadonlySet<string> = new Set(["glob", "grep", "read", "skill", "webfetch", "websearch", "question", "subagent"]);
 
 export function decode(event: HookKind, raw: string, env: HookEnv): HookEvent | Rejected | null {
@@ -73,7 +77,7 @@ function sessionOf(p: Payload): Session | null {
 
 function refuse(event: HookKind, p: Payload | null, env: HookEnv): Rejected {
   const input = isObject(p?.tool_input) ? p.tool_input : {};
-  const dirs = [...new Set([input.filePath, input.path, input.workdir, p?.cwd, env.projectDir].filter(absoluteLocation))];
+  const dirs = [...new Set([input.filePath, input.path, input.workdir, input.cwd, p?.cwd, env.projectDir].filter(absoluteLocation))];
   return {
     cause: BAD, kind: event === "pre" ? "pre-edit" : event, reentry: p?.stop_hook_active === true,
     session: p === null ? null : sessionOf(p), dirs,
@@ -107,10 +111,12 @@ function tool(p: Payload, session: Session, cwd: string, env: HookEnv): HookEven
   if (typeof p.tool_name !== "string" || typeof p.tool_use_id !== "string" || !isObject(input)) return refuse("pre", p, env);
   const base = { session, callId: p.tool_use_id, tool: p.tool_name };
   switch (p.tool_name) {
-    case "shell":
-      if (!keys(input, ["command"], ["workdir", "timeout", "background", "description"]) || typeof input.command !== "string" || !absolute(input.workdir)) return refuse("pre", p, env);
-      // The plugin fills workdir from the session directory when OpenCode passes none.
-      return { kind: "pre-command", command: { ...base, command: input.command, cwd: input.workdir } };
+    case "shell": {
+      if (!keys(input, ["command"], ["workdir", "cwd", "timeout", "background", "description"]) || typeof input.command !== "string") return refuse("pre", p, env);
+      const dir = shellDirectory(input, cwd);
+      if (dir === null) return refuse("pre", p, env);
+      return { kind: "pre-command", command: { ...base, command: input.command, cwd: dir } };
+    }
     case "write": {
       const key = fileKey(input);
       const edit: Edit = key !== null && keys(input, [key, "content"], []) && typeof input.content === "string"
@@ -142,6 +148,19 @@ function tool(p: Payload, session: Session, cwd: string, env: HookEnv): HookEven
     default:
       return READ_ONLY.has(p.tool_name) ? null : refuse("pre", p, env);
   }
+}
+
+// OpenCode 2.4.5 renames a lone `cwd` to `workdir` before the shell runs, and drops `cwd` when
+// `workdir` is also set (anomalyco/opencode#68184). A code-mode child shell often has only
+// `command`; that command runs in the session directory, which this envelope names `cwd`.
+function shellDirectory(input: Payload, sessionDir: string): string | null {
+  const work = input.workdir;
+  const at = input.cwd;
+  if (work !== undefined && typeof work !== "string") return null;
+  if (at !== undefined && typeof at !== "string") return null;
+  if (typeof work === "string") return absolute(work) ? work : null;
+  if (typeof at === "string") return absolute(at) ? at : null;
+  return absolute(sessionDir) ? sessionDir : null;
 }
 
 function change(base: { session: Session; callId: string; tool: string }, path: unknown, edit: Edit): HookEvent | null {

@@ -1,0 +1,13 @@
+{
+  "agent": "build",
+  "codemode": false,
+  "id": "call_245_shell_cwd",
+  "info": { "name": "shell" },
+  "input": {
+    "command": "printf x > probe.txt",
+    "cwd": ".pregate"
+  },
+  "messageID": "msg_245_shell_cwd",
+  "sessionID": "ses_245macos1208ab",
+  "tool": "shell"
+}
