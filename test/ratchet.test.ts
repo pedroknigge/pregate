@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +16,10 @@ import type { Analysis, Lock, Read } from "../src/types.ts";
 import { WINDOWS } from "../src/platform.ts";
 import { policyFixture, policyFixtureSource } from "./policy-fixtures.ts";
 import { removeTree } from "./remove-tree.ts";
+
+// The repository-wide scan exceeds Bun's 5 s test default under parallel load. The deadline and
+// the assertions are unchanged; a hung scan still fails at 20 s.
+setDefaultTimeout(20_000);
 
 let policies: Lock[];
 beforeAll(async () => { await setUpGrammars(); policies = locks(); });

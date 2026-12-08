@@ -23,9 +23,13 @@ export function workers(): number {
 
 // Compiled-engine and process-heavy unit files. They are not e2e by name, but a local loop that
 // builds or drives the engine is not a fast loop. The fast profile state is explicit and tested.
+// The list also holds the files that assert real deadlines or scan the whole repository (git,
+// approve-commit, dependency-cache, ratchet, english-only); under parallel workers those exceed
+// their internal budgets. They stay in the sequential release loop.
 const SLOW = new Set([
   "demo", "gate", "packs", "guided", "guided-update", "onboard", "fitness", "approval", "audit",
   "audit-incremental", "rules-draft", "pack-adoption", "agent-proposals", "import-type-parser", "issue-transport",
+  "git", "approve-commit", "dependency-cache", "ratchet", "english-only",
 ]);
 
 export function isE2eTest(rel: string): boolean {

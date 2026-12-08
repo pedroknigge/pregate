@@ -1,9 +1,13 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 // English-first repository. Accents and Spanish stopwords fail the build.
 // Proper nouns, historical filenames, and quoted Unicode probes are removed
 // before the scan. This file is not scanned: it is the word list.
+
+// The tracked-text scan exceeds Bun's 5 s default under parallel load. A hung scan still
+// fails at 20 s.
+setDefaultTimeout(20_000);
 
 const EXTENSIONS = [".md", ".ts", ".tsx", ".js", ".mjs", ".json", ".yml", ".yaml", ".sh", ".ps1", ".txt"];
 const ACCENTS = /[áéíóúüñÁÉÍÓÚÜÑ¿¡]/;
