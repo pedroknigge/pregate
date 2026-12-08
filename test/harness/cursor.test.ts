@@ -120,12 +120,22 @@ describe("decode: Shell", () => {
     return decode("pre", raw({ ...p, cwd: top, workspace_roots: roots, tool_input: { ...(p.tool_input as object), ...input } }), ENV);
   };
 
-  test("a top-level cwd that disagrees with the tool's: ambiguous; an absent one: the tool's", () => {
-    expect(causeOf(shell({ cwd: "" }, [PROJECT], `${PROJECT}/src`))).toBe(BAD);
-    expect(causeOf(shell({ cwd: `${PROJECT}/src` }, [PROJECT], ""))).toBe(BAD);
+  test("an empty tool cwd is the session cwd; a named folder that disagrees with an absolute top-level cwd is ambiguous", () => {
+    expect(shell({ cwd: "" }, [PROJECT], `${PROJECT}/src`)).toMatchObject({ kind: "pre-command", command: { cwd: `${PROJECT}/src` } });
+    expect(shell({ cwd: "" }, [PROJECT], "")).toMatchObject({ kind: "pre-command", command: { cwd: PROJECT } });
+    expect(causeOf(shell({ cwd: `${PROJECT}/src` }, [PROJECT], `${PROJECT}/lib`))).toBe(BAD);
     const { cwd: _, ...p } = json("pre-shell.json");
     const absent = decode("pre", raw({ ...p, tool_input: { ...(p.tool_input as object), cwd: `${PROJECT}/src` } }), ENV);
     expect(absent).toMatchObject({ kind: "pre-command", command: { cwd: `${PROJECT}/src` } });
+  });
+
+  test("the unified binary's shell has tool_input.cwd and no working_directory", () => {
+    const captured = JSON.parse(readFileSync(`${import.meta.dir}/../fixtures/grok-2.0.15-shapes.json`, "utf8")) as { cursorShell: Record<string, unknown> };
+    expect(captured.cursorShell).not.toHaveProperty("working_directory");
+    expect((captured.cursorShell.tool_input as { cwd: string }).cwd).toBe("");
+    expect(decode("pre", raw(captured.cursorShell), ENV)).toMatchObject({
+      kind: "pre-command", command: { tool: "Shell", command: "echo hello", cwd: `${PROJECT}/src` },
+    });
   });
 
   test("an absolute cwd is the cwd, whatever the workspace roots", () => {

@@ -622,7 +622,7 @@ function mentionsProtected(w: Word, cwd: string | null, ctx: Ctx): boolean {
     SPELLED[(cmd ?? ps)!.toUpperCase()] ?? all).replace(VARIABLE, (all, lead: string, braced?: string, bare?: string) =>
     Object.hasOwn(SPELLED, braced ?? bare ?? "") ? lead + SPELLED[(braced ?? bare)!] : all);
   const bases = cwd === null ? ["/", ctx.origin] : [cwd];
-  return [...new Set([...(w.literal ? [text] : expansions(text)), ...text.split(PIECES)])]
+  return [...new Set([...(w.literal ? [text] : expansions(text)), ...concretePieces(text)])]
     .some((p) => p !== "" && bases.some((base) => {
       let path = resolve(base, p)!;
       // A future tool's descriptor is not the hook process's descriptor. Its
@@ -646,6 +646,22 @@ function protectedOrParent(path: string, ctx: Ctx): boolean | string {
     // ancestor; independently split path pieces are still checked below.
     return /^[a-z]:|^\/\//i.test(path) ? slash(win32.dirname(path)) : posix.dirname(path);
   }
+}
+
+// A `*` or `?` that continues a path segment is a glob, not a separator. `./.git*` is not the
+// directory `./.git`. A later segment still leaves the directory that was named: `.pregate/*`
+// and `.pregate/preset.json` stay the protected tree. Unquoted shell globs are expanded above.
+function concretePieces(text: string): string[] {
+  const bits = text.split(new RegExp(`(${PIECES.source})`));
+  const out: string[] = [];
+  for (let i = 0; i < bits.length; i += 2) {
+    const part = bits[i] ?? "";
+    const sep = bits[i + 1] ?? "";
+    if (part === "") continue;
+    if (sep !== "" && /^[*?[]+$/.test(sep) && !part.endsWith("/")) continue;
+    out.push(part);
+  }
+  return out;
 }
 
 // The word with each glob segment replaced by each protected name it matches, the word itself

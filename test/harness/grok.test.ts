@@ -7,7 +7,8 @@ import type { Decision, DecideInput, Edit, Emission, HookEnv, HookEvent, HookKin
 import { contract, ENV } from "./contract.ts";
 
 // The Grok Build contract (MULTI-HARNESS MH-05, MH-12, MH-14): real payloads captured from Grok
-// Build 1.0.49 in test/payloads/grok, decoded to exact events; real decisions, encoded to exact output.
+// Build 1.0.49 in test/payloads/grok, plus the 2.0.15 shapes in test/fixtures/grok-2.0.15-shapes.json.
+// Decoded to exact events; real decisions, encoded to exact output.
 
 const DIR = `${import.meta.dir}/../payloads/grok`;
 const PROJECT = "/home/user/project";
@@ -62,7 +63,8 @@ describe("decode: captured payloads", () => {
     // The Stop after SessionEnd: recognized and ignored (MH-06).
     "stop-shutdown.json": { event: "stop", env: STOP, out: null },
     "pre-hashline-read.json": { unregistered: "hashline_read is outside the PreToolUse matcher (it reads)" },
-    "pre-spawn-subagent.json": { unregistered: "spawn_subagent (alias of Task and Agent) is outside the PreToolUse matcher" },
+    // The launch writes nothing. The child's write is its own PreToolUse, with the child's sessionId.
+    "pre-spawn-subagent.json": { event: "pre", env: PRE, out: null },
     "post-write.json": { unregistered: "PostToolUse is not registered" },
     "post-search-replace.json": { unregistered: "PostToolUse is not registered" },
     "post-hashline-edit.json": { unregistered: "PostToolUse is not registered" },
@@ -92,7 +94,33 @@ describe("decode: captured payloads", () => {
   test("the envelope admits keys it does not read; a run_terminal_command input too", () => {
     expect(decode("stop", raw({ ...json("stop.json"), somethingNew: 1 }), STOP)).toMatchObject({ kind: "stop" });
     expect(decode("pre", toolInput("pre-run-terminal-command.json", { timeout: 5, background: true }), PRE))
-      .toMatchObject({ kind: "pre-command", command: { command: "echo hi" } });
+      .toMatchObject({ kind: "pre-command", command: { command: "echo hi", cwd: PROJECT } });
+  });
+
+  test("the shell cwd is the envelope cwd, including a subdirectory, and toolInput.cwd is not it", () => {
+    const shapes = JSON.parse(readFileSync(`${import.meta.dir}/../fixtures/grok-2.0.15-shapes.json`, "utf8")) as {
+      shell: Record<string, unknown>; shellNested: Record<string, unknown>;
+    };
+    expect(decode("pre", raw(shapes.shell), PRE)).toMatchObject({
+      kind: "pre-command", command: { command: "echo hi", cwd: `${PROJECT}/src` },
+    });
+    const nested = shapes.shellNested;
+    const input = { ...(nested.toolInput as Record<string, unknown>), cwd: "/tmp/elsewhere" };
+    expect(decode("pre", raw({ ...nested, toolInput: input }), PRE)).toMatchObject({
+      kind: "pre-command", command: { command: "echo hi", cwd: PROJECT },
+    });
+  });
+
+  test("Execute and a workflow Execute are non-writing, and a child write keeps its own session", () => {
+    const shapes = JSON.parse(readFileSync(`${import.meta.dir}/../fixtures/grok-2.0.15-shapes.json`, "utf8")) as {
+      execute: Record<string, unknown>; workflow: Record<string, unknown>; childWrite: Record<string, unknown>;
+    };
+    expect(decode("pre", raw(shapes.execute), PRE)).toBeNull();
+    expect(decode("pre", raw(shapes.workflow), PRE)).toBeNull();
+    expect(decode("pre", raw(shapes.childWrite), PRE)).toMatchObject({
+      kind: "pre-edit", changes: [{ session: session(209), path: `${PROJECT}/.pregate/probe.txt` }],
+    });
+    expect(decode("pre", raw({ ...shapes.execute, toolInput: { code: "x", writes: true } }), PRE)).toMatchObject({ cause: BAD });
   });
 
   test("a shutdown Stop is ignored whatever else it carries", () => {

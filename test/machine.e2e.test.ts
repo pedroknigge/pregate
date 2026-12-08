@@ -482,7 +482,7 @@ describe("doctor", () => {
     expect(out.stdout).toContain("ERROR: ~/.claude/settings.json: PREGATE hooks missing or modified (Stop)");
     expect(out.stdout).toContain("ERROR: agy: pregate-global is disabled");
     expect(out.stdout).toContain("ERROR: Codex runs 0 of 5 PREGATE hooks");
-    expect(out.stdout).toContain("WARNING: grok: version grok 9.9.9; hooks verified with 1.0.49.");
+    expect(out.stdout).toContain(`WARNING: grok: version grok 9.9.9; hooks verified with ${HARNESSES.grok.VERIFIED}.`);
   });
 
   test("OpenCode 2.4.5 is the tested CLI and does not warn about an unverified payload", () => {

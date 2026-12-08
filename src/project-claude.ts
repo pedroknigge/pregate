@@ -146,7 +146,10 @@ function projectGroups(windows: boolean): Record<string, Payload> {
   // with empty stdout still allows. Stop and SessionStart do not set it. The project launcher
   // exits 0 before the engine when this checkout is not enforced, so the field cannot block there.
   return {
-    PreToolUse: { matcher: sharedClaudeMatcher(), hooks: [{ ...run("pre", 120), onFailure: "block" }] },
+    // onFailure is Claude Code's switch. failClosed is Grok's, on the same committed file.
+    // Claude ignores the unknown key. Grok Build >= 1.0.71 denies a crash, a timeout and invalid
+    // JSON when it is set. Stop and SessionStart do not set either field.
+    PreToolUse: { matcher: sharedClaudeMatcher(), hooks: [{ ...run("pre", 120), onFailure: "block", failClosed: true }] },
     Stop: stop(),
     SubagentStop: stop(),
     SessionStart: { hooks: [run("session-start", 15)] },

@@ -3,16 +3,23 @@ import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, pars
 
 // The Grok Build adapter (MULTI-HARNESS MH-05, MH-12, MH-14). Grok runs the shared registration in
 // ~/.claude/settings.json with its own payload: camelCase keys (the snake twins are ignored), native
-// tool names, no turn id in Pre. Payloads were captured on VERIFIED. An allow is empty stdout and
-// exit 0. Grok Build 1.0.71 (https://x.ai/changelog/build) accepts failClosed on a hook handler:
-// a crash, a timeout, or a body that starts with "{" and does not parse denies the tool. Measured
-// on 1.0.77, that same empty allow still lets the tool run, so a checkout that was never enabled
-// does not start blocking. The launcher exits 0 before starting the engine when this directory
-// is not enforced, including a disabled checkout, so a missing, crashed, or slow engine does not
-// block there either. 1.0.70 ignores the unknown field and stays fail-open on a crash.
-// The field is set on the shared PreToolUse handler in register.ts, not in this encoder.
+// tool names, no turn id in Pre. `grok`, `cursor-agent` and `agent` are one binary. Payloads were
+// captured on VERIFIED: grok 2.0.15 (f5c6f2a85b5a, public 1.0.106) on macOS, 2026-12-08. An allow
+// is empty stdout and exit 0. Grok Build 1.0.71 (https://x.ai/changelog/build) accepts failClosed
+// on a hook handler: a crash, a timeout, or a body that starts with "{" and does not parse denies
+// the tool. Measured on 1.0.77, and again on 2.0.15 with a 5s timeout against a 40s hang, that
+// same empty allow still lets the tool run, so a checkout that was never enabled does not start
+// blocking. The launcher exits 0 before starting the engine when this directory is not enforced,
+// including a disabled checkout, so a missing, crashed, or slow engine does not block there
+// either. 1.0.70 ignores the unknown field and stays fail-open on a crash.
+// The field is set on the shared PreToolUse handler and on a project Claude PreToolUse handler
+// in register.ts, not in this encoder.
+// A deny of a nested host.write reaches the model as
+// `HostFailed: host.write failed: <path> cannot be written`. Grok does not attach
+// permissionDecisionReason to that host failure. The hook still prints the PREGATE reason on
+// stderr and in permissionDecisionReason for every other deny.
 
-export const VERIFIED = "1.0.49";
+export const VERIFIED = "2.0.15";
 // First Grok Build release whose changelog documents handler failClosed. Older releases ignore it.
 export const FAIL_CLOSED_SINCE = "1.0.71";
 
@@ -38,6 +45,9 @@ export function decode(event: HookKind, raw: string, env: HookEnv): HookEvent | 
   if (typeof p.toolName !== "string" || typeof p.toolUseId !== "string") return refuse(event, p, env);
   // Checked before the tool: a truncated input hides part of what runs or gets written (MH-12).
   if (p.toolInputTruncated !== false || UNCAPTURED.has(p.toolName)) return nowhere(p.toolName, session);
+  // Execute and spawn_subagent write nothing themselves. host.write, host.run and the child
+  // agent's write each arrive as their own PreToolUse. A workflow is Execute with background.
+  if (isObject(p.toolInput) && passthrough(p.toolName, p.toolInput)) return null;
   return tool(p, p.toolName, p.toolUseId, session, p.cwd) ?? refuse(event, p, env);
 }
 
@@ -70,11 +80,24 @@ function nowhere(name: string, session: Session): Rejected {
   return { cause: "cannot-reconstruct", kind: name === COMMAND || name === "bash" ? "pre-command" : "pre-edit", reentry: false, session, dirs: [] };
 }
 
+// A known non-writing tool. Extra keys stay unrecognized: they may hide a write this shape does not name.
+function passthrough(name: string, input: Payload): boolean {
+  const background = input.background === undefined || typeof input.background === "boolean";
+  if (name === "Execute") return keys(input, ["code"], ["background"]) && typeof input.code === "string" && background;
+  if (name === "spawn_subagent") {
+    return keys(input, ["description", "prompt"], ["background"]) && typeof input.description === "string"
+      && typeof input.prompt === "string" && background;
+  }
+  return false;
+}
+
 function tool(p: Payload, name: string, callId: string, session: Session, cwd: string): HookEvent | Rejected | null {
   const input = p.toolInput;
   if (!isObject(input)) return null;
   const base = { session, callId, tool: name };
-  // Only `command` decides what runs; `description` does not.
+  // The working directory is the envelope's cwd, including a subdirectory of the workspace.
+  // toolInput.cwd is not a working directory on this harness. `timeout` is the nested host.run
+  // key and does not change the command. `description` does not either.
   if (name === COMMAND) return typeof input.command === "string" ? { kind: "pre-command", command: { ...base, command: input.command, cwd } } : null;
   if (!(name === "write" || name === "search_replace" || name === "hashline_edit") || typeof input.file_path !== "string") return null;
   if (!absolute(input.file_path)) return nowhere(name, session);

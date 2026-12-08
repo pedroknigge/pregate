@@ -100,11 +100,14 @@ describe("decode: captured payloads", () => {
     },
     "stop.json": { event: "stop", out: { kind: "stop", session: main, cwd: PROJECT, reentry: false } },
     "stop-reentry.json": { event: "stop", out: { kind: "stop", session: main, cwd: PROJECT, reentry: true } },
-    // Grok's camelCase twins: not this profile. The session and the cwd still locate the call (MH-06).
+    // A camelCase Grok envelope is the Grok adapter, even under the shared --harness claude-code flag.
     "grok-pre-write.fabricated.json": {
-      event: "pre", out: {
-        cause: BAD, kind: "pre-edit", reentry: false, dirs: [PROJECT],
-        session: { id: sid(3), harness: "claude-code", agentId: null, turnId: null, interactive: false },
+      event: "pre", profile: "grok", out: {
+        kind: "pre-edit", changes: [{
+          session: { id: sid(3), harness: "grok", agentId: null, turnId: null, interactive: false },
+          callId: "call_0000000000000001", tool: "write", path: `${PROJECT}/a.ts`,
+          edit: { form: "full", content: "export const a = 1;\n" }, from: null,
+        }],
       },
     },
   });
@@ -250,8 +253,23 @@ describe("decode: anything else is rejected as payload-unrecognized", () => {
 
   test("a relative cwd", () => expect(causeOf(decode("stop", raw({ ...json("stop.json"), cwd: "project" }), ENV))).toBe(BAD));
 
-  test.each(["Read", "Grep", "write", "Task"])("tool_name %p is outside the exact set", (tool) => {
+  test.each(["Read", "Grep", "Task"])("tool_name %p is outside the exact set", (tool) => {
     expect(causeOf(decode("pre", raw({ ...json("pre-write.json"), tool_name: tool }), ENV))).toBe(BAD);
+  });
+
+  test("Grok snake_case write and search_replace are judged; Execute and spawn_subagent pass", () => {
+    const shapes = JSON.parse(readFileSync(`${import.meta.dir}/../fixtures/grok-2.0.15-shapes.json`, "utf8")) as Record<string, Record<string, unknown>>;
+    const snake = (body: Record<string, unknown>): string => {
+      const copy = { ...body };
+      for (const key of ["hookEventName", "toolName", "toolInput", "toolUseId", "sessionId", "toolInputTruncated", "workspaceRoot", "subagentType"]) delete copy[key];
+      return raw(copy);
+    };
+    expect(decode("pre", snake(shapes.write!), ENV)).toMatchObject({ kind: "pre-edit", changes: [{ path: `${PROJECT}/.pregate/probe.txt` }] });
+    expect(decode("pre", snake(shapes.edit!), ENV)).toMatchObject({ kind: "pre-edit", changes: [{ tool: "search_replace" }] });
+    expect(decode("pre", snake(shapes.shellNested!), ENV)).toMatchObject({ kind: "pre-command", command: { cwd: PROJECT, command: "echo hi" } });
+    expect(decode("pre", snake(shapes.execute!), ENV)).toBeNull();
+    expect(decode("pre", snake(shapes.spawn!), ENV)).toBeNull();
+    expect(decode("pre", snake(shapes.workflow!), ENV)).toBeNull();
   });
 
   test.each([

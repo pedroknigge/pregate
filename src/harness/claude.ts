@@ -54,6 +54,7 @@ export function decode(event: HookKind, raw: string, env: HookEnv): HookEvent | 
     const valid = typeof p.stop_hook_active === "boolean" && (p.hook_event_name === "Stop") === (session.agentId === null);
     return valid ? { kind: "stop", session, cwd: p.cwd, reentry: p.stop_hook_active as boolean } : refuse(event, p, env);
   }
+  if (isObject(p.tool_input) && typeof p.tool_name === "string" && passthrough(p.tool_name, p.tool_input)) return null;
   const call = tool(p, session, p.cwd);
   if (call === "quiet") return null;
   return call ?? refuse(event, p, env);
@@ -91,7 +92,13 @@ function tool(p: Payload, session: Session, cwd: string): HookEvent | "quiet" | 
   if (QUIET.has(p.tool_name)) return "quiet";
   const base = { session, callId: p.tool_use_id, tool: p.tool_name };
   // Only `command` decides what runs; description, timeout or sandbox flags do not.
-  if (COMMANDS.has(p.tool_name)) return typeof input.command === "string" ? { kind: "pre-command", command: { ...base, command: input.command, cwd } } : null;
+  if (COMMANDS.has(p.tool_name) || p.tool_name === "run_terminal_command") {
+    return typeof input.command === "string" ? { kind: "pre-command", command: { ...base, command: input.command, cwd } } : null;
+  }
+  if (p.tool_name === "write" || p.tool_name === "search_replace") {
+    const edit = editOf(p.tool_name === "write" ? "Write" : "Edit", input);
+    return absolute(input.file_path) && edit !== null ? { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit, from: null }] } : null;
+  }
   if (!EDITS.has(p.tool_name)) return null;
   const path = p.tool_name === "NotebookEdit" ? input.notebook_path : input.file_path;
   const edit = editOf(p.tool_name, input);
@@ -108,6 +115,19 @@ function editOf(tool: string, i: Payload): Edit | null {
     && typeof i.new_string === "string" && (i.replace_all === undefined || typeof i.replace_all === "boolean");
   if (!valid) return null;
   return { form: "oldnew", old: i.old_string as string, neu: i.new_string as string, all: i.replace_all === true, lines: null };
+}
+
+// Grok's Execute and spawn_subagent, when this registration sees the snake_case copy. Their nested
+// host.write, host.run and child write are separate PreToolUse calls. A different key set is not
+// this shape and stays unrecognized.
+function passthrough(name: string, input: Payload): boolean {
+  const background = input.background === undefined || typeof input.background === "boolean";
+  if (name === "Execute") return keys(input, ["code"], ["background"]) && typeof input.code === "string" && background;
+  if (name === "spawn_subagent") {
+    return keys(input, ["description", "prompt"], ["background"]) && typeof input.description === "string"
+      && typeof input.prompt === "string" && background;
+  }
+  return false;
 }
 
 function optional(v: unknown): boolean {

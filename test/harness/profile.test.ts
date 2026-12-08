@@ -12,9 +12,13 @@ test("Cursor: a top-level cursor_version, whatever the flag", () => {
   expect(profile("claude-code", payload("cursor/claude-import-pre-write.json"), ENV)).toBe("cursor");
 });
 
-test("Grok: GROK_HOOK_EVENT and a top-level hookEventName", () => {
+test("Grok: a Grok event name selects Grok, with or without GROK_HOOK_EVENT", () => {
   expect(profile("claude-code", payload("grok/pre-write.json"), GROK)).toBe("grok");
-  expect(profile("claude-code", payload("grok/pre-write.json"), ENV)).toBe("claude-code");
+  expect(profile("claude-code", payload("grok/pre-write.json"), ENV)).toBe("grok");
+  const stray = JSON.parse(payload("grok/pre-write.json")) as Record<string, unknown>;
+  stray.hookEventName = "not-a-grok-event";
+  expect(profile("claude-code", JSON.stringify(stray), ENV)).toBe("claude-code");
+  expect(profile("claude-code", JSON.stringify(stray), GROK)).toBe("grok");
 });
 
 test("GROK_HOOK_EVENT leaked into another harness: the flag", () => {

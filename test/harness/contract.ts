@@ -9,7 +9,7 @@ import type { HarnessId, HookEnv, HookEvent, HookKind, Rejected } from "../../sr
 
 // A payload reaches decode with the event its registration names, or never reaches it at all.
 export type Expectation =
-  | { event: HookKind; env?: Partial<HookEnv>; out: HookEvent | Rejected | null }
+  | { event: HookKind; env?: Partial<HookEnv>; out: HookEvent | Rejected | null; profile?: HarnessId }
   | { unregistered: string };      // why no registration of ours delivers it: event, matcher, or not a payload
 
 export const ENV: HookEnv = { grokEvent: null, projectDir: null, remote: false };
@@ -25,9 +25,10 @@ export function contract(h: HarnessId, dir: string, expectations: Record<string,
   for (const [file, x] of Object.entries(expectations)) {
     if ("unregistered" in x) continue;
     const env = { ...ENV, ...x.env };
+    const harness = x.profile ?? h;
     test(`${h}: ${file} (hook ${x.event})`, () => {
-      expect(profile(FLAG[h], raw(file), env)).toBe(h);
-      expect(HARNESSES[h].decode(x.event, raw(file), env)).toEqual(x.out);
+      expect(profile(FLAG[h], raw(file), env)).toBe(harness);
+      expect(HARNESSES[harness].decode(x.event, raw(file), env)).toEqual(x.out);
     });
   }
 }

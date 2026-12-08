@@ -28,7 +28,7 @@ export interface MachineFiles {
 export type RepoFiles = Record<string, string>;
 
 // Closed tool lists (MH-22): `*` would spawn the hook on every read the agent makes.
-const SHARED_TOOLS = "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Delete|apply_patch|edit|bash|write|search_replace|hashline_edit|run_terminal_command";
+const SHARED_TOOLS = "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Delete|apply_patch|edit|bash|write|search_replace|hashline_edit|run_terminal_command|Execute|spawn_subagent";
 const CODEX_TOOLS = "^(apply_patch|Bash)$";
 // A native Cursor matcher is tested against Cursor's own tool names: every file mutation captured
 // reaches preToolUse as Write or Delete, commands as Shell, and MCP tools as MCP:<name>.
@@ -476,13 +476,19 @@ function ours(t: Target, data: string, codexVersion?: string | null): Record<str
   const claudePre = t === "shared" || t === "project" ? { ...preHook, onFailure: "block" } : preHook;
   const codexPre = (t === "codex" || t === "project-codex") && codexOnFailure(codexVersion) ? { ...preHook, onFailure: "block" } : preHook;
   // Grok Build >= 1.0.71 denies a PreToolUse hook that crashes or times out when the handler sets
-  // failClosed (xAI changelog, measured on 1.0.77 from this shared file and from ~/.grok/hooks).
-  // 1.0.70 ignores the unknown key. Stop and SessionStart do not get it: Grok ignores it there.
-  // Project Claude hooks stay without it. Those files are committed, and Claude Code runs them.
-  // An allow stays empty stdout. On 1.0.77 that still lets the tool run, including a checkout
-  // where pregate enable was never run. Cursor's import of this field is still recorded as forced
-  // off and was not re-measured. The timeout stays 120.
-  const pre = { matcher: MATCHER[t], hooks: [t === "shared" ? { ...claudePre, failClosed: true } : t === "codex" || t === "project-codex" ? codexPre : claudePre] };
+  // failClosed (xAI changelog, measured on 1.0.77 from this shared file and from ~/.grok/hooks,
+  // and on 2.0.15: a crash, a 40s hang against a 5s timeout, and invalid JSON on exit 0 all block
+  // when the field is set, and all three pass when it is absent). 1.0.70 ignores the unknown key.
+  // Stop and SessionStart do not get it: Grok ignores it there. Claude Code ignores failClosed
+  // and reads onFailure. A project .claude/settings.json is committed and Claude runs it, and
+  // Grok Build 2.0.15 runs that same file, so the project PreToolUse handler sets both.
+  // Codex uses onFailure, not failClosed. An allow stays empty stdout. On 1.0.77 and 2.0.15 that
+  // still lets the tool run, including a checkout where pregate enable was never run. Cursor's
+  // import of the shared field is still recorded as forced off and was not re-measured. The timeout stays 120.
+  const pre = {
+    matcher: MATCHER[t],
+    hooks: [t === "shared" || t === "project" ? { ...claudePre, failClosed: true } : t === "codex" || t === "project-codex" ? codexPre : claudePre],
+  };
   if (t === "agy" || t === "project-agy") {
     return { PreToolUse: pre, PostInvocation: run("post-invocation", 15), Stop: run("stop", 60), SessionStart: run("session-start", 15) };
   }
