@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.25] - 2026-12-08
+
+0.0.24 was released on GitHub and not published to npm. This version carries those changes and is the one to publish on npm. It also includes the candidate-record path and the fast-profile deadline fixes (#185).
+
+### Changed
+
+- The install guide, Windows verification guide, README, roadmap, SPEC, presets and lock name 0.0.25.
+
+### Fixed
+
+- `scripts/verify-candidate.ts` creates the evidence directory before it writes. `evidence/` is gitignored, so a fresh clone has no `<version>/` folder and the record failed at the final write with `ENOENT` (#185).
+- `bun run test:fast` no longer runs `git`, `approve-commit`, `dependency-cache`, `ratchet`, or `english-only`. Those files assert real elapsed budgets or scan the tracked tree, and parallel workers made them fail when the code was correct. They stay in the sequential `test:release` loop (#185).
+- `test/python-inspection.test.ts` has a 60 s per-file budget. One hosted Windows run exceeded the 20 s floor at 20.19 s. The assertions are unchanged (#185).
+
 ## [0.0.24] - 2026-12-08
 
 Patch release that aligns the hooks with current harness payloads: OpenCode 2.4.5, Codex 0.174.0, Antigravity 1.5.25, Claude Code 2.1.339, and Grok Build 2.0.15 (Cursor uses the same binary). No project needs a step, and no contract or lock migration is required.
