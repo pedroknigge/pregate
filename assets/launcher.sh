@@ -241,7 +241,14 @@ fail_closed() {
     exit 0 ;;
   post-invocation)
     exit 0 ;;
-  *) why="PREGATE could not evaluate: $1; report it to the user" ;;
+  *) why="PREGATE could not evaluate: $1; report it to the user"
+    # agy 1.5.25 fails open on a non-zero PreToolUse exit, a timeout, or invalid JSON.
+    # https://antigravity.google/docs/hooks/ — deny is exit 0 and {"decision":"deny"}.
+    if [ "$hook_harness" = agy ]; then
+      text=$(printf '%s' "$why" | tr '\n\r' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g')
+      printf '{"decision":"deny","reason":"%s"}\n' "$text"
+      exit 0
+    fi ;;
   esac
   printf '%.256s\n' "$why" >&4
   exit 2
@@ -413,7 +420,9 @@ trap 'kill -s KILL $pid; fail_closed "the harness cancelled it" "the harness can
 trap 'timer=; kill -s KILL $pid; timed_out' USR1
 trap 'extended=1; arm 95' USR2
 # Pre: 5 s (O30). The deadline is wall time, and parallel calls on a machine with few cores share
-# its CPU; the registered timeouts (30 s, 60 s, 15 s) only cover a launcher that is slow to start.
+# its CPU; the registered timeouts (120 s, 60 s, 15 s) only cover a launcher that is slow to start.
+# agy 1.5.25's default hook timeout is 30 s and a timeout fails open. 5 stays under that default
+# and under the 120 s this registration asks agy to wait.
 case $event in
 stop) arm 45 ;;
 session-start) arm 10 ;;
@@ -473,8 +482,11 @@ if [ "$event" = pre ] && [ -z "$bare" ]; then
       exec 3<"$tmp/in" || exit 0
     fi
     : >"$tmp/candidates" || exit 0
-    sed -n 's/.*"workspacePaths":\["\([^"\\]*\)".*/\1/p' "$tmp/in" >>"$tmp/candidates" 2>/dev/null
-    grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$tmp/in" 2>/dev/null \
+    tr '\n\r' '  ' <"$tmp/in" >"$tmp/flat" || exit 0
+    # sed omits the newline when the payload has none, which would glue the next path on.
+    workspace=$(sed -n 's/.*"workspacePaths"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"\\]*\)".*/\1/p' "$tmp/flat") || workspace=
+    [ -n "$workspace" ] && printf '%s\n' "$workspace" >>"$tmp/candidates"
+    grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$tmp/flat" 2>/dev/null \
       | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$tmp/candidates"
     while IFS= read -r candidate; do
       [ -n "$candidate" ] || continue

@@ -19,6 +19,7 @@ export function apply(current: string | null, edit: Edit): Applied {
     case "append": return exact((current ?? "") + edit.text);
     case "delete": return { after: null, status: "exact" };
     case "oldnew": return oldnew(current, edit);
+    case "sequence": return sequence(current, edit.steps);
     case "hunks": {
       if (current === null) return FAILS;
       const after = patch(current, edit.hunks);
@@ -29,6 +30,18 @@ export function apply(current: string | null, edit: Edit): Applied {
 }
 
 type OldNew = Extract<Edit, { form: "oldnew" }>;
+
+// agy 1.5.22+ edit_file Edits[]: each Target/Replacement is the single-edit rule, in order.
+// A step that cannot be rebuilt stops the chain. Later steps are not applied to a guess.
+function sequence(current: string | null, steps: Edit[]): Applied {
+  let text = current;
+  for (const step of steps) {
+    const next = apply(text, step);
+    if (next.status !== "exact" || next.after === null) return next.status === "tool-will-fail" ? FAILS : UNKNOWN;
+    text = next.after;
+  }
+  return exact(text ?? "");
+}
 
 // Claude Code's Edit (and Grok's search_replace): `old` must occur exactly, and only once unless
 // `all`. split/join keeps `$` in `neu` literal (String.replace would expand `$&`) and counts

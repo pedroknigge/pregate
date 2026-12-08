@@ -128,8 +128,13 @@ test.skipIf(!WINDOWS)("a hidden consent record cannot bypass either the launcher
       const result = Bun.spawnSync(["cmd.exe", "/d", "/c", windowsHook(data, "pre", "agy")], {
         cwd: root, stdin: Buffer.from(JSON.stringify({ cwd: root, toolCall: { args: {} } })), stdout: "pipe", stderr: "pipe", timeout: 30_000,
       });
-      expect(result.exitCode).toBe(2);
-      if (!installed) expect(result.stderr.toString()).toContain("PREGATE could not evaluate");
+      if (installed) {
+        expect(result.exitCode).toBe(2);
+      } else {
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout.toString()).decision).toBe("deny");
+        expect(result.stdout.toString()).toContain("PREGATE could not evaluate");
+      }
     }
   }, () => { removeTree(area); });
 }, 65_000);

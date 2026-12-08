@@ -97,6 +97,17 @@ describe("captured calls", () => {
     return ranged(a.TargetContent, a.ReplacementContent, [a.StartLine, a.EndLine], a.AllowMultiple);
   };
 
+  test("agy 1.5.22 edit_file Edits[] applies every entry in order and stops when a target cannot be matched", () => {
+    const step = (old: string, neu: string): Edit => ({ form: "oldnew", old, neu, all: false, lines: [1, Number.MAX_SAFE_INTEGER] });
+    const edit: Edit = { form: "sequence", steps: [step("alpha", "ALPHA"), step("beta", "BETA")] };
+    expect(apply("alpha\nbeta\n", edit)).toEqual({ status: "exact", after: "ALPHA\nBETA\n" });
+    const chained: Edit = { form: "sequence", steps: [step("alpha", "alpha beta"), step("beta", "BETA")] };
+    expect(apply("alpha\n", chained)).toEqual({ status: "exact", after: "alpha BETA\n" });
+    expect(apply("alpha\n", edit)).toEqual({ status: "unknown", after: null });
+    expect(apply("alpha\nalpha\nbeta\n", edit)).toEqual({ status: "unknown", after: null });
+    expect(apply(null, edit)).toEqual({ status: "unknown", after: null });
+  });
+
   test("agy 1.5.3 edit_file: one exact match is applied; a missing or repeated target is unknown, never a silent failure", () => {
     const edit = { form: "oldnew" as const, old: "  return a + b;", neu: "  return b + a;", all: false, lines: [1, Number.MAX_SAFE_INTEGER] as [number, number] };
     expect(apply("export function add(a: number, b: number): number {\n  return a + b;\n}\n", edit))

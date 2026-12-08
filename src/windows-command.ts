@@ -50,7 +50,9 @@ function fallback(data: string, kind: HookKind, harness: HarnessId): string {
   const agyPath = harness === "agy" ? ",$p.toolCall.args.Path" : "";
   const output = kind === "session-start" || kind === "post-invocation" || (kind === "stop" && !stop) ? "exit 0"
     : stop ? `if ($env:GROK_HOOK_EVENT -or $env:CURSOR_VERSION) { exit 0 }; if ($p.stop_hook_active) { [Console]::Out.WriteLine('{"systemMessage":"PREGATE could not verify this turn; run pregate doctor"}'); exit 0 }; [Console]::Out.WriteLine('{"decision":"block","reason":"PREGATE could not verify this turn; run pregate doctor"}'); exit 2`
-      : `[Console]::Error.WriteLine('PREGATE could not evaluate: its launcher failed; report it to the user'); exit 2`;
+      : harness === "agy" && kind === "pre"
+        ? `[Console]::Out.WriteLine((@{decision='deny';reason='PREGATE could not evaluate: its launcher failed; report it to the user'} | ConvertTo-Json -Compress)); exit 0`
+        : `[Console]::Error.WriteLine('PREGATE could not evaluate: its launcher failed; report it to the user'); exit 2`;
   const allow = kind === "pre" && harness === "cursor" ? `[Console]::Out.WriteLine('{"permission":"allow"}'); ` : "";
   // Every directory the call names is searched, not only the one whose consent matched: the search
   // above may have ended in its catch, with no directory left in $d, and a closed preset must still deny.

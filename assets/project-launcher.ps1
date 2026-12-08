@@ -35,14 +35,20 @@ function Fail([string]$why) {
         exit 0
     }
     $line = "PREGATE could not evaluate: $why; report it to the user"
+    if ($argv.Count -ge 4 -and $argv[1] -eq 'pre' -and $argv[3] -eq 'agy') {
+        [Console]::Out.WriteLine((@{ decision = 'deny'; reason = $line } | ConvertTo-Json -Compress))
+        exit 0
+    }
     [Console]::Error.WriteLine($line.Substring(0, [Math]::Min(256, $line.Length)))
     exit 2
 }
 # An error this script does not expect must not end a hook with exit 1, which a harness reads as allow.
 trap {
-    [Console]::Error.WriteLine("PREGATE could not evaluate: the project launcher failed: $_; report it to the user")
-    if ($cli) { exit 1 }
-    exit 2
+    if ($cli) {
+        [Console]::Error.WriteLine("PREGATE could not evaluate: the project launcher failed: $_; report it to the user")
+        exit 1
+    }
+    Fail "the project launcher failed: $_"
 }
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $lock = Join-Path $root '.pregate/pregate.lock.json'
@@ -236,7 +242,10 @@ $info.StandardOutputEncoding = $info.StandardErrorEncoding = [Text.UTF8Encoding]
 $process = [Diagnostics.Process]::Start($info)
 $stdout = $process.StandardOutput.ReadToEndAsync()
 $stderr = $process.StandardError.ReadToEndAsync()
-$deadline = if ($argv[1] -eq 'stop') { 50000 } elseif ($argv[1] -eq 'session-start' -or $argv[1] -eq 'post-invocation') { 12000 } else { 110000 }
+# agy 1.5.25 fails open when a PreToolUse hook passes its timeout. The default is 30s.
+# 25s stays under that default and over the engine's 5s pre budget.
+$agyPre = $argv.Count -ge 4 -and $argv[1] -eq 'pre' -and $argv[3] -eq 'agy'
+$deadline = if ($argv[1] -eq 'stop') { 50000 } elseif ($argv[1] -eq 'session-start' -or $argv[1] -eq 'post-invocation') { 12000 } elseif ($agyPre) { 25000 } else { 110000 }
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $bytes = [Text.Encoding]::UTF8.GetBytes($raw)
 $inputTask = $process.StandardInput.BaseStream.WriteAsync($bytes, 0, $bytes.Length)

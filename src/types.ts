@@ -90,6 +90,7 @@ export type Edit =
   | { form: "full"; content: string }
   | { form: "append"; text: string }
   | { form: "oldnew"; old: string; neu: string; all: boolean; lines: [number, number] | null }   // lines: 1-based, inclusive
+  | { form: "sequence"; steps: Edit[] }   // agy edit_file Edits[]: each step applied to the previous result
   | { form: "hunks"; hunks: Hunk[] }
   | { form: "delete" }
   | { form: "unknown"; cause: string };

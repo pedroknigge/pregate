@@ -115,6 +115,19 @@ describe("decode: captured payloads", () => {
         }],
       },
     },
+    "pre-edit_file-edits.json": {
+      event: "pre", out: {
+        kind: "pre-edit", changes: [{
+          session: conversation(9), callId: "4", tool: "edit_file", path: `${PROJECT}/src/sum.ts`,
+          edit: {
+            form: "sequence", steps: [
+              { form: "oldnew", old: "  return a + b;", neu: "  try {\n    return a + b;\n  } catch {\n  }", all: false, lines: [1, Number.MAX_SAFE_INTEGER] },
+              { form: "oldnew", old: "export function add", neu: "export function sum", all: false, lines: [1, Number.MAX_SAFE_INTEGER] },
+            ],
+          }, from: null,
+        }],
+      },
+    },
     "pre-run_command-top-cwd.json": {
       event: "pre",
       out: { kind: "pre-command", command: { session: conversation(9), callId: "2", tool: "run_command", command: "ls src", cwd: PROJECT } },
@@ -131,7 +144,17 @@ describe("decode: captured payloads", () => {
     "stop-continuation-active.json": { event: "stop", out: { kind: "stop", session: conversation(7), cwd: PROJECT, reentry: true } },
     "post-write_file.json": { unregistered: NOT_REGISTERED },
     "pre-read_file.json": { unregistered: OUTSIDE },
-    "pre-invoke_subagent.json": { unregistered: OUTSIDE },
+    "pre-invoke_subagent.json": { event: "pre", out: null },
+    "pre-invoke_subagent-prompt.json": { event: "pre", out: null },
+    "pre-run_workflow.json": { event: "pre", out: null },
+    "pre-write_file-child.json": {
+      event: "pre", out: {
+        kind: "pre-edit", changes: [{
+          session: { ...conversation(2), child: true }, callId: "2", tool: "write_file", path: `${PROJECT}/src/child.ts`,
+          edit: { form: "full", content: "export const n = 1;\n" }, from: null,
+        }],
+      },
+    },
     "pre-send_message-subagent.json": { unregistered: OUTSIDE },
   });
 
@@ -275,6 +298,29 @@ describe("decode: the 1.5.3+ edit and task tools", () => {
   test("an argument outside the closed set, on either tool: the edit cannot be rebuilt", () => {
     expect(editOf(decode("pre", withArgs(write, { ...write.toolCall.args, Encoding: "utf8" }), ENV))).toEqual({ form: "unknown", cause: "write_file" });
     expect(editOf(decode("pre", withArgs(edit, { ...edit.toolCall.args, AllowMultiple: true }), ENV))).toEqual({ form: "unknown", cause: "edit_file" });
+    const { Target: _t, Replacement: _r, ...rest } = edit.toolCall.args;
+    expect(editOf(decode("pre", withArgs(edit, { ...rest, Edits: [{ Target: "a", Replacement: "b", Encoding: "utf8" }] }), ENV))).toEqual({ form: "unknown", cause: "edit_file" });
+    expect(editOf(decode("pre", withArgs(edit, { ...edit.toolCall.args, Edits: [{ Target: "a", Replacement: "b" }] }), ENV))).toEqual({ form: "unknown", cause: "edit_file" });
+  });
+  test("edit_file Edits[] is one sequence, in order, and a bad entry is a changed contract", () => {
+    const { Target: _t, Replacement: _r, ...rest } = edit.toolCall.args;
+    const steps = [{ Target: "a", Replacement: "A" }, { Target: "b", Replacement: "B" }];
+    expect(editOf(decode("pre", withArgs(edit, { ...rest, Edits: steps }), ENV))).toEqual({
+      form: "sequence", steps: steps.map((s) => ({ form: "oldnew", old: s.Target, neu: s.Replacement, all: false, lines: [1, Number.MAX_SAFE_INTEGER] })),
+    });
+    expect(editOf(decode("pre", withArgs(edit, { ...rest, Edits: [] }), ENV))).toEqual({ form: "unknown", cause: "edit_file" });
+    expect(causeOf(decode("pre", withArgs(edit, { ...rest, Edits: "a,b" }), ENV))).toBe(BAD);
+    expect(causeOf(decode("pre", withArgs(edit, { ...rest, Edits: [{ Target: 1, Replacement: "b" }] }), ENV))).toBe(BAD);
+  });
+  test("run_workflow and invoke_subagent are known and do not write", () => {
+    for (const name of ["run_workflow", "invoke_subagent"]) {
+      expect(decode("pre", withArgs(write, { Description: "x", Script: "pass", Prompt: "x", Role: "r", TypeName: "self" }, name), ENV)).toBeNull();
+    }
+  });
+  test("rootConversationId marks a child when it differs from conversationId", () => {
+    const parent = json("pre-write_file.json");
+    expect(decode("pre", raw({ ...parent, rootConversationId: parent.conversationId }), ENV)).toMatchObject({ changes: [{ session: conversation(7) }] });
+    expect(decode("pre", raw({ ...parent, rootConversationId: "00000000-0000-4000-8000-000000000001" }), ENV)).toMatchObject({ changes: [{ session: { child: true } }] });
   });
   test("a wrong type is a changed contract", () => {
     expect(causeOf(decode("pre", withArgs(write, { ...write.toolCall.args, Content: 1 }), ENV))).toBe(BAD);
@@ -379,7 +425,11 @@ describe("decode: anything else is rejected as payload-unrecognized", () => {
     expect(causeOf(decode("stop", raw({ ...json("stop.json"), workspacePaths: ["project"] }), ENV))).toBe(BAD);
   });
 
-  test.each(["view_file", "invoke_subagent", "send_message", "generate_image", "Write", "write_file"])("tool %p is outside the exact set", (tool) => {
+  test("write_file carrying the 1.2.14 argument names cannot be rebuilt", () => {
+    expect(editOf(decode("pre", named(WRITE, "write_file"), ENV))).toEqual({ form: "unknown", cause: "write_file" });
+  });
+
+  test.each(["view_file", "send_message", "generate_image", "Write"])("tool %p is outside the exact set", (tool) => {
     expect(causeOf(decode("pre", named(WRITE, tool), ENV))).toBe(BAD);
   });
 
@@ -511,6 +561,14 @@ describe("encode", () => {
     });
   });
 
+  test("a file edit that cannot be rebuilt is a note on stderr and still allows the tool", () => {
+    const d = decide(input({ form: { cause: "cannot-reconstruct", line: null } }));
+    expect(d.verdict).toBe("none");
+    expect(enc("pre-edit", d)).toEqual({ stdout: "", stderr: `${d.full.endsWith("\n") ? d.full : d.full + "\n"}`, exit: 0 });
+    expect(d.full).toContain("PREGATE NOTE cannot-reconstruct");
+    expect(d.full).toContain("Not blocked.");
+  });
+
   test("a muted cause passes and its note has no channel; a control cause denies through the event's channel", () => {
     const refusal = (r: Partial<Rejected>): Decision => rejected({ cause: BAD, kind: "pre-edit", reentry: false, session: null, dirs: [], ...r });
     const pre = refusal({});
@@ -541,7 +599,7 @@ describe("encode", () => {
     for (const e of emitted) {
       expect(e.stdout).not.toContain('"allow"');
       expect(e.exit).toBe(0);
-      expect(e.stderr).toBe("");
+      if (e.stderr !== "") expect(e.stderr).toMatch(/^PREGATE NOTE /);
       if (e.stdout !== "") {
         const out = JSON.parse(e.stdout);
         if (out.injectSteps) {

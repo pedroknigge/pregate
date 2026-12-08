@@ -33,7 +33,7 @@ const CODEX_TOOLS = "^(apply_patch|Bash)$";
 // A native Cursor matcher is tested against Cursor's own tool names: every file mutation captured
 // reaches preToolUse as Write or Delete, commands as Shell, and MCP tools as MCP:<name>.
 const CURSOR_TOOLS = "^(Write|Delete|Shell)$|^MCP:";
-const AGY_TOOLS = "^(write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|create_file|delete_file|rename_file|notebook_edit|run_command|send_command_input|manage_task)$";
+const AGY_TOOLS = "^(write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|create_file|delete_file|rename_file|notebook_edit|run_command|send_command_input|manage_task|run_workflow|invoke_subagent)$";
 const MATCHER: Record<Exclude<Target, "cursor">, string> = {
   shared: SHARED_TOOLS,
   project: SHARED_TOOLS,
@@ -50,12 +50,14 @@ export function sharedClaudeMatcher(): string {
 // The tail of a Codex trust key (<file>:<event>:<group>:<hook>) names the event in snake case.
 const CODEX_EVENT: Record<string, string> = { PreToolUse: "pre_tool_use", Stop: "stop", SessionStart: "session_start", SubagentStart: "subagent_start", SubagentStop: "subagent_stop" };
 const MISSING = "printf '%s\\n' 'PREGATE could not evaluate: its launcher is missing; report it to the user' >&2; exit 2";
+// agy 1.5.25 fails open on a non-zero PreToolUse exit. The same missing launcher denies with exit 0.
+const AGY_DENY = `printf '%s\\n' '{"decision":"deny","reason":"PREGATE could not evaluate: its launcher is missing; report it to the user"}'; exit 0`;
 // The failure path only. A missing launcher lets the call through unless the preset holds the exact JSON "closed".
 const OPEN = String.raw`uncertainty_open() { u=$(cd "\${1}" 2>/dev/null && pwd -P) || return 0; while [ "\${u#/}" != "$u" ]; do [ -f "$u/.pregate/preset.json" ] && grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && return 1; [ -f "$u/.pregate/preset.json" ] && return 0; [ -e "$u/.git" ] && return 0; u=\${u%/*}; done; return 0; }; `;
 const CONSENT = String.raw`consented() { d=$(cd "\${1}" 2>/dev/null && pwd -P) || return 1; while [ "\${d#/}" != "$d" ]; do unknown=1; g=$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); if [ -n "$g" ]; then g=$(cd "$g" 2>/dev/null && pwd -P); [ -n "$g" ] && unknown=; else g=$d; fi; r=$(printf '%s' "$d" | sed 's/\\/\\\\/g;s/"/\\"/g'); g=$(printf '%s' "$g" | sed 's/\\/\\\\/g;s/"/\\"/g'); records=$(grep -hF "\"root\":\"$r\"," @CONSENT@/*.json 2>/dev/null) 2>/dev/null; [ -n "$records" ] && printf '%s' "$records" | grep -qF "\"disabled\":true" && return 1; [ -n "$records" ] && grep -hF "\"repo\":\"$g\"" @CONSENT@/*.json 2>/dev/null | grep -qF "\"disabled\":true" && return 1; [ -n "$records" ] && { [ -n "$unknown" ] || printf '%s' "$records" | grep -qF "\"common\":\"$g\""; } && return 0; reviews=$(grep -hF "\"root\":\"$r\"," @PROPOSALS@/*.json 2>/dev/null) 2>/dev/null; [ -n "$reviews" ] && return 0; [ -e "$d/.git" ] && return 1; d=\${d%/*}; done; return 1; }; `;
 const PROJECT = `for d in "\${CLAUDE_PROJECT_DIR:-}" "\${CURSOR_PROJECT_DIR:-}" "\${GROK_WORKSPACE_ROOT:-}" "$PWD"; do consented "$d" && { uncertainty_open "$d" && exit 0; ${MISSING}; }; done; exit 0`;
 // agy runs hooks from the plugin folder and sets no project variable: the payload names the root.
-const AGY_PROJECT = `p=$(cat); d=$(printf '%s' "$p" | sed -n 's/.*"workspacePaths":\\["\\([^"\\\\]*\\)".*/\\1/p'); consented "$d" && { uncertainty_open "$d" && exit 0; ${MISSING}; }; exit 0`;
+const AGY_PROJECT = `p=$(cat); p=$(printf '%s' "$p" | tr '\\n\\r' '  '); d=$(printf '%s' "$p" | sed -n 's/.*"workspacePaths"[[:space:]]*:[[:space:]]*\\[[[:space:]]*"\\([^"\\\\]*\\)".*/\\1/p'); consented "$d" && { uncertainty_open "$d" && exit 0; ${AGY_DENY}; }; exit 0`;
 
 // PowerShell: a missing project launcher lets the call through unless the nearest preset at or
 // above \`start\` holds the exact JSON "uncertainty": "closed". The same rule as the POSIX commands.
@@ -141,12 +143,13 @@ function projectAgyCommand(sub: Sub, windows: boolean): string {
   const args = `hook ${sub} --harness agy`;
   if (!windows) {
     const open = `u="\${w:-$PWD}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; `;
-    const missing = sub === "pre" ? `${open}printf '%s\\n' '${PROJECT_MISSING}' >&2; exit 2` : "exit 0";
+    // Exit 0 with decision deny: agy 1.5.25 fails open on a non-zero PreToolUse exit.
+    const missing = sub === "pre" ? `${open}printf '%s\\n' '{"decision":"deny","reason":"${PROJECT_MISSING}"}'; exit 0` : "exit 0";
     return `d=$PWD; while [ "\${d#/}" != "$d" ]; do f="$d/${PROJECT_BIN}/pregate"; [ -x "$f" ] && [ -s "$f" ] && cd "$d" && exec "$f" ${args}; [ -e "$d/.git" ] && break; d=\${d%/*}; done; `
-      + `p=$(cat); d=$(printf '%s' "$p" | sed -n 's/.*"workspacePaths":\\["\\([^"\\\\]*\\)".*/\\1/p'); w=$d; `
+      + `p=$(cat); p=$(printf '%s' "$p" | tr '\\n\\r' '  '); d=$(printf '%s' "$p" | sed -n 's/.*"workspacePaths"[[:space:]]*:[[:space:]]*\\[[[:space:]]*"\\([^"\\\\]*\\)".*/\\1/p'); w=$d; `
       + `while [ "\${d#/}" != "$d" ]; do f="$d/${PROJECT_BIN}/pregate"; if [ -x "$f" ] && [ -s "$f" ] && cd "$d"; then printf '%s' "$p" | "$f" ${args}; exit $?; fi; [ -e "$d/.git" ] && break; d=\${d%/*}; done; ${missing}`;
   }
-  const missing = sub === "pre" ? `${windowsOpen("(Get-Location).Path")}[Console]::Error.WriteLine('${PROJECT_MISSING}'); exit 2` : "exit 0";
+  const missing = sub === "pre" ? `${windowsOpen("(Get-Location).Path")}[Console]::Out.WriteLine((@{decision='deny';reason='${PROJECT_MISSING}'} | ConvertTo-Json -Compress)); exit 0` : "exit 0";
   return powershellCommand("$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; $OutputEncoding=[Console]::InputEncoding=[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
     + "$raw=[Console]::In.ReadToEnd(); $p=$raw | ConvertFrom-Json -ErrorAction SilentlyContinue; "
     + "foreach ($start in @((Get-Location).Path)+@($p.workspacePaths)) { if (!$start) { continue }; $d=$start; while ($d) { "

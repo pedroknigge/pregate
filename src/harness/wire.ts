@@ -165,7 +165,13 @@ function renderAgy(kind: HookEvent["kind"], d: Decision): Emission {
     return { stdout: json({ injectSteps: [{ systemMessage: { systemMessage: line(TEXT, d, d.full) } }] }), stderr: "", exit: 0 };
   }
   if (kind === "post-invocation") return renderAgyPost(d);
-  if (kind === "session-start" || d.verdict === "none") return { stdout: "", stderr: "", exit: 0 };
+  if (kind === "session-start" || d.verdict === "none") {
+    // A file-writing call whose bytes cannot be rebuilt must still say so. Empty stdout is the allow.
+    if ((kind === "pre-edit" || kind === "pre-command") && (d.cause === "cannot-reconstruct" || d.cause === "tool-will-fail") && d.full !== "") {
+      return { stdout: "", stderr: d.full.endsWith("\n") ? d.full : `${d.full}\n`, exit: 0 };
+    }
+    return { stdout: "", stderr: "", exit: 0 };
+  }
   if (kind === "pre-command" && d.verdict === "ask" && d.contractApproval !== true) {
     return { stdout: json({ decision: "force_ask", reason: line(TEXT, d, d.notice ?? d.compact) }), stderr: "", exit: 0 };
   }

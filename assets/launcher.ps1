@@ -1,6 +1,7 @@
 $env:PSModulePath = $PSHOME + '\Modules;' + $env:PSModulePath
 $ErrorActionPreference = 'Stop'
 $version = '@ENGINE_VERSION@'
+$script:LaunchArgs = $args
 $data = Split-Path $PSScriptRoot -Parent
 $engine = Join-Path $data "$version/pregate.exe"
 
@@ -124,6 +125,14 @@ function Test-PregateEnforced([string]$raw) {
         if ($c -and (Test-Candidate $c) -eq 'yes') { return $true }
     }
     if ($raw) {
+        try {
+            $parsed = $raw | ConvertFrom-Json
+            foreach ($w in @($parsed.cwd) + @($parsed.workspacePaths) + @($parsed.toolCall.args.Path) + @($parsed.toolCall.args.TargetFile)) {
+                if ($w -and (Test-Candidate ([string]$w)) -eq 'yes') { return $true }
+            }
+        } catch {
+            $parsed = $null
+        }
         foreach ($m in [regex]::Matches($raw, '"(?:cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"\s*:\s*"([^"\\]*)"')) {
             if ($m.Groups[1].Value -and (Test-Candidate $m.Groups[1].Value) -eq 'yes') { return $true }
         }
@@ -134,9 +143,42 @@ function Test-PregateEnforced([string]$raw) {
     return $false
 }
 
+function Test-UncertaintyClosed([string]$start) {
+    $q = $start
+    for ($i = 0; $i -lt 40 -and $q; $i++) {
+        $preset = Join-Path $q '.pregate/preset.json'
+        if (Test-Path -LiteralPath $preset) {
+            $text = Get-Content -LiteralPath $preset -Raw -ErrorAction SilentlyContinue
+            return [bool]($text -match '"uncertainty"\s*:\s*"closed"')
+        }
+        if (Test-Path -LiteralPath (Join-Path $q '.git')) { return $false }
+        $q = [IO.Path]::GetDirectoryName($q)
+    }
+    return $false
+}
+
+function Exit-AgyPreFailure([string]$reason, [string]$raw) {
+    $closed = Test-UncertaintyClosed $PWD.Path
+    if (-not $closed -and $raw) {
+        foreach ($m in [regex]::Matches($raw, '"(?:cwd|workspacePaths|Path|TargetFile)"\s*:\s*"([^"\\]*)"')) {
+            if (Test-UncertaintyClosed $m.Groups[1].Value) { $closed = $true; break }
+        }
+    }
+    if ($closed) {
+        [Console]::Out.WriteLine((@{ decision = 'deny'; reason = $reason } | ConvertTo-Json -Compress))
+        exit 0
+    }
+    [Console]::Error.WriteLine("PREGATE NOTE engine-failure: $reason. This call was not checked. Not blocked.")
+    exit 0
+}
+
 function Require-Engine {
     if (!(Test-Path -LiteralPath $engine -PathType Leaf) -or (Get-Item -LiteralPath $engine).Length -eq 0) {
-        [Console]::Error.WriteLine("PREGATE: engine $version is not installed; reinstall PREGATE")
+        $line = "PREGATE: engine $version is not installed; reinstall PREGATE"
+        if ($script:LaunchArgs.Count -ge 4 -and $script:LaunchArgs[0] -eq 'hook' -and $script:LaunchArgs[1] -eq 'pre' -and $script:LaunchArgs[3] -eq 'agy') {
+            Exit-AgyPreFailure $line ''
+        }
+        [Console]::Error.WriteLine($line)
         exit 1
     }
 }
@@ -166,13 +208,15 @@ if ($args.Count -eq 0 -or $args[0] -eq 'hook') {
     $process = [Diagnostics.Process]::Start($info)
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()
-    $deadline = if ($args[1] -eq 'stop') { 50000 } elseif ($args[1] -eq 'session-start' -or $args[1] -eq 'post-invocation') { 12000 } else { 110000 }
+    # agy 1.5.25 fails open past its hook timeout (default 30s). 25s stays under that and over the 5s engine budget.
+    $agyPre = $args.Count -ge 4 -and $args[1] -eq 'pre' -and $args[3] -eq 'agy'
+    $deadline = if ($args[1] -eq 'stop') { 50000 } elseif ($args[1] -eq 'session-start' -or $args[1] -eq 'post-invocation') { 12000 } elseif ($agyPre) { 25000 } else { 110000 }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $bytes = [Text.Encoding]::UTF8.GetBytes($raw)
     $inputTask = $process.StandardInput.BaseStream.WriteAsync($bytes, 0, $bytes.Length)
-    if (!$inputTask.Wait($deadline)) { $process.Kill(); exit 1 }
+    if (!$inputTask.Wait($deadline)) { $process.Kill(); if ($agyPre) { Exit-AgyPreFailure 'PREGATE could not evaluate: the engine did not read its input in time; report it to the user' $raw }; exit 1 }
     $process.StandardInput.Close()
-    if (!$process.WaitForExit([int][Math]::Max(1, $deadline - $clock.ElapsedMilliseconds))) { $process.Kill(); exit 1 }
+    if (!$process.WaitForExit([int][Math]::Max(1, $deadline - $clock.ElapsedMilliseconds))) { $process.Kill(); if ($agyPre) { Exit-AgyPreFailure 'PREGATE could not evaluate: the engine timed out; report it to the user' $raw }; exit 1 }
     [Console]::Out.Write($stdout.Result)
     [Console]::Error.Write($stderr.Result)
     exit $process.ExitCode
