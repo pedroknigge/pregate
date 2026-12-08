@@ -281,7 +281,7 @@ describe("project-local Claude setup", () => {
       hooks: Record<string, { hooks: { timeout?: number; onFailure?: string }[] }[]>;
     };
     const pre = settings.hooks.PreToolUse!.at(-1)!.hooks[0]!;
-    expect(pre).toMatchObject({ timeout: 120, onFailure: "block" });
+    expect(pre).toMatchObject({ timeout: 120, onFailure: "block", failClosed: true });
     for (const event of ["Stop", "SubagentStop", "SessionStart"]) {
       expect(settings.hooks[event]!.at(-1)!.hooks[0]!.onFailure).toBeUndefined();
     }

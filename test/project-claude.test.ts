@@ -48,7 +48,7 @@ test("merge keeps foreign hooks in place and is byte-identical on the second run
   expect(doc.hooks.UserPromptSubmit).toEqual(FOREIGN.hooks.UserPromptSubmit);
   const pre = doc.hooks.PreToolUse!.at(-1)!.hooks[0]!;
   expect(projectOwnedCommand(pre.command)).toBe(true);
-  expect(pre).toMatchObject({ type: "command", timeout: 120, onFailure: "block" });
+  expect(pre).toMatchObject({ type: "command", timeout: 120, onFailure: "block", failClosed: true });
   for (const event of ["Stop", "SubagentStop", "SessionStart"]) {
     expect(doc.hooks[event]!.at(-1)!.hooks[0]!.onFailure).toBeUndefined();
   }
@@ -60,7 +60,7 @@ test("merge keeps foreign hooks in place and is byte-identical on the second run
     hooks: Record<string, { hooks: { command: string; timeout?: number; onFailure?: string }[] }[]>;
   };
   expect(projectOwnedCommand(windowsDoc.hooks.PreToolUse!.at(-1)!.hooks[0]!.command)).toBe(true);
-  expect(windowsDoc.hooks.PreToolUse!.at(-1)!.hooks[0]).toMatchObject({ timeout: 120, onFailure: "block" });
+  expect(windowsDoc.hooks.PreToolUse!.at(-1)!.hooks[0]).toMatchObject({ timeout: 120, onFailure: "block", failClosed: true });
   expect(windowsDoc.hooks.Stop!.at(-1)!.hooks[0]!.onFailure).toBeUndefined();
   expect(windowsDoc.hooks.PreToolUse![0]!.hooks[0]!.command).toBe("echo foreign-pre");
 });

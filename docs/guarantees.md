@@ -181,7 +181,7 @@ are the same.
 
 ### Grok Build hook supervision
 
-The shared PreToolUse handler in `~/.claude/settings.json` sets `failClosed: true`. That is the file Grok runs. Pregate does not also write `~/.grok/hooks/`.
+The shared PreToolUse handler in `~/.claude/settings.json` sets `failClosed: true`. A project `.claude/settings.json` written by `pregate project hooks --harness claude-code` or `pregate project setup` sets it on PreToolUse as well, next to Claude Code's `onFailure: block`. Claude ignores `failClosed`. Grok Build 2.0.15 runs that project file. Pregate does not also write `~/.grok/hooks/`. Global `~/.cursor/hooks.json` registers `stop` and `sessionStart` only. Grok runs a flat `preToolUse` entry from a Cursor hooks file only when `GROK_CURSOR_HOOK_ENTRIES=1`, and only for the shell tool.
 
 Grok Build 1.0.71 documents the field ([changelog](https://x.ai/changelog/build)). It was measured on the 1.0.77 and 1.0.70 Linux binaries on 2026-11-16, headless, against a local mock chat API, with no xAI account. The record is `test/fixtures/grok-failclosed-observed.json`. A live re-run is `test/grok-failclosed.e2e.test.ts` when `PREGATE_GROK_BIN` or `grok` on `PATH` is Grok Build. CI skips that re-run. It does not download the binary.
 
@@ -191,7 +191,9 @@ A directory that was never enabled, and a checkout that was disabled, exits 0 wi
 A worktree disable record and a project disable record are not enforced, and a probe that fails before any candidate is enforced exits 0. The engine is not started, so a missing binary, a crash, or a hang cannot reach Grok's hook timeout. On 1.0.77 that empty allow still passes under `failClosed`. The same is true when another project on the machine is enabled: only this directory's own record matters.
 A file the payload names inside an enforced root still runs the engine. A crash or a timeout that the launcher handles there lets the tool through by default, and denies it when that project's preset sets `"uncertainty": "closed"`.
 
-Stop and SessionStart do not set the field. Grok ignores it on those events. Project Claude hooks do not set `failClosed`. The repository-owned PreToolUse handler written by `pregate project setup` sets Claude Code's `onFailure` to `block`. Stop and SessionStart of that file do not. Cursor's import of the shared field is still recorded as forced off and was not re-measured.
+Stop and SessionStart do not set the field. Grok ignores it on those events. Project PreToolUse does set `failClosed`, measured on 2.0.15: with the field, a crash, a 40s hang against a 5s timeout, and invalid JSON on exit 0 were blocked; without it, all three passed. The repository-owned PreToolUse handler written by `pregate project setup` also sets Claude Code's `onFailure` to `block`. Stop and SessionStart of that file do not set either field. Cursor's import of the shared field is still recorded as forced off and was not re-measured.
+
+On 2.0.15 a deny of a nested `host.write` reaches the model as `HostFailed: host.write failed: <path> cannot be written`. That string does not include the PREGATE reason. The hook output still carries the reason in `permissionDecisionReason` and on stderr. This capture did not show Grok copying either into the host failure.
 
 ### Codex CLI version
 

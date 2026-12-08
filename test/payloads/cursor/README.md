@@ -92,6 +92,17 @@ written. A native `preToolUse` with `failClosed: true` that printed nothing bloc
 now prints `{"permission":"allow"}` for a call it does not block, and it sets `failClosed`. That allow was not re-run
 in a Cursor session.
 
+## Unified binary, 2026-12-08
+
+`cursor-agent` and `agent` are the Grok Build 2.0.15 binary (`grok 2.0.15 (f5c6f2a85b5a, public 1.0.106)`).
+`VERIFIED` is `2.0.15`. The shell tool on a flat `preToolUse` entry is `tool_name: "Shell"` and
+`tool_input: {command, cwd, timeout?}`, with `cwd: ""` when no folder is named. There is no
+`working_directory` field. An empty `cwd` is the session directory: an absolute top-level `cwd`,
+or the only `workspace_roots` entry when the top-level `cwd` is empty. Grok runs those flat
+entries only when `GROK_CURSOR_HOOK_ENTRIES=1`, and only for the shell tool. Pregate's global
+`~/.cursor/hooks.json` registers `stop` and `sessionStart` only. The shape is
+`test/fixtures/grok-2.0.15-shapes.json` (`cursorShell`).
+
 ## Not captured
 
 Not captured in 2026.09.26: subagentStart/subagentStop (they did not fire for a Task subagent in the CLI),

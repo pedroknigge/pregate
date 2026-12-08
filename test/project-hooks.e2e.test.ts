@@ -209,6 +209,8 @@ describe("pregate project hooks", () => {
     expect(Object.keys(hooks).sort()).toEqual(Object.keys(global).sort());
     expect(Object.keys(hooks).sort()).toEqual(["PreToolUse", "SessionStart", "Stop", "SubagentStart", "SubagentStop"]);
     expect(hooks.PreToolUse![0]!.matcher).toBe(global.PreToolUse![0]!.matcher);
+    expect(hooks.PreToolUse![0]!.hooks[0].failClosed).toBe(true);
+    expect(hooks.Stop![0]!.hooks[0].failClosed).toBeUndefined();
     for (const [event, kind] of [["PreToolUse", "pre"], ["Stop", "stop"], ["SubagentStop", "stop"], ["SessionStart", "session-start"], ["SubagentStart", "session-start"]] as const) {
       expect(hooks[event]).toHaveLength(1);
       expect(hooks[event]![0]!.hooks[0].timeout).toBe(global[event]![0]!.hooks[0].timeout);

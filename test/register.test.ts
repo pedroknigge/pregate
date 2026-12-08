@@ -127,11 +127,11 @@ describe("merge", () => {
     expect(fresh.hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: HOOK_COMMAND["session-start codex"], timeout: 15 }] }]);
     const sharedPre = obj(merge(null, "shared", DATA)).hooks.PreToolUse[0];
     expect(sharedPre.matcher)
-      .toBe("Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Delete|apply_patch|edit|bash|write|search_replace|hashline_edit|run_terminal_command");
+      .toBe("Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Delete|apply_patch|edit|bash|write|search_replace|hashline_edit|run_terminal_command|Execute|spawn_subagent");
     expect(sharedPre.hooks[0]).toMatchObject({ type: "command", timeout: 120, failClosed: true, onFailure: "block" });
     expect(sharedPre.hooks[0].command).toBe(HOOK_COMMAND["pre claude-code"]);
     const matcher = new RegExp(obj(merge(null, "shared", DATA)).hooks.PreToolUse[0].matcher);
-    for (const tool of ["write", "search_replace", "hashline_edit", "run_terminal_command"]) expect(matcher.test(tool)).toBe(true);
+    for (const tool of ["write", "search_replace", "hashline_edit", "run_terminal_command", "Execute", "spawn_subagent"]) expect(matcher.test(tool)).toBe(true);
     // Agent and REPL do not write. Nested Code Mode calls still match Write, Edit, and Bash.
     expect(matcher.test("Agent")).toBe(false);
     expect(matcher.test("REPL")).toBe(false);
@@ -425,15 +425,16 @@ describe("project", () => {
     }
   });
 
-  test("failClosed is only on the shared PreToolUse handler, and setup puts it back when it was removed", () => {
+  test("failClosed is on the shared and project PreToolUse handlers, and setup puts it back when it was removed", () => {
     const shared = obj(merge(null, "shared", DATA));
     for (const event of ["Stop", "SubagentStop", "SessionStart", "SubagentStart"]) {
       expect(shared.hooks[event][0].hooks[0].failClosed).toBeUndefined();
       expect(shared.hooks[event][0].hooks[0].timeout).toBe(event === "SessionStart" || event === "SubagentStart" ? 15 : 60);
     }
+    expect(obj(merge(null, "project", DATA)).hooks.PreToolUse[0].hooks[0].failClosed).toBe(true);
     for (const t of ["project", "codex", "project-codex"] as const) {
       const handler = obj(merge(null, t, DATA)).hooks.PreToolUse[0].hooks[0];
-      expect(handler.failClosed).toBeUndefined();
+      expect(handler.failClosed).toBe(t === "project" ? true : undefined);
       expect(handler.onFailure).toBe("block");
       expect(handler.timeout).toBe(120);
     }
@@ -443,6 +444,9 @@ describe("project", () => {
     expect(obj(merge(null, "codex", DATA, null)).hooks.PreToolUse[0].hooks[0].onFailure).toBe("block");
     for (const event of ["Stop", "SessionStart", "SubagentStart", "SubagentStop"]) {
       expect(obj(merge(null, "codex", DATA)).hooks[event][0].hooks[0].onFailure).toBeUndefined();
+    }
+    for (const event of ["Stop", "SubagentStop", "SessionStart", "SubagentStart"]) {
+      expect(obj(merge(null, "project", DATA)).hooks[event][0].hooks[0].failClosed).toBeUndefined();
     }
     for (const event of ["Stop", "SubagentStop", "SessionStart", "SubagentStart"]) {
       expect(obj(merge(null, "project", DATA)).hooks[event][0].hooks[0].onFailure).toBeUndefined();

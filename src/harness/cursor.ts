@@ -1,12 +1,15 @@
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, ProposedChange, Rejected, Session } from "../types.ts";
 import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
 
-// The Cursor (cursor-agent) adapter. Cursor runs the hooks of ~/.claude/settings.json with its own
-// payload (MULTI-HARNESS MH-04), and every file mutation reaches preToolUse as a Write carrying the
-// whole resulting file, or as a Delete [V]: nothing here needs reconstruction (MH-13). The same
-// decode serves the project's native .cursor/hooks.json (MH-28c).
+// The Cursor (cursor-agent) adapter. On Grok Build 2.0.15, `cursor-agent` and `agent` are the same
+// binary as `grok` (f5c6f2a85b5a, public 1.0.106). Cursor runs the hooks of ~/.claude/settings.json
+// with its own payload (MULTI-HARNESS MH-04), and every file mutation reaches preToolUse as a Write
+// carrying the whole resulting file, or as a Delete [V]: nothing here needs reconstruction (MH-13).
+// The same decode serves the project's native .cursor/hooks.json (MH-28c). Pregate's global
+// ~/.cursor/hooks.json registers stop and sessionStart only. Grok runs a flat preToolUse entry
+// from that file only when GROK_CURSOR_HOOK_ENTRIES=1, and only for the shell tool.
 
-export const VERIFIED = "2026.11.11-043ef28";
+export const VERIFIED = "2.0.15";
 
 const BAD: Cause = "payload-unrecognized";
 const NAMES: Partial<Record<HookKind, string>> = { pre: "preToolUse", stop: "stop", "session-start": "sessionStart" };
@@ -47,12 +50,16 @@ function tool(p: Payload, session: Session): HookEvent | null {
   if (typeof p.tool_name !== "string" || typeof p.tool_use_id !== "string" || !isObject(input)) return null;
   const base = { session, callId: p.tool_use_id, tool: p.tool_name };
   if (p.tool_name === "Shell") {
-    // An empty cwd is the workspace root, ambiguous unless there is exactly one; a top-level cwd that
-    // disagrees with the tool's leaves where the command runs ambiguous too (MH-06).
-    const roots = p.workspace_roots;
-    const cwd = input.cwd === "" && Array.isArray(roots) && roots.length === 1 ? roots[0] : input.cwd;
-    const agreed = p.cwd === undefined || p.cwd === input.cwd;
-    return typeof input.command === "string" && agreed && absolute(cwd) ? { kind: "pre-command", command: { ...base, command: input.command, cwd } } : null;
+    // tool_input.cwd is the folder the command named. "" means the session directory: an absolute
+    // top-level cwd, or the only workspace root when the top-level cwd is empty. There is no
+    // working_directory field. A named folder that disagrees with an absolute top-level cwd is
+    // ambiguous (MH-06). timeout does not change the command.
+    if (typeof input.command !== "string" || typeof input.cwd !== "string") return null;
+    const roots = Array.isArray(p.workspace_roots) ? p.workspace_roots : [];
+    const session = absolute(p.cwd) ? p.cwd : (p.cwd === "" || p.cwd === undefined) && roots.length === 1 && absolute(roots[0]) ? roots[0] : undefined;
+    if (input.cwd !== "" && absolute(p.cwd) && p.cwd !== input.cwd) return null;
+    const cwd = input.cwd === "" ? session : input.cwd;
+    return absolute(cwd) ? { kind: "pre-command", command: { ...base, command: input.command, cwd } } : null;
   }
   const edit = editOf(p.tool_name, input);
   return edit !== null && absolute(input.file_path) ? { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit, from: null }] } : null;

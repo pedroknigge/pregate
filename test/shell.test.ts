@@ -556,6 +556,7 @@ const allowed: string[] = [
   "perl -e 'print 1'",
   "ruby -e 'puts 1 + 1'",
   "find src -name '*.ts'",
+  "ls -la && find . -type d -not -path './.git*' | head -50",
   "find . -name '*.ts' -exec grep -l foo {} +",
   "find src -name '*.ts' | xargs -I{} cp {} /tmp/",
   "find src -name '*.ts' | xargs -0I{} cp {} /tmp/",
@@ -1170,6 +1171,19 @@ const denied: [string, Cause | null][] = [
 
 describe("allowed", () => {
   for (const command of allowed) test(command, () => expect(guard(command, ROOT, ctx)).toBeNull());
+
+test("a quoted find glob is not the directory it prefixes, and a real protected path still denies", () => {
+  for (const harness of ["claude-code", "grok", "cursor"] as const) {
+    const here = { ...ctx, harness };
+    expect(guard("ls -la && find . -type d -not -path './.git*' | head -50", ROOT, here)).toBeNull();
+    expect(guard("find . -path './.git*'", ROOT, here)).toBeNull();
+    for (const command of [
+      "rm -rf .pregate", "rm -rf .pregate/*", "rm -rf .git", "cat .pregate/preset.json",
+      "echo x > .pregate/preset.json", "find . -path ./.pregate", "find . -path './.pregate/preset.json'",
+      "find .pregate -delete", "ls .git", "ls .pregate",
+    ]) expect(guard(command, ROOT, here), `${harness} ${command}`).toBe("protected-path");
+  }
+});
 });
 
 describe("denied", () => {

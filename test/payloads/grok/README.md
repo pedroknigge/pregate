@@ -66,4 +66,13 @@ real thing, it lacks `transcriptPath` and has `promptId` and a `Z` timestamp. Us
 It records whether a `write` tool created its file. It is not a model of Grok and it is not
 re-executed by the unit tests. `test/grok-failclosed.e2e.test.ts` re-runs the same questions
 when `PREGATE_GROK_BIN` or `grok` on `PATH` is present, and skips otherwise. Payloads above
-stay the 1.0.49 capture. `VERIFIED` stays `1.0.49`.
+stay the 1.0.49 capture. `VERIFIED` is `2.0.15`, the unified binary captured on 2026-12-08
+(`grok`, `cursor-agent` and `agent`; public 1.0.106, commit f5c6f2a85b5a). The shapes from that
+capture are `test/fixtures/grok-2.0.15-shapes.json`: camelCase `toolName` / `toolInput` /
+`sessionId` / `cwd`, with snake_case aliases. `write` is `{file_path, content}`. `search_replace`
+is `{file_path, old_string, new_string}`. There is no multi-edit tool. `run_terminal_command` is
+`{command, description}`, or `{command, timeout}` for a nested `host.run`, and the working
+directory is only the top-level `cwd` (it can be a subdirectory). `Execute` is `{code}` or
+`{code, background}`. `spawn_subagent` is `{description, prompt, background}`. A child write adds
+`subagentType: "general-purpose"` and its own `sessionId`. A deny of nested `host.write` reaches
+the model as `HostFailed: host.write failed: <path> cannot be written` without the PREGATE reason.
