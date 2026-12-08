@@ -9,7 +9,7 @@ inputs:
   version:
     description: "Pregate release version (e.g. 0.0.20). scripts/build.ts requires this to match package.json."
     required: false
-    default: "0.0.23"
+    default: "0.0.24"
   mode:
     description: "Command mode: check (whole tree) | audit | ratchet (requires base)"
     required: false

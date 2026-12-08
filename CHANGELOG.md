@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.24] - 2026-12-08
+
+Patch release that aligns the hooks with current harness payloads: OpenCode 2.4.5, Codex 0.174.0, Antigravity 1.5.25, Claude Code 2.1.339, and Grok Build 2.0.15 (Cursor uses the same binary). No project needs a step, and no contract or lock migration is required.
+
+### Changed
+
+- The install guide, Windows verification guide, README, roadmap, SPEC, presets and lock name 0.0.24.
+
 ### Fixed
 
 - Codex 0.174.0 sends `apply_patch` with paths relative to the payload `cwd`. Those edits were `cannot-reconstruct` and passed, including a relative `.pregate/` path. Add, Update, Delete, and Move now resolve against that directory, and a `..` that would leave the project root does not parse. A patch with more than one file is judged file by file. `collaborationspawn_agent`, `collaborationlist_agents`, and `collaborationwait_agent` are known non-writing tools.
