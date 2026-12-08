@@ -759,7 +759,10 @@ if (WINDOWS) {
       // A missing launcher passes; only a preset that says closed keeps the deny.
       const missing = () => run(["cmd.exe", "/d", "/c", windowsHook(data, "pre", "agy")], JSON.stringify(raw), alias);
       expect(missing().code).toBe(0);
-      expect(whereClosed(missing).code).toBe(2);
+      const closed = whereClosed(missing);
+      expect(closed.code).toBe(0);
+      expect(JSON.parse(closed.stdout).decision).toBe("deny");
+      expect(closed.stdout).toContain("launcher failed");
     }, () => { writeFileSync(launcher, original); });
   });
   test.each(["cmd", "powershell", "bash"])("registered Windows hook through %s handles Unicode and missing launcher", (shell) => {
@@ -775,7 +778,9 @@ if (WINDOWS) {
       rmSync(launcher);
       expect(run(argv, raw, home)).toEqual({ code: 0, stdout: "", stderr: "" });
       const absent = whereClosed(() => run(argv, raw, home));
-      expect(absent.code).toBe(2); expect(absent.stderr).toContain("launcher failed");
+      expect(absent.code).toBe(0);
+      expect(JSON.parse(absent.stdout).decision).toBe("deny");
+      expect(absent.stdout).toContain("launcher failed");
       expect(cli("disable", "--yes").code).toBe(0);
       expect(run(argv, raw, home)).toEqual({ code: 0, stdout: "", stderr: "" });
     }, () => { writeFileSync(launcher, original); cli("enable", "--yes"); });
