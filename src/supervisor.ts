@@ -126,9 +126,20 @@ function cursorNativePre(args: string[]): boolean {
   return args[1] === "pre" && at >= 0 && args[at + 1] === "cursor";
 }
 
-function installed(data: string, version: string): string {
+// A project launcher may install the pinned engine inside the repository (prepare --local). It
+// names that file in PREGATE_PROJECT_ENGINE for this child only; a missing or empty file falls back
+// to the shared cache. The version still comes from the lock and must be a valid engine version.
+function projectEngine(data: string, version: string): string | undefined {
+  const named = process.env.PREGATE_PROJECT_ENGINE;
+  if (named === undefined || named === "") return undefined;
+  const s = statSync(named, { throwIfNoEntry: false });
+  if (s === undefined || !s.isFile() || s.size === 0) return undefined;
+  return named;
+}
+
+function installed(data: string, version: string, explicit?: string): string {
   if (!ENGINE_VERSION.test(version)) throw new Error("the engine named no valid version (exit 3)");
-  const engine = join(data, version, ENGINE_FILE);
+  const engine = explicit ?? join(data, version, ENGINE_FILE);
   const s = statSync(engine, { throwIfNoEntry: false });
   if (s === undefined || !s.isFile() || s.size === 0) throw new Error(`engine ${version} is not installed; run pregate update --engine ${version}`);
   return engine;
@@ -163,9 +174,10 @@ async function engineEmission(run: EngineRun): Promise<Emission> {
   // An engine redirects only for a root with an approved lock, so a failure after a redirect is a
   // project's call even when the session started in a folder above that root.
   let routed = false;
+  const local = projectEngine(run.data, run.version);
   try {
     if (run.inputTimeout) throw new Error(STDIN_TIMEOUT);
-    let r = await child(installed(run.data, run.version), run.argv, run.input, run.dir, run.watch);
+    let r = await child(installed(run.data, run.version, local), run.argv, run.input, run.dir, run.watch);
     if (r.code === 3) {
       routed = true;
       const v = r.stdout.split("\n")[0] ?? "";

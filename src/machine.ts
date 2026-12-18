@@ -388,10 +388,12 @@ function download(p: Paths, v: string): string | null {
 }
 
 // Downloads and verifies a release engine into the cache only. No harness registration, launcher, link or skills.
-export async function prepare(o: { version?: string; engine?: string }): Promise<Result> {
+export async function prepare(o: { version?: string; engine?: string; local?: boolean }): Promise<Result> {
+  const localRoot = o.local ? findRoot(canonical(process.cwd()), () => true) : null;
+  if (o.local && localRoot === null) return { code: 1, text: "Run pregate prepare --local from a Git project with .pregate/pregate.lock.json." };
   let asked = o.engine ?? o.version;
   if (asked === undefined) {
-    const root = findRoot(canonical(process.cwd()), () => true);
+    const root = localRoot ?? findRoot(canonical(process.cwd()), () => true);
     if (root === null) return { code: 1, text: "No engine version given and this directory is not in a Git project. Use pregate prepare --engine <v> or run from a project root with .pregate/pregate.lock.json." };
     const pin = pinnedEngine(root);
     if (pin === null) return { code: 1, text: "No engine version given and this project has no lock. Use pregate prepare --engine <v>." };
@@ -401,19 +403,31 @@ export async function prepare(o: { version?: string; engine?: string }): Promise
   const v = asked.trim().replace(/^v/, "");
   if (!ENGINE_VERSION.test(v)) return { code: 1, text: `Invalid version: ${asked.trim()} (expected X.Y.Z or X.Y.Z-pre).` };
   const p = paths();
-  const engine = join(p.data, v, ENGINE_FILE);
+  const engine = localRoot === null ? join(p.data, v, ENGINE_FILE) : join(localRoot, ".pregate/engine", v, ENGINE_FILE);
   if (ready(engine)) return { code: 0, text: `Engine ${v} is already installed at ${dirname(engine)}.` };
   const dir = mkdtempSync(join(tmpdir(), "pregate-prepare-"));
   try {
     const extracted = verifiedEngineExtract(v, dir);
     if ("error" in extracted) return { code: 1, text: extracted.error };
-    const failed = installEngine(p, extracted.binary, v);
+    const failed = installEngine(p, extracted.binary, v, localRoot ?? undefined);
     if (failed !== null) return { code: 1, text: failed };
+    if (localRoot !== null) ignoreLocalEngines(localRoot);
     const extra = extracted.notices.length === 0 ? "" : `\n${extracted.notices.join("\n")}`;
     return { code: 0, text: `Engine ${v} installed at ${dirname(engine)}.${extra}` };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+// A project-local engine is a verified local dependency; it is never committed. `.pregate/.gitignore`
+// keeps git status quiet while the committed preset and lock stay unchanged.
+function ignoreLocalEngines(root: string): void {
+  const file = join(root, ".pregate/.gitignore");
+  const before = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const lines = before.replaceAll("\r\n", "\n").split("\n");
+  if (lines.includes("engine/")) return;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${before}${before !== "" && !before.endsWith("\n") ? "\n" : ""}engine/\n`);
 }
 
 // ── uninstall ────────────────────────────────────────────────────────────────────────
@@ -1285,8 +1299,8 @@ function agyDisabled(p: Paths): boolean {
 // MH-27: an engine is immutable per version and only lands after it answered, so the launcher never
 // finds a partial one. The first exec of a new binary also pays the cold start (on macOS, the
 // Gatekeeper scan), which could overrun the 5 s deadline of the first real hook.
-function installEngine(p: Paths, from: string, v: string): string | null {
-  const target = join(p.data, v, ENGINE_FILE);
+function installEngine(p: Paths, from: string, v: string, localRoot?: string): string | null {
+  const target = localRoot === undefined ? join(p.data, v, ENGINE_FILE) : join(localRoot, ".pregate/engine", v, ENGINE_FILE);
   if (ready(target)) return null;
   mkdirSync(dirname(target), { recursive: true });
   const tmp = `${target}.${process.pid}.tmp${WINDOWS ? ".exe" : ""}`;

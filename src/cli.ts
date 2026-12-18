@@ -360,9 +360,10 @@ function ciProviders(value: string | undefined): Array<"github-actions" | "verce
 }
 
 function prepareCommand(args: string[]): Promise<Result> | Result {
-  const o = options(args, ["--version", "--engine"], []);
-  if (o === null || o.operands.length > 0 || o.opts.size > 1) return BAD;
-  return prepare({ version: o.opts.get("--version"), engine: o.opts.get("--engine") });
+  const o = options(args, ["--version", "--engine"], ["--local"]);
+  const valued = o === null ? 0 : [...o.opts.keys()].filter((key) => key !== "--local").length;
+  if (o === null || o.operands.length > 0 || valued > 1) return BAD;
+  return prepare({ version: o.opts.get("--version"), engine: o.opts.get("--engine"), local: o.opts.has("--local") });
 }
 
 function updateCommand(args: string[]): Promise<Result> | Result {

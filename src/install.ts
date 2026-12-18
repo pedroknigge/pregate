@@ -183,8 +183,17 @@ function launcherWrites(root: string): LauncherWrite[] {
   });
 }
 
-// The launcher's own test of an engine ([ -x ] && [ -s ]), for a regular file only.
-function cachedEngine(pin: string): boolean {
+// The launcher's own test of an engine ([ -x ] && [ -s ]), for a regular file only. A project-local
+// engine from `prepare --local` wins; the shared cache stays the fallback.
+export function projectEngineFile(root: string, pin: string): string {
+  return join(root, ".pregate/engine", pin, ENGINE_FILE);
+}
+
+function cachedEngine(pin: string, root?: string): boolean {
+  if (root !== undefined) {
+    const local = statSync(projectEngineFile(root, pin), { throwIfNoEntry: false });
+    if (local !== undefined && local.isFile() && local.size > 0 && (WINDOWS || (local.mode & 0o111) !== 0)) return true;
+  }
   const s = statSync(join(dataHome(), pin, ENGINE_FILE), { throwIfNoEntry: false });
   return s !== undefined && s.isFile() && s.size > 0 && (WINDOWS || (s.mode & 0o111) !== 0);
 }
@@ -195,8 +204,8 @@ function launcherPin(root: string): { pin: string } | { error: string } {
   if (pin === null || !ENGINE_VERSION.test(pin)) {
     return { error: "This project has no valid engine pin. Inspect pregate preset diagnose --json and compile the lock first." };
   }
-  if (!cachedEngine(pin)) {
-    return { error: `Engine ${pin} is not installed in the cache. Run pregate prepare (or pregate prepare --engine ${pin}) before installing the project launcher.` };
+  if (!cachedEngine(pin, root)) {
+    return { error: `Engine ${pin} is not installed in the cache. Run pregate prepare --local (or pregate prepare --engine ${pin}) before installing the project launcher.` };
   }
   return { pin };
 }
@@ -234,9 +243,9 @@ export async function projectLauncher(args: string[]): Promise<{ code: number; t
   const writes = launcherWrites(root);
   const where = writes.at(-1)!.path;
   if (writes.every((w) => w.before === w.after)) {
-    return { code: 0, text: `Project launcher at ${where} already matches the reviewed template; engine ${pinned.pin} is cached.` };
+    return { code: 0, text: `Project launcher at ${where} already matches the reviewed template; engine ${pinned.pin} is available.` };
   }
-  const header = `Install a project-local launcher at ${where}. It runs engine ${pinned.pin} from the cache only (no PATH fallback).`;
+  const header = `Install a project-local launcher at ${where}. It runs engine ${pinned.pin} from the project-local engine or the cache only (no PATH fallback).`;
   const done = await reviewedWrites(root, writes, header, args);
   if (done.code === 0 && !args.includes("--preview") && !WINDOWS) for (const w of writes) chmodSync(w.path, 0o755);
   return done;
@@ -256,7 +265,7 @@ export async function projectLauncher(args: string[]): Promise<{ code: number; t
 // `--harness cursor` writes Cursor's native groups into the project's .cursor/hooks.json. Cursor
 // runs them only in a trusted workspace, and its cloud agents load that file from the repository.
 // `--harness agy` writes the `pregate-project` named hook into the project's .agents/hooks.json.
-const HOOKS_USAGE = "usage: pregate project hooks --harness claude-code [--preview|--yes]\n       pregate project hooks --harness codex [--preview|--yes]\n       pregate project hooks --harness cursor [--preview|--yes]\n       pregate project hooks --harness agy [--preview|--yes]";
+const HOOKS_USAGE = "usage: pregate project hooks --harness claude-code [--preview|--yes]\n       pregate project hooks --harness grok [--preview|--yes]\n       pregate project hooks --harness codex [--preview|--yes]\n       pregate project hooks --harness cursor [--preview|--yes]\n       pregate project hooks --harness agy [--preview|--yes]";
 export const PROJECT_SETTINGS = ".claude/settings.json";
 export const PROJECT_CODEX_HOOKS = ".codex/hooks.json";
 export const PROJECT_CURSOR_HOOKS = ".cursor/hooks.json";
@@ -265,6 +274,8 @@ const CODEX_REVIEW = "No Codex trust is recorded and the Codex home is not writt
 const CURSOR_REVIEW = "Cursor runs project hooks only in a trusted workspace. Its cloud agents load this file from the repository too: there the hooks check nothing until an engine is cached (pregate prepare) and a local consent record exists on that machine; a call is let through meanwhile.";
 const PROJECT_HOOKS: Record<string, { target: "project" | "project-codex" | "project-cursor" | "project-agy"; file: string; name: string; note: string }> = {
   "claude-code": { target: "project", file: PROJECT_SETTINGS, name: "Claude Code", note: "" },
+  // Grok Build 2.0.15 reads the project .claude/settings.json too; this alias names it explicitly.
+  grok: { target: "project", file: PROJECT_SETTINGS, name: "Grok", note: "" },
   codex: { target: "project-codex", file: PROJECT_CODEX_HOOKS, name: "Codex", note: ` ${CODEX_REVIEW}` },
   cursor: { target: "project-cursor", file: PROJECT_CURSOR_HOOKS, name: "Cursor", note: ` ${CURSOR_REVIEW}` },
   agy: { target: "project-agy", file: PROJECT_AGY_HOOKS, name: "Antigravity", note: "" },

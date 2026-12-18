@@ -214,7 +214,8 @@ if ($argv.Count -ge 2 -and $argv[0] -eq 'hook' -and $argv[1] -eq 'pre') {
     } catch { exit 0 }
 }
 if (!$version) { Fail 'the lock names no valid engine version' }
-$engine = Join-Path $data "$version/pregate.exe"
+$localEngine = Join-Path $root ".pregate/engine/$version/pregate.exe"
+$engine = if ((Test-Path -LiteralPath $localEngine -PathType Leaf) -and (Get-Item -LiteralPath $localEngine).Length -gt 0) { $localEngine } else { Join-Path $data "$version/pregate.exe" }
 # An empty engine file is not an engine: the same test as the shell launcher ([ -s ]).
 if (!(Test-Path -LiteralPath $engine -PathType Leaf) -or (Get-Item -LiteralPath $engine).Length -eq 0) {
     Fail "engine $version is not installed; run pregate prepare"
@@ -233,6 +234,7 @@ if (-not $script:HookBuffered) {
 } else {
     $raw = $script:HookRaw
 }
+if ($engine -eq $localEngine) { $env:PREGATE_PROJECT_ENGINE = $engine }
 $info = [Diagnostics.ProcessStartInfo]::new()
 $info.FileName = $engine
 $info.Arguments = '--supervise "' + $data + '" ' + $version + ' ' + ($argv -join ' ')

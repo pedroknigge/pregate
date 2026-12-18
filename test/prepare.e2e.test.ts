@@ -184,6 +184,22 @@ describe("pregate prepare", () => {
     expect(existsSync(join(i.data, ENGINE_VER, WINDOWS ? "pregate.exe" : "pregate"))).toBe(true);
   });
 
+  test("--local installs the verified engine inside the project and leaves the machine cache unchanged", () => {
+    const i = isolated();
+    const project = join(i.root, "local-project");
+    cpDemo(project);
+    put(join(project, ".pregate/preset.json"), policyFixture(readFileSync(join(PRESETS, "backend-clean-ddd.json"), "utf8")));
+    pinArchive(i);
+    const before = snapshot(i);
+    const out = run([BIN, "prepare", "--local", "--engine", ENGINE_VER], i, project);
+    expect(out.code, `${out.stdout}\n${out.stderr}`).toBe(0);
+    const local = join(project, ".pregate/engine", ENGINE_VER, WINDOWS ? "pregate.exe" : "pregate");
+    expect(existsSync(local)).toBe(true);
+    expect(existsSync(join(i.data, ENGINE_VER))).toBe(false);
+    expect(readFileSync(join(project, ".pregate/.gitignore"), "utf8")).toContain("engine/");
+    expect(snapshot(i)).toEqual(before);
+  });
+
   test("checksum mismatch leaves nothing half-installed and leaves the machine snapshot unchanged", () => {
     const i = isolated();
     const before = snapshot(i);

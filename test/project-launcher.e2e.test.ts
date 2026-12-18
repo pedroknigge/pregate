@@ -109,14 +109,19 @@ function installEngine(i: Isolated, version: string, from: string): void {
   if (!WINDOWS) chmodSync(join(dest, ENGINE_FILE), 0o755);
 }
 
-function gitProject(i: Isolated, name: string, presetFile: string, pin: string): string {
+function gitProject(i: Isolated, name: string, presetFile: string, pin: string, local = false): string {
   const project = join(i.root, name);
   cpSync(DEMO, project, { recursive: true });
   rmSync(join(project, ".git"), { recursive: true, force: true });
   const presetDoc = JSON.parse(policyFixture(readFileSync(join(PRESETS, presetFile), "utf8")));
   put(join(project, ".pregate/preset.json"), JSON.stringify({ ...presetDoc, engine: pin }));
-  installEngine(i, pin, join(TMP, "engines", pin, ENGINE_FILE));
-  const engine = join(i.data, pin, ENGINE_FILE);
+  if (local) {
+    const dest = join(project, ".pregate/engine", pin, ENGINE_FILE);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(join(TMP, "engines", pin, ENGINE_FILE), dest);
+    if (!WINDOWS) chmodSync(dest, 0o755);
+  } else installEngine(i, pin, join(TMP, "engines", pin, ENGINE_FILE));
+  const engine = local ? join(project, ".pregate/engine", pin, ENGINE_FILE) : join(i.data, pin, ENGINE_FILE);
   expect(run([engine, "preset", "compile", "--yes"], i, project).code).toBe(0);
   Bun.spawnSync(["git", "init", "-q"], { cwd: project, env: i.env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
   Bun.spawnSync(["git", "-c", "user.name=W", "-c", "user.email=w@e", "-c", "commit.gpgsign=false", "add", "-A"], { cwd: project, env: i.env, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
@@ -196,6 +201,17 @@ describe("project launcher", () => {
     expect(decoyHit.stderr.toString()).toContain("decoy-hook");
     expect(outA.stderr).not.toContain("decoy-hook");
     expect(outB.stderr).not.toContain("decoy-hook");
+  });
+
+  test("a project-local engine runs without a global cache entry and cannot be bypassed by a decoy PATH binary", () => {
+    const i = isolated();
+    const repo = gitProject(i, "repo-local-engine", "backend-clean-ddd.json", PIN_A, true);
+    expect(existsSync(join(i.data, PIN_A))).toBe(false);
+    expect(existsSync(join(repo, ".pregate/engine", PIN_A, ENGINE_FILE))).toBe(true);
+    const out = hookPre(i, repo, prePayload(repo, i.home, INVOICE_REL, SETTER));
+    expect(out.code, `${out.stdout}\n${out.stderr}`).toBe(2);
+    expect(`${out.stdout}\n${out.stderr}`).toContain("ddd/DDD-ENT-001");
+    expect(out.stderr).not.toContain("decoy-hook");
   });
 
   test("missing or corrupt cached engines pass with a note, fail closed where uncertainty is closed, and never modify the repository", () => {

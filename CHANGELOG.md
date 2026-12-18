@@ -17,6 +17,8 @@ Patch release that trims work on edits outside the project scope, adds a fast co
 - **Fast compiled CLI entry.** The compiled binary starts from `src/entry.ts`: exact `--version`, `--help`, `-h` and `--help --all` forms print without loading the hook or CLI module graph, and other CLI commands go directly to `cli.ts` instead of loading the hook dispatcher. `scripts/docs-reference.ts` reads the usage synopsis from `src/usage.ts`.
 - **README quick paths and glossary.** The README now lists three starting paths (project, review-before-apply, team/CI) and one-line definitions for contract, advisor mode, rule, pack, ratchet, finding, approval, hook and revert.
 - **Narrowed an Express false positive.** `express/EX-STATUS-001` no longer reports a `res.status(...)` call that chains `.render`, `.sendFile`, `.sendStatus` or `.jsonp` as a sender; a `pass/chained-render` fixture covers it.
+- **Project-local engines.** `pregate prepare --local` installs the verified engine at `.pregate/engine/<version>/` (with `.pregate/.gitignore`) and the project launcher runs that copy before the shared cache; `pregate status` and the project launcher accept it without a global cache entry. The shell project launcher also uses the non-forking consent fast path for the common checkout case.
+- **Grok project hooks alias.** `pregate project hooks --harness grok` writes the project `.claude/settings.json` registration Grok Build reads; OpenCode stays a one-time global plugin whose shim resolves each project launcher first.
 - The install guide, Windows verification guide, README, roadmap, SPEC, presets, repository preset and lock name 0.0.25.
 
 ### Not in this release

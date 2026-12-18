@@ -22,8 +22,12 @@ else
   data=$home/.local/share/pregate
 fi
 
+local_engine=$root/.pregate/engine/$version/pregate
+
 installed() {
-  [ -n "$version" ] && [ -x "$data/$version/pregate" ] && [ -s "$data/$version/pregate" ]
+  [ -n "$version" ] || return 1
+  if [ -x "$local_engine" ] && [ -s "$local_engine" ]; then return 0; fi
+  [ -x "$data/$version/pregate" ] && [ -s "$data/$version/pregate" ]
 }
 
 uncertainty_open() {
@@ -37,6 +41,115 @@ uncertainty_open() {
     u=${u%/*}
   done
   return 0
+}
+
+# One consent line. ce_kind is "proposal" or "consent". Assignments stay in the caller.
+ce_take() {
+  case $ce_kind in
+    proposal)
+      case $1 in *"\"root\":\"$ce_d\""*) ce_proposal=1 ;; esac
+      return ;;
+  esac
+  case $1 in
+    *"\"root\":\"$ce_d\""*)
+      case $1 in *'"disabled":true'*) ce_root_off=1 ;; esac
+      case $1 in *"\"common\":\"$ce_g\""*) ce_root_on=1 ;; esac
+      ;;
+  esac
+  case $1 in
+    *"\"repo\":\"$ce_g\""*)
+      case $1 in *'"disabled":true'*) ce_project_off=1 ;; *) ce_repo_on=1 ;; esac
+      ;;
+  esac
+}
+
+# A handful of records is read in the shell: that is the timed hook, and it starts no process.
+# A long directory (the e2e suite enables a repo per test) is one awk, except under bash, whose
+# own reads of those files are cheaper than a process. Opening each file from dash, or walking
+# the lines in bash, costs more than the supervision budget.
+ce_scan() {
+  [ -d "$1" ] || return 0
+  ce_kind=$2
+  ce_n=0
+  for ce_record in "$1"/*.json; do
+    [ -f "$ce_record" ] || return 0
+    ce_n=$((ce_n + 1))
+    [ "$ce_n" -gt 4 ] && break
+  done
+  if [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; then
+    # One process, and the last line counts even without a newline. A disable record that
+    # sorts last must still win, or a crash there blocks.
+    ce_flags=$(awk -v d="$ce_d" -v g="$ce_g" -v kind="$ce_kind" '
+      {
+        line = $0
+        if (index(line, "\"root\":\"" d "\"")) {
+          if (kind == "proposal") prop = 1
+          else {
+            if (index(line, "\"disabled\":true")) roff = 1
+            if (index(line, "\"common\":\"" g "\"")) ron = 1
+          }
+        }
+        if (kind != "proposal" && index(line, "\"repo\":\"" g "\"")) {
+          if (index(line, "\"disabled\":true")) poff = 1
+          else pon = 1
+        }
+      }
+      END { printf "%d %d %d %d %d\n", roff+0, poff+0, ron+0, pon+0, prop+0 }
+    ' "$1"/*.json) || return 0
+    ce_roff=${ce_flags%% *}
+    ce_rest=${ce_flags#* }
+    ce_poff=${ce_rest%% *}
+    ce_rest=${ce_rest#* }
+    ce_ron=${ce_rest%% *}
+    ce_rest=${ce_rest#* }
+    ce_pon=${ce_rest%% *}
+    ce_prop=${ce_rest#* }
+    ce_prop=${ce_prop%% *}
+    [ "$ce_roff" = 1 ] && ce_root_off=1
+    [ "$ce_poff" = 1 ] && ce_project_off=1
+    [ "$ce_ron" = 1 ] && ce_root_on=1
+    [ "$ce_pon" = 1 ] && ce_repo_on=1
+    [ "$ce_prop" = 1 ] && ce_proposal=1
+    return 0
+  fi
+  for ce_record in "$1"/*.json; do
+    [ -f "$ce_record" ] || continue
+    IFS= read -r ce_line < "$ce_record" || continue
+    ce_take "$ce_line"
+  done
+}
+
+# 0 = enforced, 1 = not enforced, 2 = unsure (the caller uses consented, which starts git).
+# A real directory `.git` whose path needs no JSON escaping is answered in the shell: no git,
+# grep, or sed, while the directory stays small. That is the timed hook. A worktree, a parent
+# walk, a quoted path, and an unknown git stay with consented(). A settled "no" does not.
+checkout_enforced() {
+  if [ "$1" = "$PWD" ] && [ -d "$PWD/.git" ] && [ ! -L "$PWD" ] && [ ! -L "$PWD/.git" ]; then
+    ce_d=$PWD
+    ce_g=$PWD/.git
+  else
+    ce_d=$(cd "$1" 2>/dev/null && pwd -P) || return 2
+    [ -d "$ce_d/.git" ] && [ ! -L "$ce_d/.git" ] || return 2
+    ce_g=$(cd "$ce_d/.git" 2>/dev/null && pwd -P) || return 2
+  fi
+  case $ce_d in *\\*|*\"*) return 2 ;; esac
+  case $ce_g in *\\*|*\"*) return 2 ;; esac
+  # zsh aborts a script when a glob matches nothing. An absent proposals directory is that case.
+  [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
+  ce_root_off=; ce_project_off=; ce_root_on=; ce_repo_on=; ce_proposal=
+  ce_scan "$data/consent" consent
+  ce_scan "$data/proposals" proposal
+  if [ -n "$ce_project_off" ] || [ -n "$ce_root_off" ]; then return 1; fi
+  if [ -n "$ce_root_on" ] || [ -n "$ce_repo_on" ] || [ -n "$ce_proposal" ]; then return 0; fi
+  return 2
+}
+
+consent_enforced() {
+  ce_state=0
+  checkout_enforced "$1" || ce_state=$?
+  [ "$ce_state" -eq 0 ] && return 0
+  [ "$ce_state" -eq 2 ] || return 1
+  consented "$1"
 }
 
 # Same consent records as the global launcher. 0 means this directory is enforced.
@@ -105,6 +218,9 @@ if [ $# -gt 0 ] && [ "$1" != hook ]; then
   PATH=$path
   [ -n "$version" ] || { printf '%s\n' "PREGATE: this project has no readable engine pin in .pregate/pregate.lock.json" >&2; exit 1; }
   installed || { printf '%s\n' "PREGATE: engine $version is not installed; run pregate prepare" >&2; exit 1; }
+  if [ -x "$local_engine" ] && [ -s "$local_engine" ]; then
+    exec "$local_engine" "$@"
+  fi
   exec "$data/$version/pregate" "$@"
 fi
 
@@ -117,7 +233,7 @@ hook_event=${2:-} hook_harness=${4:-}
 if [ "$hook_event" = pre ]; then
   enforced=
   for candidate in "${CLAUDE_PROJECT_DIR:-}" "${CURSOR_PROJECT_DIR:-}" "${GROK_WORKSPACE_ROOT:-}" "$PWD"; do
-    [ -n "$candidate" ] && consented "$candidate" && enforced=1 && break
+    [ -n "$candidate" ] && consent_enforced "$candidate" && enforced=1 && break
   done
   if [ -z "$enforced" ]; then
     pre_in=$(mktemp 2>/dev/null) || exit 0
@@ -130,7 +246,7 @@ if [ "$hook_event" = pre ]; then
     grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$pre_flat" 2>/dev/null \
       | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$pre_candidates"
     while IFS= read -r candidate; do
-      [ -n "$candidate" ] && consented "$candidate" && enforced=1 && break
+      [ -n "$candidate" ] && consent_enforced "$candidate" && enforced=1 && break
     done <"$pre_candidates"
     rm -f "$pre_candidates" "$pre_flat"
     if [ -z "$enforced" ]; then
@@ -146,4 +262,7 @@ fi
 [ -n "$version" ] || fail_closed pre "the lock names no valid engine version"
 installed || fail_closed pre "engine $version is not installed; run pregate prepare"
 PATH=$path
+if [ -x "$local_engine" ] && [ -s "$local_engine" ]; then
+  PREGATE_PROJECT_ENGINE=$local_engine exec "$local_engine" --supervise "$data" "$version" "$@"
+fi
 exec "$data/$version/pregate" --supervise "$data" "$version" "$@"

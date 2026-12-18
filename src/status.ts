@@ -148,7 +148,8 @@ export function protectionStatus(root: string | null, summary = false) {
   // A project Codex registration does not make Codex configured: its review in Codex is not readable here.
   const codex = codexRegistration(root);
   const launcherPresent = present(join(data, "bin", WINDOWS ? "pregate.cmd" : "pregate")) || claudeCode.projectLauncher || agy.projectLauncher;
-  const enginePresent = present(join(data, VERSIONS.engine, ENGINE_FILE));
+  const enginePresent = present(join(data, VERSIONS.engine, ENGINE_FILE))
+    || (root !== null && present(join(root, ".pregate/engine", contract.lock?.engine ?? VERSIONS.engine, ENGINE_FILE)));
   const lock = contract.lock;
   const paths = summary || root === null || lock === null ? [] : workspacePaths(root, (rel) => inScope(lock, rel));
   const unsupported = paths.filter((rel) => grammarOf(rel) === null && /\.(rs|java|kt|rb|c|cc|cpp|cs|swift|php)$/i.test(rel));
