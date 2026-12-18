@@ -2,7 +2,7 @@ import { slash } from "./paths.ts";
 import { ENGINE_VERSION } from "./product.ts";
 import { sharedClaudeMatcher } from "./register.ts";
 import { isObject, parse, type Payload } from "./harness/wire.ts";
-import { commandScript, powershellCommand } from "./windows-command.ts";
+import { commandScript, POSIX_UNCERTAINTY_CLOSED, powershellCommand, windowsOpen } from "./windows-command.ts";
 import { WINDOWS } from "./platform.ts";
 import type { HookKind } from "./types.ts";
 
@@ -23,15 +23,8 @@ export function projectHookCommand(sub: Sub, windows = WINDOWS): string {
   if (sub === "session-start") return `${run}printf '%s\\n' '{"systemMessage":"PREGATE could not prepare this session: the project launcher is missing. Run pregate project launcher."}'; exit 0`;
   // A missing launcher does not hold the end of a turn: the human is told, and the turn ends.
   if (sub === "stop") return `${run}printf '%s\\n' '{"systemMessage":"PREGATE could not verify this turn: the project launcher is missing. Run pregate project launcher."}'; exit 0`;
-  const open = `u="\${CLAUDE_PROJECT_DIR:-$PWD}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; `;
+  const open = `${POSIX_UNCERTAINTY_CLOSED}u="\${CLAUDE_PROJECT_DIR:-$PWD}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { uncertainty_closed "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; `;
   return `${run}${open}printf '%s\\n' 'PREGATE could not evaluate: the project launcher is missing; run pregate project launcher; report it to the user' >&2; exit 2`;
-}
-
-// The same open-unless-closed rule as the POSIX command above, in PowerShell.
-function windowsOpen(start: string): string {
-  return `$q=${start}; $c=$false; for($i=0;$i -lt 40 -and $q;$i++) { $pf=Join-Path $q '.pregate/preset.json'; `
-    + `if (Test-Path -LiteralPath $pf) { if ((Get-Content -LiteralPath $pf -Raw -EA 0) -match '"uncertainty"\\s*:\\s*"closed"') { $c=$true }; break }; `
-    + `if (Test-Path -LiteralPath (Join-Path $q '.git')) { break }; $q=[IO.Path]::GetDirectoryName($q) }; if (!$c) { exit 0 }; `;
 }
 
 function windowsProjectHook(sub: Sub): string {

@@ -2,7 +2,7 @@ import { codexOnFailure } from "./harness/codex.ts";
 import { isObject, parse, type Payload } from "./harness/wire.ts";
 import { pathKey, slash } from "./paths.ts";
 import type { HarnessId, HookKind } from "./types.ts";
-import { commandScript, powershellCommand, psQuote, windowsHook } from "./windows-command.ts";
+import { commandScript, POSIX_UNCERTAINTY_CLOSED, powershellCommand, psQuote, windowsHook, windowsOpen } from "./windows-command.ts";
 
 // The global registrations (MULTI-HARNESS MH-22 to MH-25, MH-27): pure text in, text out. Writing
 // the files (only when the bytes change, atomically, through symlinks, one backup) is machine.ts's.
@@ -53,19 +53,11 @@ const MISSING = "printf '%s\\n' 'PREGATE could not evaluate: its launcher is mis
 // agy 1.5.25 fails open on a non-zero PreToolUse exit. The same missing launcher denies with exit 0.
 const AGY_DENY = `printf '%s\\n' '{"decision":"deny","reason":"PREGATE could not evaluate: its launcher is missing; report it to the user"}'; exit 0`;
 // The failure path only. A missing launcher lets the call through unless the preset holds the exact JSON "closed".
-const OPEN = String.raw`uncertainty_open() { u=$(cd "\${1}" 2>/dev/null && pwd -P) || return 0; while [ "\${u#/}" != "$u" ]; do [ -f "$u/.pregate/preset.json" ] && grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && return 1; [ -f "$u/.pregate/preset.json" ] && return 0; [ -e "$u/.git" ] && return 0; u=\${u%/*}; done; return 0; }; `;
+const OPEN = String.raw`${POSIX_UNCERTAINTY_CLOSED}uncertainty_open() { u=$(cd "\${1}" 2>/dev/null && pwd -P) || return 0; while [ "\${u#/}" != "$u" ]; do [ -f "$u/.pregate/preset.json" ] && uncertainty_closed "$u/.pregate/preset.json" && return 1; [ -f "$u/.pregate/preset.json" ] && return 0; [ -e "$u/.git" ] && return 0; u=\${u%/*}; done; return 0; }; `;
 const CONSENT = String.raw`consented() { d=$(cd "\${1}" 2>/dev/null && pwd -P) || return 1; while [ "\${d#/}" != "$d" ]; do unknown=1; g=$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); if [ -n "$g" ]; then g=$(cd "$g" 2>/dev/null && pwd -P); [ -n "$g" ] && unknown=; else g=$d; fi; r=$(printf '%s' "$d" | sed 's/\\/\\\\/g;s/"/\\"/g'); g=$(printf '%s' "$g" | sed 's/\\/\\\\/g;s/"/\\"/g'); records=$(grep -hF "\"root\":\"$r\"," @CONSENT@/*.json 2>/dev/null) 2>/dev/null; [ -n "$records" ] && printf '%s' "$records" | grep -qF "\"disabled\":true" && return 1; [ -n "$records" ] && grep -hF "\"repo\":\"$g\"" @CONSENT@/*.json 2>/dev/null | grep -qF "\"disabled\":true" && return 1; [ -n "$records" ] && { [ -n "$unknown" ] || printf '%s' "$records" | grep -qF "\"common\":\"$g\""; } && return 0; reviews=$(grep -hF "\"root\":\"$r\"," @PROPOSALS@/*.json 2>/dev/null) 2>/dev/null; [ -n "$reviews" ] && return 0; [ -e "$d/.git" ] && return 1; d=\${d%/*}; done; return 1; }; `;
 const PROJECT = `for d in "\${CLAUDE_PROJECT_DIR:-}" "\${CURSOR_PROJECT_DIR:-}" "\${GROK_WORKSPACE_ROOT:-}" "$PWD"; do consented "$d" && { uncertainty_open "$d" && exit 0; ${MISSING}; }; done; exit 0`;
 // agy runs hooks from the plugin folder and sets no project variable: the payload names the root.
 const AGY_PROJECT = `p=$(cat); p=$(printf '%s' "$p" | tr '\\n\\r' '  '); d=$(printf '%s' "$p" | sed -n 's/.*"workspacePaths"[[:space:]]*:[[:space:]]*\\[[[:space:]]*"\\([^"\\\\]*\\)".*/\\1/p'); consented "$d" && { uncertainty_open "$d" && exit 0; ${AGY_DENY}; }; exit 0`;
-
-// PowerShell: a missing project launcher lets the call through unless the nearest preset at or
-// above \`start\` holds the exact JSON "uncertainty": "closed". The same rule as the POSIX commands.
-function windowsOpen(start: string, allow = ""): string {
-  return `$q=${start}; $c=$false; for($i=0;$i -lt 40 -and $q;$i++) { $pf=Join-Path $q '.pregate/preset.json'; `
-    + `if (Test-Path -LiteralPath $pf) { if ((Get-Content -LiteralPath $pf -Raw -EA 0) -match '"uncertainty"\\s*:\\s*"closed"') { $c=$true }; break }; `
-    + `if (Test-Path -LiteralPath (Join-Path $q '.git')) { break }; $q=[IO.Path]::GetDirectoryName($q) }; if (!$c) { ${allow}exit 0 }; `;
-}
 
 // The registered command: frozen across versions (test/fixtures/hook-command.ts).
 export function hookCommand(data: string, sub: Sub, h: HarnessId): string {
@@ -75,7 +67,8 @@ export function hookCommand(data: string, sub: Sub, h: HarnessId): string {
   // Keep the exec path literal; decode the fallback only if the launcher is unavailable.
   if (h === "claude-code") {
     const f = launcher(data);
-    const fallback = sub !== "pre" ? "exit 0" : `exec /bin/sh -c "$(printf '%b' ${quote((consent + PROJECT).replaceAll("\\", "\\\\").replaceAll("$", "\\044"))})"`;
+    // The encoded text holds no double quote: bash 3.2 misparses them inside a quoted command substitution.
+    const fallback = sub !== "pre" ? "exit 0" : `exec /bin/sh -c "$(printf '%b' ${quote((consent + PROJECT).replaceAll("\\", "\\\\").replaceAll("$", "\\044").replaceAll('"', "\\042"))})"`;
     return `[ -x ${f} ] && [ -s ${f} ] && exec ${f} hook ${sub} --harness ${h}; ${fallback}`;
   }
   const run = `f=${launcher(data)}; [ -x "$f" ] && [ -s "$f" ] && exec "$f" hook ${sub} --harness ${h}; `;
@@ -99,7 +92,7 @@ export function projectHookCommand(sub: Sub, windows: boolean, h: "claude-code" 
   const dir = h === "cursor" ? "CURSOR_PROJECT_DIR" : "CLAUDE_PROJECT_DIR";
   if (!windows) {
     const allow = h === "cursor" ? `printf '%s\\n' '{"permission":"allow"}'; exit 0` : "exit 0";
-    const open = `u="\${${dir}:-.}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && { ${allow}; }; `;
+    const open = `${POSIX_UNCERTAINTY_CLOSED}u="\${${dir}:-.}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { uncertainty_closed "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && { ${allow}; }; `;
     const missing = sub === "pre" ? `${open}printf '%s\\n' '${PROJECT_MISSING}' >&2; exit 2` : "exit 0";
     // Cursor also runs this Claude command. The marker tells that invocation to stand aside when
     // the project's native .cursor/hooks.json owns the same event. Claude Code itself is unaffected.
@@ -125,7 +118,7 @@ export function projectHookCommand(sub: Sub, windows: boolean, h: "claude-code" 
 function projectCodexCommand(sub: Sub, windows: boolean): string {
   const args = `hook ${sub} --harness codex`;
   if (!windows) {
-    const open = `u="$PWD"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; `;
+    const open = `${POSIX_UNCERTAINTY_CLOSED}u="$PWD"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { uncertainty_closed "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; `;
     const missing = sub === "pre" ? `${open}printf '%s\\n' '${PROJECT_MISSING}' >&2; exit 2` : "exit 0";
     return `d=$PWD; while [ -n "$d" ]; do f="$d/${PROJECT_BIN}/pregate"; [ -x "$f" ] && [ -s "$f" ] && cd "$d" && exec "$f" ${args}; [ -e "$d/.git" ] && break; d=\${d%/*}; done; ${missing}`;
   }
@@ -142,7 +135,7 @@ function projectCodexCommand(sub: Sub, windows: boolean): string {
 function projectAgyCommand(sub: Sub, windows: boolean): string {
   const args = `hook ${sub} --harness agy`;
   if (!windows) {
-    const open = `u="\${w:-$PWD}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; `;
+    const open = `${POSIX_UNCERTAINTY_CLOSED}u="\${w:-$PWD}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { uncertainty_closed "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; `;
     // Exit 0 with decision deny: agy 1.5.25 fails open on a non-zero PreToolUse exit.
     const missing = sub === "pre" ? `${open}printf '%s\\n' '{"decision":"deny","reason":"${PROJECT_MISSING}"}'; exit 0` : "exit 0";
     return `d=$PWD; while [ "\${d#/}" != "$d" ]; do f="$d/${PROJECT_BIN}/pregate"; [ -x "$f" ] && [ -s "$f" ] && cd "$d" && exec "$f" ${args}; [ -e "$d/.git" ] && break; d=\${d%/*}; done; `

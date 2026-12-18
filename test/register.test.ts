@@ -5,7 +5,7 @@ import { join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { AGY_PLUGIN, AGY_PROJECT_HOOK, agyPlugin, codexProjectTrust, cursorStopOwned, drift, exact, hookCommand, type MachineFiles, merge, mergeOpencode, opencodeState, projectCursorHookOwned, registered, sharedPreFailClosed, type Sub, type Target, unmerge, unmergeOpencode } from "../src/register.ts";
 import type { HarnessId } from "../src/types.ts";
-import { commandScript } from "../src/windows-command.ts";
+import { commandScript, POSIX_UNCERTAINTY_CLOSED } from "../src/windows-command.ts";
 import { DATA, HOOK_COMMAND } from "./fixtures/hook-command.ts";
 import { posixShell } from "./host-command.ts";
 
@@ -59,10 +59,17 @@ test("Cursor native Stop preserves foreign hooks and unregisters only ours", () 
 });
 
 describe("hookCommand", () => {
-  test("is the frozen MH-22 text, byte for byte", () => {
+  test("keeps the frozen MH-22 text for Stop and SessionStart; Pre embeds the shared JSON check", () => {
     for (const [line, text] of Object.entries(HOOK_COMMAND)) {
       const [sub, h] = line.split(" ") as [Sub, HarnessId];
-      expect(hookCommand(DATA, sub, h)).toBe(text);
+      const command = hookCommand(DATA, sub, h);
+      if (sub !== "pre") {
+        expect(command).toBe(text);
+        continue;
+      }
+      expect(command).not.toBe(text);
+      expect(command).toContain("uncertainty_closed");
+      expect(command).not.toContain('[[:space:]]*:[[:space:]]*"closed"');
     }
   });
 
@@ -122,14 +129,14 @@ describe("merge", () => {
   test("a file that does not exist gets only our groups", () => {
     const fresh = obj(merge(null, "codex", DATA));
     expect(Object.keys(fresh)).toEqual(["hooks"]);
-    expect(fresh.hooks.PreToolUse).toEqual([{ matcher: "^(apply_patch|Bash)$", hooks: [{ type: "command", command: HOOK_COMMAND["pre codex"], timeout: 120, onFailure: "block" }] }]);
+    expect(fresh.hooks.PreToolUse).toEqual([{ matcher: "^(apply_patch|Bash)$", hooks: [{ type: "command", command: hookCommand(DATA, "pre", "codex"), timeout: 120, onFailure: "block" }] }]);
     expect(fresh.hooks.Stop).toEqual([{ hooks: [{ type: "command", command: HOOK_COMMAND["stop codex"], timeout: 60 }] }]);
     expect(fresh.hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: HOOK_COMMAND["session-start codex"], timeout: 15 }] }]);
     const sharedPre = obj(merge(null, "shared", DATA)).hooks.PreToolUse[0];
     expect(sharedPre.matcher)
       .toBe("Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor|Delete|apply_patch|edit|bash|write|search_replace|hashline_edit|run_terminal_command|Execute|spawn_subagent");
     expect(sharedPre.hooks[0]).toMatchObject({ type: "command", timeout: 120, failClosed: true, onFailure: "block" });
-    expect(sharedPre.hooks[0].command).toBe(HOOK_COMMAND["pre claude-code"]);
+    expect(sharedPre.hooks[0].command).toBe(hookCommand(DATA, "pre", "claude-code"));
     const matcher = new RegExp(obj(merge(null, "shared", DATA)).hooks.PreToolUse[0].matcher);
     for (const tool of ["write", "search_replace", "hashline_edit", "run_terminal_command", "Execute", "spawn_subagent"]) expect(matcher.test(tool)).toBe(true);
     // Agent and REPL do not write. Nested Code Mode calls still match Write, Edit, and Bash.
@@ -186,7 +193,7 @@ describe("agy", () => {
         enabled: true,
         PreToolUse: [{
           matcher: "^(write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|create_file|delete_file|rename_file|notebook_edit|run_command|send_command_input|manage_task|run_workflow|invoke_subagent)$",
-          hooks: [{ type: "command", command: HOOK_COMMAND["pre agy"], timeout: 120 }],
+          hooks: [{ type: "command", command: hookCommand(DATA, "pre", "agy"), timeout: 120 }],
         }],
         PostInvocation: [{ type: "command", command: HOOK_COMMAND["post-invocation agy"], timeout: 15 }],
         Stop: [{ type: "command", command: HOOK_COMMAND["stop agy"], timeout: 60 }],
@@ -351,7 +358,7 @@ describe("project", () => {
     expect(project.hooks.PreToolUse[0].matcher).toBe(shared.hooks.PreToolUse[0].matcher);
     for (const event of Object.keys(shared.hooks)) expect(project.hooks[event][0].hooks[0].timeout).toBe(shared.hooks[event][0].hooks[0].timeout);
     expect(project.hooks.PreToolUse[0].hooks[0].command).toBe(
-      `export PREGATE_PROJECT_HOOK=1; f="\${CLAUDE_PROJECT_DIR:-.}/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && exec "$f" hook pre --harness claude-code; u="\${CLAUDE_PROJECT_DIR:-.}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && { exit 0; }; printf '%s\\n' 'PREGATE could not evaluate: the project launcher is missing; restore .pregate/bin or run pregate project launcher; report it to the user' >&2; exit 2`);
+      `export PREGATE_PROJECT_HOOK=1; f="\${CLAUDE_PROJECT_DIR:-.}/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && exec "$f" hook pre --harness claude-code; ${POSIX_UNCERTAINTY_CLOSED}u="\${CLAUDE_PROJECT_DIR:-.}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { uncertainty_closed "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && { exit 0; }; printf '%s\\n' 'PREGATE could not evaluate: the project launcher is missing; restore .pregate/bin or run pregate project launcher; report it to the user' >&2; exit 2`);
     expect(project.hooks.Stop[0].hooks[0].command).toBe(`export PREGATE_PROJECT_HOOK=1; f="\${CLAUDE_PROJECT_DIR:-.}/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && exec "$f" hook stop --harness claude-code; exit 0`);
     for (const command of [...commands(merge(null, "project", DATA)), ...commands(merge(null, "project", WINDOWS_DATA))]) {
       expect(commandScript(command)).not.toContain(DATA);
@@ -396,7 +403,7 @@ describe("project", () => {
     expect(project.hooks.PreToolUse[0].matcher).toBe(global.hooks.PreToolUse[0].matcher);
     for (const event of Object.keys(global.hooks)) expect(project.hooks[event][0].hooks[0].timeout).toBe(global.hooks[event][0].hooks[0].timeout);
     expect(project.hooks.PreToolUse[0].hooks[0].command).toBe(
-      `d=$PWD; while [ -n "$d" ]; do f="$d/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && cd "$d" && exec "$f" hook pre --harness codex; [ -e "$d/.git" ] && break; d=\${d%/*}; done; u="$PWD"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; printf '%s\\n' 'PREGATE could not evaluate: the project launcher is missing; restore .pregate/bin or run pregate project launcher; report it to the user' >&2; exit 2`);
+      `d=$PWD; while [ -n "$d" ]; do f="$d/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && cd "$d" && exec "$f" hook pre --harness codex; [ -e "$d/.git" ] && break; d=\${d%/*}; done; ${POSIX_UNCERTAINTY_CLOSED}u="$PWD"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { uncertainty_closed "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && exit 0; printf '%s\\n' 'PREGATE could not evaluate: the project launcher is missing; restore .pregate/bin or run pregate project launcher; report it to the user' >&2; exit 2`);
     expect(project.hooks.Stop[0].hooks[0].command).toEndWith(`exec "$f" hook stop --harness codex; [ -e "$d/.git" ] && break; d=\${d%/*}; done; exit 0`);
     for (const command of [...commands(merge(null, "project-codex", DATA)), ...commands(merge(null, "project-codex", WINDOWS_DATA))]) {
       expect(commandScript(command)).not.toContain(DATA);
@@ -475,7 +482,7 @@ describe("project", () => {
     expect(Object.keys(project.hooks)).toEqual(["preToolUse", "stop", "sessionStart"]);
     expect(project.hooks.preToolUse).toEqual([{
       type: "command", timeout: 120, matcher: "^(Write|Delete|Shell)$|^MCP:", failClosed: true,
-      command: `f="\${CURSOR_PROJECT_DIR:-.}/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && exec "$f" hook pre --harness cursor; u="\${CURSOR_PROJECT_DIR:-.}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { grep -Eq '"uncertainty"[[:space:]]*:[[:space:]]*"closed"' "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && { printf '%s\\n' '{"permission":"allow"}'; exit 0; }; printf '%s\\n' 'PREGATE could not evaluate: the project launcher is missing; restore .pregate/bin or run pregate project launcher; report it to the user' >&2; exit 2`,
+      command: `f="\${CURSOR_PROJECT_DIR:-.}/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && exec "$f" hook pre --harness cursor; ${POSIX_UNCERTAINTY_CLOSED}u="\${CURSOR_PROJECT_DIR:-.}"; c=; while [ -n "$u" ] && [ "$u" != / ]; do [ -f "$u/.pregate/preset.json" ] && { uncertainty_closed "$u/.pregate/preset.json" && c=1; break; }; [ -e "$u/.git" ] && break; u=\${u%/*}; done; [ -z "$c" ] && { printf '%s\\n' '{"permission":"allow"}'; exit 0; }; printf '%s\\n' 'PREGATE could not evaluate: the project launcher is missing; restore .pregate/bin or run pregate project launcher; report it to the user' >&2; exit 2`,
     }]);
     expect(project.hooks.stop[0].failClosed).toBeUndefined();
     expect(projectCursorHookOwned(JSON.stringify(project), "pre")).toBe(true);
