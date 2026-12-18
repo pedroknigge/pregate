@@ -1,8 +1,8 @@
 # PREGATE documentation
 
-Use this index for the current product contract. 0.0.24 is the published release.
+Use this index for the current product contract. 0.0.25 is the published release.
 [v0.0.1 release notes](releases/0.0.1.md) record the first public tag, and the
-[changelog](../CHANGELOG.md) records 0.0.24. Historical research is evidence for
+[changelog](../CHANGELOG.md) records 0.0.25. Historical research is evidence for
 its recorded candidate, not proof that a later candidate passes.
 
 ## Start and use the tool
@@ -148,6 +148,8 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 | [inputs/core-invariants-48.md](inputs/core-invariants-48.md) | Original input |
 | [MULTI-HARNESS.md](MULTI-HARNESS.md) | Product/reference |
 | [packs.md](packs.md) | Product/reference |
+| [plans/pregate/optimization-100x.md](plans/pregate/optimization-100x.md) | Product/reference |
+| [plans/pregate/sources.md](plans/pregate/sources.md) | Product/reference |
 | [releases/0.0.1.md](releases/0.0.1.md) | Product/reference |
 | [releases/0.0.10.md](releases/0.0.10.md) | Product/reference |
 | [releases/0.0.11.md](releases/0.0.11.md) | Product/reference |
@@ -164,6 +166,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 | [releases/0.0.22.md](releases/0.0.22.md) | Product/reference |
 | [releases/0.0.23.md](releases/0.0.23.md) | Product/reference |
 | [releases/0.0.24.md](releases/0.0.24.md) | Product/reference |
+| [releases/0.0.25.md](releases/0.0.25.md) | Product/reference |
 | [releases/0.0.3-windows-report-2026-11-03.md](releases/0.0.3-windows-report-2026-11-03.md) | Product/reference |
 | [releases/0.0.3.md](releases/0.0.3.md) | Product/reference |
 | [releases/0.0.4.md](releases/0.0.4.md) | Product/reference |

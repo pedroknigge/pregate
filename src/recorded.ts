@@ -5,7 +5,7 @@ import { disabledNotice, enabled, enforcedHere, explicitlyDisabled } from "./con
 import { bundledBetween, contractDiff, sourceDiff, validateContract } from "./contract.ts";
 import { compileHere, evaluationProgress, form, fromDisk, globsOf, grammars, inputOf, type Loaded, locate, locatedForm, lockOf, recompiled, settle, sourceDirs, sourcesOf, verify } from "./contract-diagnostic.ts";
 import { blocking, decide, merge } from "./decide.ts";
-import { dependencyReviews, dependencyRules, type ImportMemo, memoizedImports, needsDependencyReview } from "./dependencies.ts";
+import { dependencyChangeRelevant, dependencyReviews, dependencyRules, type ImportMemo, memoizedImports, needsDependencyReview } from "./dependencies.ts";
 import { openDependencyCache } from "./dependency-cache.ts";
 import { scriptControlCause } from "./control.ts";
 import { acceptedByEnvironment, loosening, looseningText } from "./loosening.ts";
@@ -386,12 +386,20 @@ export async function onPreEdit(changes: ProposedChange[]): Promise<Decision> {
 
 async function preDependencies(root: string, planned: Planned[], overlay: Overlay, startedAt: number, admission: DependencyAdmission): Promise<Decision[]> {
   const { contract, importsOf } = admission;
-  const c = planned.find((p) => within(root, p.abs))!.c;
+  const members = planned.filter((p) => within(root, p.abs));
+  if (members.length === 0) return [];
+  const c = members[0]!.c;
   const sid = state.key(c.session);
+  if (isCause(contract)) return [];
+  const changed = new Set(members.flatMap((p) => {
+    const rel = relative(root, p.abs);
+    const key = pathKey(p.abs);
+    const texts = [overlay.has(key) ? overlay.get(key)! : p.disk, p.disk, p.current];
+    return texts.some((text) => dependencyChangeRelevant(contract.lock, rel, text, null)) ? [rel] : [];
+  }));
+  if (!needsDependencyReview(contract.lock, "pre", changed)) return [];
   const loaded = verify(sid, root, contract);
   if (isCause(loaded)) return [];
-  const changed = new Set(planned.filter((p) => within(root, p.abs)).map((p) => relative(root, p.abs)));
-  if (!needsDependencyReview(loaded.lock, "pre", changed)) return [];
   const snap = state.ensureSnapshot(sid, root, null);
   if (isCause(snap)) return [];
   await grammars();
@@ -476,8 +484,11 @@ async function preEdit(planned: Planned, overlay: Overlay, startedAt: number, lo
   if (root === null && state.roots(sid).filter((r) => enabled(r)).length === 0) return told(null);
   const loaded = root === null ? null : load(root);
   if (root !== null) {
-    const snap = state.ensureSnapshot(sid, root, null);
-    if (isCause(snap)) return settle(call, { ...NOTHING, form: form(snap) });
+    const existing = state.snapshot(sid, root);
+    if (existing === null || existing === "missing") {
+      const snap = state.ensureSnapshot(sid, root, null);
+      if (isCause(snap)) return settle(call, { ...NOTHING, form: form(snap) });
+    }
   }
   const deleted = c.edit.form === "delete";
   if (rel !== null && !deleted && matches(REQUESTS, rel)) return request(call, r);
@@ -499,9 +510,12 @@ async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c
   const loaded = verify(sid, call.root, lockState);
   if (isCause(loaded)) return settle(call, { ...NOTHING, form: form(loaded) });
   const known = { ...NOTHING, lock: loaded.lock, lockHash: loaded.hash };
-  if (f.disk !== null && grammarOf(call.rel) !== null && loaded.lock.generatedMarkers.some(marker => f.disk!.includes(marker))) await grammars();
+  const scoped = inScope(loaded.lock, call.rel);
+  const marked = f.disk !== null && grammarOf(call.rel) !== null && loaded.lock.generatedMarkers.some(marker => f.disk!.includes(marker));
+  const excluded = loaded.lock.scope.exclude.some((glob) => matches(glob, call.rel));
+  if (marked && (scoped || !excluded)) await grammars();
   const placed = placement(loaded.lock, "pre", call.rel, f.disk === null, f.disk);
-  if (!inScope(loaded.lock, call.rel)) return settle(call, { ...known, introduced: placed, after: f.r.after });
+  if (!scoped) return settle(call, { ...known, introduced: placed, after: f.r.after });
   if (f.r.after === null) return settle(call, { ...known, form: form(f.r.status === "tool-will-fail" ? "tool-will-fail" : "cannot-reconstruct") });
   const snap = state.ensureSnapshot(sid, call.root, null);
   if (isCause(snap)) return settle(call, { ...known, form: form(snap) });

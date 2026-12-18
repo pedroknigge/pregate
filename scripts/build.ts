@@ -28,7 +28,7 @@ export function compileBinary(target: Target, outfile: string, testApproval = fa
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
   try {
-    run([process.execPath, "build", join(ROOT, "src/main.ts"), "--compile", "--minify", ...(target === "windows-x64" ? [] : ["--bytecode"]), "--no-compile-autoload-bunfig",
+    run([process.execPath, "build", join(ROOT, "src/entry.ts"), "--compile", "--minify", ...(target === "windows-x64" ? [] : ["--bytecode"]), "--no-compile-autoload-bunfig",
       "--no-compile-autoload-dotenv", `--define=PREGATE_TEST_BUILD=${testApproval}`, `--target=bun-${target}`, `--outfile=${resolve(outfile)}`], {}, scratch);
   } finally {
     rmSync(scratch, { recursive: true, force: true });

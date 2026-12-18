@@ -28,6 +28,36 @@ export function dependencyRules(lock: Lock, phase: Phase): Lock["rules"] {
     && (!interactive || (enforcementOf(lock, rule) === "enforce" && rule.severity !== "warn")));
 }
 
+// Scope filter for Pre dependency review: an in-scope edit always runs. An out-of-scope
+// change still matters only when it can alter resolver reads (a re-export/import edge or a
+// config/package file); a plain code/markdown edit outside scope cannot change an in-scope verdict.
+const RESOLVER_FILE = /(?:^|\/)(?:go\.(?:mod|work)|Cargo\.toml|\.cargo\/config(?:\.toml)?)$/i;
+export function dependencyChangeRelevant(lock: Lock, rel: string, after: string | null, before: string | null): boolean {
+  if (inScope(lock, rel)) return true;
+  if (CONTRACT.has(rel)) return false;
+  const grammar = grammarOf(rel);
+  if (grammar === null) return /\.jsonc?$/i.test(rel) || RESOLVER_FILE.test(rel) || jsonConfig(after) || jsonConfig(before);
+  return mentionsResolution(grammar, after) || mentionsResolution(grammar, before);
+}
+
+function jsonConfig(text: string | null): boolean {
+  if (text === null) return false;
+  try { const value: unknown = Bun.JSONC.parse(text); return value !== null && typeof value === "object" && !Array.isArray(value); }
+  catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+}
+
+function mentionsResolution(grammar: NonNullable<ReturnType<typeof grammarOf>>, text: string | null): boolean {
+  if (text === null) return false;
+  if (grammar === "typescript" || grammar === "tsx") return /\bexport\b[\s\S]*\bfrom\b/.test(text);
+  if (grammar === "python") return /\b(?:import|from)\b|__import__|import_module/.test(text);
+  if (grammar === "rust") return /#|\b(?:use|mod|extern|crate|self|super|std|core|alloc|fn|struct|enum|trait|type|const|static|union|impl)\b/.test(text);
+  if (grammar === "go") return /\bimport\b/.test(text);
+  return true;
+}
+
 export function needsDependencyReview(lock: Lock, phase: Phase, changed: Set<string>): boolean {
   return changed.size > 0 && dependencyRules(lock, phase).length > 0;
 }
@@ -54,7 +84,8 @@ export function dependencyReviews(paths: string[] | (() => string[]), context: D
     if (hashes.size < 65536) hashes.set(rel, hash);
     return hash;
   };
-  shared.changed = new Set([...changed].filter(rel => changesResolution(rel, shared)));
+  const relevant = (rel: string): boolean => inScope(lock, rel) || dependencyChangeRelevant(lock, rel, shared.read(rel), shared.before(rel));
+  shared.changed = new Set([...changed].filter(rel => relevant(rel) && changesResolution(rel, shared)));
   if (!shared.changed.size) return [];
   const inventory = typeof paths === "function" ? paths() : paths;
   const selected = inventory.filter((rel) => !changed.has(rel) && inScope(lock, rel) && grammarOf(rel) !== null && imports.rules.some(rule => ruleApplies(rule, rel) && languageApplies(rule, rel)));

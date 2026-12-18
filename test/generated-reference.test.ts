@@ -12,6 +12,7 @@ mkdirSync(join(root, "scripts")); mkdirSync(join(root, "src"));
 const scripts = ["core-invariants.ts", "readiness-packs.ts", "source-invariants.ts", "invariant-coverage.ts", "dcouplr-delivery-rules.ts", "docs-reference.ts"];
 for (const script of [...scripts, "readme-catalog.ts", "latency-gate.ts"]) cpSync(join(source, "scripts", script), join(root, "scripts", script));
 cpSync(join(source, "src/cli.ts"), join(root, "src/cli.ts"));
+cpSync(join(source, "src/usage.ts"), join(root, "src/usage.ts"));
 cpSync(join(source, "src/capabilities.ts"), join(root, "src/capabilities.ts"));
 cpSync(join(source, "src/init-presets.ts"), join(root, "src/init-presets.ts"));
 cpSync(join(source, "src/pack-evidence.ts"), join(root, "src/pack-evidence.ts"));

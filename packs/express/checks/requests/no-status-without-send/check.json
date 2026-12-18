@@ -17,7 +17,7 @@
             "kind": "expression_statement",
             "regex": "res\\.status\\s*\\(",
             "not": {
-              "regex": "\\.(send|json|end|redirect|download)\\s*\\("
+              "regex": "\\.(send|json|jsonp|end|render|sendFile|sendStatus|redirect|download)\\s*\\("
             }
           }
         },

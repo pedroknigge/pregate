@@ -4,7 +4,7 @@
 
 An agent can skip an instruction in `AGENTS.md`. A rule in a Pregate contract is checked on every edit, and CI checks the same contract again. Pregate works alongside your linters, tests, CI and review. It does not replace them, and it does not prove that code is correct.
 
-[MIT license](LICENSE) · [Website](https://pedroknigge.github.io/pregate/) · [Guarantees and limits](docs/guarantees.md) · [0.0.24 release notes](docs/releases/0.0.24.md)
+[MIT license](LICENSE) · [Website](https://pedroknigge.github.io/pregate/) · [Guarantees and limits](docs/guarantees.md) · [0.0.25 release notes](docs/releases/0.0.25.md)
 
 ## What it does that a linter does not
 
@@ -54,6 +54,12 @@ pregate enable     # in your project; a human runs this, not the agent
 
 Or `npm i -g pregate`. Windows and the details are in [Install details](#install-details).
 
+Three quick paths:
+
+- **New or existing project**: run `pregate enable` in the repository root, answer `y`, then let the agent work. Advisor mode never blocks.
+- **Review before applying**: run `pregate guide --preview`, read the summary, then run the printed `pregate approve <code>`.
+- **Team or CI**: commit `.pregate/preset.json` and `.pregate/pregate.lock.json`, then `pregate install --ci github` and let CI run `pregate check --ratchet --base <sha>`. See [CI](#ci).
+
 `pregate enable` proposes a contract for the stack it finds, prints a summary, and applies it when you answer `y`. It starts in advisor mode: the agent sees each finding and nothing blocks. `pregate status` then prints:
 
 ```text
@@ -65,6 +71,18 @@ Next: pregate setup. Details: pregate status --verbose.
 This sample is from a machine with no agent hooks installed. The second line appears only when something needs attention.
 
 When an advisor rule reports nothing for a week of real edits, Pregate says so at the start of a session and proposes to make it block. A human approves each promotion with `pregate promote --preview`.
+
+### Glossary (one line each)
+
+- **Contract**: the rules and scope for one project, stored in `.pregate/preset.json` and compiled into `.pregate/pregate.lock.json`.
+- **Advisor mode**: findings are shown as notes; nothing blocks. `enforce` lets the project's rules block edits; `shadow` records findings, while core integrity invariants stay enforced.
+- **Rule**: one named check with a severity (`deny`, `ask`, `warn`) and a reason, a fix, and pitfalls to avoid.
+- **Pack**: an optional bundle of rules for a language, framework, or practice. The inventory prints measured evidence; `no evidence` means nobody has measured it yet.
+- **Ratchet**: existing findings are kept as known debt; only new ones are reported.
+- **Finding**: one reported violation with its file, line, rule id, and how to fix it.
+- **Approval**: a human applies a prepared contract change by running the printed `pregate approve <code>`.
+- **Hook**: the registration that lets a coding agent ask Pregate before an edit or command runs.
+- **Revert / turn off**: `pregate disable` stops protection for the checkout; `pregate disable --project` stops every checkout; `pregate uninstall` removes the machine registration.
 
 ## What blocks and what does not
 
@@ -84,7 +102,7 @@ A contract has three sources: a small core that is always on, your own rules and
 | Linux x64 and arm64 | Experimental test builds |
 | Windows x64 | Experimental test builds |
 
-Intel Mac archives are produced but are not declared stable. 0.0.24 is this release. Windows users of 0.0.2 must upgrade: two bugs in that release could let an edit through without a finding. See the [Windows verification guide](docs/guides/windows-verification.md).
+Intel Mac archives are produced but are not declared stable. 0.0.25 is this release. Windows users of 0.0.2 must upgrade: two bugs in that release could let an edit through without a finding. See the [Windows verification guide](docs/guides/windows-verification.md).
 
 - Pregate parses TypeScript, JavaScript, Python, Go and Rust. Coverage differs by language and rule. Python, Go and Rust need explicit language rules. The exact list is below.
 - A framework pack is not a parser for that framework's files. The `astro` pack checks TypeScript and JavaScript; `.astro` templates are not parsed.
@@ -102,9 +120,9 @@ The Pre hook has a 150 ms p95 budget on the reference machine; a passing CI job 
 
 Generated from the current CLI and source manifests by `bun scripts/docs-reference.ts`. Do not edit this section by hand.
 
-This page describes engine 0.0.24.
+This page describes engine 0.0.25.
 
-[Release v0.0.24](https://github.com/pedroknigge/pregate/releases/tag/v0.0.24)
+[Release v0.0.25](https://github.com/pedroknigge/pregate/releases/tag/v0.0.25)
 
 Supported harnesses, from `src/capabilities.ts`. A harness that is not in this table is not supported.
 
@@ -230,7 +248,7 @@ Regenerate the version, harness, language, and pack blocks with `bun scripts/doc
 - Measurements: [hook latency](docs/benchmarks/hook-latency.md), [one production repository](docs/benchmarks/case-study-production-repository.md), [shell guard friction](docs/benchmarks/shell-guard-friction.md), [session trial](docs/benchmarks/session-trial.md)
 - [Maintenance, reproducible build and rollback](docs/guides/maintenance.md)
 - [Architecture and scope limits](docs/ARCHITECTURE.md)
-- [Release notes for 0.0.24](docs/releases/0.0.24.md) · [First public release (`v0.0.1`)](docs/releases/0.0.1.md) · [Changelog](CHANGELOG.md)
+- [Release notes for 0.0.25](docs/releases/0.0.25.md) · [First public release (`v0.0.1`)](docs/releases/0.0.1.md) · [Changelog](CHANGELOG.md)
 
 ## Contributing
 

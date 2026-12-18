@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.25] - 2026-12-18
+
+Patch release that trims work on edits outside the project scope, adds a fast compiled CLI entry, and documents plain-language paths in the README. No project needs a step, and no contract or lock migration is required.
+
+### Changed
+
+- **Out-of-scope edits skip snapshot, grammar and dependency work.** A pre-edit write outside the contract scope, or a change that cannot alter resolver reads, no longer starts `ensureSnapshot`, `grammars()`, dependency review or a `git cat-file` read before deciding. Verdicts for in-scope, resolver-config and re-export changes are unchanged (`src/recorded.ts`, `src/dependencies.ts`; tests in `test/gate.test.ts`, `test/dependencies.test.ts`).
+- **Fast compiled CLI entry.** The compiled binary starts from `src/entry.ts`: exact `--version`, `--help`, `-h` and `--help --all` forms print without loading the hook or CLI module graph, and other CLI commands go directly to `cli.ts` instead of loading the hook dispatcher. `scripts/docs-reference.ts` reads the usage synopsis from `src/usage.ts`.
+- **README quick paths and glossary.** The README now lists three starting paths (project, review-before-apply, team/CI) and one-line definitions for contract, advisor mode, rule, pack, ratchet, finding, approval, hook and revert.
+- **Narrowed an Express false positive.** `express/EX-STATUS-001` no longer reports a `res.status(...)` call that chains `.render`, `.sendFile`, `.sendStatus` or `.jsonp` as a sender; a `pass/chained-render` fixture covers it.
+- The install guide, Windows verification guide, README, roadmap, SPEC, presets, repository preset and lock name 0.0.25.
+
+### Not in this release
+
+- The remaining items of the 100x optimization plan in `docs/plans/pregate/optimization-100x.md` (project-local distribution, full rules precision corpus, launcher fast path, per-rule rhythms) are tracked there and are not part of this patch.
+
 ## [0.0.24] - 2026-12-08
 
 Patch release that aligns the hooks with current harness payloads: OpenCode 2.4.5, Codex 0.174.0, Antigravity 1.5.25, Claude Code 2.1.339, and Grok Build 2.0.15 (Cursor uses the same binary). No project needs a step, and no contract or lock migration is required.

@@ -13,6 +13,7 @@ import { decode as codex } from "../src/harness/codex.ts";
 import * as state from "../src/state.ts";
 import * as workspace from "../src/workspace.ts";
 import * as gitHost from "../src/git.ts";
+import * as contractDiagnostic from "../src/contract-diagnostic.ts";
 import type { Decision, Edit, HookEvent, ProposedChange, Rejected, Session } from "../src/types.ts";
 import { engineAt } from "./compiled-engine.ts";
 import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
@@ -2035,5 +2036,27 @@ test("agy queues Pre warnings and halt notices for PostInvocation, clears stale 
     }
   } finally {
     process.chdir(previous);
+  }
+});
+
+test("out-of-scope writes skip snapshot, grammars and dependency git baselines", async () => {
+  const root = repo(), s = session("claude-code", "scope-prefilter");
+  onSessionStart({ kind: "session-start", session: s, cwd: root });
+  const snap = spyOn(state, "ensureSnapshot");
+  const grammar = spyOn(contractDiagnostic, "grammars");
+  const batches = spyOn(gitHost, "catFileBatch");
+  const spawned = spyOn(Bun, "spawnSync");
+  try {
+    for (const [rel, content] of [["notes.md", "notes\n"], ["scripts/seed.ts", "export const seed = 1;\n"]] as const) {
+      const d = await onPreEdit([change(root, rel, { form: "full", content }, s)]);
+      expect(d, rel).toMatchObject({ verdict: "none", halt: false, cause: null, violations: [] });
+      expect(events(s, join(root, rel)), rel).toHaveLength(1);
+    }
+    expect(snap).not.toHaveBeenCalled();
+    expect(grammar).not.toHaveBeenCalled();
+    expect(batches).not.toHaveBeenCalled();
+    expect(spawned.mock.calls.filter((call) => Array.isArray(call[0]) && call[0][0] === "git")).toEqual([]);
+  } finally {
+    snap.mockRestore(); grammar.mockRestore(); batches.mockRestore(); spawned.mockRestore();
   }
 });

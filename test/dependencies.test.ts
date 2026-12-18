@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setUpGrammars } from "../src/assets.ts";
 import { fixtureLock } from "../src/compile.ts";
-import { dependencyReviews, dependencyRules, memoizedImports, type DependencyReview } from "../src/dependencies.ts";
+import { dependencyChangeRelevant, dependencyReviews, dependencyRules, memoizedImports, type DependencyReview } from "../src/dependencies.ts";
 import { openDependencyCache, type DependencyCache } from "../src/dependency-cache.ts";
 import { analyze } from "../src/evaluate.ts";
 import { ruleApplies } from "../src/paths.ts";
@@ -384,4 +384,30 @@ test("a change to the contract pair alone lists no inventory and reviews no impo
   const config = { ...after, "tsconfig.json": '{"compilerOptions":{"baseUrl":"."}}\n' };
   dependencyReviews(inventory, { lock, phase: "pre", changed: new Set(["tsconfig.json", ...contract]), read: read(config), before: read(before), now: performance.now });
   expect(listed).toBe(1);
+});
+
+test("out-of-scope prefilter skips inert changes and keeps resolver inputs", () => {
+  const scoped = fixtureLock(check, { paths: ["src/domain/**"] }, { layers: lock.layers, scope: { include: ["src/**"], exclude: [] } });
+  expect(dependencyChangeRelevant(scoped, "src/domain/use.ts", "export const used = 1;\n", null)).toBe(true);
+  expect(dependencyChangeRelevant(scoped, "scripts/seed.ts", "export const seed = 1;\n", null)).toBe(false);
+  expect(dependencyChangeRelevant(scoped, "notes.md", "notes\n", "notes\n")).toBe(false);
+  expect(dependencyChangeRelevant(scoped, "tsconfig.json", '{"compilerOptions":{}}\n', "{}\n")).toBe(true);
+  expect(dependencyChangeRelevant(scoped, "config/base", '{"compilerOptions":{}}\n', null)).toBe(true);
+  expect(dependencyChangeRelevant(scoped, "scripts/barrel.ts", 'export * from "../src/domain/value";\n', null)).toBe(true);
+  expect(dependencyChangeRelevant(scoped, ".pregate/preset.json", "{}", "{}")).toBe(false);
+
+  const after: Files = { ...base, "scripts/seed.ts": "export const seed = 1;\n" };
+  let listed = 0;
+  const inventory = () => { listed++; return Object.keys(after); };
+  expect(dependencyReviews(inventory, { lock: scoped, phase: "pre", changed: new Set(["scripts/seed.ts"]),
+    read: read(after), before: read(base), now: performance.now })).toEqual([]);
+  expect(listed).toBe(0);
+
+  const changedConfig: Files = { ...base, "tsconfig.json": '{"compilerOptions":{"paths":{"@value":["src/infra/value"]}}}' };
+  const changed = new Set(["tsconfig.json"]);
+  expect(incremental(scoped, base, changedConfig, changed)).toEqual(exhaustive(scoped, base, changedConfig, changed));
+  let listedConfig = 0;
+  dependencyReviews(() => { listedConfig++; return Object.keys(changedConfig); }, { lock: scoped, phase: "pre", changed,
+    read: read(changedConfig), before: read(base), now: performance.now });
+  expect(listedConfig).toBe(1);
 });

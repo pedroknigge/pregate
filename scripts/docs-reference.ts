@@ -43,7 +43,7 @@ const packs = readdirSync(join(root, "packs")).filter((p) => existsSync(join(roo
 const core = pack("catalog");
 const engine = json("package.json").version as string;
 const coreFitness = [...core.definitions.values()].filter(({ data }) => data.impl.kind === "primitive" && data.impl.primitive === "fitness").length;
-const usage = readFileSync(join(root, "src/cli.ts"), "utf8").replaceAll("\r\n", "\n").match(/const USAGE = `([\s\S]*?)`;/)![1]!;
+const usage = readFileSync(join(root, "src/usage.ts"), "utf8").replaceAll("\r\n", "\n").match(/const USAGE = `([\s\S]*?)`;/)![1]!;
 const generated = "Generated from the current CLI and source manifests by `bun scripts/docs-reference.ts`. Do not edit this section by hand.";
 const dirty: string[] = [];
 
