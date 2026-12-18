@@ -1,0 +1,3 @@
+export function skip(name: string): void {
+  console.log("Skipping", name);
+}

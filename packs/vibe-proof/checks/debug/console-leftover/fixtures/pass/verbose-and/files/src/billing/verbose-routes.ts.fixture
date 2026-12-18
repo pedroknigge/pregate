@@ -1,0 +1,3 @@
+export function routes(verbose: boolean, method: string, url: string, key: string): void {
+  verbose && console.log("     %s %s -> %s", method, url, key);
+}

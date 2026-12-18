@@ -1,0 +1,6 @@
+export function start(app: { listen(port: number): void }): void {
+  if (!module.parent) {
+    app.listen(3000);
+    console.log("Express started on port 3000");
+  }
+}

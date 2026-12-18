@@ -21,6 +21,9 @@
                   "regex": "(?i)(\\b(TODO|FIXME|HACK|XXX)\\([A-Za-z0-9][A-Za-z0-9._-]{1,})|@ts-expect-error|eslint-|biome-ignore|pregate-|istanbul|\\bc8\\b|SPDX-License-Identifier|Copyright|@license|///\\s*<reference"
                 },
                 {
+                  "regex": "^[^A-Za-z0-9]*$"
+                },
+                {
                   "all": [
                     {
                       "not": {
@@ -36,7 +39,10 @@
                           "regex": "(?i)\\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why)\\b"
                         },
                         {
-                          "regex": "^/\\*\\*"
+                          "regex": "^/\\*"
+                        },
+                        {
+                          "regex": ":\\s*$"
                         }
                       ]
                     }
@@ -44,7 +50,21 @@
                 }
               ]
             }
-          }
+          },
+          "ignores": [
+            "**/*.test.ts",
+            "**/*.spec.ts",
+            "**/*.test.tsx",
+            "**/*.spec.tsx",
+            "**/*.test.js",
+            "**/*.spec.js",
+            "**/*.test.jsx",
+            "**/*.spec.jsx",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.{js,jsx,mjs,cjs,ts,tsx}"
+          ]
         }
       ]
     }

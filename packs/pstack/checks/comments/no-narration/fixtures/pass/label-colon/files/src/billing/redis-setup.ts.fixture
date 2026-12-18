@@ -1,0 +1,2 @@
+// install redis first:
+export const redisPort = 6379;

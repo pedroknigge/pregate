@@ -1,0 +1,4 @@
+export function __values(o: unknown) {
+  if (o && typeof o === "object" && Symbol.iterator in o) return o;
+  throw new TypeError("Object is not iterable.");
+}

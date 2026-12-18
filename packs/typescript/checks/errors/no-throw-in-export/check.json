@@ -19,16 +19,32 @@
               "stopBy": "end",
               "any": [
                 {
-                  "kind": "function_declaration"
+                  "kind": "function_declaration",
+                  "has": {
+                    "field": "return_type",
+                    "kind": "type_annotation"
+                  }
                 },
                 {
-                  "kind": "arrow_function"
+                  "kind": "arrow_function",
+                  "has": {
+                    "field": "return_type",
+                    "kind": "type_annotation"
+                  }
                 },
                 {
-                  "kind": "method_definition"
+                  "kind": "method_definition",
+                  "has": {
+                    "field": "return_type",
+                    "kind": "type_annotation"
+                  }
                 },
                 {
-                  "kind": "function_expression"
+                  "kind": "function_expression",
+                  "has": {
+                    "field": "return_type",
+                    "kind": "type_annotation"
+                  }
                 }
               ],
               "inside": {

@@ -15,9 +15,76 @@
           "id": "status-alone",
           "rule": {
             "kind": "expression_statement",
-            "regex": "res\\.status\\s*\\(",
+            "has": {
+              "any": [
+                {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "object",
+                          "kind": "identifier",
+                          "regex": "^res$"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "property",
+                          "regex": "^status$"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind": "member_expression",
+                  "has": {
+                    "field": "object",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "kind": "member_expression",
+                      "all": [
+                        {
+                          "has": {
+                            "field": "object",
+                            "kind": "identifier",
+                            "regex": "^res$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "property",
+                            "regex": "^status$"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
             "not": {
-              "regex": "\\.(send|json|jsonp|end|render|sendFile|sendStatus|redirect|download)\\s*\\("
+              "precedes": {
+                "stopBy": "neighbor",
+                "any": [
+                  {
+                    "kind": "expression_statement",
+                    "regex": "^\\s*res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\("
+                  },
+                  {
+                    "kind": "expression_statement",
+                    "regex": "^\\s*next\\s*\\("
+                  },
+                  {
+                    "kind": "return_statement",
+                    "regex": "^\\s*return\\s+(?:res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\(|next\\s*\\()"
+                  }
+                ]
+              }
             }
           }
         },
@@ -25,7 +92,47 @@
           "id": "statuscode-assign",
           "rule": {
             "kind": "expression_statement",
-            "regex": "res\\.statusCode\\s*="
+            "has": {
+              "kind": "assignment_expression",
+              "has": {
+                "field": "left",
+                "kind": "member_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "object",
+                      "kind": "identifier",
+                      "regex": "^res$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "property",
+                      "regex": "^statusCode$"
+                    }
+                  }
+                ]
+              }
+            },
+            "not": {
+              "precedes": {
+                "stopBy": "neighbor",
+                "any": [
+                  {
+                    "kind": "expression_statement",
+                    "regex": "^\\s*res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\("
+                  },
+                  {
+                    "kind": "expression_statement",
+                    "regex": "^\\s*next\\s*\\("
+                  },
+                  {
+                    "kind": "return_statement",
+                    "regex": "^\\s*return\\s+(?:res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\(|next\\s*\\()"
+                  }
+                ]
+              }
+            }
           }
         }
       ]

@@ -1,0 +1,5 @@
+export function settle(resolve: (value: number) => void, value: number): void {
+  Promise.resolve(value).then(function (v) {
+    resolve(v);
+  });
+}

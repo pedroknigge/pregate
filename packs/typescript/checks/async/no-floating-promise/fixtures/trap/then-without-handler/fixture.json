@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/settle-open.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "then-without-handler",
+    "origin": "forge",
+    "discovered": "2026-12-18",
+    "note": "A then with only a fulfillment callback leaves the rejection unhandled."
+  }
+}

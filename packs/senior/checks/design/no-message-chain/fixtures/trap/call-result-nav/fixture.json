@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/loaded-city.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "call-result-navigation",
+    "origin": "forge",
+    "discovered": "2026-12-18",
+    "note": "Walking three properties of a returned order is still a message chain."
+  }
+}

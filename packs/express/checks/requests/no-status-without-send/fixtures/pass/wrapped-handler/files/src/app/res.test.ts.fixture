@@ -1,0 +1,8 @@
+import type { Request, Response } from "express";
+
+export function register(describe: (name: string, body: () => void) => void, res: Response): void {
+  describe("res", () => {
+    res.status(404);
+    res.send("not found");
+  });
+}

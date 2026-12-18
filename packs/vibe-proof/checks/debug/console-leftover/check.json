@@ -15,55 +15,114 @@
           "id": "console-call",
           "rule": {
             "kind": "call_expression",
-            "any": [
+            "all": [
               {
-                "has": {
-                  "field": "function",
-                  "kind": "member_expression",
-                  "all": [
-                    {
-                      "has": {
-                        "field": "property",
-                        "regex": "^(log|debug|trace|info|dir|table)$"
-                      }
-                    },
-                    {
-                      "has": {
-                        "field": "object",
-                        "regex": "^(console|globalThis\\.console|window\\.console)$"
-                      }
+                "any": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "kind": "member_expression",
+                      "all": [
+                        {
+                          "has": {
+                            "field": "property",
+                            "regex": "^(log|debug|trace|info|dir|table)$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "object",
+                            "regex": "^(console|globalThis\\.console|window\\.console)$"
+                          }
+                        }
+                      ]
                     }
-                  ]
-                }
+                  },
+                  {
+                    "has": {
+                      "field": "function",
+                      "kind": "subscript_expression",
+                      "all": [
+                        {
+                          "has": {
+                            "field": "object",
+                            "regex": "^console$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "index",
+                            "regex": "^[\"'](log|debug|trace|info|dir|table)[\"']$"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
               },
               {
                 "has": {
-                  "field": "function",
-                  "kind": "subscript_expression",
-                  "all": [
-                    {
-                      "has": {
-                        "field": "object",
-                        "regex": "^console$"
+                  "field": "arguments",
+                  "has": {
+                    "any": [
+                      {
+                        "kind": "identifier"
+                      },
+                      {
+                        "kind": "member_expression"
+                      },
+                      {
+                        "kind": "subscript_expression"
+                      },
+                      {
+                        "kind": "call_expression"
+                      },
+                      {
+                        "kind": "binary_expression"
+                      },
+                      {
+                        "kind": "unary_expression"
+                      },
+                      {
+                        "kind": "ternary_expression"
+                      },
+                      {
+                        "kind": "await_expression"
+                      },
+                      {
+                        "kind": "spread_element"
+                      },
+                      {
+                        "kind": "template_string",
+                        "has": {
+                          "kind": "template_substitution"
+                        }
                       }
-                    },
-                    {
-                      "has": {
-                        "field": "index",
-                        "regex": "^[\"'](log|debug|trace|info|dir|table)[\"']$"
-                      }
-                    }
-                  ]
+                    ]
+                  }
                 }
               }
-            ]
+            ],
+            "not": {
+              "inside": {
+                "stopBy": "neighbor",
+                "kind": "binary_expression"
+              }
+            }
           },
           "ignores": [
             "**/*.test.ts",
             "**/*.spec.ts",
             "**/*.test.tsx",
             "**/*.spec.tsx",
-            "**/__tests__/**"
+            "**/*.test.js",
+            "**/*.spec.js",
+            "**/*.test.jsx",
+            "**/*.spec.jsx",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.{js,jsx,mjs,cjs,ts,tsx}"
           ]
         }
       ]

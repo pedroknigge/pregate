@@ -1,0 +1,7 @@
+
+export function city(order: Order): string {
+  return loadOrder(order).customer.address.city;
+}
+
+interface Order { id: string }
+declare function loadOrder(order: Order): { customer: { address: { city: string } } };

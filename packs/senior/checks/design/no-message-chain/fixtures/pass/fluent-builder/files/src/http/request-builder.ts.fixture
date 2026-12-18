@@ -1,0 +1,7 @@
+export function testRoute(
+  request: (app: unknown) => { get(path: string): { set(key: string, value: string): { expect(status: number, done: () => void): void } } },
+  app: unknown,
+  done: () => void,
+): void {
+  request(app).get("/").set("Accept", "text/html").expect(404, done);
+}

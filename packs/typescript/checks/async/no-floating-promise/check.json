@@ -45,11 +45,55 @@
                 "field": "function",
                 "regex": "Async$|\\.(then|catch|finally)$|^Promise\\.(all|allSettled|race|any)$|^\\(async\\b"
               },
-              "not": {
-                "inside": {
-                  "kind": "await_expression"
+              "all": [
+                {
+                  "not": {
+                    "inside": {
+                      "kind": "await_expression"
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "all": [
+                      {
+                        "has": {
+                          "field": "function",
+                          "kind": "member_expression",
+                          "has": {
+                            "field": "property",
+                            "regex": "^then$"
+                          }
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "arguments",
+                          "has": {
+                            "nthChild": {
+                              "position": 2
+                            },
+                            "any": [
+                              {
+                                "kind": "identifier"
+                              },
+                              {
+                                "kind": "member_expression"
+                              },
+                              {
+                                "kind": "arrow_function"
+                              },
+                              {
+                                "kind": "function_expression"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
                 }
-              }
+              ]
             }
           }
         }

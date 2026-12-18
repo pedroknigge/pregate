@@ -1,0 +1,2 @@
+// Note: hooks are not supported on the server.
+export function testHooks(): void {}
