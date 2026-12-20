@@ -2,14 +2,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { approvalRecordVia, approvalRefusal, approve, testAnswer, unattendedApproval, withholdApprovalCode } from "./approval.ts";
 import { approveBatch, approvePending, applyPreset, pendingReview } from "./approval-command.ts";
 import { enforcementOf } from "./enforcement.ts";
-import { init } from "./init.ts";
-import { layers, scan } from "./scan-command.ts";
-import { report } from "./report-command.ts";
-import { feedback } from "./feedback-command.ts";
-import { dispute } from "./dispute-command.ts";
-import { importReviewCost, pack, projectUpdate } from "./pack-command.ts";
-import { projectUpdates } from "./project-updates.ts";
-import { guide } from "./guided.ts";
 import { bundledBetween, reviewDiff, validateContract } from "./contract.ts";
 import { git } from "./git.ts";
 import { recordApproval } from "./loosening.ts";
@@ -23,18 +15,12 @@ import { testCheck, testFixture } from "./fixtures.ts";
 import { readFixture } from "./fixture-replay.ts";
 import { check, clock, grammars, launcher, LOCK, lockOf, PRESET, readText, sourceDirs, sourcesOf, VERSIONS } from "./gate.ts";
 import { tsconfigNotice } from "./resolve.ts";
-import { install, projectClaudeSetup, projectHooks, projectLauncher } from "./install.ts";
-import { doctor, prepare, setup, uninstall, update } from "./machine.ts";
 import { contract, formText, POLICY_ADAPTATION } from "./message.ts";
 import { inScope, layerOf, matches } from "./paths.ts";
 import type { Lock, LockRule } from "./types.ts";
 import { hasRepository } from "./workspace.ts";
-import { issue } from "./issue-command.ts";
-import { contractDiagnosis, protectionStatus, statusText } from "./status.ts";
 import { librarySource } from "./library.ts";
-import { audit, promote } from "./audit-command.ts";
 import { enableWithExclusions } from "./exclude-scan.ts";
-import { fitness } from "./fitness-command.ts";
 import { pendingRoot } from "./pending-review.ts";
 import requestSchema from "../schema/request.v1.json" with { type: "json" };
 import presetSchema from "../schema/preset.v1.json" with { type: "json" };
@@ -58,7 +44,7 @@ export async function run(argv: string[]): Promise<number> {
 async function command([cmd, ...args]: string[]): Promise<Result> {
   if (cmd !== undefined && commandHelp([cmd, ...args])) return { code: 0, text: (cmd === "--help" || cmd === "-h") && args.length === 0 ? EVERYDAY : USAGE };
   switch (cmd) {
-    case "guide": return guide(args);
+    case "guide": return (await import("./guided.ts")).guide(args);
     case "status": return statusCommand(args);
     case "approve": return approveCommand(args);
     case "enable": case "disable": {
@@ -70,7 +56,9 @@ async function command([cmd, ...args]: string[]): Promise<Result> {
       const place = flags.has("--project") ? `project of ${root}` : `worktree ${root}`;
       const exclusions = cmd === "enable" ? await enableWithExclusions(root, flags.has("--yes")) : null;
       if (exclusions !== null && "code" in exclusions) {
-        return exclusions.code === 0 ? { code: 0, text: `${exclusions.text}\n${statusText(protectionStatus(root))}` } : exclusions;
+        if (exclusions.code !== 0) return exclusions;
+      const { protectionStatus, statusText } = await import("./status.ts");
+      return { code: 0, text: `${exclusions.text}\n${statusText(protectionStatus(root))}` };
       }
       if (!await approve(`${cmd === "enable" ? "Enable protection" : "Revoke local consent and stop protection"} for ${place}.`, cmd === "disable", flags.has("--yes"), false, cmd === "disable")) return { code: 1, text: cmd === "disable"
         // Switching protection off stays on a terminal: a command an agent hides from the shell guard cannot type y there.
@@ -80,23 +68,24 @@ async function command([cmd, ...args]: string[]): Promise<Result> {
       else if (flags.has("--project")) disableProject(root);
       else disable(root);
       const note = exclusions !== null && "note" in exclusions ? `\n${exclusions.note}` : "";
+      const { protectionStatus, statusText } = await import("./status.ts");
       return { code: 0, text: `${statusText(protectionStatus(root))}${note}` };
     }
     case "check": return checkCommand(args);
-    case "audit": case "promote": return cmd === "audit" ? audit(args) : promote(args);
-    case "fitness": return fitness(args);
-    case "init": return init(args);
-    case "scan": return scan(args);
-    case "layers": return layers(args);
+    case "audit": case "promote": { const m = await import("./audit-command.ts"); return cmd === "audit" ? m.audit(args) : m.promote(args); }
+    case "fitness": return (await import("./fitness-command.ts")).fitness(args);
+    case "init": return (await import("./init.ts")).init(args);
+    case "scan": return (await import("./scan-command.ts")).scan(args);
+    case "layers": return (await import("./scan-command.ts")).layers(args);
     case "import": return (await import("./arkgate-command.ts")).importArkgate(args);
     case "demo": return (await import("./demo-command.ts")).demo(args);
-    case "report": return report(args);
+    case "report": return (await import("./report-command.ts")).report(args);
     case "session": return (await import("./session-command.ts")).sessionCommand(args);
-    case "feedback": return feedback(args);
+    case "feedback": return (await import("./feedback-command.ts")).feedback(args);
     case "storage": return (await import("./storage-command.ts")).storage(args);
-    case "dispute": return dispute(args);
-    case "issue": return issue(args);
-    case "pack": return pack(args);
+    case "dispute": return (await import("./dispute-command.ts")).dispute(args);
+    case "issue": return (await import("./issue-command.ts")).issue(args);
+    case "pack": return (await import("./pack-command.ts")).pack(args);
     case "explain": return explain(args);
     case "preset": return grammars().then(() => preset(args));
     case "rules": return args[0] === "test" ? grammars().then(() => rulesTest(args.slice(1)))
@@ -105,18 +94,18 @@ async function command([cmd, ...args]: string[]): Promise<Result> {
     case "compile": return grammars().then(async () => (await import("./rules-add-command.ts")).rulesCompile(args, here()));
     case "install": return installCommand(args);
     case "ci": return (await import("./ci/command.ts")).ciCommand(args);
-    case "setup": return args.length === 0 ? setup() : BAD;
+    case "setup": return args.length === 0 ? (await import("./machine.ts")).setup() : BAD;
     case "prepare": return prepareCommand(args);
-    case "project": return args[0] === "launcher" ? projectLauncher(args.slice(1)) : args[0] === "hooks" ? projectHooks(args.slice(1)) : args[0] === "setup" ? projectClaudeSetup(args.slice(1)) : BAD;
+    case "project": return args[0] === "launcher" ? (await import("./install.ts")).projectLauncher(args.slice(1)) : args[0] === "hooks" ? (await import("./install.ts")).projectHooks(args.slice(1)) : args[0] === "setup" ? (await import("./install.ts")).projectClaudeSetup(args.slice(1)) : BAD;
     case "update": return updateCommand(args);
     case "uninstall": {
       // Removing the hooks ends protection for every project: the same human confirmation as disable.
       const purge = args.includes("--purge"), yes = args.includes("--yes");
       if (args.some((a) => a !== "--purge" && a !== "--yes") || args.length > 2) return BAD;
       if (!await approve(`Remove the pregate hooks, launcher and engines from this machine${purge ? " and its state" : ""}. Every project loses protection until setup runs again.`, true, yes)) return { code: 1, text: `pregate uninstall is a human-only command: ${approvalRefusal()}` };
-      return uninstall(purge);
+      return (await import("./machine.ts")).uninstall(purge);
     }
-    case "doctor": return args.length === 0 ? doctor() : args.length === 1 && args[0] === "--verbose" ? doctor(true) : BAD;
+    case "doctor": { const m = await import("./machine.ts"); return args.length === 0 ? m.doctor() : args.length === 1 && args[0] === "--verbose" ? m.doctor(true) : BAD; }
     case "--help": case "-h": return args.length === 0 ? { code: 0, text: EVERYDAY } : args.length === 1 && args[0] === "--all" ? { code: 0, text: USAGE } : BAD;
     case "--version": return args.length === 0 ? { code: 0, text: versionText() } : BAD;
     default: return BAD;
@@ -131,13 +120,15 @@ async function enableNewProject(yes: boolean): Promise<Result> {
   if (!yes && !process.stdin.isTTY && testAnswer() === undefined && !unattendedApproval()) {
     return { code: 1, text: "pregate enable needs your confirmation; nothing changed. Run pregate enable --yes (on a Claude Code ! line: ! pregate enable --yes)." };
   }
-  const prepared = await guide(["--preview"]);
+  const prepared = await (await import("./guided.ts")).guide(["--preview"]);
   const root = prepared.code === 0 ? pendingRoot(canonical(process.cwd())) : null;
   if (root === null) return prepared.code === 0 ? noPreset(process.cwd()) : prepared;
   const brief = prepared.text.split("\n").filter((line) => /^(Scope includes|Packs|Rules|Mode): /.test(line) || line.startsWith("Scope includes"));
   const summary = [`Set up Pregate in ${root}.`, ...brief, "Full contract: pregate approve --preview --full."].join("\n");
   const applied = await approvePending(root, yes, undefined, true, summary);
-  return applied.code === 0 ? { code: 0, text: `${applied.text}\n${statusText(protectionStatus(root))}` } : applied;
+  if (applied.code !== 0) return applied;
+  const { protectionStatus, statusText } = await import("./status.ts");
+  return { code: 0, text: `${applied.text}\n${statusText(protectionStatus(root))}` };
 }
 
 function approveCommand(args: string[]): Result | Promise<Result> {
@@ -169,8 +160,9 @@ function pendingPreview(root: string, full: boolean): Result {
   try { return pendingReview(root, undefined, full); } catch (e) { return { code: 1, text: (e as Error).message }; }
 }
 
-function statusCommand(args: string[]): Result {
+async function statusCommand(args: string[]): Promise<Result> {
   if (args.length > 1 || (args.length === 1 && !["--json", "--verbose"].includes(args[0]!))) return BAD;
+  const { protectionStatus, statusText } = await import("./status.ts");
   const result = protectionStatus(here(), args[0] === undefined);
   return { code: 0, text: args[0] === "--json" ? JSON.stringify(result, null, 2) : statusText(result, args[0] === "--verbose") };
 }
@@ -223,14 +215,14 @@ function explain(args: string[]): Result {
   return { code: 0, text: hits.map((r) => describe(loaded.lock, r)).join("\n\n") + `\n\n${POLICY_ADAPTATION}` };
 }
 
-function preset(args: string[]): Promise<Result> | Result {
+async function preset(args: string[]): Promise<Result> {
   const [sub, ...rest] = args;
   if (sub === "request-schema") return rest.length === 0 ? { code: 0, text: JSON.stringify(requestSchema, null, 2) } : BAD;
   if (sub === "schema") return rest.length === 0 ? { code: 0, text: JSON.stringify(presetSchema, null, 2) } : BAD;
   const root = here();
   if (root === null) return noPreset(process.cwd());
   if (sub === "diagnose" && (rest.length === 0 || (rest.length === 1 && rest[0] === "--json"))) {
-    const diagnosis = contractDiagnosis(root);
+    const diagnosis = (await import("./status.ts")).contractDiagnosis(root);
     return { code: 0, text: rest.length ? JSON.stringify(diagnosis, null, 2) : [
       `Installed engine: ${diagnosis.installed.engine} (core ${diagnosis.installed.core}). Project engine: ${diagnosis.project.engine ?? "unreadable"}; lock engine: ${diagnosis.project.lockEngine ?? "missing/unreadable"}.`,
       ...diagnosis.errors, ...diagnosis.next,
@@ -259,7 +251,7 @@ async function compileTo(root: string, presetText: string, yes = false): Promise
     return { code: 1, text: [...tested.flatMap((t) => t.lines), "rules test failed; lock not written."].join("\n") };
   }
   const r = validateContract({ presetText, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock });
-  if ("errors" in r) return { code: 1, text: [...new Set([...r.errors, ...contractDiagnosis(root).errors]), "Preset compilation failed; lock not written.",
+  if ("errors" in r) return { code: 1, text: [...new Set([...r.errors, ...(await import("./status.ts")).contractDiagnosis(root).errors]), "Preset compilation failed; lock not written.",
     "Source and rule validation continue only after schema and pin errors are resolved; more errors can remain in those later checks.",
     "Compilation is not migration. Inspect pregate preset diagnose --json; prepare pregate update --project --preview to review engine, core, packs and supported override corrections together."].join("\n") };
   // A lock that enforces less than both the one on disk and the committed one is written only after
@@ -278,6 +270,7 @@ async function compileTo(root: string, presetText: string, yes = false): Promise
     writeAtomic(join(root, LOCK), r.text);
     recordApproval(root, r.text, approvalRecordVia());
   } else writeAtomic(join(root, LOCK), r.text);
+  const { importReviewCost } = await import("./pack-command.ts");
   return { code: 0, text: [`${LOCK} written (${r.lock.rules.length} rules); commit it.`, ...importReviewCost(root, r.lock)].join("\n") };
 }
 
@@ -337,13 +330,13 @@ function testFiles(files: import("./types.ts").Files): { ok: boolean; lines: str
   return { ok: runs.every((r) => r.ok), lines: runs.flatMap((r) => r.lines) };
 }
 
-function installCommand(args: string[]): Result {
+async function installCommand(args: string[]): Promise<Result> {
   const o = options(args, ["--ci"], ["--git-hook"]);
   const ci = o === null ? null : ciProviders(o.opts.get("--ci"));
   if (o === null || ci === null || o.operands.length > 0) return BAD;
   const root = here();
   if (root === null) return { code: 1, text: `No ${PRESET} here or above; create one (see catalog/presets) and run pregate preset compile.` };
-  return install(root, { gitHook: o.opts.has("--git-hook"), ci });
+  return (await import("./install.ts")).install(root, { gitHook: o.opts.has("--git-hook"), ci });
 }
 
 // `--ci github` stays the Actions workflow. `vercel` is the build recipe. A comma list writes both.
@@ -359,19 +352,19 @@ function ciProviders(value: string | undefined): Array<"github-actions" | "verce
   return providers.length === 0 ? null : providers;
 }
 
-function prepareCommand(args: string[]): Promise<Result> | Result {
+async function prepareCommand(args: string[]): Promise<Result> {
   const o = options(args, ["--version", "--engine"], ["--local"]);
   const valued = o === null ? 0 : [...o.opts.keys()].filter((key) => key !== "--local").length;
   if (o === null || o.operands.length > 0 || valued > 1) return BAD;
-  return prepare({ version: o.opts.get("--version"), engine: o.opts.get("--engine"), local: o.opts.has("--local") });
+  return (await import("./machine.ts")).prepare({ version: o.opts.get("--version"), engine: o.opts.get("--engine"), local: o.opts.has("--local") });
 }
 
-function updateCommand(args: string[]): Promise<Result> | Result {
-  if (args.filter(arg => arg === "--projects").length === 1) return projectUpdates(args.filter(arg => arg !== "--projects"));
-  if (args.filter((arg) => arg === "--project").length === 1) return projectUpdate(args.filter((arg) => arg !== "--project"));
+async function updateCommand(args: string[]): Promise<Result> {
+  if (args.filter(arg => arg === "--projects").length === 1) return (await import("./project-updates.ts")).projectUpdates(args.filter(arg => arg !== "--projects"));
+  if (args.filter((arg) => arg === "--project").length === 1) return (await import("./pack-command.ts")).projectUpdate(args.filter((arg) => arg !== "--project"));
   const o = options(args, ["--version", "--engine"], []);
   if (o === null || o.operands.length > 0 || o.opts.size > 1) return BAD;
-  return update({ version: o.opts.get("--version"), engine: o.opts.get("--engine") });
+  return (await import("./machine.ts")).update({ version: o.opts.get("--version"), engine: o.opts.get("--engine") });
 }
 
 // ── Text ──────────────────────────────────────────────────────────────────────────
