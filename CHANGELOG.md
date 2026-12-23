@@ -7,24 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.0.25] - 2026-12-18
+## [0.0.25] - 2026-12-08
 
-Patch release that trims work on edits outside the project scope, adds a fast compiled CLI entry, and documents plain-language paths in the README. No project needs a step, and no contract or lock migration is required.
+0.0.24 was released on GitHub and not published to npm. This version carries those changes and is the one to publish on npm. It also includes the candidate-record path and the fast-profile deadline fixes (#185).
 
 ### Changed
 
-- **Out-of-scope edits skip snapshot, grammar and dependency work.** A pre-edit write outside the contract scope, or a change that cannot alter resolver reads, no longer starts `ensureSnapshot`, `grammars()`, dependency review or a `git cat-file` read before deciding. Verdicts for in-scope, resolver-config and re-export changes are unchanged (`src/recorded.ts`, `src/dependencies.ts`; tests in `test/gate.test.ts`, `test/dependencies.test.ts`).
-- **Fast compiled CLI entry.** The compiled binary starts from `src/entry.ts`: exact `--version`, `--help`, `-h` and `--help --all` forms print without loading the hook or CLI module graph, and other CLI commands go directly to `cli.ts` instead of loading the hook dispatcher. `scripts/docs-reference.ts` reads the usage synopsis from `src/usage.ts`; command handlers also import their modules on demand (status, check and explain no longer load the machine, guided, audit, pack, report, feedback, dispute, issue, fitness, init or install graphs).
-- **README quick paths and glossary.** The README now lists three starting paths (project, review-before-apply, team/CI) and one-line definitions for contract, advisor mode, rule, pack, ratchet, finding, approval, hook and revert.
-- **Uncertainty wrappers parse JSON.** Generated POSIX and PowerShell fallback wrappers now read the top-level `uncertainty` exactly as the engine does (`"closed"` only), including whitespace, key order, nested keys, strings and malformed JSON; `test/uncertainty.test.ts` runs the matrix across the generated wrappers.
-- **Narrowed top false-positive rules.** `express/EX-STATUS-001` (senders and next-statement handoff), `vibe-proof/VP-CONSOLE-001` (start messages, test runners, verbose guards), `typescript/TS-THROW-001` (runtime helpers), `typescript/TS-FLOAT-001` (rejection handlers), `pstack/PS-COMMENT-001` (setup labels, block setup, test notes) and `senior/SR-CHAIN-001` (fluent builders) use context-aware patterns with pass/trap fixtures.
-- **Project-local engines.** `pregate prepare --local` installs the verified engine at `.pregate/engine/<version>/` (with `.pregate/.gitignore`) and the project launcher runs that copy before the shared cache; `pregate status` and the project launcher accept it without a global cache entry. The shell project launcher also uses the non-forking consent fast path for the common checkout case.
-- **Grok project hooks alias.** `pregate project hooks --harness grok` writes the project `.claude/settings.json` registration Grok Build reads; OpenCode stays a one-time global plugin whose shim resolves each project launcher first.
-- The install guide, Windows verification guide, README, roadmap, SPEC, presets, repository preset and lock name 0.0.25.
+- The install guide, Windows verification guide, README, roadmap, SPEC, presets and lock name 0.0.25.
 
-### Not in this release
+### Fixed
 
-- The remaining items of the 100x optimization plan in `docs/plans/pregate/optimization-100x.md` (project-local distribution, full rules precision corpus, launcher fast path, per-rule rhythms) are tracked there and are not part of this patch.
+- `scripts/verify-candidate.ts` creates the evidence directory before it writes. `evidence/` is gitignored, so a fresh clone has no `<version>/` folder and the record failed at the final write with `ENOENT` (#185).
+- `bun run test:fast` no longer runs `git`, `approve-commit`, `dependency-cache`, `ratchet`, or `english-only`. Those files assert real elapsed budgets or scan the tracked tree, and parallel workers made them fail when the code was correct. They stay in the sequential `test:release` loop (#185).
+- `test/python-inspection.test.ts` has a 60 s per-file budget. One hosted Windows run exceeded the 20 s floor at 20.19 s. The assertions are unchanged (#185).
 
 ## [0.0.24] - 2026-12-08
 
