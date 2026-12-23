@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.26] - 2026-12-24
+
+Patch release that speeds up whole-tree analysis and local storage inspection, adds a disposable per-file check cache, and includes the scope-aware pre-edit path, fast compiled CLI entry, project-local engines and rule-precision improvements prepared for this release. No project needs a step, and no contract or lock migration is required.
+
+### Changed
+
+- **Analysis engine and cache.** Pattern rules use a conservative literal prefilter; tree-sitter and pattern trees are released per file; `check --all` scans only contract scope, streams file text and validates per-file results from a disposable cache keyed by content, contract identity and read inputs. `check --all` hot runs reuse results without initializing grammars; output is byte-identical. `audit --incremental` skips grammars on fully reused runs and avoids retaining audited file text. `src/match.ts`, `src/evaluate.ts`, `src/recorded.ts`, `src/audit-command.ts`, `src/check-cache.ts`, `src/workspace.ts`.
+- **Storage inspect and prune.** Inspection streams per session and skips reading `head/*.json` and event bodies; pruning hashes only retention-relevant files. Progress writes are sampled after the first checkpoint event; the POSIX launcher removes its temporary directory synchronously so traces cannot leak on harness teardown. `src/storage.ts`, `src/progress.ts`, `assets/launcher.sh`.
+- **Scope-aware pre-edit path.** Out-of-scope writes skip snapshot, grammar and dependency work; in-scope and resolver-config changes keep the same review.
+- **Fast compiled CLI entry.** `src/entry.ts` handles exact help/version forms without loading hook or CLI graphs; command handlers load modules on demand and `src/usage.ts` supplies the synopsis.
+- **README quick paths and glossary.** Three starting paths and one-line definitions of the product terms.
+- **Uncertainty wrappers parse JSON.** Generated POSIX and PowerShell fallback wrappers read top-level `uncertainty` with JSON semantics; `"closed"` only opts in.
+- **Narrowed top false-positive rules.** Context-aware patterns and fixtures for `express/EX-STATUS-001`, `vibe-proof/VP-CONSOLE-001`, `typescript/TS-THROW-001`, `typescript/TS-FLOAT-001`, `pstack/PS-COMMENT-001` and `senior/SR-CHAIN-001`.
+- **Project-local engines and Grok hooks.** `pregate prepare --local` installs and runs the pinned engine inside `.pregate/engine/<version>/`; `pregate project hooks --harness grok` writes the project Claude registration Grok Build reads.
+- The install guide, Windows verification guide, README, roadmap, SPEC, presets, repository preset and lock name 0.0.26.
+
 ## [0.0.25] - 2026-12-08
 
 0.0.24 was released on GitHub and not published to npm. This version carries those changes and is the one to publish on npm. It also includes the candidate-record path and the fast-profile deadline fixes (#185).

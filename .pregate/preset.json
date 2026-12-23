@@ -2,7 +2,7 @@
   "$schema": "../schema/preset.v1.json",
   "name": "pregate",
   "version": "0.1.0",
-  "engine": "0.0.25",
+  "engine": "0.0.26",
   "sources": [
     {
       "ns": "core",
@@ -170,6 +170,7 @@
         "src/audit-command.ts",
         "src/exclude-scan.ts",
         "src/audit-cache.ts",
+        "src/check-cache.ts",
         "src/dispute-command.ts",
         "src/issue-command.ts",
         "src/recorded.ts",

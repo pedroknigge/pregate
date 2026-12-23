@@ -2,7 +2,7 @@
   "core": "0.0.1",
   "coreHash": "83979bb48995543946f8f497237bf7c800c67381c450981b459811a8dcc91ed1",
   "enforcement": "enforce",
-  "engine": "0.0.25",
+  "engine": "0.0.26",
   "generatedMarkers": [],
   "layers": {
     "core": {
@@ -130,6 +130,7 @@
         "src/audit-command.ts",
         "src/exclude-scan.ts",
         "src/audit-cache.ts",
+        "src/check-cache.ts",
         "src/dispute-command.ts",
         "src/issue-command.ts",
         "src/recorded.ts",
@@ -181,7 +182,7 @@
     "name": "pregate",
     "version": "0.1.0"
   },
-  "presetHash": "3938d7a2b89e42b32ac17cf49b4e60b76dbbeae812842312778a90e42c65e457",
+  "presetHash": "b4960586207a19171c63d7e3357ba13b30233ed269618f0e049cc5d98b7bbb95",
   "ratchet": "no-new",
   "rules": [
     {
@@ -5628,6 +5629,7 @@
           "src/audit-command.ts",
           "src/exclude-scan.ts",
           "src/audit-cache.ts",
+          "src/check-cache.ts",
           "src/dispute-command.ts",
           "src/issue-command.ts",
           "src/recorded.ts",
@@ -5731,5 +5733,5 @@
     ]
   },
   "sourceDirs": [],
-  "sourcesHash": "b99779cb134ff39c9ef49efe20d752ec01f6ca93cd06aee3035ef410a07e514a"
+  "sourcesHash": "5b7eeacbbb9ac52c1fc12d9ff1f123bfc4dd2c14a0e4a145989bf4492f5f04c3"
 }
