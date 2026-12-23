@@ -6,10 +6,9 @@ import { canonical, findRoot, writeAtomic } from "./disk.ts";
 import { fitnessResult, fitnessSummary, type ProjectFitness } from "./fitness.ts";
 import { grammars, lockOf } from "./contract-diagnostic.ts";
 import { PRESET } from "./admission.ts";
-import { applyPreset } from "./approval-command.ts";
 import { inScope, matches } from "./paths.ts";
 import { H, sha256, stateDir } from "./state.ts";
-import { contractState } from "./status.ts";
+import { contractState } from "./contract-diagnostic.ts";
 import { trackedWorkspacePaths, workspaceFile, workspacePaths } from "./workspace.ts";
 import { fitnessRequirement, type FitnessBinding, type FitnessReceipt, type Lock, type Phase, type Preset, type Violation } from "./types.ts";
 import { fitnessPlan, fitnessPlanText, fitnessTemplate } from "./fitness-plan.ts";
@@ -182,6 +181,7 @@ async function bindFitness(args: string[]): Promise<{ code: number; text: string
   const preset = JSON.parse(readFileSync(join(root, PRESET), "utf8")) as Preset;
   preset.fitness = { ...preset.fitness, ...Object.fromEntries(rules.map(rule => [String(rule!.params.verifier), binding])) };
   await grammars();
+  const { applyPreset } = await import("./approval-command.ts");
   return applyPreset(root, JSON.stringify(preset, null, 2) + "\n", { preview: true });
 }
 
@@ -211,6 +211,7 @@ async function bindCandidates(args: string[]): Promise<{ code: number; text: str
   if (canonicalJSON(preset.fitness ?? {}) === canonicalJSON(next)) return { code: 0, text: "Selected fitness bindings already match the reviewed contract. Nothing proposed or executed; inspect fitness status and run adopted verifiers when evidence is stale." };
   preset.fitness = next;
   await grammars();
+  const { applyPreset } = await import("./approval-command.ts");
   return applyPreset(root, JSON.stringify(preset, null, 2) + "\n", { preview: true });
 }
 

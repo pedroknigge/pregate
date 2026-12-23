@@ -1,4 +1,5 @@
 import { analyze, isImportRule } from "./evaluate.ts";
+import { forgetPatternTree } from "./match.ts";
 import { enforcementOf } from "./enforcement.ts";
 import { ruleFix } from "./fix.ts";
 import { grammarOf } from "./languages.ts";
@@ -58,7 +59,7 @@ function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host): { fin
       }
     }
     return { findings, errors };
-  } finally { parsed.root.tree.delete(); }
+  } finally { forgetPatternTree(parsed); parsed.root.tree.delete(); }
 }
 
 export function auditSummaryCollector() {

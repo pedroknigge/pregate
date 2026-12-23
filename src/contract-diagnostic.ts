@@ -205,6 +205,25 @@ export function lockOf(root: string): Loaded | Cause {
   return { lock: result.lock, hash: state.sha256(same ? text : result.text) };
 }
 
+export const STALE_LOCK = "The lock file is missing, behind the preset, or written by another engine version; this engine judges from the preset. pregate preset compile refreshes the file.";
+
+// `valid`: this engine can judge the project, which it can whenever the preset compiles. A lock
+// file that is missing, behind the preset, or written by another engine version does not stop
+// that (the hooks rebuild it from the preset); it is one note, because CI compares the file.
+// `text`: the compiled contract in effect, which is what a hash of "the lock" must cover: the
+// lock file may be missing or behind.
+export function contractState(root: string): { valid: boolean; errors: string[]; lock: Lock | null; text: string | null } {
+  try {
+    const preset = readText(join(root, PRESET));
+    if (preset === null) return { valid: false, errors: ["Preset missing."], lock: null, text: null };
+    const result = compileHere(preset, sourcesOf(root));
+    if ("errors" in result) return { valid: false, errors: result.errors, lock: null, text: null };
+    // A preset read with this engine's versions is not the committed contract byte for byte.
+    const same = !result.rebased && result.text === readText(join(root, LOCK))?.replaceAll("\r\n", "\n");
+    return { valid: true, errors: same ? [] : [STALE_LOCK], lock: result.lock, text: result.text };
+  } catch (e) { return { valid: false, errors: [(e as Error).message], lock: null, text: null }; }
+}
+
 // Compile the preset as this engine reads it. A preset written for another engine version names that
 // engine, its core and its bundled pack versions; those pins are moved to what this engine carries
 // and the preset is compiled again, so any engine can judge any project. `rebased` says that

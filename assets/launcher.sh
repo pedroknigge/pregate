@@ -411,9 +411,10 @@ run() {
 }
 
 pid= timer= tmp=
-# A timer left behind would later signal whatever process reuses the launcher's PID. The temp dir
-# is removed in the background so the harness does not wait for one more process.
-trap '[ -z "$timer" ] || kill "$timer"; [ -z "$tmp" ] || rm -rf "$tmp" </dev/null >/dev/null 3<&- 4>&- &' EXIT
+# A timer left behind would later signal whatever process reuses the launcher's PID. Remove the
+# temp dir synchronously: an asynchronous rm can be killed with the harness process group and
+# leave multi-megabyte trace files behind.
+trap '[ -z "$timer" ] || kill "$timer"; [ -z "$tmp" ] || rm -rf "$tmp" </dev/null >/dev/null 3<&- 4>&-' EXIT
 # Cancelled by the harness: kill the engine and deny all the same, since Codex lets the tool run on
 # an exit 2 without stderr.
 trap 'kill -s KILL $pid; fail_closed "the harness cancelled it" "the harness cancelled it"' TERM HUP

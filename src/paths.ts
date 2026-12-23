@@ -8,9 +8,15 @@ export function slash(path: string): string {
   return /^[a-z]:\//i.test(plain) || plain.startsWith("//") ? win32.normalize(plain).replaceAll("\\", "/") : plain;
 }
 
+const PATH_KEYS = new Map<string, string>();
+
 export function pathKey(path: string): string {
+  const cached = PATH_KEYS.get(path);
+  if (cached !== undefined) return cached;
   const plain = slash(path);
-  return (/^[a-z]:\//i.test(plain) || plain.startsWith("//") ? plain.replace(/[ .]+(?=\/|$)/g, "") : plain).toLowerCase();
+  const key = (/^[a-z]:\//i.test(plain) || plain.startsWith("//") ? plain.replace(/[ .]+(?=\/|$)/g, "") : plain).toLowerCase();
+  if (PATH_KEYS.size < 16384) PATH_KEYS.set(path, key);
+  return key;
 }
 
 export function relativePath(from: string, to: string): string {

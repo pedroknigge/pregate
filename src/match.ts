@@ -6,7 +6,7 @@ import { grammarOf, identifierScopeOf, type Node, type Parsed, parse } from "./t
 import type { Clock, Form, Grammar, PatternConfig, ScopeKind } from "./types.ts";
 import { grammarPath } from "./languages.ts";
 
-export interface Compiled { grammar: Grammar; rule: Test; constraints: [string, Test][]; kinds?: number[] }
+export interface Compiled { grammar: Grammar; rule: Test; constraints: [string, Test][]; kinds?: number[]; requires?: string[][] }
 interface Match { node: Node; env: Record<string, Node | Node[]> }   // "$A" → node, "$$$A" → nodes
 
 // The tree as plain records, built once per parse: rules visit every node many times and each
@@ -64,14 +64,82 @@ export function compilePattern(c: PatternConfig, g: Grammar): Compiled {
   for (const [name] of constraints) if (!s.vars.has(name)) throw new Error(`${c.id}: constraint on undefined metavariable ${name}`);
   cycles(utils, c.id);
   s.indexed = !timedRegex([c.rule, c.constraints, utils]);
+  const requires = ruleRequirements(c.rule, utils, new Set()).groups;
   // A timed regex can reject the whole search before another test rejects its kind.
   // Keep its original traversal, including failed alternatives and constraints.
-  return { grammar: g, rule, constraints, ...(s.indexed && rule.kinds ? { kinds: rule.kinds } : {}) };
+  return { grammar: g, rule, constraints, ...(s.indexed && rule.kinds ? { kinds: rule.kinds } : {}), ...(requires.length ? { requires } : {}) };
+}
+
+// Conservative literal prefilter: groups of alternatives where a match requires at least one
+// alternative to occur in the source text. Only unambiguous positive constraints are collected;
+// anything complex returns no requirement, so the matcher keeps its original traversal.
+const KEYWORD_KINDS: Record<string, string> = { catch_clause: "catch" };
+interface Requirement { groups: string[][]; cyclic: boolean }
+function ruleRequirements(raw: unknown, utils: Record<string, unknown>, active: Set<string>): Requirement {
+  const out: Requirement = { groups: [], cyclic: false };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.kind === "string" && KEYWORD_KINDS[r.kind]) out.groups.push([KEYWORD_KINDS[r.kind]!]);
+  if (typeof r.regex === "string") { const groups = regexRequirement(r.regex); if (groups) out.groups.push(...groups); }
+  for (const key of ["has", "inside", "precedes", "follows"]) if (r[key] !== undefined) mergeRequirement(out, ruleRequirements(r[key], utils, active));
+  if (Array.isArray(r.all)) for (const child of r.all) mergeRequirement(out, ruleRequirements(child, utils, active));
+  if (Array.isArray(r.any)) {
+    const branches = r.any.map((child) => ruleRequirements(child, utils, active));
+    if (branches.length && branches.every((b) => b.groups.length > 0 || b.cyclic)) {
+      const sets = branches.map((b) => new Set(b.groups.map((g) => JSON.stringify(g))));
+      const common = [...sets[0]!].filter((key) => sets.every((set) => set.has(key)));
+      for (const key of common) out.groups.push(JSON.parse(key) as string[]);
+      if (branches.some((b) => b.cyclic) && !common.length) out.cyclic = true;
+    }
+  }
+  if (typeof r.matches === "string") {
+    if (active.has(r.matches)) out.cyclic = true;
+    else if (utils[r.matches] !== undefined) {
+      const next = new Set(active); next.add(r.matches);
+      mergeRequirement(out, ruleRequirements(utils[r.matches], utils, next));
+    }
+  }
+  return out;
+}
+function mergeRequirement(into: Requirement, from: Requirement): void {
+  into.groups.push(...from.groups);
+  if (from.cyclic) into.cyclic = true;
+}
+
+function regexRequirement(src: string): string[][] | null {
+  if (!src.startsWith("^")) return null;
+  let body = src.slice(1).replace(/\$$/, "");
+  const suffix = "(\\[\\])*";
+  if (body.endsWith(suffix)) body = body.slice(0, -suffix.length);
+  const literal = /^([A-Za-z0-9_@-]{3,})(?:\\b)?$/.exec(body);
+  if (literal) return [[literal[1]!]];
+  const alternatives = /^\(([A-Za-z0-9_@-]+(?:\|[A-Za-z0-9_@-]+)+)\)$/.exec(body);
+  if (alternatives) return [alternatives[1]!.split("|")];
+  // One or more mandatory top-level literal runs, no top-level alternation or groups around them.
+  const runs: string[] = [];
+  for (let i = 0, depth = 0, inClass = false; i < body.length;) {
+    const ch = body[i]!;
+    if (ch === "\\") { i += 2; continue; }
+    if (inClass) { if (ch === "]") inClass = false; i++; continue; }
+    if (ch === "[") { inClass = true; i++; continue; }
+    if (ch === "(") { depth++; i++; continue; }
+    if (ch === ")") { depth--; i++; continue; }
+    if (ch === "|" && depth === 0) return null;
+    if (depth === 0 && /[A-Za-z0-9_@-]/.test(ch)) {
+      let j = i; while (j < body.length && /[A-Za-z0-9_@-]/.test(body[j]!)) j++;
+      const run = body.slice(i, j), next = body[j];
+      if (run.length >= 4 && next !== "?" && next !== "*" && next !== "{") runs.push(run);
+      i = j; continue;
+    }
+    i++;
+  }
+  return runs.length ? runs.map((run) => [run]) : null;
 }
 
 // A regex that gave up anywhere (even under a `not`) voids the whole search: the form names its line.
 export function findAll(p: Parsed, c: Compiled, now: Clock): Match[] | Form {
   if (grammarOf(p.rel) !== c.grammar) throw new Error(`${p.rel}: patterns compiled for ${c.grammar}`);
+  if (c.requires && !c.requires.every((group) => group.some((text) => p.text.includes(text)))) return [];
   const found: Match[] = [];
   const inspect = (r: Rec): void => {
     const env = matchCore(r, c, now);
@@ -133,6 +201,16 @@ function nodes(v: Rec | readonly Rec[]): Node | Node[] {
 
 function tree(p: Parsed): Rec {
   return trees.get(p) ?? walkedTree(p, p.root.walk());
+}
+
+// Drop the materialized pattern tree and its indexes before deleting the native tree. Explicit
+// release keeps bulk checks from retaining every file's node records across the whole pass.
+export function forgetPatternTree(p: Parsed): void {
+  const root = trees.get(p);
+  if (!root) return;
+  trees.delete(p);
+  kindIndexes.delete(root);
+  textIndexes.delete(root);
 }
 
 function walkedTree(p: Parsed, cursor: TreeCursor): Rec {

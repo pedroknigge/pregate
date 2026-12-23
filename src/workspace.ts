@@ -72,7 +72,7 @@ export function contextFile(rel: string): boolean {
   return grammarOf(rel) !== null || rel.endsWith(".json") || /(^|\/)(go\.(mod|work)|Cargo\.toml|\.cargo\/config(?:\.toml)?)$/.test(rel);
 }
 
-export function workspacePaths(root: string, keep: (rel: string) => boolean = contextFile): string[] {
+export function workspacePaths(root: string, keep: (rel: string) => boolean = contextFile, skipDir?: (rel: string) => boolean): string[] {
   const paths: string[] = [];
   let hasBuild = false;
   const walk = (rel: string): void => {
@@ -83,7 +83,7 @@ export function workspacePaths(root: string, keep: (rel: string) => boolean = co
         continue;
       }
       const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
-      if (entry.isDirectory()) walk(path);
+      if (entry.isDirectory()) { if (!skipDir?.(path)) walk(path); }
       else if (entry.isFile() && keep(path)) paths.push(path);
     }
   };

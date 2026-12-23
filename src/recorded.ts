@@ -11,6 +11,8 @@ import { scriptControlCause } from "./control.ts";
 import { acceptedByEnvironment, loosening, looseningText } from "./loosening.ts";
 import { canonical, escapedRoot, findRoot, readTree, samePlace } from "./disk.ts";
 import { analyze, placement } from "./evaluate.ts";
+import { forgetPatternTree } from "./match.ts";
+import { cachedReview, openCheckCache, rememberReview, saveCheckCache, type CheckCache } from "./check-cache.ts";
 import { causeFix } from "./fix.ts";
 import { ruleEnforcements } from "./enforcement.ts";
 import { fitnessViolations, projectFitness } from "./fitness-command.ts";
@@ -19,7 +21,7 @@ import { type Call, clock, isCause, json, launcher, LOCK, NOTHING, PRESET, PROTE
 import { grammarOf } from "./languages.ts";
 import { isNodePinFile } from "./node-security-pin.ts";
 import { adviseText, denyText, formText, syntaxAdvisory, unresolvedAdvisory, warnText } from "./message.ts";
-import { absolutePath, inScope, matches, pathKey, protects, relativePath as relative, REQUESTS } from "./paths.ts";
+import { absolutePath, inScope, matches, pathKey, protects, relativePath as relative, REQUESTS, scopeUnder } from "./paths.ts";
 import { isDependencyPinFile } from "./package-version.ts";
 import { WINDOWS } from "./platform.ts";
 import { checkpoint, importReviewProgress } from "./progress.ts";
@@ -34,7 +36,7 @@ import * as state from "./state.ts";
 import { eventFiles, sha256, stateDir } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
 import type { Analysis, BaselineRead, CallEvent, Cause, Decision, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
-import { accepted, changed, changes, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
+import { accepted, changed, changes, contextFile, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
 
 export interface Finding { id: string; session: string; folder: string; event: CallEvent }
 
@@ -110,10 +112,15 @@ export function review(lock: Lock, phase: Phase, f: FileState, read: Read, befor
 // Steps 10 to 13: syntax in the changed window, then analyze both states and keep what is new. The
 // "after" is parsed once for both; the "before" runs only the rules the ratchet compares.
 export function judge(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context: JudgeContext = {}): Review {
-  const beforeRead: BaselineRead = context.beforeRead ?? read;
-  const { importsOf, list } = context;
   checkpoint("parse");
   const parsed = f.after === null || grammarOf(f.rel) === null ? null : parse(f.rel, f.after);
+  try { return judgeTrees(lock, phase, f, read, context, parsed); }
+  finally { if (parsed) { forgetPatternTree(parsed); parsed.root.tree.delete(); } }
+}
+
+function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context: JudgeContext, parsed: Parsed | null): Review {
+  const beforeRead: BaselineRead = context.beforeRead ?? read;
+  const { importsOf, list } = context;
   if (parsed !== null) importsOf?.remember(parsed);
   const line = parsed === null ? null : syntaxLine(parsed, f.base);
   checkpoint("rules");
@@ -127,13 +134,17 @@ export function judge(lock: Lock, phase: Phase, f: JudgedFile, read: Read, conte
   if (after === null) return { ...CLEAN, form: { cause: "syntax", line } };
   if ("cause" in after) return { ...CLEAN, form: after };
   const baseline = beforeText === null ? null : grammarOf(f.rel) === null ? normalize(beforeText) : parse(f.rel, normalize(beforeText));
-  if (baseline !== null && typeof baseline !== "string") importsOf?.remember(baseline);
-  const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, f.rel, baseline, { read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
-  // A "before" that cannot be analyzed counts as absent: all of `after` is new (strict), which the
-  // agent can still clear, unlike a deny over text it cannot change.
-  const base: Analysis | null = before === null || "cause" in before ? null : before;
-  const violations = [...introduced(lock, f.rel, base, after), ...adrTouch(lock, phase, f.rel, context.changed)];
-  return { violations, form: null, astHash: parsed !== null && violations.length > 0 ? astHash(parsed) : null, before: beforeText };
+  try {
+    if (baseline !== null && typeof baseline !== "string") importsOf?.remember(baseline);
+    const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, f.rel, baseline, { read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
+    // A "before" that cannot be analyzed counts as absent: all of `after` is new (strict), which the
+    // agent can still clear, unlike a deny over text it cannot change.
+    const base: Analysis | null = before === null || "cause" in before ? null : before;
+    const violations = [...introduced(lock, f.rel, base, after), ...adrTouch(lock, phase, f.rel, context.changed)];
+    return { violations, form: null, astHash: parsed !== null && violations.length > 0 ? astHash(parsed) : null, before: beforeText };
+  } finally {
+    if (baseline !== null && typeof baseline !== "string") { forgetPatternTree(baseline); baseline.root.tree.delete(); }
+  }
 }
 
 // A19 + O15: an error that intersects the changed window, or any error when `base` parsed clean.
@@ -143,7 +154,10 @@ function syntaxLine(after: Parsed, base: string | null): number | null {
   const inWindow = errorIn(after, changed);
   if (inWindow !== null || base === null) return inWindow;
   const anywhere = errorIn(after, null);
-  return anywhere !== null && errorIn(parse(after.rel, normalize(base)), null) === null ? anywhere : null;
+  if (anywhere === null) return null;
+  const before = parse(after.rel, normalize(base));
+  try { return errorIn(before, null) === null ? anywhere : null; }
+  finally { forgetPatternTree(before); before.root.tree.delete(); }
 }
 
 // ── check: pre-check, pre-commit and CI (§4.5) ────────────────────────────────────
@@ -180,16 +194,41 @@ function withNodePins(root: string, lock: Lock, files: FileState[]): FileState[]
   return [...files, ...extra.map((rel) => ({ rel, base: null, before: null, after: textOf(readText(join(root, rel))) }))];
 }
 
-// Same evaluation and the same `blocking` as the hook, without state or counters.
+// Tree checks only need files the contract can judge, plus excluded/layer paths when a CI placement
+// rule exists. Skipping unrelated directories avoids walking and reading large fixture trees.
+function treeFiles(root: string, lock: Lock): FileState[] {
+  const placement = lock.rules.some((rule) => rule.phases.includes("ci") && rule.impl.kind === "primitive" && rule.impl.primitive === "placement");
+  const scope = placement ? { ...lock, scope: { ...lock.scope, include: [...lock.scope.include, ...lock.scope.exclude, ...Object.values(lock.layers).flatMap((layer) => layer.paths)] } } : lock;
+  const paths = workspacePaths(root, placement ? contextFile : (rel) => contextFile(rel) && inScope(lock, rel), (dir) => !scopeUnder(scope, dir));
+  const needsContent = (rel: string): boolean => !placement || inScope(lock, rel);
+  return paths.map((rel) => {
+    let cached: string | null | undefined;
+    const file: FileState = { rel, base: null, before: null, after: "" };
+    Object.defineProperty(file, "after", {
+      configurable: true, enumerable: true,
+      get() { if (cached === undefined) cached = needsContent(rel) ? textOf(readText(join(root, rel))) : ""; return cached; },
+      set(value: string | null) { cached = value; },
+    });
+    return file;
+  });
+}
+
+let evaluatorId: string | null = null;
+function checkEvaluator(): string {
+  return evaluatorId ??= (require("./embedded.ts") as typeof import("./embedded.ts")).evaluator();
+}
+
+// Same evaluation and the same `blocking` as the hook, without session state or counters;
+// whole-tree checks may reuse the disposable per-file result cache in the engine state dir.
 export async function check(root: string, m: CheckMode, format: "agent" | "sarif" = "agent"): Promise<{ code: 0 | 1; text: string }> {
   root = canonical(root);
   const loaded = m.kind === "stdin" ? fromDisk(root) : recompiled(root, m.kind === "staged");
   if ("errors" in loaded) return { code: 1, text: loaded.errors.join("\n") };
+  if (m.kind === "tree") Bun.gc(true);
   const files = m.kind === "stdin" ? stdinFile(root, m.path, m.text) : m.kind === "tree"
-    ? workspacePaths(root).map((rel) => ({ rel, base: null, before: null, after: textOf(readText(join(root, rel))) })) : changes(root, m);
+    ? treeFiles(root, loaded.lock) : changes(root, m);
   if (isCause(files)) return { code: 1, text: formText(form(files), null).full };
   const phase: Phase = m.kind === "stdin" ? "pre" : m.kind === "staged" ? "commit" : "ci";
-  await grammars();
   const disk = reader(root, m.kind === "staged");
   const read: Read = m.kind === "stdin" ? (rel) => rel === m.path ? normalize(m.text) : disk(rel) : disk;
   const revision = m.kind === "base" ? git(root, ["merge-base", m.sha, "HEAD"])?.trim() ?? null : "HEAD";
@@ -203,8 +242,43 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const judged = m.kind === "tree" ? withNodePins(root, loaded.lock, withDependencyPins(root, loaded.lock, withForbidden(root, loaded.lock, files))) : files;
   let listed: readonly string[] | undefined;
   const list = () => listed ??= workspacePaths(root);
-  const reviews = judged.filter((f) => m.kind === "stdin" || (f.rel !== PRESET && f.rel !== LOCK))
-    .map((f) => ({ rel: f.rel, ...review(loaded.lock, phase, f, read, before, { changed: diffPaths, commits, list }) }));
+  const cache: CheckCache | null = m.kind === "tree" && !usesPrimitive(loaded.lock, "adr-touch") && !usesPrimitive(loaded.lock, "churn-ratchet") && !usesPrimitive(loaded.lock, "import-cycles")
+    ? openCheckCache(root, sha256(JSON.stringify([checkEvaluator(), loaded.hash, phase]))) : null;
+  if (cache) Bun.gc(true);
+  const items = judged.filter((f) => m.kind === "stdin" || (f.rel !== PRESET && f.rel !== LOCK));
+  const reviews: (Review & { rel: string })[] = new Array(items.length);
+  const pending: { index: number; file: FileState; hash: string }[] = [];
+  let cached = 0, reviewed = 0;
+  for (let index = 0; index < items.length; index++) {
+    const f = items[index]!;
+    if (cache) {
+      const hash = sha256(f.after ?? ""), hit = cachedReview(cache, f.rel, hash, disk);
+      if (hit) { reviews[index] = { rel: f.rel, ...hit }; f.after = null; if (++cached % 32 === 0) Bun.gc(true); continue; }
+      pending.push({ index, file: f, hash });
+    } else pending.push({ index, file: f, hash: "" });
+  }
+  let grammarReady = false;
+  for (const item of pending) {
+    const f = item.file;
+    if (cache) {
+      if (!grammarReady) { await grammars(); grammarReady = true; }
+      const inputs: Record<string, string | null> = Object.create(null);
+      const tracked: Read = (rel) => { const text = read(rel); inputs[rel] = text === null ? null : sha256(text); return text; };
+      const result = review(loaded.lock, phase, f, tracked, before, { changed: diffPaths, commits, list });
+      rememberReview(cache, f.rel, item.hash, inputs, result);
+      if (cache.stats.evaluatedFiles % 32 === 0) saveCheckCache(cache);
+      reviews[item.index] = { rel: f.rel, ...result };
+      f.after = null;
+    } else {
+      if (!grammarReady) { await grammars(); grammarReady = true; }
+      reviews[item.index] = { rel: f.rel, ...review(loaded.lock, phase, f, read, before, { changed: diffPaths, commits, list }) };
+      f.after = null;
+    }
+    // WASM tree-sitter wrappers and the pattern tree are short-lived per file; explicit periodic
+    // collection bounds peak RSS in bulk checks without waiting for the young-generation limit.
+    if (++reviewed % 8 === 0) Bun.gc(true);
+  }
+  if (cache) saveCheckCache(cache);
   const changedFiles = new Set(files.map((f) => f.rel));
   const needsDependencies = m.kind !== "tree" && needsDependencyReview(loaded.lock, phase, changedFiles);
   const paths = m.kind === "staged" ? changed(root, ["ls-files", "-z", "--", "."]) ?? [] : [];

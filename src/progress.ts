@@ -15,12 +15,19 @@ let last: Stage | null = null;
 // The launcher opens fd 5 for progress so stderr carries only the decision; the supervisor and
 // direct runs keep the stderr protocol.
 const FD = process.env.PREGATE_PROGRESS_FD === "5" ? 5 : 2;
+// Bulk Stop/CI reviews evaluate thousands of (file, rule) pairs. The launcher only needs the
+// operation still active when it dies, so individual rule/resolution pairs are sampled: always
+// the first after a checkpoint, then at most two lines every 20 ms instead of ~700k writes.
+const SAMPLE_MS = 20;
+let lastRule = Number.NEGATIVE_INFINITY, lastResolution = Number.NEGATIVE_INFINITY;
+function resetSampling(): void { lastRule = Number.NEGATIVE_INFINITY; lastResolution = Number.NEGATIVE_INFINITY; }
 
 // Internal stderr protocol. The launcher consumes fixed labels, qualified rule IDs and the
 // absolute project root a Stop is judging; no source, input, file paths or rule payloads.
 export function checkpoint(stage: Stage): void {
   if (process.env.PREGATE_PROGRESS !== "1" || stage === last) return;
   last = stage;
+  resetSampling();
   writeSync(FD, PREFIX + stage + "\n");
 }
 
@@ -29,6 +36,7 @@ export function checkpoint(stage: Stage): void {
 export function stopRootProgress(index: number, total: number, root: string): void {
   if (process.env.PREGATE_PROGRESS !== "1") return;
   last = null;
+  resetSampling();
   const marker = `PREGATE-STOP-ROOT ${index}/${total} ${root}`;
   if (STOP_ROOT.test(marker)) writeSync(FD, marker + "\n");
 }
@@ -51,8 +59,10 @@ export function importReviewProgress<T>(rules: string[], run: () => T): T {
 // the supervisor terminates the engine. Completed work is never blamed later.
 export function ruleEvaluationProgress<T>(rule: string, run: () => T): T {
   if (process.env.PREGATE_PROGRESS !== "1" || rule.length > 256 || !RULE_START.test(`PREGATE-RULE started=${rule}`)) return run();
-  writeSync(FD, `PREGATE-RULE started=${rule}\n`);
   const start = performance.now();
+  if (start - lastRule < SAMPLE_MS) return run();
+  lastRule = start;
+  writeSync(FD, `PREGATE-RULE started=${rule}\n`);
   const result = run();
   writeSync(FD, `PREGATE-RULE completed=${rule} ${(performance.now() - start).toFixed(1)}ms\n`);
   return result;
@@ -60,8 +70,10 @@ export function ruleEvaluationProgress<T>(rule: string, run: () => T): T {
 
 export function sharedResolutionProgress<T>(run: () => T): T {
   if (process.env.PREGATE_PROGRESS !== "1") return run();
-  writeSync(FD, "PREGATE-RESOLUTION started\n");
   const start = performance.now();
+  if (start - lastResolution < SAMPLE_MS) return run();
+  lastResolution = start;
+  writeSync(FD, "PREGATE-RESOLUTION started\n");
   const result = run();
   writeSync(FD, `PREGATE-RESOLUTION completed=${(performance.now() - start).toFixed(1)}ms\n`);
   return result;

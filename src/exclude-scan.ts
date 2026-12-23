@@ -1,7 +1,6 @@
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { join } from "node:path";
-import { applyReviewedProposal } from "./approval-command.ts";
 import { approvalRefusal, approve, proposeContract, readProposal } from "./approval.ts";
 import { clock, LOCK, PRESET, readText, VERSIONS } from "./admission.ts";
 import { grammars, sourcesOf } from "./contract-diagnostic.ts";
@@ -96,6 +95,7 @@ async function reviewExclusions(root: string, preset: Preset, found: ExcludeCand
   if (!await approve([candidateBlock(found), ...diff.summary].join("\n"), diff.warning, yes, false, true)) {
     return { code: 1, text: `${candidateBlock(found)}\n${approvalRefusal({ roots: [root], command: `pregate approve ${code}` })}` };
   }
+  const { applyReviewedProposal } = await import("./approval-command.ts");
   const applied = await applyReviewedProposal(root, sha256(JSON.stringify(proposal)), { activate: true, commit: false });
   if (applied.code !== 0) return applied;
   return { code: 0, text: `${candidateBlock(found)}\n${applied.text}\nCommit ${PRESET} and ${LOCK} with the project.` };

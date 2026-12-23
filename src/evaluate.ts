@@ -167,37 +167,65 @@ export function isImportRule(r: LockRule): boolean {
 // created: the file did not exist before this change; current: its content before it (null if new).
 // A file without a grammar inside a layer escapes only when it is code: params.extensions lists the
 // languages, "" standing for no extension (O34); a stylesheet, a README or an image is not denied.
+const PLACEMENT_PHASES = new WeakMap<Lock, Set<Phase>>();
+
+function placementPhases(lock: Lock): Set<Phase> {
+  let phases = PLACEMENT_PHASES.get(lock);
+  if (!phases) {
+    phases = new Set(lock.rules.flatMap((r) => r.impl.kind === "primitive" && r.impl.primitive === "placement" ? r.phases : []));
+    PLACEMENT_PHASES.set(lock, phases);
+  }
+  return phases;
+}
+
 export function placement(lock: Lock, phase: Phase, rel: string, created: boolean, current: string | null): Violation[] {
   // Request drafts are the agent-writable exception under a protected, usually excluded, .pregate/.
   if (matches(REQUESTS, rel)) return [];
+  if (!placementPhases(lock).has(phase)) return [];
+  const rules = running(lock, phase, rel).flatMap((r) => r.impl.kind === "primitive" && r.impl.primitive === "placement" ? [[r, r.impl.cases] as const] : []);
+  if (rules.length === 0) return [];
   const excluded = lock.scope.exclude.some((glob) => matches(glob, rel));
   const grammar = grammarOf(rel);
   const foreign = grammar === "python" || grammar === "go" || grammar === "rust";
-  const covered = lock.rules.some((r) => (r.impl.kind === "pattern" || (r.impl.kind === "primitive" && (r.impl.primitive === "metric" || IMPORT_PRIMITIVES.includes(r.impl.primitive) || NODE_PRIMITIVES.includes(r.impl.primitive))))
+  const needsUnparsed = rules.some(([, cases]) => cases.includes("no-language-pack-in-layer"));
+  const covered = !needsUnparsed || lock.rules.some((r) => (r.impl.kind === "pattern" || (r.impl.kind === "primitive" && (r.impl.primitive === "metric" || IMPORT_PRIMITIVES.includes(r.impl.primitive) || NODE_PRIMITIVES.includes(r.impl.primitive))))
     && languageApplies(r, rel) && applies(r, rel));
-  const unparsed = layerOf(lock, rel) !== null && (grammar === null || (foreign && !covered));
+  const unparsed = needsUnparsed && layerOf(lock, rel) !== null && (grammar === null || (foreign && !covered));
   const ext = /\.([^./]+)$/.exec(rel)?.[1]?.toLowerCase() ?? "";
-  const generated = !created && !excluded && current !== null
-    && markerLocations(rel, current, lock.generatedMarkers, null, lock.generatedMarkers).length > 0;
+  const needsGenerated = rules.some(([, cases]) => cases.includes("edit-generated-or-excluded")) && !created && !excluded && current !== null;
+  const generated = needsGenerated && markerLocations(rel, current, lock.generatedMarkers, null, lock.generatedMarkers).length > 0;
   const hit = (r: LockRule, c: Placement): boolean => c === "new-in-exclude" ? created && excluded
     : c === "edit-generated-or-excluded" ? !created && (excluded || generated)
     : unparsed && (r.params.extensions as string[]).includes(ext);
-  return running(lock, phase, rel).flatMap((r) => {
-    if (r.impl.kind !== "primitive" || r.impl.primitive !== "placement") return [];
-    const placed = r.impl.cases.find((c) => hit(r, c));
+  return rules.flatMap(([r, cases]) => {
+    const placed = cases.find((c) => hit(r, c));
     return placed === undefined ? [] : [{ rule: r.id, path: rel, line: 1, symbol: MODULE, measured: null, limit: null, atSessionStart: null, severity: r.severity, placed }];
   });
 }
 
 // The rules that run on `rel` in this phase: PREGATE's, not ArkGate's, and whose paths take it in.
-function running(lock: Lock, phase: Phase, rel: string): LockRule[] {
-  return lock.rules.filter((r) => r.phases.includes(phase) && !lock.ownedByArkgate.includes(r.id) && applies(r, rel) && languageApplies(r, rel));
+function running(lock: Lock, phase: Phase, rel: string, rules: readonly LockRule[] = lock.rules): LockRule[] {
+  return rules.filter((r) => r.phases.includes(phase) && !lock.ownedByArkgate.includes(r.id) && applies(r, rel) && languageApplies(r, rel));
+}
+
+// Primitives evaluated outside analyze(): file placement (review), project fitness (fitness gate)
+// and architectural change guards (adrTouch). Filter them before path/severity checks: a lock with
+// dozens of fitness requirements would otherwise match every rule's globs for every file.
+const OUTSIDE_ANALYZE = new Set(["fitness", "placement", "adr-touch"]);
+const ANALYZED_RULES = new WeakMap<Lock, LockRule[]>();
+function analyzedRules(lock: Lock): LockRule[] {
+  let rules = ANALYZED_RULES.get(lock);
+  if (!rules) {
+    rules = lock.rules.filter((rule) => rule.impl.kind === "pattern" || (rule.impl.kind === "primitive" && !OUTSIDE_ANALYZE.has(rule.impl.primitive)));
+    ANALYZED_RULES.set(lock, rules);
+  }
+  return rules;
 }
 
 // params.minNode is the first Node.js major a removal or deprecation applies to. The rule stays
 // quiet when the project does not declare that major, or when any pin still allows an older one.
 function applicable(lock: Lock, phase: Phase, rel: string, host: Host): LockRule[] {
-  const rules = running(lock, phase, rel);
+  const rules = running(lock, phase, rel, analyzedRules(lock));
   if (!rules.some((rule) => typeof rule.params.minNode === "number")) return rules;
   const major = declaredNodeMajor(rel, host.read);
   return rules.filter((rule) => {

@@ -1,17 +1,16 @@
-import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { applyPreset } from "./approval-command.ts";
 import { auditFile, auditRules, auditSummaryCollector, type AuditError, type AuditFinding } from "./audit.ts";
 import { LANGUAGE_COVERAGE } from "./capabilities.ts";
 import { enforcementOf } from "./enforcement.ts";
 import { visible } from "./contract.ts";
 import { canonical, findRoot } from "./disk.ts";
-import { grammars, PRESET, readText } from "./gate.ts";
 import { tsconfigNotice } from "./resolve.ts";
-import { inScope } from "./paths.ts";
+import { inScope, slash } from "./paths.ts";
 import { auditExclusionReview } from "./exclude-scan.ts";
 import { normalize } from "./reconstruct.ts";
-import { contractState } from "./status.ts";
+import { contractState, grammars } from "./contract-diagnostic.ts";
+import { PRESET, readText } from "./admission.ts";
 import { sha256 } from "./state.ts";
 import { grammarOf } from "./ts.ts";
 import { missingLanguagePolicy, ruleLanguages, staticRulesFor } from "./languages.ts";
@@ -97,10 +96,10 @@ async function runAudit(args: string[], output: Emit): Promise<{ code: number; t
   if (contract.lock === null || contract.text === null) return { code: 2, text: contract.errors.join("\n") };
   // The contract in effect, not the lock file: the file may be missing or behind the preset.
   const lockHash = sha256(contract.text);
-  await grammars();
   const emit = jsonl ? output : null;
   emit?.({ schemaVersion: 1, type: "start", mode: "whole-tree-static-audit", root, lockHash });
-  const result = scan(root, contract.lock, incremental || fresh ? { lockHash, fresh } : null, emit);
+  const result = await scan(root, contract.lock, incremental || fresh ? { lockHash, fresh } : null, emit);
+  Bun.gc(true);
   const fitness = projectFitness(root, contract.lock, "ci");
   const after = contractState(root);
   result.changedDuringAudit ||= !after.valid || after.text === null || sha256(after.text) !== lockHash;
@@ -136,13 +135,16 @@ function sourceReader(root: string) {
   const contents = new Map<string, string | null>(); // fingerprints, not the complete code tree
   const cache = new Map<string, { text: string | null; bytes: number }>();
   let cachedBytes = 0, peakCachedBytes = 0, changedDuringRead = false;
-  const read: Read = (rel) => {
-    const cached = cache.get(rel);
-    if (cached) { cache.delete(rel); cache.set(rel, cached); return cached.text; }
+  const load = (rel: string): string | null => {
     const text = sourceText(join(root, rel)), hash = text === null ? null : sha256(text);
     if (contents.has(rel)) changedDuringRead ||= contents.get(rel) !== hash;
     else contents.set(rel, hash);
-    const bytes = text === null ? 0 : Buffer.byteLength(text);
+    return text;
+  };
+  const read: Read = (rel) => {
+    const cached = cache.get(rel);
+    if (cached) { cache.delete(rel); cache.set(rel, cached); return cached.text; }
+    const text = load(rel), bytes = text === null ? 0 : Buffer.byteLength(text);
     if (bytes <= MAX_SOURCE_CACHE_BYTES) {
       while (cachedBytes + bytes > MAX_SOURCE_CACHE_BYTES && cache.size) {
         const oldest = cache.keys().next().value!;
@@ -153,34 +155,40 @@ function sourceReader(root: string) {
     }
     return text;
   };
+  // Top-level audited files are read once and kept only while analyzed; caching them would keep
+  // up to 32 MiB of source text in memory on every incremental reuse pass.
+  const take: Read = (rel) => load(rel);
   const changed = () => changedDuringRead || [...contents].some(([rel, hash]) => {
     try { const text = sourceText(join(root, rel)); return (text === null ? null : sha256(text)) !== hash; }
     catch { return true; }
   });
-  return { read, changed, peakBytes: () => peakCachedBytes };
+  return { read, take, changed, peakBytes: () => peakCachedBytes };
 }
 
-function scan(root: string, lock: NonNullable<ReturnType<typeof contractState>["lock"]>, reuse: { lockHash: string; fresh: boolean } | null, emit: Emit | null) {
+async function scan(root: string, lock: NonNullable<ReturnType<typeof contractState>["lock"]>, reuse: { lockHash: string; fresh: boolean } | null, emit: Emit | null) {
   const inventory = workspacePaths(root, () => true), selected = auditRules(lock), reader = sourceReader(root);
   const cache = reuse === null ? null : openAuditCache(root, sha256(JSON.stringify([EVALUATOR, reuse.lockHash, inventory])), reuse.fresh);
   const findings: AuditFinding[] = [], errors: AuditError[] = [], unsupported: string[] = [];
   const uncovered: string[] = [], fileCoverage: { path: string; language: string; rules: string[] }[] = [];
   const excluded: { path: string; reason: string }[] = [], hashes: { path: string; hash: string }[] = [];
   const summary = auditSummaryCollector(), run: AuditRun = { lock: selected.lock, reader, cache, uncovered, fileCoverage, hashes };
-  const pins = usesPrimitive(selected.lock, "dependency-pin");
+  const pins = usesPrimitive(selected.lock, "dependency-pin"), owners = new Map<string, string | null>();
+  let evaluated = 0;
   for (const rel of inventory) {
-    const owner = findRoot(dirname(join(root, rel)), () => true);
+    const owner = ownerFor(root, rel, owners);
     if (owner !== root || !inScope(lock, rel)) { excluded.push({ path: rel, reason: owner !== root ? "Nested project has its own contract." : "Outside preset scope." }); continue; }
     if (grammarOf(rel) === null && !(pins && isDependencyPinFile(rel))) {
       if (/\.(py|go|rs|java|kt|rb|c|cc|cpp|cs|swift|php)$/i.test(rel)) unsupported.push(rel);
       else excluded.push({ path: rel, reason: "No executable source parser for this file." });
       continue;
     }
-    const file: AuditedFile = { rel, hash: null }, result = auditedFile(file, run);
+    const file: AuditedFile = { rel, hash: null }, result = await auditedFile(file, run);
     summary.add(result.findings, result.errors); errors.push(...result.errors);
     if (emit === null) findings.push(...result.findings);
     else emit({ schemaVersion: 1, type: "file", path: rel, hash: file.hash, ...result });
+    if (++evaluated % 8 === 0) Bun.gc(true);
   }
+  Bun.gc(true);
   const changedDuringAudit = reader.changed()
     || JSON.stringify(workspacePaths(root, () => true)) !== JSON.stringify(inventory);
   if (cache !== null && !changedDuringAudit) saveAuditCache(cache);
@@ -191,6 +199,25 @@ function scan(root: string, lock: NonNullable<ReturnType<typeof contractState>["
     budgets: { maxSourceBytes: MAX_SOURCE_BYTES, maxSourceCacheBytes: MAX_SOURCE_CACHE_BYTES, peakSourceCacheBytes: reader.peakBytes(), parserConcurrency: 1 },
     auditedRules: selected.lock.rules.map((r) => ({ rule: r.id, check: r.check, languages: ruleLanguages(r), paths: r.params.paths, exclude: r.params.exclude, files: applied.get(r.id) ?? 0 })),
     skippedRules: selected.skipped, enforceCandidates: promotable.ready, ratchetCandidates: promotable.debt, idleAdvisorRules: promotable.idle, findings, errors, unsupported, uncovered, fileCoverage, excluded, summary: finished };
+}
+
+// The same nearest-contract lookup as findRoot, memoized per directory: a whole-tree inventory
+// lists thousands of files per folder, and re-walking every ancestor for each file dominates IO.
+function ownerFor(root: string, rel: string, owners: Map<string, string | null>): string | null {
+  const stack: string[] = [];
+  let dir = dirname(join(root, rel)), owner: string | null | undefined;
+  while (owner === undefined) {
+    if (owners.has(dir)) { owner = owners.get(dir)!; break; }
+    stack.push(dir);
+    if (dir === root) { owner = root; break; }
+    if (existsSync(join(dir, ".pregate/preset.json"))) { owner = slash(dir); break; }
+    if (existsSync(join(dir, ".git"))) { owner = null; break; }
+    const parent = dirname(dir);
+    if (parent === dir) { owner = null; break; }
+    dir = parent;
+  }
+  for (const seen of stack) owners.set(seen, owner);
+  return owner;
 }
 
 // How many audited files each static rule applies to, by scope, paths and language.
@@ -212,23 +239,24 @@ function promotionCandidates(lock: Lock, rules: LockRule[], violating: Set<strin
   return { ready: clean.filter(id => (applied.get(id) ?? 0) > 0), idle: clean.filter(id => !applied.get(id)), debt };
 }
 
-function auditedFile(file: AuditedFile, run: AuditRun): { findings: AuditFinding[]; errors: AuditError[] } {
+async function auditedFile(file: AuditedFile, run: AuditRun): Promise<{ findings: AuditFinding[]; errors: AuditError[] }> {
   try {
     if (missingLanguagePolicy(run.lock, file.rel)) run.uncovered.push(file.rel);
     run.fileCoverage.push({ path: file.rel, language: grammarOf(file.rel) ?? "manifest", rules: staticRulesFor(run.lock, file.rel).map((r) => r.id) });
-    const text = run.reader.read(file.rel);
+    const text = run.reader.take(file.rel);
     if (text === null) return { findings: [], errors: [{ path: file.rel, cause: "state-io", line: null }] };
     file.hash = sha256(text); run.hashes.push({ path: file.rel, hash: file.hash });
-    return analyzeSource(run.lock, { rel: file.rel, text, hash: file.hash }, run.reader.read, run.cache);
+    return analyzeSource(run.lock, { rel: file.rel, text, hash: file.hash }, run.reader.read, run.reader.take, run.cache);
   } catch (e) {
     if (typeof (e as NodeJS.ErrnoException).code !== "string") throw e;
     return { findings: [], errors: [{ path: file.rel, cause: (e as NodeJS.ErrnoException).code === "PREGATE_AUDIT_INPUT_LIMIT" ? "audit-input-limit" : "state-io", line: null }] };
   }
 }
 
-function analyzeSource(lock: NonNullable<ReturnType<typeof contractState>["lock"]>, file: AuditSource, source: Read, cache: AuditCache | null) {
-  const reused = cache === null ? null : cachedAnalysis(cache, file.rel, file.hash, source);
+async function analyzeSource(lock: NonNullable<ReturnType<typeof contractState>["lock"]>, file: AuditSource, source: Read, validate: Read, cache: AuditCache | null) {
+  const reused = cache === null ? null : cachedAnalysis(cache, file.rel, file.hash, validate);
   if (reused !== null) return reused;
+  await grammars();
   const inputs: Record<string, string | null> = Object.create(null);
   const read: Read = (path) => { const value = source(path); inputs[path] = value === null ? null : sha256(value); return value; };
   const result = auditFile(lock, file.rel, file.text, { read, now: () => performance.now(), hash: false });
@@ -375,8 +403,7 @@ async function runPromote(args: string[]): Promise<{ code: number; text: string 
   if (root === null) return { code: 1, text: "Promote needs an established preset and compiled lock. Run pregate enable first." };
   const contract = contractState(root);
   if (contract.lock === null) return { code: 1, text: contract.errors.join("\n") };
-  await grammars();
-  const result = scan(root, contract.lock, null, null);
+  const result = await scan(root, contract.lock, null, null);
   if (result.changedDuringAudit || !contractState(root).valid) return { code: 1, text: "Project contents changed during audit; rerun promote against a stable tree." };
   if (result.errors.length > 0) return { code: 1, text: `Cannot promote rules while ${result.errors.length} analysis error(s) remain (${result.errors[0]!.path}: ${result.errors[0]!.cause}). Fix analysis errors and retry.` };
   const findings = new Map(result.summary.rules.map(r => [r.rule, r.count]));
@@ -387,6 +414,7 @@ async function runPromote(args: string[]): Promise<{ code: number; text: string 
   const idle = options.rules === undefined ? result.idleAdvisorRules : [];
   if (!selected.ids.length) return { code: 0, text: ["No clean advisor rules are ready to promote to enforce. Run pregate audit to inspect current findings.", ...idleText(idle)].join("\n") };
   const next = promotedPreset(root, contract.lock.rules, selected.ids);
+  const { applyPreset } = await import("./approval-command.ts");
   const applied = await applyPreset(root, JSON.stringify(next, null, 2) + "\n", { preview: options.preview, yes: options.yes });
   if (applied.code !== 0) return options.preview || options.yes ? applied : { ...applied, text: `${applied.text}\n${PROMOTE_HINT}` };
   return { code: 0, text: [promotionText(selected.ids, counts, findings, findingFiles, options.preview), ...idleText(idle), applied.text].join("\n") };
