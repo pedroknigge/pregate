@@ -19,8 +19,13 @@ const FD = process.env.PREGATE_PROGRESS_FD === "5" ? 5 : 2;
 // operation still active when it dies, so individual rule/resolution pairs are sampled: always
 // the first after a checkpoint, then at most two lines every 20 ms instead of ~700k writes.
 const SAMPLE_MS = 20;
+const INITIAL_DETAIL = 512;
 let lastRule = Number.NEGATIVE_INFINITY, lastResolution = Number.NEGATIVE_INFINITY;
-function resetSampling(): void { lastRule = Number.NEGATIVE_INFINITY; lastResolution = Number.NEGATIVE_INFINITY; }
+let ruleBudget = INITIAL_DETAIL, resolutionBudget = INITIAL_DETAIL;
+function resetSampling(): void {
+  lastRule = Number.NEGATIVE_INFINITY; lastResolution = Number.NEGATIVE_INFINITY;
+  ruleBudget = INITIAL_DETAIL; resolutionBudget = INITIAL_DETAIL;
+}
 
 // Internal stderr protocol. The launcher consumes fixed labels, qualified rule IDs and the
 // absolute project root a Stop is judging; no source, input, file paths or rule payloads.
@@ -60,7 +65,9 @@ export function importReviewProgress<T>(rules: string[], run: () => T): T {
 export function ruleEvaluationProgress<T>(rule: string, run: () => T): T {
   if (process.env.PREGATE_PROGRESS !== "1" || rule.length > 256 || !RULE_START.test(`PREGATE-RULE started=${rule}`)) return run();
   const start = performance.now();
-  if (start - lastRule < SAMPLE_MS) return run();
+  const force = ruleBudget > 0;
+  if (!force && start - lastRule < SAMPLE_MS) return run();
+  if (force) ruleBudget--;
   lastRule = start;
   writeSync(FD, `PREGATE-RULE started=${rule}\n`);
   const result = run();
@@ -71,7 +78,9 @@ export function ruleEvaluationProgress<T>(rule: string, run: () => T): T {
 export function sharedResolutionProgress<T>(run: () => T): T {
   if (process.env.PREGATE_PROGRESS !== "1") return run();
   const start = performance.now();
-  if (start - lastResolution < SAMPLE_MS) return run();
+  const force = resolutionBudget > 0;
+  if (!force && start - lastResolution < SAMPLE_MS) return run();
+  if (force) resolutionBudget--;
   lastResolution = start;
   writeSync(FD, "PREGATE-RESOLUTION started\n");
   const result = run();

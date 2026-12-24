@@ -33,7 +33,9 @@ function loadSavedEntries(cache: CheckCache): void {
       cache.entries.set(entry.path, entry); cache.available.set(entry.path, entry); cache.bytes += entryBytes(entry);
     }
     cache.stats.storedFiles = cache.entries.size;
-  } catch { cache.stats.error = "Check cache unavailable or invalid; analysis runs without reuse."; }
+  } catch { // fail-closed: an unavailable or invalid cache only disables reuse; analysis stays valid.
+    cache.stats.error = "Check cache unavailable or invalid; analysis runs without reuse.";
+  }
 }
 
 function readSaved(file: string) {
@@ -110,12 +112,15 @@ function writeCheckpoint(cache: CheckCache, text: string, folder: string, tempor
     trimProjects(folder, cache.file);
     writeFileSync(temporary, text, { mode: 0o600 }); renameSync(temporary, cache.file); chmodSync(cache.file, 0o600);
     cache.dirty = false; cache.stats.persisted = true;
-  } catch { cache.stats.error = "Check cache checkpoint unavailable; current analysis remains valid."; }
-  finally { removeTemporary(cache, temporary); }
+  } catch { // fail-closed: a checkpoint failure leaves the current analysis valid without persistence.
+    cache.stats.error = "Check cache checkpoint unavailable; current analysis remains valid.";
+  } finally { removeTemporary(cache, temporary); }
 }
 
 function removeTemporary(cache: CheckCache, temporary: string): void {
-  try { rmSync(temporary, { force: true }); } catch { cache.stats.error = "Check cache temporary-file cleanup unavailable."; }
+  try { rmSync(temporary, { force: true }); } catch { // fail-closed: a leftover temporary file is ignored on the next load.
+    cache.stats.error = "Check cache temporary-file cleanup unavailable.";
+  }
 }
 
 function trimProjects(folder: string, current: string): void {

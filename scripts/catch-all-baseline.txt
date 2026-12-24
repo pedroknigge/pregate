@@ -11,6 +11,7 @@ src/cli.ts	catch (e) { return { code: 1, text: (e as Error).message }; }
 src/cli.ts	catch (e) { return { code: 1, text: `Cannot replay fixture: ${(e as Error).message}` }; }
 src/compile.ts	catch { errors.push(`${label}: invalid JSON`); return undefined; }
 src/consent.ts	catch { return null; // a damaged record is not a registered project; its consent is checked on use }
+src/contract-diagnostic.ts	catch (e) { return { valid: false, errors: [(e as Error).message], lock: null, text: null }; }
 src/contract.ts	catch { const diff = contractDiff(null, after, bundled); return { warning: true, lines: [UNREADABLE, ...diff.lines], summary: [UNREADABLE, ...diff.summary] }; }
 src/contract.ts	catch { return CORE_ONLY(); /* An unreadable preset proves no bundled source. */ }
 src/control-file.ts	catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? { kind: "missing" } : { kind: "unreadable" }; }
@@ -67,7 +68,6 @@ src/session-command.ts	catch (error) { return { code: 1, text: visible(`Session 
 src/status.ts	catch (e) { errors.push(`Cannot read lock: ${(e as Error).message}`); return null; }
 src/status.ts	catch (e) { errors.push(`Cannot read preset: ${(e as Error).message}`); return null; }
 src/status.ts	catch (e) { errors.push(`Cannot verify local consent: ${(e as Error).message}`); return false; }
-src/status.ts	catch (e) { return { valid: false, errors: [(e as Error).message], lock: null, text: null }; }
 src/status.ts	catch { return null; // an unreadable pending record is reported by approve itself }
 src/storage-command.ts	catch (error) { return { code: 1, text: "Storage operation failed: " + (error as Error).message + ". Inspect storage before retrying; an interrupted apply may have completed part of the approved operation." }; }
 src/storage-recovery.ts	catch (error) { return (error as NodeJS.ErrnoException).code === "ESRCH" ? "dead" : "unknown"; }
