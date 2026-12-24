@@ -248,11 +248,21 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const items = judged.filter((f) => m.kind === "stdin" || (f.rel !== PRESET && f.rel !== LOCK));
   const reviews: (Review & { rel: string })[] = new Array(items.length);
   const pending: { index: number; file: FileState; hash: string }[] = [];
-  let cached = 0, reviewed = 0;
+  const importsOf = memoizedImports();
+  const readCache = new Map<string, string | null>();
+  let cachedBytes = 0;
+  const cachedDisk: Read = (rel) => {
+    if (readCache.has(rel)) return readCache.get(rel)!;
+    const text = disk(rel);
+    const size = text === null ? 0 : text.length * 2;
+    if (readCache.size < 8192 && cachedBytes + size <= 8 * 1024 * 1024) { readCache.set(rel, text); cachedBytes += size; }
+    return text;
+  };
+  let cached = 0, reviewed = 0, parsedCount = 0;
   for (let index = 0; index < items.length; index++) {
     const f = items[index]!;
     if (cache) {
-      const hash = sha256(f.after ?? ""), hit = cachedReview(cache, f.rel, hash, disk);
+      const hash = sha256(f.after ?? ""), hit = cachedReview(cache, f.rel, hash, cachedDisk);
       if (hit) { reviews[index] = { rel: f.rel, ...hit }; f.after = null; if (++cached % 32 === 0) Bun.gc(true); continue; }
       pending.push({ index, file: f, hash });
     } else pending.push({ index, file: f, hash: "" });
@@ -263,20 +273,25 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
     if (cache) {
       if (!grammarReady) { await grammars(); grammarReady = true; }
       const inputs: Record<string, string | null> = Object.create(null);
-      const tracked: Read = (rel) => { const text = read(rel); inputs[rel] = text === null ? null : sha256(text); return text; };
-      const result = review(loaded.lock, phase, f, tracked, before, { changed: diffPaths, commits, list });
+      const tracked: Read = (rel) => {
+        const text = cachedDisk(rel);
+        if (!(rel in inputs)) inputs[rel] = text === null ? null : sha256(text);
+        return text;
+      };
+      const result = review(loaded.lock, phase, f, tracked, before, { changed: diffPaths, commits, list, importsOf });
       rememberReview(cache, f.rel, item.hash, inputs, result);
-      if (cache.stats.evaluatedFiles % 32 === 0) saveCheckCache(cache);
+      if (cache.stats.evaluatedFiles % 256 === 0) saveCheckCache(cache);
       reviews[item.index] = { rel: f.rel, ...result };
       f.after = null;
     } else {
       if (!grammarReady) { await grammars(); grammarReady = true; }
-      reviews[item.index] = { rel: f.rel, ...review(loaded.lock, phase, f, read, before, { changed: diffPaths, commits, list }) };
+      reviews[item.index] = { rel: f.rel, ...review(loaded.lock, phase, f, cachedDisk, before, { changed: diffPaths, commits, list, importsOf }) };
       f.after = null;
     }
     // WASM tree-sitter wrappers and the pattern tree are short-lived per file; explicit periodic
     // collection bounds peak RSS in bulk checks without waiting for the young-generation limit.
-    if (++reviewed % 8 === 0) Bun.gc(true);
+    reviewed++;
+    if (grammarOf(f.rel) !== null && ++parsedCount % 8 === 0) Bun.gc(true);
   }
   if (cache) saveCheckCache(cache);
   const changedFiles = new Set(files.map((f) => f.rel));

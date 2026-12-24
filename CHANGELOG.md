@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.28] - 2026-12-24
+
+Patch release that cuts cold whole-tree analysis CPU and memory while keeping output byte-identical. No project needs a step, and no contract or lock migration is required.
+
+### Changed
+
+- **Shared syntax records.** `src/ts.ts` builds one plain-record tree per parsed file and serves pattern matching, TypeScript metrics, symbols and imports from it; symbol lists and body hashes are lazy.
+- **Pattern engine.** `src/match.ts` shares the kind index, removes per-node closures in matchers and regex tests, and widens the conservative literal prefilter. Output matches the differential oracle.
+- **Checks and audit.** `check --all` memoizes imports across files, caches read text with per-file input tracking, triggers collection on parsed files and classifies placement rules once per lock. `audit` shares import facts across its two passes of a file. `src/recorded.ts`, `src/evaluate.ts`, `src/audit.ts`.
+- **Bundled pack lookup.** `src/library.ts` materializes only requested packs.
+- **Repository lock.** `.pregate/pregate.lock.json` refreshes the preset hash and names engine 0.0.28.
+
 ## [0.0.27] - 2026-12-24
 
 Patch release that speeds up whole-tree analysis and local storage inspection, adds a disposable per-file check cache, and includes the scope-aware pre-edit path, fast compiled CLI entry, project-local engines and rule-precision improvements prepared for this release. No project needs a step, and no contract or lock migration is required.

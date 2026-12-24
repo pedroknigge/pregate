@@ -1,37 +1,39 @@
 import { compareVersions, ENGINE_VERSION } from "./product.ts";
 import type { Files, LibrarySource } from "./types.ts";
 
-let full: Map<string, Files> | undefined;
-let data: Map<string, Files> | undefined;
+let full: Files | undefined;
+let data: Files | undefined;
+const packs = new Map<string, Files | null>();
+let versions: LibrarySource[] | undefined;
 
-function packs(fixtures: boolean): Map<string, Files> {
+function flat(fixtures: boolean): Files {
   const cached = fixtures ? full : data;
   if (cached) return cached;
   const assets = require("./library-assets.ts") as typeof import("./library-assets.ts");
   const files = fixtures ? assets.libraryFixtures() : assets.libraryPolicy();
-  const grouped = new Map<string, Files>();
-  for (const [path, text] of Object.entries(files)) {
-    const slash = path.indexOf("/");
-    const ns = path.slice(0, slash), rel = path.slice(slash + 1);
-    const pack = grouped.get(ns) ?? {};
-    pack[rel] = text;
-    grouped.set(ns, pack);
-  }
-  if (fixtures) full = grouped;
-  else data = grouped;
-  return grouped;
-}
-
-export function librarySource(ns: string, fixtures = false): Files | null {
-  const files = packs(fixtures).get(ns);
-  if (!files || files["source.json"] === undefined) return null;
+  if (fixtures) full = files; else data = files;
   return files;
 }
 
+export function librarySource(ns: string, fixtures = false): Files | null {
+  const key = `${fixtures ? "f" : "p"}:${ns}`;
+  if (packs.has(key)) return packs.get(key)!;
+  const files = flat(fixtures), prefix = `${ns}/`, pack: Files = {};
+  for (const [path, text] of Object.entries(files)) if (path.startsWith(prefix)) pack[path.slice(prefix.length)] = text;
+  const result = pack["source.json"] === undefined ? null : pack;
+  packs.set(key, result);
+  return result;
+}
+
 export function librarySources(): LibrarySource[] {
-  return [...packs(false)].flatMap(([ns, files]) => files["source.json"] === undefined ? [] : [
-    { ns, kind: "library" as const, version: (JSON.parse(files["source.json"]) as { version: string }).version },
-  ]).sort((a, b) => a.ns.localeCompare(b.ns));
+  if (versions) return versions;
+  const files = flat(false), list: LibrarySource[] = [];
+  for (const [path, text] of Object.entries(files)) {
+    if (!path.endsWith("/source.json") || path.indexOf("/") !== path.length - "source.json".length - 1) continue;
+    list.push({ ns: path.slice(0, path.indexOf("/")), kind: "library", version: (JSON.parse(text) as { version: string }).version });
+  }
+  versions = list.sort((a, b) => a.ns.localeCompare(b.ns));
+  return versions;
 }
 
 // A project pin newer than the bundled pack this engine carries is never proposed as a downgrade:

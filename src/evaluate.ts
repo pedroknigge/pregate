@@ -122,9 +122,14 @@ export function analyze(lock: Lock, phase: Phase, rel: string, state: string | P
   // Body hashes only when the ratchet has a violation to follow across a rename, move or extraction:
   // a "before" with none frees nothing, and an "after" with none claims nothing.
   const watchesChurn = rules.some((rule) => rule.impl.kind === "primitive" && rule.impl.primitive === "churn-ratchet");
-  return { symbols: p ? (named ? symbols(p) : [MODULE]) : [], violations: found, counts, sizes, markerSites,
+  const analysis: Analysis = {
+    get symbols() { return p ? (named ? symbols(p) : [MODULE]) : []; },
+    violations: found, counts, sizes, markerSites,
     ...(watchesChurn ? { commits: host.commits?.(rel) ?? null } : {}),
-    symbolBodies: p?.root && found.length > 0 ? symbolBodies(p) : {}, astHash: p && host.hash !== false ? astHash(p) : null };
+    get symbolBodies() { return p?.root && found.length > 0 ? symbolBodies(p) : {}; },
+    astHash: p && host.hash !== false ? astHash(p) : null,
+  };
+  return analysis;
 }
 
 interface Measurements { report: Report; functions?: ReturnType<typeof functions> }
@@ -167,29 +172,32 @@ export function isImportRule(r: LockRule): boolean {
 // created: the file did not exist before this change; current: its content before it (null if new).
 // A file without a grammar inside a layer escapes only when it is code: params.extensions lists the
 // languages, "" standing for no extension (O34); a stylesheet, a README or an image is not denied.
-const PLACEMENT_PHASES = new WeakMap<Lock, Set<Phase>>();
+interface PlacementInfo { phases: Set<Phase>; rules: LockRule[]; covering: LockRule[] }
+const PLACEMENT_INFO = new WeakMap<Lock, PlacementInfo>();
 
-function placementPhases(lock: Lock): Set<Phase> {
-  let phases = PLACEMENT_PHASES.get(lock);
-  if (!phases) {
-    phases = new Set(lock.rules.flatMap((r) => r.impl.kind === "primitive" && r.impl.primitive === "placement" ? r.phases : []));
-    PLACEMENT_PHASES.set(lock, phases);
+function placementInfo(lock: Lock): PlacementInfo {
+  let info = PLACEMENT_INFO.get(lock);
+  if (!info) {
+    const rules = lock.rules.filter((r) => r.impl.kind === "primitive" && r.impl.primitive === "placement");
+    const covering = lock.rules.filter((r) => r.impl.kind === "pattern" || (r.impl.kind === "primitive" && (r.impl.primitive === "metric" || IMPORT_PRIMITIVES.includes(r.impl.primitive) || NODE_PRIMITIVES.includes(r.impl.primitive))));
+    info = { phases: new Set(rules.flatMap((r) => r.phases)), rules, covering };
+    PLACEMENT_INFO.set(lock, info);
   }
-  return phases;
+  return info;
 }
 
 export function placement(lock: Lock, phase: Phase, rel: string, created: boolean, current: string | null): Violation[] {
   // Request drafts are the agent-writable exception under a protected, usually excluded, .pregate/.
   if (matches(REQUESTS, rel)) return [];
-  if (!placementPhases(lock).has(phase)) return [];
-  const rules = running(lock, phase, rel).flatMap((r) => r.impl.kind === "primitive" && r.impl.primitive === "placement" ? [[r, r.impl.cases] as const] : []);
+  const info = placementInfo(lock);
+  if (!info.phases.has(phase)) return [];
+  const rules = running(lock, phase, rel, info.rules).flatMap((r) => r.impl.kind === "primitive" && r.impl.primitive === "placement" ? [[r, r.impl.cases] as const] : []);
   if (rules.length === 0) return [];
   const excluded = lock.scope.exclude.some((glob) => matches(glob, rel));
   const grammar = grammarOf(rel);
   const foreign = grammar === "python" || grammar === "go" || grammar === "rust";
   const needsUnparsed = rules.some(([, cases]) => cases.includes("no-language-pack-in-layer"));
-  const covered = !needsUnparsed || lock.rules.some((r) => (r.impl.kind === "pattern" || (r.impl.kind === "primitive" && (r.impl.primitive === "metric" || IMPORT_PRIMITIVES.includes(r.impl.primitive) || NODE_PRIMITIVES.includes(r.impl.primitive))))
-    && languageApplies(r, rel) && applies(r, rel));
+  const covered = !needsUnparsed || info.covering.some((r) => languageApplies(r, rel) && applies(r, rel));
   const unparsed = needsUnparsed && layerOf(lock, rel) !== null && (grammar === null || (foreign && !covered));
   const ext = /\.([^./]+)$/.exec(rel)?.[1]?.toLowerCase() ?? "";
   const needsGenerated = rules.some(([, cases]) => cases.includes("edit-generated-or-excluded")) && !created && !excluded && current !== null;

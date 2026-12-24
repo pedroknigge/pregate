@@ -1,3 +1,4 @@
+import { memoizedImports } from "./dependencies.ts";
 import { analyze, isImportRule } from "./evaluate.ts";
 import { forgetPatternTree } from "./match.ts";
 import { enforcementOf } from "./enforcement.ts";
@@ -46,12 +47,13 @@ function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host): { fin
   try {
     const line = errorIn(parsed, null);
     if (line !== null) return { findings: [], errors: [{ path: rel, cause: "syntax", line }] };
-    const findings: AuditFinding[] = [], errors: AuditError[] = [];
+    const findings: AuditFinding[] = [], errors: AuditError[] = [], importsOf = memoizedImports();
+    importsOf.remember(parsed);
     // Keep independently established metric/pattern findings even if import resolution fails.
     for (const imports of [false, true]) {
       const selected = { ...lock, rules: lock.rules.filter((r) => isImportRule(r) === imports) };
       if (selected.rules.length === 0) continue;
-      const result = analyze(selected, "ci", rel, parsed, { ...host, hash: false });
+      const result = analyze(selected, "ci", rel, parsed, { ...host, hash: false, importsOf });
       if ("cause" in result) errors.push({ ...result, path: rel });
       else for (const v of canonical(result.violations)) {
         const rule = lock.rules.find((r) => r.id === v.rule)!;

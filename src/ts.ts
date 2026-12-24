@@ -26,6 +26,7 @@ export function setGrammars(runtime: ParserRuntime, load: (g: Grammar) => Uint8A
   wts = runtime;
   grammarBytes = load;
   parsers.clear();
+  grammarInfos.clear();
 }
 
 // Each grammar is compiled on first use, so a call pays only for the language of its file.
@@ -68,6 +69,171 @@ export function parse(rel: string, text: string): Parsed {
   if (!tree) throw new Error(`${rel}: parse returned no tree`);
   treeGrammars.set(tree, g);
   return { rel, text: source, root: tree.rootNode };
+}
+
+// One plain-record pass over a parsed tree. Pattern matching and TypeScript facts read these records
+// instead of crossing the WASM boundary for every field, child and parent lookup.
+export interface Rec {
+  src: string; kind: number; named: boolean;
+  start: number; end: number; order: number; parent: Rec | null; children: Rec[]; field: number;
+}
+const EMPTY_CHILDREN: Rec[] = [];
+const recNativeNodes = new WeakMap<Rec, Node>();
+const recRootNodes = new WeakMap<Rec, Node>();
+const recKindIndexes = new WeakMap<Rec, Rec[][]>();
+export function recKindIndex(root: Rec): Rec[][] {
+  return recKindIndexes.get(root)!;
+}
+interface GrammarInfo { types: (string | undefined)[]; named: Uint8Array; fields: Map<string, number | null>; kinds: Map<string, number | null>; fieldParents: Set<number> | null }
+const grammarInfos = new Map<Grammar, GrammarInfo>();
+const recTrees = new WeakMap<Parsed, Rec>();
+const REC_FIELD_PARENTS = [
+  "for_statement", "for_in_statement", "if_statement", "required_parameter", "optional_parameter", "pair_pattern",
+  "object_assignment_pattern", "assignment_pattern", "generic_type", "property_signature", "arrow_function",
+  "function_declaration", "generator_function_declaration", "function_expression", "generator_function",
+  "method_definition", "pair", "variable_declarator", "class_declaration", "abstract_class_declaration", "class",
+  "public_field_definition", "internal_module", "module", "interface_declaration", "type_alias_declaration",
+  "enum_declaration", "import_statement", "export_statement", "import_require_clause", "import_specifier",
+  "call_expression", "member_expression", "subscript_expression", "assignment_expression", "binary_expression",
+  "unary_expression", "await_expression", "parenthesized_expression", "ternary_expression", "type_annotation",
+  "type_arguments", "catch_clause", "try_statement", "object_pattern", "array_pattern", "rest_pattern",
+  "statement_block", "computed_property_name", "expression_statement", "return_statement", "new_expression",
+];
+
+function grammarInfo(g: Grammar): GrammarInfo {
+  let info = grammarInfos.get(g);
+  if (!info) {
+    const lang = parserFor(g).language;
+    if (!lang) throw new Error("parserFor returned no language");
+    const named = new Uint8Array(lang.types.length);
+    for (let id = 0; id < named.length; id++) named[id] = lang.nodeTypeIsNamed(id) ? 1 : 0;
+    const fieldParents = g === "typescript" || g === "tsx"
+      ? new Set(REC_FIELD_PARENTS.flatMap((name) => { const id = lang.idForNodeType(name, true); return id === null || id <= 0 ? [] : [id]; }))
+      : null;
+    info = { types: lang.types, named, fields: new Map(), kinds: new Map(), fieldParents };
+    grammarInfos.set(g, info);
+  }
+  return info;
+}
+
+function fieldIdOf(g: Grammar, name: string): number | null {
+  const info = grammarInfo(g);
+  if (!info.fields.has(name)) info.fields.set(name, parserFor(g).language!.fieldIdForName(name));
+  return info.fields.get(name)!;
+}
+
+function kindIdOf(g: Grammar, name: string): number | null {
+  const info = grammarInfo(g);
+  if (!info.kinds.has(name)) {
+    const id = parserFor(g).language!.idForNodeType(name, true);
+    info.kinds.set(name, id !== null && id > 0 ? id : null);
+  }
+  return info.kinds.get(name)!;
+}
+
+function lineStartsOf(text: string): number[] {
+  const starts = [0];
+  for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
+  return starts;
+}
+
+function rowAt(starts: number[], index: number): number {
+  let lo = 0, hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >>> 1;
+    if (starts[mid]! <= index) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+
+export function recTree(p: Parsed): Rec {
+  const cached = recTrees.get(p);
+  if (cached) return cached;
+  const g = grammarOf(p.rel);
+  if (!g) throw new Error(`${p.rel}: no grammar for this extension`);
+  const info = grammarInfo(g), cursor = p.root.walk(), index: Rec[][] = [];
+  try {
+    let order = 0;
+    const make = (parent: Rec | null): Rec => {
+      const kind = cursor.nodeTypeId, named = info.named[kind] === 1;
+      const start = cursor.startIndex, end = cursor.endIndex;
+      const field = named && parent !== null && info.fieldParents?.has(parent.kind) ? cursor.currentFieldId : 0;
+      const r: Rec = { src: p.text, kind, named, start, end, order: order++, parent, children: EMPTY_CHILDREN, field };
+      (index[kind] ??= []).push(r);
+      if (parent) {
+        if (parent.children === EMPTY_CHILDREN) parent.children = [r]; else parent.children.push(r);
+      }
+      return r;
+    };
+    const root = make(null);
+    recRootNodes.set(root, p.root);
+    recKindIndexes.set(root, index);
+    let at = root;
+    for (;;) {
+      if (cursor.gotoFirstChild()) { at = make(at); continue; }
+      while (!cursor.gotoNextSibling()) {
+        if (!cursor.gotoParent()) { recTrees.set(p, root); return root; }
+        at = at.parent!;
+      }
+      at = make(at.parent!);
+    }
+  } finally {
+    cursor.delete();
+  }
+}
+
+export function recNative(r: Rec): Node {
+  const cached = recNativeNodes.get(r);
+  if (cached) return cached;
+  const n = r.parent ? recNative(r.parent).child(r.parent.children.indexOf(r))! : recRootNodes.get(r)!;
+  recNativeNodes.set(r, n);
+  return n;
+}
+
+export function forgetRecTree(p: Parsed): Rec | null {
+  const root = recTrees.get(p) ?? null;
+  recTrees.delete(p);
+  recScans.delete(p);
+  recCodePrefixes.delete(p);
+  if (root) recKindIndexes.delete(root);
+  return root;
+}
+
+function recType(r: Rec, info: GrammarInfo): string {
+  return info.types[r.kind] ?? "ERROR";
+}
+
+function recText(r: Rec): string {
+  return r.src.slice(r.start, r.end);
+}
+
+function recLine(r: Rec, starts: number[]): number {
+  return rowAt(starts, r.start) + 1;
+}
+
+function recField(r: Rec, name: string, g: Grammar): Rec | null {
+  const id = fieldIdOf(g, name);
+  if (id === null) return null;
+  for (const child of r.children) if (child.field === id) return child;
+  return null;
+}
+
+function recWalk(root: Rec, visit: (r: Rec) => void): void {
+  const stack: Rec[] = [root];
+  while (stack.length) {
+    const r = stack.pop()!;
+    visit(r);
+    const kids = r.children;
+    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]!);
+  }
+}
+
+function recMembers(r: Rec, info: GrammarInfo): Rec[] {
+  return r.children.filter((c) => c.named && recType(c, info) !== "comment");
+}
+
+function recNamedChildren(r: Rec): Rec[] {
+  return r.children.filter((c) => c.named);
 }
 
 // descendantsOfType matches anonymous tokens of the same name too ("class", "import").
@@ -113,16 +279,146 @@ const CONTROL_KINDS = ["if_statement", "for_statement", "for_in_statement", "whi
 export function nestings(p: Parsed): { symbol: string; line: number; measured: number; own: null }[] {
   if (grammarOf(p.rel) === "rust") return rustNestings(p);
   if (["python", "go"].includes(grammarOf(p.rel)!)) return languageNestings(p);
-  return descendants(p.root, CONTROL_KINDS).flatMap((node) => {
-    if (isGuardClause(node)) return [];
-    let depth = 1;
-    let child = node;
-    for (let parent = node.parent; parent !== null && !FUNCTION_KINDS.includes(parent.type); parent = parent.parent) {
-      const chain = child.type === "if_statement" || (child.type === "else_clause" && child.namedChildren.some((n) => n.type === "if_statement"));
-      if (CONTROL_KINDS.includes(parent.type) && !(chain && parent.type === "if_statement" && parent.childForFieldName("alternative")?.id === child.id) && !isGuardClause(parent)) depth++;
+  return recNestings(p);
+}
+
+const REC_EXIT_KINDS = new Set(["return_statement", "continue_statement", "break_statement", "throw_statement", "raise_statement", "return_expression", "continue_expression", "break_expression"]);
+const REC_COMMENT_KINDS = new Set(["comment", "line_comment", "block_comment"]);
+const REC_LOOP_KINDS = new Set(["for_statement", "for_in_statement", "while_statement", "do_statement", "for_expression", "while_expression", "loop_expression"]);
+const REC_BRANCH_KINDS = new Set(["if_statement", "if_expression", "switch_statement", "try_statement", "with_statement", "match_statement", "match_expression", "select_statement", "expression_switch_statement", "type_switch_statement"]);
+const REC_FUNCTION_BOUNDARY = new Set([...OTHER_FUNCTIONS, ...FUNCTION_KINDS, "function_item", "function_signature_item", "closure_expression"]);
+
+function recOnlyExit(node: Rec | null, info: GrammarInfo): boolean {
+  if (!node) return false;
+  if (REC_EXIT_KINDS.has(recType(node, info))) return true;
+  const named = node.children.filter((c) => c.named && !REC_COMMENT_KINDS.has(recType(c, info)));
+  return named.length === 1 && recOnlyExit(named[0] ?? null, info);
+}
+
+function recGuard(node: Rec | null, info: GrammarInfo, g: Grammar): boolean {
+  if (!node) return false;
+  const type = recType(node, info);
+  if (type !== "if_statement" && type !== "if_expression") return false;
+  if (recField(node, "alternative", g)) return false;
+  if (!recOnlyExit(recField(node, "consequence", g) ?? recField(node, "body", g), info)) return false;
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    const pt = recType(parent, info);
+    if (REC_FUNCTION_BOUNDARY.has(pt)) return true;
+    if (REC_LOOP_KINDS.has(pt)) return true;
+    if (REC_BRANCH_KINDS.has(pt)) return false;
+  }
+  return true;
+}
+
+function recNestings(p: Parsed): { symbol: string; line: number; measured: number; own: null }[] {
+  const { g, info, starts, controls } = recScan(p);
+  const out: { symbol: string; line: number; measured: number; own: null }[] = [];
+  for (const node of controls) {
+    if (recGuard(node, info, g)) continue;
+    let depth = 1, child = node;
+    for (let parent = node.parent; parent !== null && !FUNCTION_KINDS.includes(recType(parent, info)); parent = parent.parent) {
+      const ct = recType(child, info), pt = recType(parent, info);
+      const chain = ct === "if_statement" || (ct === "else_clause" && child.children.some((n) => n.named && recType(n, info) === "if_statement"));
+      if (CONTROL_KINDS.includes(pt) && !(chain && pt === "if_statement" && recField(parent, "alternative", g) === child) && !recGuard(parent, info, g)) depth++;
       child = parent;
     }
-    return [{ symbol: symbolOf(node), line: lineOf(node), measured: depth, own: null }];
+    out.push({ symbol: recSymbolOf(node, info, g), line: recLine(node, starts), measured: depth, own: null });
+  }
+  return out;
+}
+
+const recCodePrefixes = new WeakMap<Parsed, number[]>();
+interface RecScan {
+  g: Grammar; info: GrammarInfo; root: Rec; starts: number[]; comments: Rec[]; statements: number[];
+  functions: Rec[]; controls: Rec[]; importNodes: Rec[]; calls: boolean;
+}
+const recScans = new WeakMap<Parsed, RecScan>();
+
+function recNodesOfKinds(root: Rec, g: Grammar, names: readonly string[]): Rec[] {
+  const index = recKindIndex(root), out: Rec[] = [];
+  for (const name of names) {
+    const id = kindIdOf(g, name);
+    const list = id === null ? undefined : index[id];
+    if (list) for (const r of list) out.push(r);
+  }
+  return out.length <= 1 ? out : out.sort((a, b) => a.order - b.order);
+}
+
+function recScan(p: Parsed): RecScan {
+  const cached = recScans.get(p);
+  if (cached) return cached;
+  const g = grammarOf(p.rel)!, info = grammarInfo(g), root = recTree(p);
+  const calls = /\brequire\b|\bimport\s*(?:\(|`|\/\*|\/\/)/.test(p.text);
+  const forHeaders = new Set<Rec>();
+  for (const node of recNodesOfKinds(root, g, ["for_statement"])) {
+    const body = recField(node, "body", g);
+    for (const c of node.children) if (c.named && c !== body) forHeaders.add(c);
+  }
+  const statements = recNodesOfKinds(root, g, STATEMENT_KINDS).filter((r) => !forHeaders.has(r)).map((r) => r.start);
+  const importKinds = calls ? ["import_statement", "export_statement", "call_expression"] : ["import_statement", "export_statement"];
+  const scan: RecScan = {
+    g, info, root, starts: lineStartsOf(p.text), comments: recNodesOfKinds(root, g, ["comment"]),
+    statements, functions: recNodesOfKinds(root, g, FUNCTION_KINDS), controls: recNodesOfKinds(root, g, CONTROL_KINDS),
+    importNodes: recNodesOfKinds(root, g, importKinds), calls,
+  };
+  recScans.set(p, scan);
+  return scan;
+}
+
+function recCodeLinePrefix(p: Parsed, scan: RecScan): number[] {
+  const cached = recCodePrefixes.get(p);
+  if (cached) return cached;
+  let stripped = "", at = 0;
+  for (const r of scan.comments) {
+    stripped += p.text.slice(at, r.start) + p.text.slice(r.start, r.end).replace(/[^\n]/g, " ");
+    at = r.end;
+  }
+  stripped += p.text.slice(at);
+  const prefix = [0];
+  let total = 0;
+  for (const row of stripped.split("\n")) prefix.push(total += /\S/.test(row) ? 1 : 0);
+  recCodePrefixes.set(p, prefix);
+  return prefix;
+}
+
+function recWidth(n: Rec | null, info: GrammarInfo, g: Grammar): number {
+  if (!n) return 0;
+  switch (recType(n, info)) {
+    case "required_parameter": case "optional_parameter": {
+      const pattern = recField(n, "pattern", g) ?? recField(n, "name", g);
+      return pattern && recType(pattern, info) === "this" ? 0 : Math.max(recWidth(pattern, info, g), recWidth(recField(n, "type", g), info, g));
+    }
+    case "type_annotation": return recWidth(recMembers(n, info)[0] ?? null, info, g);
+    case "property_signature": return Math.max(1, recWidth(recField(n, "type", g), info, g));
+    case "pair_pattern": return recWidth(recField(n, "value", g), info, g);
+    case "object_assignment_pattern": case "assignment_pattern": return recWidth(recField(n, "left", g), info, g);
+    case "parenthesized_type": return recWidth(recMembers(n, info)[0] ?? null, info, g);
+    case "union_type": return Math.max(1, ...recMembers(n, info).map((m) => recWidth(m, info, g)));
+    case "intersection_type": case "object_pattern": case "array_pattern": case "object_type": case "tuple_type":
+      return recMembers(n, info).reduce((sum, m) => sum + recWidth(m, info, g), 0);
+    case "generic_type": {
+      const args = recField(n, "type_arguments", g);
+      return Math.max(1, ...(args ? recMembers(args, info).filter((a) => recType(a, info) === "object_type").map((a) => recWidth(a, info, g)) : []));
+    }
+    default: return 1;
+  }
+}
+
+function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar): number {
+  if (recType(fn, info) === "arrow_function" && recField(fn, "parameter", g)) return 1;
+  const list = recField(fn, "parameters", g);
+  return list ? recMembers(list, info).reduce((sum, param) => sum + recWidth(param, info, g), 0) : 0;
+}
+
+function recFunctions(p: Parsed): { symbol: string; line: number; lines: number; params: number }[] {
+  const scan = recScan(p), { g, info, starts, statements, functions } = scan;
+  const codeBefore = recCodeLinePrefix(p, scan);
+  return functions.map((fn) => {
+    const startRow = rowAt(starts, fn.start), endRow = rowAt(starts, fn.end);
+    const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0);
+    const body = recField(fn, "body", g);
+    const count = body ? firstAtOrAfter(statements, body.end) - firstAtOrAfter(statements, body.start) : 0;
+    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g) };
   });
 }
 // The "statement" supertype of the grammar, without blocks and empty statements.
@@ -141,22 +437,10 @@ const STATEMENT_KINDS = [
 // shrink a function. params counts each member of an inline object or tuple type and of a
 // destructured pattern, so `opts: {a; b; c; d}` weighs 4.
 export function functions(p: Parsed): { symbol: string; line: number; lines: number; params: number }[] {
-  const codeBefore = codeLinePrefix(p);
-  if (grammarOf(p.rel) === "rust") return rustFunctions(p, codeBefore);
-  if (["python", "go"].includes(grammarOf(p.rel)!)) return languageFunctions(p, codeBefore);
-  const forHeaderIds = new Set(descendants(p.root, ["for_statement"]).flatMap((f) => {
-    const bodyId = f.childForFieldName("body")?.id;
-    return f.namedChildren.filter((c) => c.id !== bodyId).map((c) => c.id);
-  }));
-  const statementStarts = descendants(p.root, STATEMENT_KINDS)
-    .filter((s) => !forHeaderIds.has(s.id))   // `let i = 0` of a for header
-    .map((s) => s.startIndex);   // ascending
-  return descendants(p.root, FUNCTION_KINDS).map((fn) => {
-    const code = (codeBefore[fn.endPosition.row + 1] ?? 0) - (codeBefore[fn.startPosition.row] ?? 0);
-    const body = fn.childForFieldName("body");
-    const statements = body ? firstAtOrAfter(statementStarts, body.endIndex) - firstAtOrAfter(statementStarts, body.startIndex) : 0;
-    return { symbol: symbolOf(fn), line: lineOf(fn), lines: Math.max(code, statements), params: paramCount(fn) };
-  });
+  const g = grammarOf(p.rel)!;
+  if (g === "rust") return rustFunctions(p, codeLinePrefix(p));
+  if (g === "python" || g === "go") return languageFunctions(p, codeLinePrefix(p));
+  return recFunctions(p);
 }
 
 function firstAtOrAfter(sorted: number[], x: number): number {
@@ -182,36 +466,6 @@ function codeLinePrefix(p: Parsed): number[] {
   let total = 0;
   for (const row of stripped.split("\n")) prefix.push(total += /\S/.test(row) ? 1 : 0);
   return prefix;
-}
-
-function paramCount(fn: Node): number {
-  if (fn.type === "arrow_function" && fn.childForFieldName("parameter")) return 1;   // `x => …`
-  const list = fn.childForFieldName("parameters");
-  return list ? members(list).reduce((sum, param) => sum + width(param), 0) : 0;
-}
-
-// How many inputs a parameter, pattern or type carries; nested inline objects count by their leaves.
-function width(n: Node | null): number {
-  if (!n) return 0;
-  switch (n.type) {
-    case "required_parameter": case "optional_parameter": {
-      const pattern = n.childForFieldName("pattern") ?? n.childForFieldName("name");
-      return pattern?.type === "this" ? 0 : Math.max(width(pattern), width(n.childForFieldName("type")));
-    }
-    case "type_annotation": return width(members(n)[0] ?? null);
-    case "property_signature": return Math.max(1, width(n.childForFieldName("type")));
-    case "pair_pattern": return width(n.childForFieldName("value"));
-    case "object_assignment_pattern": case "assignment_pattern": return width(n.childForFieldName("left"));
-    case "parenthesized_type": return width(members(n)[0] ?? null);
-    case "union_type": return Math.max(1, ...members(n).map(width));   // only one of them arrives
-    case "intersection_type": case "object_pattern": case "array_pattern": case "object_type": case "tuple_type":
-      return members(n).reduce((sum, m) => sum + width(m), 0);
-    case "generic_type": {   // Readonly<{…}>, Partial<{…}>: the widest inline object argument
-      const args = n.childForFieldName("type_arguments");
-      return Math.max(1, ...(args ? members(args).filter((a) => a.type === "object_type").map(width) : []));
-    }
-    default: return 1;
-  }
 }
 
 const CLASS_KINDS = ["class_declaration", "abstract_class_declaration", "class"];
@@ -281,37 +535,51 @@ function declaresSymbol(n: Node): boolean {
 export function imports(p: Parsed): Import[] {
   if (grammarOf(p.rel) === "rust") return rustImports(p);
   if (["python", "go"].includes(grammarOf(p.rel)!)) return languageImports(p);
-  const kinds = /\brequire\b|\bimport\s*(?:\(|`|\/\*|\/\/)/.test(p.text)
-    ? ["import_statement", "export_statement", "call_expression"]
-    : ["import_statement", "export_statement"];
-  return descendants(p.root, kinds).flatMap((n) => {
-    const found = n.type === "call_expression" ? callImport(n, p.text) : statementImport(n);
-    return found === null ? [] : [found];
-  });
+  return recImports(p);
 }
 
-// import(x), require(x) and module.require(x), whose specifier may be any expression.
-function callImport(n: Node, sourceText: string): Import | null {
-  // Every supported import callee contains one of these literal names. This only
-  // rejects impossible candidates; the AST still decides the callee and argument.
-  const text = sourceText.slice(n.startIndex, n.endIndex);
+function recImports(p: Parsed): Import[] {
+  const { info, g, starts, importNodes } = recScan(p);
+  const out: Import[] = [];
+  for (const n of importNodes) {
+    const found = recType(n, info) === "call_expression" ? callImportRec(n, info, g, starts) : statementImportRec(n, info, g, starts);
+    if (found) out.push(found);
+  }
+  return out;
+}
+
+function recIsRequire(fn: Rec | null, info: GrammarInfo, g: Grammar): boolean {
+  if (!fn) return false;
+  const type = recType(fn, info);
+  if (type === "identifier") return recText(fn) === "require";
+  if (type !== "member_expression") return false;
+  const object = recField(fn, "object", g), property = recField(fn, "property", g);
+  return object !== null && property !== null && recText(object) === "module" && recText(property) === "require";
+}
+
+function callImportRec(n: Rec, info: GrammarInfo, g: Grammar, starts: number[]): Import | null {
+  const text = recText(n);
   if (!text.includes("import") && !text.includes("require")) return null;
-  const fn = n.childForFieldName("function");
-  const kind = fn?.type === "import" ? "dynamic" : isRequire(fn) ? "require" : null;
-  const args = n.childForFieldName("arguments");
-  const arg = args?.type === "arguments" ? members(args)[0] ?? null : args;   // or a tagged template
-  return kind ? { ...specOf(arg), line: lineOf(n), kind } : null;
+  const fn = recField(n, "function", g);
+  const kind = fn && recType(fn, info) === "import" ? "dynamic" : recIsRequire(fn, info, g) ? "require" : null;
+  const args = recField(n, "arguments", g);
+  const arg = args && recType(args, info) === "arguments" ? recMembers(args, info)[0] ?? null : args;
+  return kind ? { ...specOfRec(arg, info), line: recLine(n, starts), kind } : null;
 }
 
-// import … from, import x = require(…) and export … from, whose specifier is always a literal.
-function statementImport(n: Node): Import | null {
-  const clause = n.namedChildren.find((c) => c.type === "import_require_clause");
-  const source = (clause ?? n).childForFieldName("source");
-  if (!source) return null;   // export without `from`
-  const kind = n.type === "export_statement" ? "reexport"
-    : clause ? "require"
-    : n.children.some((c) => c.type === "type") ? "type" : "static";
-  return { spec: unquoted(source.text), line: lineOf(n), kind, literal: true };
+function specOfRec(arg: Rec | null, info: GrammarInfo): { spec: string; literal: boolean } {
+  const type = arg ? recType(arg, info) : null;
+  const literal = type === "string" || (type === "template_string" && !recNamedChildren(arg!).some((c) => recType(c, info) === "template_substitution"));
+  return literal && arg ? { spec: unquoted(recText(arg)), literal } : { spec: arg ? recText(arg) : "", literal: false };
+}
+
+function statementImportRec(n: Rec, info: GrammarInfo, g: Grammar, starts: number[]): Import | null {
+  const clause = recNamedChildren(n).find((c) => recType(c, info) === "import_require_clause");
+  const source = recField(clause ?? n, "source", g);
+  if (!source) return null;
+  const type = recType(n, info);
+  const kind = type === "export_statement" ? "reexport" : clause ? "require" : n.children.some((c) => recType(c, info) === "type") ? "type" : "static";
+  return { spec: unquoted(recText(source)), line: recLine(n, starts), kind, literal: true };
 }
 
 // The module a quoted specifier names. "\u0066s" and "\x66s" are the module fs to Node and Bun, so
@@ -326,19 +594,6 @@ function unquoted(quoted: string): string {
       }
       return ({ n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0", "\n": "" } as Record<string, string>)[other!] ?? other!;
     });
-}
-
-// require is module-scoped in CommonJS: `require` and `module.require` are its only callable names.
-function isRequire(fn: Node | null): boolean {
-  if (fn?.type === "identifier") return fn.text === "require";
-  return fn?.type === "member_expression" && fn.childForFieldName("object")?.text === "module"
-    && fn.childForFieldName("property")?.text === "require";
-}
-
-function specOf(arg: Node | null): { spec: string; literal: boolean } {
-  const literal = arg?.type === "string"
-    || (arg?.type === "template_string" && !arg.namedChildren.some((c) => c.type === "template_substitution"));
-  return literal && arg ? { spec: unquoted(arg.text), literal } : { spec: arg?.text ?? "", literal: false };
 }
 
 // Non-blank, non-comment lines, or statements when they are packed onto fewer lines.
@@ -436,6 +691,30 @@ const NAMED_SCOPES = new Set([
   "interface_declaration", "type_alias_declaration", "enum_declaration",
 ]);
 
+const recSymbols = new WeakMap<Rec, string>();
+
+function recScopeName(r: Rec, info: GrammarInfo, g: Grammar): string | null {
+  const type = recType(r, info);
+  if (!NAMED_SCOPES.has(type)) return null;
+  const name = recField(r, type === "pair" ? "key" : "name", g);
+  if (!name) return null;
+  return type !== "variable_declarator" || recType(name, info) === "identifier" ? recText(name) : null;
+}
+
+function recSymbolChain(r: Rec, info: GrammarInfo, g: Grammar): string {
+  const hit = recSymbols.get(r);
+  if (hit !== undefined) return hit;
+  const parent = r.parent ? recSymbolChain(r.parent, info, g) : "";
+  const own = recScopeName(r, info, g);
+  const chain = own === null ? parent : parent === "" ? own : `${parent}.${own}`;
+  recSymbols.set(r, chain);
+  return chain;
+}
+
+function recSymbolOf(r: Rec, info: GrammarInfo, g: Grammar): string {
+  return recSymbolChain(r, info, g) || "<module>";
+}
+
 const treeSymbols = new WeakMap<Tree, Map<number, string>>();
 
 function scopeName(at: Node): string | null {
@@ -471,9 +750,11 @@ export function symbolOf(n: Node): string {
 // Only named declaration scopes can add TypeScript symbols. Ask the parser for
 // those nodes instead of crossing the WASM boundary for every token's field.
 export function symbols(p: Parsed): string[] {
+  const g = grammarOf(p.rel)!;
   const out = new Set(["<module>"]);
-  if (!["python", "go", "rust"].includes(grammarOf(p.rel)!)) {
-    for (const n of descendants(p.root, [...NAMED_SCOPES])) out.add(symbolOf(n));
+  if (!["python", "go", "rust"].includes(g)) {
+    const info = grammarInfo(g), root = recTree(p);
+    recWalk(root, (n) => { if (n.named && NAMED_SCOPES.has(recType(n, info))) out.add(recSymbolOf(n, info, g)); });
     return [...out].sort();
   }
   addFieldSymbols(p.root.walk(), out);

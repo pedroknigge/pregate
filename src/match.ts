@@ -1,21 +1,14 @@
 // The pattern engine: the closed subset of ast-grep rules (ARCHITECTURE §6.1) over tree-sitter kinds
 // and fields. Every operator reproduces @ast-grep/napi 0.45.3 (smart strictness, first match wins, no
 // backtracking); test/match.test.ts checks it differentially, so any divergence here is a bug.
-import type { Language, TreeCursor } from "web-tree-sitter";
-import { grammarOf, identifierScopeOf, type Node, type Parsed, parse } from "./ts.ts";
+import type { Language } from "web-tree-sitter";
+import { forgetRecTree, grammarOf, identifierScopeOf, type Node, type Parsed, parse, recKindIndex, recNative, type Rec, recTree } from "./ts.ts";
 import type { Clock, Form, Grammar, PatternConfig, ScopeKind } from "./types.ts";
 import { grammarPath } from "./languages.ts";
 
 export interface Compiled { grammar: Grammar; rule: Test; constraints: [string, Test][]; kinds?: number[]; requires?: string[][] }
 interface Match { node: Node; env: Record<string, Node | Node[]> }   // "$A" → node, "$$$A" → nodes
 
-// The tree as plain records, built once per parse: rules visit every node many times and each
-// web-tree-sitter accessor is a WASM call. Native nodes and field caches are materialized on demand.
-// Children include anonymous tokens and comments, as in ast-grep.
-interface Rec {
-  node: Node | null; src: string; kind: number; named: boolean; extra: boolean | null; childIndex: number;
-  start: number; end: number; order: number; parent: Rec | null; children: Rec[]; fields: Map<number, Rec | null> | null;
-}
 type Env = Readonly<Record<string, Rec | readonly Rec[]>>;
 type Test = ((n: Rec, env: Env, now: Clock) => Env | null) & { query?: { key: string; only: boolean }; kinds?: number[] };
 type Stop = "neighbor" | "end" | Test;
@@ -39,11 +32,9 @@ const SAME_ESCAPE = /^(?:[^0-9A-Za-z]|[dDwWsSbBnrtfv]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-
 const SLOW_MS = 50;
 const LONG = 65_536;
 const MAX_GROUPS = 16;
-const trees = new WeakMap<Parsed, Rec>();
 const languages = new Map<Grammar, Language>();
 interface TextIndex { sizes: Map<number, Rec[]>; words: Map<number, Map<string, Rec[]>> }
 const textIndexes = new WeakMap<Rec, TextIndex>();
-const kindIndexes = new WeakMap<Rec, Rec[][]>();
 
 export function compilePattern(c: PatternConfig, g: Grammar): Compiled {
   const unknown = Object.keys(c).filter((k) => !CONFIG_KEYS.has(k) && !k.startsWith("x-"));
@@ -73,7 +64,7 @@ export function compilePattern(c: PatternConfig, g: Grammar): Compiled {
 // Conservative literal prefilter: groups of alternatives where a match requires at least one
 // alternative to occur in the source text. Only unambiguous positive constraints are collected;
 // anything complex returns no requirement, so the matcher keeps its original traversal.
-const KEYWORD_KINDS: Record<string, string> = { catch_clause: "catch" };
+const KEYWORD_KINDS: Record<string, string> = { catch_clause: "catch", import: "import" };
 interface Requirement { groups: string[][]; cyclic: boolean }
 function ruleRequirements(raw: unknown, utils: Record<string, unknown>, active: Set<string>): Requirement {
   const out: Requirement = { groups: [], cyclic: false };
@@ -89,6 +80,8 @@ function ruleRequirements(raw: unknown, utils: Record<string, unknown>, active: 
       const sets = branches.map((b) => new Set(b.groups.map((g) => JSON.stringify(g))));
       const common = [...sets[0]!].filter((key) => sets.every((set) => set.has(key)));
       for (const key of common) out.groups.push(JSON.parse(key) as string[]);
+      const base = branches.filter((b) => b.groups.length > 0);
+      if (base.length > 0) out.groups.push([...new Set(base.flatMap((b) => b.groups[0]!))]);
       if (branches.some((b) => b.cyclic) && !common.length) out.cyclic = true;
     }
   }
@@ -111,29 +104,43 @@ function regexRequirement(src: string): string[][] | null {
   let body = src.slice(1).replace(/\$$/, "");
   const suffix = "(\\[\\])*";
   if (body.endsWith(suffix)) body = body.slice(0, -suffix.length);
-  const literal = /^([A-Za-z0-9_@-]{3,})(?:\\b)?$/.exec(body);
+  const bound = body.replace(/\\b$/, "");
+  const literal = /^([A-Za-z0-9_@-]{3,})$/.exec(bound);
   if (literal) return [[literal[1]!]];
-  const alternatives = /^\(([A-Za-z0-9_@-]+(?:\|[A-Za-z0-9_@-]+)+)\)$/.exec(body);
+  const alternatives = /^\(([A-Za-z0-9_@-]+(?:\|[A-Za-z0-9_@-]+)+)\)$/.exec(bound);
   if (alternatives) return [alternatives[1]!.split("|")];
-  // One or more mandatory top-level literal runs, no top-level alternation or groups around them.
-  const runs: string[] = [];
+  // Mandatory top-level literal runs and positive alternatives groups, with no top-level alternation.
+  const groups: string[][] = [];
   for (let i = 0, depth = 0, inClass = false; i < body.length;) {
     const ch = body[i]!;
     if (ch === "\\") { i += 2; continue; }
     if (inClass) { if (ch === "]") inClass = false; i++; continue; }
     if (ch === "[") { inClass = true; i++; continue; }
+    if (ch === "(" && depth === 0) {
+      let j = i + 1, nested = 1, closed = false;
+      for (; j < body.length; j++) {
+        if (body[j] === "\\") { j++; continue; }
+        if (body[j] === "(") nested++;
+        else if (body[j] === ")" && --nested === 0) { closed = true; break; }
+      }
+      if (!closed) return null;
+      const inner = body.slice(i + 1, j), next = body[j + 1];
+      if (!/[?*{]/.test(next ?? "") && /^[A-Za-z0-9_@-]+(?:\|[A-Za-z0-9_@-]+)+$/.test(inner)) groups.push(inner.split("|"));
+      i = j + 1;
+      continue;
+    }
     if (ch === "(") { depth++; i++; continue; }
     if (ch === ")") { depth--; i++; continue; }
     if (ch === "|" && depth === 0) return null;
     if (depth === 0 && /[A-Za-z0-9_@-]/.test(ch)) {
       let j = i; while (j < body.length && /[A-Za-z0-9_@-]/.test(body[j]!)) j++;
       const run = body.slice(i, j), next = body[j];
-      if (run.length >= 4 && next !== "?" && next !== "*" && next !== "{") runs.push(run);
+      if (run.length >= 4 && next !== "?" && next !== "*" && next !== "{") groups.push([run]);
       i = j; continue;
     }
     i++;
   }
-  return runs.length ? runs.map((run) => [run]) : null;
+  return groups.length ? groups : null;
 }
 
 // A regex that gave up anywhere (even under a `not`) voids the whole search: the form names its line.
@@ -146,8 +153,13 @@ export function findAll(p: Parsed, c: Compiled, now: Clock): Match[] | Form {
     if (env) found.push({ node: nativeNode(r), env: Object.fromEntries(Object.entries(env).map(([k, v]) => [k, nodes(v)])) });
   };
   const visit = (r: Rec): void => {
-    inspect(r);
-    for (const child of r.children) visit(child);
+    const stack: Rec[] = [r];
+    while (stack.length) {
+      const at = stack.pop()!;
+      inspect(at);
+      const kids = at.children;
+      for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]!);
+    }
   };
   return search(p, c.kinds, inspect, visit) ?? found;
 }
@@ -166,27 +178,20 @@ function search(p: Parsed, kinds: number[] | undefined, inspect: (r: Rec) => voi
 
 // Each candidate list is in the same pre-order as the complete traversal.
 function candidates(root: Rec, kinds: number[]): Rec[] {
-  let index = kindIndexes.get(root);
-  if (!index) {
-    index = [];
-    const add = (n: Rec): void => {
-      (index![n.kind] ??= []).push(n);
-      for (const child of n.children) add(child);
-    };
-    add(root);
-    kindIndexes.set(root, index);
-  }
+  const index = recKindIndex(root);
   return kinds.length === 1 ? index[kinds[0]!] ?? []
-    : kinds.flatMap(kind => index![kind] ?? []).sort((a, b) => a.order - b.order);
+    : kinds.flatMap(kind => index[kind] ?? []).sort((a, b) => a.order - b.order);
 }
 
 class GaveUp {
   constructor(readonly at: Rec) {}
 }
 
+const EMPTY_ENV: Env = Object.freeze({});
+
 // Constraints check the single captures the rule bound, each against the env as it grows.
 function matchCore(r: Rec, c: Compiled, now: Clock): Env | null {
-  const bound = c.rule(r, {}, now);
+  const bound = c.rule(r, EMPTY_ENV, now);
   let env = bound;
   for (const [name, test] of c.constraints) {
     const v = bound?.[`$${name}`];
@@ -200,62 +205,24 @@ function nodes(v: Rec | readonly Rec[]): Node | Node[] {
 }
 
 function tree(p: Parsed): Rec {
-  return trees.get(p) ?? walkedTree(p, p.root.walk());
+  return recTree(p);
 }
 
 // Drop the materialized pattern tree and its indexes before deleting the native tree. Explicit
 // release keeps bulk checks from retaining every file's node records across the whole pass.
 export function forgetPatternTree(p: Parsed): void {
-  const root = trees.get(p);
+  const root = forgetRecTree(p);
   if (!root) return;
-  trees.delete(p);
-  kindIndexes.delete(root);
   textIndexes.delete(root);
 }
 
-function walkedTree(p: Parsed, cursor: TreeCursor): Rec {
-  try {
-    return buildTree(p, cursor);
-  } finally {
-    cursor.delete();   // see ts.astHash: only an explicit delete frees the right cursor
-  }
-}
-
-function buildTree(p: Parsed, cursor: TreeCursor): Rec {
-  let order = 0;
-  const make = (parent: Rec | null): Rec => {
-    const r: Rec = {
-      node: parent === null ? p.root : null, src: p.text, kind: cursor.nodeTypeId, named: cursor.nodeIsNamed,
-      extra: null, childIndex: parent?.children.length ?? 0,
-      start: cursor.startIndex, end: cursor.endIndex, order: order++, parent, children: [], fields: null,
-    };
-    parent?.children.push(r);
-    return r;
-  };
-  const root = make(null);
-  let at = root;
-  for (;;) {
-    if (cursor.gotoFirstChild()) {
-      at = make(at);
-      continue;
-    }
-    while (!cursor.gotoNextSibling()) {
-      if (!cursor.gotoParent()) {
-        trees.set(p, root);
-        return root;
-      }
-      at = at.parent!;
-    }
-    at = make(at.parent);
-  }
-}
-
-function nativeNode(r: Rec): Node {
-  return r.node ??= nativeNode(r.parent!).child(r.childIndex)!;
-}
+const nativeNode = recNative;
+const recExtras = new WeakMap<Rec, boolean>();
 
 function extra(r: Rec): boolean {
-  return r.extra ??= nativeNode(r).isExtra;
+  let value = recExtras.get(r);
+  if (value === undefined) recExtras.set(r, value = nativeNode(r).isExtra);
+  return value;
 }
 
 function text(r: Rec): string {
@@ -263,11 +230,19 @@ function text(r: Rec): string {
 }
 
 // tree-sitter's child_by_field_id, which also resolves fields inherited through hidden nodes.
+const recFieldCache = new WeakMap<Rec, Map<number, Rec | null>>();
+
 function fieldChild(r: Rec, field: number): Rec | null {
-  const fields = r.fields ??= new Map<number, Rec | null>();
+  let fields = recFieldCache.get(r);
+  if (!fields) recFieldCache.set(r, fields = new Map());
   if (!fields.has(field)) {
-    const n = nativeNode(r).childForFieldId(field);
-    fields.set(field, n ? r.children.find((c) => nativeNode(c).id === n.id) ?? null : null);
+    let found: Rec | null = null;
+    for (const c of r.children) if (c.field === field) { found = c; break; }
+    if (!found) {
+      const n = nativeNode(r).childForFieldId(field);
+      found = n ? r.children.find((c) => nativeNode(c).id === n.id) ?? null : null;
+    }
+    fields.set(field, found);
   }
   return fields.get(field)!;
 }
@@ -280,8 +255,14 @@ function first<T>(items: readonly T[], f: (x: T) => Env | null): Env | null {
   return null;
 }
 
-function preorder(r: Rec, f: (x: Rec) => Env | null): Env | null {
-  return f(r) ?? first(r.children, (c) => preorder(c, f));
+function preorder(r: Rec, test: Test, env: Env, now: Clock): Env | null {
+  const found = test(r, env, now);
+  if (found) return found;
+  for (const child of r.children) {
+    const hit = preorder(child, test, env, now);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 // ast-grep joins the keys with `all` in this order, which is the order in which metavariables bind:
@@ -446,8 +427,13 @@ function allOf(tests: Test[]): Test {
 }
 
 function anyOf(tests: Test[]): Test {
-  return Object.defineProperty((n: Rec, env: Env, now: Clock) => first(tests, (t) => t(n, env, now)),
-    "kinds", { get: () => tests.every(t => t.kinds) ? [...new Set(tests.flatMap(t => t.kinds!))] : undefined });
+  return Object.defineProperty((n: Rec, env: Env, now: Clock) => {
+    for (const test of tests) {
+      const found = test(n, env, now);
+      if (found) return found;
+    }
+    return null;
+  }, "kinds", { get: () => tests.every(t => t.kinds) ? [...new Set(tests.flatMap(t => t.kinds!))] : undefined });
 }
 
 const SEMANTIC_KINDS: Record<string, Record<Grammar, string[]>> = {
@@ -607,13 +593,40 @@ function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Sco
       const child = fieldChild(n, field);
       if (!child) return null;
       if (stop === "neighbor") return inner(child, env, now);
-      if (stop === "end") return preorder(child, (d) => inner(d, env, now));
-      return inner(child, env, now) ?? (stops(child, now) ? null : first(child.children, (c) => inner(c, env, now)));
+      if (stop === "end") return preorder(child, inner, env, now);
+      const direct = inner(child, env, now);
+      if (direct || stops(child, now)) return direct;
+      for (const grandchild of child.children) {
+        const found = inner(grandchild, env, now);
+        if (found) return found;
+      }
+      return null;
     };
   }
-  if (stop === "neighbor") return (n, env, now) => first(n.children, (c) => inner(c, env, now));
-  if (stop === "end") return (n, env, now) => first(n.children, (c) => preorder(c, (d) => inner(d, env, now)));
-  const down: Test = (n, env, now) => first(n.children, (c) => inner(c, env, now) ?? (stops(c, now) ? null : down(c, env, now)));
+  if (stop === "neighbor") return (n, env, now) => {
+    for (const child of n.children) {
+      const found = inner(child, env, now);
+      if (found) return found;
+    }
+    return null;
+  };
+  if (stop === "end") return (n, env, now) => {
+    for (const child of n.children) {
+      const found = preorder(child, inner, env, now);
+      if (found) return found;
+    }
+    return null;
+  };
+  const down: Test = (n, env, now) => {
+    for (const child of n.children) {
+      const found = inner(child, env, now);
+      if (found) return found;
+      if (stops(child, now)) continue;
+      const below = down(child, env, now);
+      if (below) return below;
+    }
+    return null;
+  };
   const memo = new WeakMap<Rec, Map<string, Rec | null>>();
   return (n, env, now) => {
     const words = s.indexed ? boundNodes(n, env, inner) : null;
@@ -624,7 +637,10 @@ function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Sco
       const captured = saved.get(subject)!;
       return captured ? { ...env, [key]: captured } : null;
     }
-    const found = first(descendants(n, words), candidate => reachable(n, candidate, stop, stops, now) ? inner(candidate, env, now) : null);
+    let found: Env | null = null;
+    for (const candidate of descendants(n, words)) {
+      if (reachable(n, candidate, stop, stops, now) && (found = inner(candidate, env, now))) break;
+    }
     if (inner.query!.only) {
       if (!saved) memo.set(n, saved = new Map());
       saved.set(subject, found ? found[key] as Rec : null);
@@ -724,21 +740,32 @@ const REMEMBER_FROM = 2048;
 function regexTest(src: string, at: string): Test {
   const { re, repeatsGroup } = regex(src, at);
   const answers = new WeakMap<Rec, boolean>();
-  const remembered = (n: Rec, run: () => boolean): boolean => {
-    if (n.end - n.start < REMEMBER_FROM) return run();
-    let found = answers.get(n);
-    if (found === undefined) answers.set(n, found = run());
-    return found;
+  if (!repeatsGroup) return (n, env) => {
+    let matched: boolean;
+    if (n.end - n.start < REMEMBER_FROM) matched = re.test(text(n));
+    else {
+      const hit = answers.get(n);
+      if (hit === undefined) answers.set(n, matched = re.test(text(n)));
+      else matched = hit;
+    }
+    return matched ? env : null;
   };
-  if (!repeatsGroup) return (n, env) => (remembered(n, () => re.test(text(n))) ? env : null);
   return (n, env, now) => {
-    const matched = remembered(n, () => {
-      const subject = text(n);
-      const start = now();
-      if (re.test(subject)) return true;
-      if (subject.length > LONG || now() - start > SLOW_MS) throw new GaveUp(n);   // not remembered: it gives up again
-      return false;
-    });
+    let matched: boolean;
+    if (n.end - n.start < REMEMBER_FROM) {
+      const subject = text(n), start = now();
+      matched = re.test(subject);
+      if (!matched && (subject.length > LONG || now() - start > SLOW_MS)) throw new GaveUp(n);
+    } else {
+      const hit = answers.get(n);
+      if (hit !== undefined) matched = hit;
+      else {
+        const subject = text(n), start = now();
+        matched = re.test(subject);
+        if (!matched && (subject.length > LONG || now() - start > SLOW_MS)) throw new GaveUp(n);
+        answers.set(n, matched);
+      }
+    }
     return matched ? env : null;
   };
 }
@@ -889,7 +916,7 @@ function bind(key: string, cand: Rec, agg: Agg): boolean {
 // A repeated metavariable matches the same code: same node, or same text for a node without named
 // children, or same kind with matching children.
 function same(a: Rec, b: Rec): boolean {
-  if (nativeNode(a).id === nativeNode(b).id) return true;
+  if (a === b) return true;
   if (!a.children.some((c) => c.named) || !b.children.some((c) => c.named)) return text(a) === text(b);
   return a.kind === b.kind && a.children.length === b.children.length && a.children.every((c, i) => same(c, b.children[i]!));
 }

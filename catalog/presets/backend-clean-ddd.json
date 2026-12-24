@@ -2,7 +2,7 @@
   "$schema": "../../schema/preset.v1.json",
   "name": "backend-clean-ddd",
   "version": "1.0.0",
-  "engine": "0.0.27",
+  "engine": "0.0.28",
   "sources": [
     {
       "ns": "core",
