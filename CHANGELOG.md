@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.29] - 2026-12-24
+
+Patch release that reuses the validated compiled-lock cache in tree checks, cutting warm `check --all` CPU and memory past 10x against the original baseline. No project needs a step, and no contract or lock migration is required.
+
+### Changed
+
+- **Compiled-lock reuse in tree checks.** `check --all` uses a cache entry only when its key binds this build, the preset, all sources and the exact lock bytes; stale or altered locks still miss and fail, and staged checks still compile from the index. Old-engine locks reuse the keyed preset compile. `src/contract-diagnostic.ts`.
+- **Warm results.** Warm `check --all` on the 490-file corpus is about 0.13 s CPU and 42 MB RSS, byte-identical (about 94x CPU and 12.3x RSS against the original baseline). Cold is unchanged and bounded by tree-sitter WASM parsing.
+- **Repository lock.** `.pregate/pregate.lock.json` refreshes the preset hash and names engine 0.0.29.
+
 ## [0.0.28] - 2026-12-24
 
 Patch release that cuts cold whole-tree analysis CPU and memory while keeping output byte-identical. No project needs a step, and no contract or lock migration is required.

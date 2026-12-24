@@ -368,6 +368,15 @@ export function recompiled(root: string, staged: boolean): Loaded | { errors: st
   if (texts === null) return { errors: [formText(form(gitFailure()), null).full] };
   const [presetText, lockText] = texts;
   if (presetText === null || presetText === undefined) return { errors: [`PREGATE: ${PRESET} is missing${staged ? " from the index" : ""}.`] };
+  // A tree lock that matches the compiled-lock cache key (this build, preset, every pack and the
+  // exact lock bytes) was already proven equal to this engine's compile output. Staged checks read
+  // the index and always compile from it.
+  const cached = !staged && lockText ? loadCompiledLock(root, presetText, lockText) : null;
+  if (cached) return { lock: cached.lock, hash: state.sha256(lockText!.replaceAll("\r\n", "\n")) };
+  if (!staged && lockText && otherEngine(lockText)) {
+    const rebuilt = loadCompiledPreset(root, presetText);
+    if (rebuilt) return rebuilt;
+  }
   const filesOf = staged ? (s: Preset["sources"][number]) => (s.kind === "builtin" ? BUILTIN : s.kind === "git" ? cachedPack(s) : s.kind === "library" ? librarySource(s.ns) : indexFiles(root, s.path)) : sourcesOf(root);
   const r = compileHere(presetText, filesOf);
   if ("errors" in r) return r;
@@ -375,6 +384,7 @@ export function recompiled(root: string, staged: boolean): Loaded | { errors: st
   // refused for a lock that is behind, and a lock another version wrote is judged from the preset.
   const stale = r.text !== lockText?.replaceAll("\r\n", "\n");
   if (stale && !staged && !r.rebased && !otherEngine(lockText ?? null)) return { errors: [`PREGATE: ${LOCK} does not match the preset and its sources. Run \`pregate preset compile\` and commit the lock.`] };
+  if (!staged) storeCompiledLock(root, presetText, r.text);
   return { lock: r.lock, hash: state.sha256(r.text) };
 }
 
