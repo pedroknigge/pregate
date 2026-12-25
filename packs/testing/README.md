@@ -2,7 +2,7 @@
 
 Optional practice policy, migrated from the pilot builtin core. Select the methodologies explicitly. These checks cover documented syntactic slices; they do not prove all semantic requirements.
 
-`TDD-FOCUS-001` covers TypeScript and JavaScript test runners. Inside a test, hook, or describe callback it allows `test.skip()` and `test.skip(true, reason)` when they sit in an `if` whose condition is a runtime value and not always true. A top-level skip, `if (true)`, and `.only` stay reported. `TDD-SKIP-001` (warn) applies the same clean check-in rule to unconditional pytest/unittest skips in Python and `t.Skip` calls in Go; conditional skips such as `skipif` or `if testing.Short()` pass. `TEST-NOCATCH-001` (warn) flags manual `try/catch` blocks inside `test(...)` or `it(...)` callbacks so tests use `expect(() => ...).toThrow()` or `expect(...).rejects` instead of silently passing when an expected throw does not occur.
+`TDD-FOCUS-001` covers TypeScript and JavaScript test runners. Inside a test, hook, or describe callback it allows `test.skip()` and `test.skip(true, reason)` when they sit in an `if` whose condition is a runtime value and not always true. A top-level skip, `if (true)`, and `.only` stay reported. `TDD-SKIP-001` (warn) applies the same clean check-in rule to unconditional pytest/unittest skips in Python and `t.Skip` calls in Go; conditional skips such as `skipif` or `if testing.Short()` pass. `TEST-NOCATCH-001` (warn) flags a `try/catch` inside `test(...)` or `it(...)` whose `catch` holds an assertion and that nothing makes fail when no error is thrown, so tests use `expect(() => ...).toThrow()` or `expect(...).rejects` instead of silently passing when an expected throw does not occur.
 
 <!-- BEGIN generated reference -->
 

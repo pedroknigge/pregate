@@ -1,0 +1,6 @@
+import { expect, it } from "vitest";
+
+it("rejects a number", () => {
+  // @ts-expect-error - we expect this to throw
+  expect(() => parse(1)).toThrow();
+});

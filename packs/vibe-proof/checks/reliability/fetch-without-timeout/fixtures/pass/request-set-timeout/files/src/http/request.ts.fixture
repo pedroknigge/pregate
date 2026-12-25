@@ -1,0 +1,7 @@
+import http from "node:http";
+
+export function ping(done: () => void): void {
+  const req = http.request({ port: 80 });
+  req.setTimeout(1000, () => req.destroy());
+  req.end(done);
+}

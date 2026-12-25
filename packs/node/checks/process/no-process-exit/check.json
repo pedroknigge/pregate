@@ -14,12 +14,126 @@
         {
           "id": "process-exit",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "^process\\.exit$"
+            "all": [
+              {
+                "kind": "call_expression",
+                "has": {
+                  "field": "function",
+                  "regex": "^process\\.exit$"
+                }
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "kind": "program",
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "export_statement"
+                      },
+                      {
+                        "kind": "assignment_expression",
+                        "has": {
+                          "field": "left",
+                          "regex": "^(module\\.)?exports\\b"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "not": {
+              "any": [
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "hash_bang_line"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "expression_statement",
+                    "all": [
+                      {
+                        "has": {
+                          "any": [
+                            {
+                              "kind": "call_expression"
+                            },
+                            {
+                              "kind": "await_expression"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "inside": {
+                          "kind": "program"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^process\\.(on|once|addListener)$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "if_statement",
+                    "has": {
+                      "field": "condition",
+                      "regex": "require\\.main\\b|import\\.meta\\.main\\b|process\\.argv\\[1\\]"
+                    }
+                  }
+                }
+              ]
             }
-          }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
+            "**/test.*",
+            "**/bench/**",
+            "**/benches/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*",
+            "tools/**",
+            "**/scripts/**",
+            "**/script/**",
+            "**/bin/**",
+            "**/cli/**",
+            "**/cli.*",
+            "**/*.config.*",
+            "**/gulpfile.*",
+            "**/gruntfile.*",
+            "**/seed.*",
+            "**/seeds/**"
+          ]
         }
       ]
     }

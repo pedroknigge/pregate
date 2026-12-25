@@ -7,7 +7,7 @@ Practices from *Test-Driven Development: By Example* (K. Beck, 2002), *Test Desi
 - **`TDD-FOCUS-001` (`testing/testing/no-focused-tests`):** Denies `.only`, `.skip`, `fit`, `fdescribe`, `xit`, and `xdescribe` in TypeScript/JavaScript test suites, except Playwright's runtime `test.skip(condition, reason)` inside a test body, hook or describe callback.
 - **`TDD-SKIP-001` (`testing/testing/no-unconditional-skip`):** Warns on unconditional `@pytest.mark.skip`, `@unittest.skip`, `pytest.skip()`, `self.skipTest()`, and unguarded Go `t.Skip*()` calls.
 - **`TDD-DEL-001` (`testing/testing/assertions-no-decrease`):** Requests human review (`ask`) when a diff reduces the number of assertions in a test file.
-- **`TEST-NOCATCH-001` (`testing/testing/no-try-catch-in-test`):** Warns on manual `try / catch` blocks inside `test(...)` or `it(...)` callbacks so expected throws are asserted via `expect(() => ...).toThrow()` or `expect(...).rejects`.
+- **`TEST-NOCATCH-001` (`testing/testing/no-try-catch-in-test`):** Warns on a `try / catch` inside `test(...)` or `it(...)` when the assertions are in the `catch` and nothing fails if no error is thrown, so expected throws are asserted via `expect(() => ...).toThrow()` or `expect(...).rejects`.
 
 ## Companion test checks in `pstack` and `mattpocock`
 

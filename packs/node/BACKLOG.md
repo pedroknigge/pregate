@@ -16,3 +16,5 @@ The engine primitive `forbidden-path` has landed. It can name a committed `.env`
 - listen backlog — needs runtime tuning context (port, backlog arg, platform). Status: candidate.
 - Worker thread communication channel saturation — measuring message queue pressure on `Worker` instances requires runtime event loop metrics. Status: candidate.
 - Memory leaks in EventEmitter listeners — unremoved `.on()` listeners cannot be distinguished from perpetual application-lifetime subscribers without lifecycle traces. Status: candidate.
+- request path of a sync call — `NODE-SYNC-001` sees that a call is in a function, not that a request reaches it. A startup helper in a library is still reported, and a sync call in a server's module body is not. Status: candidate for call-graph proof.
+- host process of an exit — `NODE-EXIT-001` reads "has an export" as "is a library". A command-line program that exports its main function is still reported. Status: candidate for package.json `bin` plus `main`.

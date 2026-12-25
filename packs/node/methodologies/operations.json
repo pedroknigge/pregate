@@ -161,7 +161,7 @@
       },
       "why": "A platform that cannot probe those paths restarts a healthy process or sends traffic to one that is not ready.",
       "fixHint": "Register both \"/health\" and \"/ready\" in the file that calls listen.",
-      "avoid": "Fidelity: proxy, same-file. /api/health and /healthz do not count. Only a file that calls .listen and holds the whole server is reported: a file that imports a local module can register the routes there, so it is left alone. createServer without .listen, an event listen(name) or listen(callback), a net or tls server, and test files are ignored.",
+      "avoid": "Fidelity: proxy, same-file. /api/health and /healthz do not count. Only a file that calls .listen and holds the whole server is reported: a file that imports a local module can register the routes there, so it is left alone. createServer without .listen, an event listen(name) or listen(callback), a net or tls server, and test, benchmark and script files are ignored.",
       "examples": {
         "pass": "pass/both-routes",
         "fail": "fail/health-only"
@@ -179,7 +179,7 @@
       },
       "why": "A scattered read accepts a missing or mistyped variable at the moment of use, which is often the first request.",
       "fixHint": "Parse process.env once with parse, safeParse, or cleanEnv in the file that needs a value, and pass the result down. Prefer one config module.",
-      "avoid": "Fidelity: proxy, same-file. schema.parse(process.env) in the same file excuses every raw read there, including one the schema does not return. const raw = process.env; schema.parse(raw) is not seen. JSON.parse does not count as that schema parse, so the raw read is still reported. A write or delete is not a read. NODE_ENV is exempt because bundlers replace that literal text. Test files and *.config.* files are ignored.",
+      "avoid": "Fidelity: proxy, same-file. schema.parse(process.env) in the same file excuses every raw read there, including one the schema does not return. const raw = process.env; schema.parse(raw) is not seen. JSON.parse does not count as that schema parse, so the raw read is still reported. A write or delete is not a read. A read that handles the missing value as a flag is not reported: a comparison with a string, a negation, or a condition. A default value is still reported, because it can hide a missing secret. NODE_ENV and the NEXT_PUBLIC_, REACT_APP_, EXPO_PUBLIC_ and GATSBY_ names are exempt because bundlers replace that literal text. Names that the platform sets, such as CI, NO_COLOR, VERCEL_URL and npm_*, and a name held in a variable are exempt. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration and seed files are ignored.",
       "examples": {
         "pass": "pass/schema-parse",
         "fail": "fail/scattered-port"

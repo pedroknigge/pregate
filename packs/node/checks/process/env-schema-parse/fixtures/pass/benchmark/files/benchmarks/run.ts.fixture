@@ -1,0 +1,1 @@
+export const rounds = Number(process.env.ROUNDS ?? 5);

@@ -1,0 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+function main(dir: string): void {
+  process.stdout.write(readFileSync(join(dir, "report.txt"), "utf8"));
+}
+
+main(process.argv[2] ?? ".");

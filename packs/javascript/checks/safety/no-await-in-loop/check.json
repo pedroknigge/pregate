@@ -14,49 +14,66 @@
         {
           "id": "await-in-loop",
           "rule": {
-            "kind": "await_expression",
-            "inside": {
-              "stopBy": {
-                "any": [
-                  {
-                    "kind": "function_declaration"
-                  },
-                  {
-                    "kind": "function_expression"
-                  },
-                  {
-                    "kind": "arrow_function"
-                  },
-                  {
-                    "kind": "generator_function"
-                  },
-                  {
-                    "kind": "generator_function_declaration"
-                  },
-                  {
-                    "kind": "method_definition"
-                  }
-                ]
+            "all": [
+              {
+                "kind": "await_expression"
               },
-              "any": [
-                {
-                  "kind": "for_statement"
-                },
-                {
-                  "kind": "for_in_statement"
-                },
-                {
-                  "kind": "while_statement"
-                },
-                {
-                  "kind": "do_statement"
+              {
+                "has": {
+                  "kind": "call_expression",
+                  "not": {
+                    "has": {
+                      "field": "function",
+                      "regex": "^Promise\\.(all|allSettled|any|race)$|\\.(read|write|next)$"
+                    }
+                  }
                 }
-              ],
-              "field": "body",
-              "not": {
-                "matches": "sequential"
+              },
+              {
+                "inside": {
+                  "stopBy": {
+                    "any": [
+                      {
+                        "kind": "function_declaration"
+                      },
+                      {
+                        "kind": "function_expression"
+                      },
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "generator_function"
+                      },
+                      {
+                        "kind": "generator_function_declaration"
+                      },
+                      {
+                        "kind": "method_definition"
+                      }
+                    ]
+                  },
+                  "any": [
+                    {
+                      "kind": "for_statement"
+                    },
+                    {
+                      "kind": "for_in_statement",
+                      "not": {
+                        "regex": "^for\\s+await\\b"
+                      }
+                    },
+                    {
+                      "kind": "while_statement"
+                    }
+                  ],
+                  "field": "body",
+                  "not": {
+                    "matches": "sequential"
+                  }
+                }
               }
-            }
+            ]
           },
           "utils": {
             "sequential": {
@@ -169,6 +186,47 @@
                       }
                     }
                   }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": {
+                        "any": [
+                          {
+                            "kind": "function_declaration"
+                          },
+                          {
+                            "kind": "function_expression"
+                          },
+                          {
+                            "kind": "arrow_function"
+                          },
+                          {
+                            "kind": "generator_function"
+                          },
+                          {
+                            "kind": "generator_function_declaration"
+                          },
+                          {
+                            "kind": "method_definition"
+                          }
+                        ]
+                      },
+                      "kind": "new_expression",
+                      "all": [
+                        {
+                          "has": {
+                            "field": "constructor",
+                            "regex": "^Promise$"
+                          }
+                        },
+                        {
+                          "regex": "\\bsetTimeout\\b"
+                        }
+                      ]
+                    }
+                  }
                 }
               ]
             }
@@ -176,9 +234,15 @@
           "ignores": [
             "**/*.test.*",
             "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
             "**/__tests__/**",
+            "**/__mocks__/**",
             "**/test/**",
             "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
             "**/test.*",
             "**/bench/**",
             "**/benches/**",

@@ -24,10 +24,10 @@ Ready-made preset: `packs/presets/musk-algorithm.json`.
 
 | ID | Forbids | Why | Default severity |
 | --- | --- | --- | --- |
-| `MUSK-REQ-001` | Anonymous `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`, or `eslint-disable` without an attributed owner or ticket. | Step 1 (Make requirements less dumb): A requirement to bypass safety must come from a person with a name, not an unaccountable anonymous directive. | deny |
+| `MUSK-REQ-001` | Anonymous `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`, or `eslint-disable` without an attributed owner or ticket. Not `@ts-expect-error` inside a test callback. | Step 1 (Make requirements less dumb): A requirement to bypass safety must come from a person with a name, not an unaccountable anonymous directive. | warn |
 | `MUSK-DEL-001` | A `try { ... } catch (err) { throw err; }` block that immediately rethrows without handling, logging, or transforming. | Step 2 (Delete the part or process step): A pass-through catch is an unnecessary process step that adds churn and noise. Delete the wrapper entirely. | deny |
 | `MUSK-SIMP-001` | An `else` block following a branch that unconditionally returns or throws. | Step 3 (Simplify or optimize): Flatten control flow using guard clauses and early exits instead of gratuitous nesting. | deny |
-| `MUSK-FAST-001` | Synchronous blocking I/O calls (`readFileSync`, `writeFileSync`, `execSync`, etc.) outside test files. | Step 4 (Accelerate cycle time): Blocking calls freeze the event loop, serialize workloads, and destroy throughput and response times. | deny |
+| `MUSK-FAST-001` | Synchronous blocking I/O calls (`readFileSync`, `writeFileSync`, `execSync`, etc.) inside a function of application or library code. Not in tests, benchmarks, scripts or a one-shot program. | Step 4 (Accelerate cycle time): Blocking calls freeze the event loop, serialize workloads, and destroy throughput and response times. | warn |
 | `MUSK-AUTO-001` | Skipping or focusing automated tests (`test.skip`, `it.skip`, `describe.skip`, `fit`, `xit`, `it.only`, etc.). | Step 5 (Automate): Automated test suites must run continuously and reliably; skipping tests circumvents automated safety guarantees. | deny |
 
 ## Methodologies

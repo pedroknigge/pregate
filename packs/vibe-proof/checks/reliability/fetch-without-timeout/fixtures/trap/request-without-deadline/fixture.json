@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/http/legacy.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "request-without-deadline",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "An error handler is not a deadline. The server can accept the connection and never answer."
+  }
+}

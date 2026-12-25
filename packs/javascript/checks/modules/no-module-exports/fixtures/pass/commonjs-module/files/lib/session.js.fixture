@@ -1,0 +1,6 @@
+const crypto = require("node:crypto");
+
+module.exports = session;
+module.exports.id = () => crypto.randomUUID();
+
+function session() {}

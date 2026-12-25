@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "lib/client.js",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "commonjs-library",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A CommonJS library publishes through module.exports. Its exit still ends the host process."
+  }
+}

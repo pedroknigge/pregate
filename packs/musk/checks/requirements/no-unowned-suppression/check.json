@@ -15,9 +15,24 @@
           "id": "unowned-suppression",
           "rule": {
             "kind": "comment",
-            "regex": "@ts-(ignore|nocheck|expect-error)|eslint-disable",
+            "regex": "^/[/*]+\\s*(@ts-(ignore|nocheck|expect-error)|eslint-disable)",
             "not": {
-              "regex": "(@ts-(ignore|nocheck|expect-error)\\s*[:(]\\s*[a-zA-Z0-9._-]+|eslint-disable.*--\\s*[a-zA-Z0-9._-]+)"
+              "any": [
+                {
+                  "regex": "(@ts-(ignore|nocheck|expect-error)\\s*[:(]\\s*[a-zA-Z0-9._-]+|eslint-disable.*--\\s*[a-zA-Z0-9._-]+)"
+                },
+                {
+                  "regex": "^/[/*]+\\s*@ts-expect-error",
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^(test|it|describe|suite|context|specify)\\b"
+                    }
+                  }
+                }
+              ]
             }
           }
         }

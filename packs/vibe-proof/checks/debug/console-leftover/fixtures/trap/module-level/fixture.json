@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/config.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "module-level",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A module that exports a value is imported by other code, so a print at its top level is a leftover."
+  }
+}

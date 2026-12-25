@@ -1,1 +1,113 @@
-{"$schema": "../../../../../schema/check.v1.json","id": "javascript/modules/no-require-call","version": "1.0.0","area": "modules","cardinality": "singleton","dimension": "javascript.require-call","minSeverity": null,"params": {},"impl": {"kind": "pattern","patterns": {"typescript": [{"id": "require-call","rule": {"any": [{"kind": "call_expression","has": {"field": "function","regex": "^require$"}},{"kind": "call_expression","has": {"field": "function","regex": "\\.require$"}}]}}]}},"phase": ["pre","stop","commit","ci"],"feedback": {"message": "{symbol} loads a module with require. Import it with an import statement."}}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "javascript/modules/no-require-call",
+  "version": "1.0.0",
+  "area": "modules",
+  "cardinality": "singleton",
+  "dimension": "javascript.require-call",
+  "minSeverity": null,
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "require-call",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "has": {
+                  "field": "function",
+                  "regex": "^((globalThis|global|window|self|module)\\.)?require$"
+                },
+                "not": {
+                  "any": [
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "kind": "string",
+                          "regex": "(?i)\\.(png|jpe?g|gif|webp|svg|bmp|ttf|otf|mp3|mp4|wav|lottie)[\"']$"
+                        }
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "program",
+                        "has": {
+                          "stopBy": "end",
+                          "kind": "variable_declarator",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "name",
+                                "regex": "^require$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "value",
+                                "kind": "call_expression",
+                                "has": {
+                                  "field": "function",
+                                  "regex": "(^|\\.)createRequire$"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "kind": "program",
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "import_statement"
+                      },
+                      {
+                        "kind": "export_statement"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/*.{cjs,cts}",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
+            "**/test.*"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} loads a module with require. Import it with an import statement."
+  }
+}

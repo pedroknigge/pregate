@@ -1,0 +1,4 @@
+const net = require("node:net");
+const parse = require("./parse.js");
+
+module.exports = { net, parse };

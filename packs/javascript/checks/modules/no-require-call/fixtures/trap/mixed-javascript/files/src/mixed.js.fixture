@@ -1,0 +1,4 @@
+import { join } from "node:path";
+
+const fs = require("node:fs");
+export const read = (name) => fs.readFileSync(join("data", name));

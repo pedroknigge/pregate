@@ -1,0 +1,6 @@
+import { it } from "vitest";
+
+it("parses", () => {
+  // @ts-ignore
+  parse(1);
+});

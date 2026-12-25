@@ -1,1 +1,57 @@
-{"$schema": "../../../../../schema/check.v1.json","id": "javascript/modules/no-module-exports","version": "1.0.0","area": "modules","cardinality": "singleton","dimension": "javascript.module-exports","minSeverity": null,"params": {},"impl": {"kind": "pattern","patterns": {"typescript": [{"id": "module-exports","rule": {"kind": "member_expression","regex": "^module\\.exports|^exports\\."}}]}},"phase": ["pre","stop","commit","ci"],"feedback": {"message": "{symbol} publishes a CommonJS export. Export it with an export statement."}}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "javascript/modules/no-module-exports",
+  "version": "1.0.0",
+  "area": "modules",
+  "cardinality": "singleton",
+  "dimension": "javascript.module-exports",
+  "minSeverity": null,
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "module-exports",
+          "rule": {
+            "all": [
+              {
+                "kind": "member_expression",
+                "regex": "^module\\.exports|^exports\\."
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "kind": "program",
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "import_statement"
+                      },
+                      {
+                        "kind": "export_statement"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/*.{cjs,cts}"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} publishes a CommonJS export. Export it with an export statement."
+  }
+}
