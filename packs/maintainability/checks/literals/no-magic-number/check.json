@@ -121,7 +121,7 @@
                     "kind": "call_expression",
                     "has": {
                       "field": "function",
-                      "regex": "^(it|test|describe|suite|context|expect|assert)\\b"
+                      "regex": "^((it|test|describe|suite|context)($|\\.(only|skip|todo|each|for|concurrent|sequential|serial|parallel|failing|fails|fixme|step|describe|before|beforeEach|beforeAll|after|afterEach|afterAll|extend|runIf|skipIf|if)\\b)|(expect|assert)\\b)"
                     }
                   },
                   "not": {

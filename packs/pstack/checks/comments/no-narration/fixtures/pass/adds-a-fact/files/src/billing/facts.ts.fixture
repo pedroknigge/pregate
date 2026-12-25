@@ -8,3 +8,12 @@ export function mount(fn: { handle?: unknown; set?: unknown } | null): boolean {
   Object.defineProperty(invoices, "trustProxyDefault", { value: true });
   return true;
 }
+
+export const delay = 300; // delay in ms
+export const size = 4096; // 4096 KB
+// 退会済みの場合は user は null
+export const user = invoices.at(0);
+
+// #region Billing
+export class Billing {}
+// #endregion

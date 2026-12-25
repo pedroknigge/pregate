@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app/draw.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "test-runner-name",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "context is a common name in product code. Only the call shapes of a test runner exempt a number."
+  }
+}

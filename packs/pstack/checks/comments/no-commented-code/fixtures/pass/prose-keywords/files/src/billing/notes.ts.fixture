@@ -8,3 +8,9 @@ export const third = "c";
 export const fourth = "d";
 // class names stay in the order the caller gave
 export const fifth = "e";
+// return the item(s) from the list
+export const sixth = "f";
+// return value - the total in cents
+export const seventh = "g";
+// if (the user is gone)
+export const eighth = "h";

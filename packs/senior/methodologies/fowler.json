@@ -71,7 +71,7 @@
       },
       "why": "An empty body is a stub that looks finished. Callers compile against a function that does not do the thing its name says.",
       "fixHint": "Write the operation, or delete the function until there is a real body. An empty constructor, an inline no-op callback, and a function named noop can stay.",
-      "avoid": "A comment inside the braces is not an implementation. Filling the body with a log line only to silence the rule is a stub of a different shape and is called out in the avoid text of the vibe-proof console rule. Not reported: a constructor, a function declaration with a capital first letter (a constructor function), a function written as an argument or as a default value, a function named noop, and test files.",
+      "avoid": "A comment inside the braces is not an implementation. Filling the body with a log line only to silence the rule is a stub of a different shape and is called out in the avoid text of the vibe-proof console rule. Not reported: a constructor, a function declaration with a capital first letter (a constructor function), an inline function that is not the direct value of a variable, property, class field, assignment, or export, a function named noop, and test files.",
       "examples": {
         "pass": "pass/returns-id",
         "fail": "fail/empty-function"

@@ -30,14 +30,18 @@ export function typescriptFactNodes(fact: TypescriptFact, parsed: Parsed): Node[
   return booleanModes(root);
 }
 
-// Comments a tool reads, and debt with an owner.
-const MARKER = /\b(TODO|FIXME|HACK|XXX)\([A-Za-z0-9][A-Za-z0-9._-]+|@ts-expect-error|eslint-|biome-ignore|pregate-|istanbul|\bc8\b|SPDX-License-Identifier|Copyright|@license|\/\/\/\s*<reference/i;
+// Tests explain their setup in the words of the code under test.
+const TEST_FILE = /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[^/]*$|(^|\/)test\.[cm]?[jt]sx?$/;
+// Comments a tool or an editor reads, and debt with an owner.
+const MARKER = /\b(TODO|FIXME|HACK|XXX)\([A-Za-z0-9][A-Za-z0-9._-]+|@ts-expect-error|eslint-|biome-ignore|pregate-|istanbul|#(end)?region\b|\bc8\b|SPDX-License-Identifier|Copyright|@license|\/\/\/\s*<reference/i;
 // A retired API with no word on what replaces it.
 const RETIRED = /@deprecated[\s*]*(\/\s*$|\n\s*\*\s*(@|$))/;
 const SILENCED = /@ts-(ignore|nocheck)\b/;
 const ORDER = /^\/\/\s*do not (remove|delete|touch|edit|modify)\b/i;
 // A block, a citation, a license, a label, or a comment that gives a reason or a condition.
 const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why)\b/i;
+// The unit of a value is a fact a number does not carry.
+const UNIT = /\bin (ms|(milli|micro|nano)?seconds|minutes|hours|days|bytes|[kmg]i?b|px|pixels|percent|cents|degrees|radians|utc)\b/i;
 const FILLER = new Set(["the", "and", "its", "for", "with", "when", "then", "that", "this", "from", "into", "our", "all", "any", "are", "was", "has", "have", "will", "non", "not", "but", "you", "your", "them", "their", "can", "now", "here"]);
 const SHORT: Record<string, string> = { err: "error", req: "request", res: "response" };
 
@@ -45,37 +49,47 @@ const SHORT: Record<string, string> = { err: "error", req: "request", res: "resp
 // the tree can decide; a paraphrase in other words stays unreported. A comment that runs over
 // several lines is usually an explanation: only its first line is judged, and it needs two thirds.
 function narrations(parsed: Parsed): Node[] {
-  return parsed.root.descendantsOfType("comment").filter((comment) => {
+  if (TEST_FILE.test(parsed.rel)) return [];
+  const comments = parsed.root.descendantsOfType("comment");
+  const runs = commentRuns(comments, parsed.text);
+  return comments.filter((comment, index) => {
     const text = comment.text;
     if (MARKER.test(text)) return false;
     if (RETIRED.test(text)) return true;
-    if (EXPLAINS.test(text)) return false;
+    if (EXPLAINS.test(text) || UNIT.test(text)) return false;
     if (SILENCED.test(text) || ORDER.test(text)) return true;
-    const { code, lines } = narrated(comment, parsed.text);
+    const { code, lines } = narrated(comment, runs[index], parsed.text);
     const names = words(code);
     const said = words(text).filter((word) => !FILLER.has(word));
-    const repeated = said.filter((word) => names.some((name) => sameWord(word, name))).length;
-    return repeated > 0 && repeated / said.length >= (lines > 1 ? 2 / 3 : 1 / 2);
+    const repeated = said.filter((word) => names.some((name) => sameWord(word, name)));
+    // A number alone is not a name: `4096 KB` beside 4096 gives the unit.
+    return repeated.some((word) => !/^[0-9]/.test(word)) && repeated.length / said.length >= (lines > 1 ? 2 / 3 : 1 / 2);
   });
+}
+
+// The last comment of each run of comments on consecutive lines, at the index of the first one. A
+// comment with code before it on its line has no run, and a later line of a run has none either.
+function commentRuns(comments: Node[], text: string): (Node | undefined)[] {
+  const runs: (Node | undefined)[] = [];
+  let first = -1;
+  comments.forEach((comment, index) => {
+    if (beside(comment, text).trim() !== "") first = -1;
+    else {
+      if (first < 0 || comment.startPosition.row !== runs[first]!.endPosition.row + 1) first = index;
+      runs[first] = comment;
+    }
+  });
+  return runs;
 }
 
 // The code on the comment's own line, or the first lines of the statement right below the comment
 // and the lines that continue it. A blank line between them makes the comment a heading, and a line
 // that continues another comment is a fragment: both have no code of their own.
-function narrated(comment: Node, text: string): { code: string; lines: number } {
-  const own = beside(comment, text);
-  if (own.trim() !== "") return { code: own, lines: 1 };
-  const previous = comment.previousNamedSibling;
-  if (previous && continues(previous, comment) && beside(previous, text).trim() === "") return { code: "", lines: 1 };
-  let last = comment;
-  let next = comment.nextNamedSibling;
-  while (next && continues(last, next)) [last, next] = [next, next.nextNamedSibling];
+function narrated(comment: Node, last: Node | undefined, text: string): { code: string; lines: number } {
+  if (!last) return { code: beside(comment, text), lines: 1 };
+  const next = last.nextNamedSibling;
   const code = next && next.startPosition.row === last.endPosition.row + 1 ? next.text.split("\n").slice(0, 3).join("\n") : "";
   return { code, lines: last.endPosition.row - comment.startPosition.row + 1 };
-}
-
-function continues(first: Node, second: Node): boolean {
-  return first.type === "comment" && second.type === "comment" && second.startPosition.row === first.endPosition.row + 1;
 }
 
 // The text before the node on its line.
@@ -84,8 +98,8 @@ function beside(node: Node, text: string): string {
 }
 
 function words(text: string): string[] {
-  const parts = text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().match(/[a-z]+|[0-9]+/g) ?? [];
-  return [...new Set(parts.map((part) => SHORT[part] ?? part).filter((part) => part.length > 2))];
+  const parts = text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().match(/[\p{L}\p{M}]+|[0-9]+/gu) ?? [];
+  return [...new Set(parts.map((part) => SHORT[part] ?? part).filter((part) => part.length > 2 || /[^\x00-\x7f]/.test(part)))];
 }
 
 // The same word, a longer form of it (fresh, freshness), or a word inside a joined name (onaborted).

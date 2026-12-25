@@ -54,24 +54,26 @@
                         "kind": "function_expression"
                       }
                     ],
-                    "inside": {
-                      "any": [
-                        {
-                          "kind": "arguments"
-                        },
-                        {
-                          "kind": "assignment_pattern"
-                        },
-                        {
-                          "kind": "required_parameter"
-                        },
-                        {
-                          "kind": "optional_parameter"
-                        },
-                        {
-                          "kind": "binary_expression"
-                        }
-                      ]
+                    "not": {
+                      "inside": {
+                        "any": [
+                          {
+                            "kind": "variable_declarator"
+                          },
+                          {
+                            "kind": "pair"
+                          },
+                          {
+                            "kind": "public_field_definition"
+                          },
+                          {
+                            "kind": "assignment_expression"
+                          },
+                          {
+                            "kind": "export_statement"
+                          }
+                        ]
+                      }
                     }
                   }
                 },
