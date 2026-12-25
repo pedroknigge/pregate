@@ -428,7 +428,8 @@ function recFunctions(p: Parsed): FunctionFact[] {
     const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0);
     const body = recField(fn, "body", g);
     const count = body ? firstAtOrAfter(statements, body.end) - firstAtOrAfter(statements, body.start) : 0;
-    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g), named: recParamCount(fn, info, g, true), ...(fn.parent && recType(fn.parent, info) === "arguments" ? { callback: true } : {}) };
+    const params = recParamCount(fn, info, g), named = recParamCount(fn, info, g, true);
+    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params, ...(named === params ? {} : { named }), ...(fn.parent && recType(fn.parent, info) === "arguments" ? { callback: true } : {}) };
   });
 }
 // The "statement" supertype of the grammar, without blocks and empty statements.
@@ -447,7 +448,7 @@ const STATEMENT_KINDS = [
 // shrink a function. params counts each member of an inline object or tuple type and of a
 // destructured pattern, so `opts: {a; b; c; d}` weighs 4. callback: a TypeScript or JavaScript function
 // written as a call argument, whose parameters the called function fixes. named: the parameters as a
-// caller writes them, where one object of named fields is one input (TypeScript and JavaScript only).
+// caller writes them, where one object of named fields is one input (TypeScript and JavaScript only), present when it differs.
 interface FunctionFact { symbol: string; line: number; lines: number; params: number; named?: number; callback?: boolean }
 export function functions(p: Parsed): FunctionFact[] {
   const g = grammarOf(p.rel)!;
