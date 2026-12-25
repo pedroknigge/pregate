@@ -1,0 +1,5 @@
+export function onError(err: Error, req: unknown, res: unknown, next: (err: Error) => void): void {
+  next(err);
+}
+
+export const total = (function (net: number, tax: number, fee: number, off: number) { return net + tax + fee - off; })(1, 2, 3, 4);

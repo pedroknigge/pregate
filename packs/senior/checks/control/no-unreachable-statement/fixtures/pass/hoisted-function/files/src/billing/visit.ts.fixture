@@ -1,0 +1,7 @@
+export function visit(items: string[]): string[] {
+  return items.map(label);
+
+  function label(item: string): string {
+    return item.trim();
+  }
+}

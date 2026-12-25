@@ -1,0 +1,9 @@
+export function register(app: App): void {
+  app.param("user", (req, res, next, id) => next(id));
+  app.use(function (err, req, res, next) { next(err); });
+}
+
+interface App {
+  param(name: string, run: (req: unknown, res: unknown, next: (id: string) => void, id: string) => void): void;
+  use(run: (err: Error, req: unknown, res: unknown, next: (err: Error) => void) => void): void;
+}

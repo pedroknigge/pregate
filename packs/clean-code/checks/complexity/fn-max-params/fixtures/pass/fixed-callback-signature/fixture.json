@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 3,
+    "exempt": [
+      "constructor",
+      "<callback>"
+    ]
+  },
+  "target": "src/http/params.ts",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

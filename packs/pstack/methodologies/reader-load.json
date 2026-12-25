@@ -29,8 +29,8 @@
         {
           "with": "maintainability/MAINT-DEPR-001",
           "kind": "duplicates",
-          "why": "A bare @deprecated JSDoc tag is reported by both rules, and the written notice MAINT-DEPR-001 asks for is still a comment PS-COMMENT-001 reports.",
-          "settle": "Migrating the callers and deleting the deprecated API satisfies both. Teams that keep deprecated surfaces exclude the files that carry them from PS-COMMENT-001."
+          "why": "A bare @deprecated JSDoc tag is reported by both rules. A tag that says what replaces the API satisfies both.",
+          "settle": "Migrating the callers and deleting the deprecated API satisfies both. A team that keeps a deprecated API writes the replacement after the tag."
         }
       ],
       "check": "pstack/comments/no-narration",
@@ -42,8 +42,8 @@
         "paraphrase": "Comments that restate the next line add a second text the reader must keep in sync. The workflow that deletes them is a process; this rule is the comment shapes that process can refuse."
       },
       "why": "A narration comment goes stale and splits the reader's attention. The code should carry the fact. An owned TODO is a tracked debt, not narration.",
-      "fixHint": "Delete the comment if it restates the code. If it records a reason, say the reason in the comment. If the debt is real, write TODO(owner) with an owner of at least two characters, matching the vibe-proof TODO rule.",
-      "avoid": "The pattern cannot compare a comment with the code after it, so this rule reports every comment that is not one of the exempt shapes, and the default severity is warn. Allowlisted: TODO/FIXME/HACK/XXX(owner), @ts-expect-error, eslint-, biome-ignore, pregate-, istanbul, c8, SPDX-License-Identifier, Copyright, @license, and /// <reference. Also exempt, unless the comment carries @deprecated: a JSDoc block, a comment with an http or https URL, a comment that names a license, and a comment with one of the reason words because, since, so, otherwise, instead of, rather than, in order to, to avoid, to prevent, to ensure, due to, workaround or why. @ts-ignore and @ts-nocheck are not allowlisted. A fake owner or an added reason word satisfies the spelling; that is a social hole, not a structural one.",
+      "fixHint": "Delete the comment. If it records a reason, say the reason in the comment. If the debt is real, write TODO(owner) with an owner of at least two characters, matching the vibe-proof TODO rule.",
+      "avoid": "The check compares the words of the comment with the names in the code on its line, or in the first lines of the statement right below it. It reports a comment when at least half of its words are already there, or two thirds for the first line of a comment that runs over several lines. It also reports @ts-ignore, @ts-nocheck, a @deprecated JSDoc tag with no text after it, and an order such as do not remove. A paraphrase in other words is not reported. A heading before a blank line, the later lines of a long comment, a block comment, a region marker, a comment with a URL, a license, a unit such as in seconds, a trailing colon or a reason word such as because, so or to avoid, and test files are not reported. Tool markers and TODO/FIXME/HACK/XXX(owner) stay allowed. Rewording the comment with synonyms satisfies the check; that is a social hole, not a structural one.",
       "examples": {
         "pass": "pass/owned-todo",
         "fail": "fail/narration"
@@ -61,7 +61,7 @@
       },
       "why": "Commented-out code is a second implementation. Readers do not know whether it is the old behavior, a sample, or the one that should run.",
       "fixHint": "Delete the comment. History already keeps the old statement.",
-      "avoid": "A TODO(owner) or FIXME(owner) that mentions return is not this shape, because the comment does not start with the keyword. A comment that starts with a keyword and also carries an owner is exempt so it does not fight the owned-TODO allowlist.",
+      "avoid": "A TODO(owner) or FIXME(owner) that mentions return is not this shape, because the comment does not start with the keyword. A comment that starts with a keyword and also carries an owner is exempt so it does not fight the owned-TODO allowlist. The keyword alone is not enough: the comment must have the shape of the statement, such as a name and an equals sign after const, or parentheses after if. A sentence that starts with if or return is prose.",
       "examples": {
         "pass": "pass/todo-mentions-return",
         "fail": "fail/commented-const"

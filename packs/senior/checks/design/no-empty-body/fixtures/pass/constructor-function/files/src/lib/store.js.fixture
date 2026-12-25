@@ -1,0 +1,3 @@
+function StorageObject() {}
+StorageObject.prototype = Object.create(null);
+export const store = new StorageObject();

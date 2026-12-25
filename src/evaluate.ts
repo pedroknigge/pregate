@@ -147,7 +147,7 @@ function measureRule(rule: LockRule, parsed: Parsed, host: Host, measurements: M
       const found = publicExports(parsed);
       metric(rule, [{ symbol: MODULE, line: found.line, measured: found.count, own: null }], report);
     } else if (impl.metric === "heritage.depth") metric(rule, heritageDepths(parsed, host.read), report);
-    else metric(rule, owned(measurements.functions ??= functions(parsed)).map(f => ({ ...f, measured: impl.metric === "fn.lines" ? f.lines : f.params })), report, impl.metric === "fn.lines" ? (line, max) => suggestFunctionSplit(parsed, line, max) : undefined);
+    else metric(rule, owned(measurements.functions ??= functions(parsed)).filter((f) => !(f.callback && exemptsCallbacks(rule))).map(f => ({ ...f, measured: impl.metric === "fn.lines" ? f.lines : f.params })), report, impl.metric === "fn.lines" ? (line, max) => suggestFunctionSplit(parsed, line, max) : undefined);
     return;
   }
   if (impl.primitive === "python-legacy") {
@@ -336,6 +336,11 @@ function metric(r: LockRule, items: { symbol: string; line: number; measured: nu
     const repair = repairOf?.(x.line, max);
     if (repair) v.repair = repair;
   }
+}
+
+// `<callback>` is not a name a function can have: it stands for every function written as a call argument.
+function exemptsCallbacks(rule: LockRule): boolean {
+  return Array.isArray(rule.params.exempt) && rule.params.exempt.includes("<callback>");
 }
 
 function owned<T extends { symbol: string }>(fns: T[]): (T & { own: string | null })[] {

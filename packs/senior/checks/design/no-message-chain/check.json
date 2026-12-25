@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "senior/design/no-message-chain",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "area": "design",
   "cardinality": "singleton",
   "dimension": "design.message-chain",
@@ -22,42 +22,87 @@
                   "kind": "member_expression",
                   "has": {
                     "field": "object",
-                    "any": [
-                      {
-                        "kind": "member_expression"
-                      },
-                      {
-                        "kind": "call_expression"
-                      }
-                    ]
+                    "matches": "hop"
                   }
                 }
               },
               {
                 "has": {
                   "field": "object",
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "kind": "member_expression",
-                    "has": {
-                      "field": "object",
-                      "any": [
-                        {
-                          "kind": "member_expression"
-                        },
-                        {
-                          "kind": "call_expression"
-                        }
-                      ]
-                    }
-                  }
+                  "matches": "getter"
                 },
                 "not": {
                   "regex": "^\\s*[A-Za-z_$][\\w$]*\\s*\\("
                 }
               }
-            ]
+            ],
+            "not": {
+              "any": [
+                {
+                  "regex": "^[A-Z][\\w$]*\\.prototype\\.[\\w$]+\\.(call|apply|bind)$"
+                },
+                {
+                  "regex": "^(process|globalThis|window|document|navigator|import\\.meta|expect|assert|should)\\b"
+                }
+              ]
+            }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.{js,jsx,mjs,cjs,ts,tsx}"
+          ],
+          "utils": {
+            "hop": {
+              "any": [
+                {
+                  "kind": "member_expression",
+                  "not": {
+                    "has": {
+                      "field": "object",
+                      "kind": "this"
+                    }
+                  }
+                },
+                {
+                  "kind": "call_expression"
+                }
+              ]
+            },
+            "getter": {
+              "kind": "call_expression",
+              "all": [
+                {
+                  "has": {
+                    "field": "arguments",
+                    "regex": "^\\(\\s*\\)$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "property",
+                          "regex": "^(get[A-Z][\\w$]*|toString)$"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "object",
+                          "matches": "hop"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
           }
         }
       ]
@@ -70,6 +115,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} chains three member or call hops. Ask the object for what you need."
+    "message": "{symbol} reads through three objects in one chain. Ask the first object for what you need."
   }
 }

@@ -1,0 +1,4 @@
+export class Orders {
+  constructor(private readonly client: { orders: { find(id: string): string } }) {}
+  find(id: string): string { return this.client.orders.find(id); }
+}

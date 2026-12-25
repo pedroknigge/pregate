@@ -69,8 +69,8 @@
       "path": "test/res.send.js",
       "line": 185,
       "symbol": "<module>",
-      "verdict": "uncertain",
-      "note": "Buffer.alloc(999, ...) is a test body size. The expected ETag two lines below depends on it, so a name could help, but the size itself is arbitrary."
+      "verdict": "false-positive",
+      "note": "Buffer.alloc(999, ...) is a test body size. The expected ETag two lines below depends on it, but the size itself is arbitrary. Reviewed 2026-12-25: false, because the number is sample data that the expected value already pins."
     },
     {
       "corpus": "express",

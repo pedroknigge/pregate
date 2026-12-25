@@ -1,0 +1,4 @@
+it("rejects a number", () => {
+  assert.throws(() => router.use("/", 42), /must be a function/);
+  request(createApp({ parameterLimit: 10.1 })).send(Buffer.alloc(999, "-"));
+});

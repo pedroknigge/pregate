@@ -1,0 +1,4 @@
+export class Registry {
+  private constructor() {}
+  static make(): Registry { return new Registry(); }
+}

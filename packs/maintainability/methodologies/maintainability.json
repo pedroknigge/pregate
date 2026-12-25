@@ -144,8 +144,8 @@
         {
           "with": "pstack/PS-COMMENT-001",
           "kind": "duplicates",
-          "why": "PS-COMMENT-001 reports every comment that carries @deprecated, so a bare @deprecated is reported by both rules, and a written notice is still reported by PS-COMMENT-001.",
-          "settle": "Migrating the callers and deleting the deprecated API satisfies both. Teams that keep deprecated surfaces exclude the files that carry them from PS-COMMENT-001."
+          "why": "PS-COMMENT-001 reports a @deprecated tag with no text after it, so a bare @deprecated is reported by both rules. A written notice is not reported by PS-COMMENT-001.",
+          "settle": "Migrating the callers and deleting the deprecated API satisfies both. A team that keeps a deprecated API writes the notice MAINT-DEPR-001 asks for."
         }
       ],
       "check": "maintainability/contracts/deprecation-notice",

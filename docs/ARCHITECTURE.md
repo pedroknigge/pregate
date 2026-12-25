@@ -761,7 +761,7 @@ There are 17 checks, because `banned-imports` is `multi`. The traps column is th
 | Alias | Check `core/…` | impl | Parameters | Minimum traps |
 |---|---|---|---|---|
 | CC-FN-001 | complexity/fn-max-lines | metric `fn.lines` | `max`, `paths` | Statements compressed onto one line; nested arrow |
-| CC-FN-002 | complexity/fn-max-params | metric `fn.params` | `max`, `countInlineObjectMembers`, `exempt` | `opts: {a;b;c;d}`; destructured without a type; rest with a tuple |
+| CC-FN-002 | complexity/fn-max-params | metric `fn.params` | `max`, `countInlineObjectMembers`, `exempt` (`<callback>`: a function written as a call argument) | `opts: {a;b;c;d}`; destructured without a type; rest with a tuple |
 | CC-ER-002 | errors/no-empty-catch | pattern: `catch_clause` whose body has only comments, `console.$M(...)`, `$L.(log\|warn\|error\|info\|debug)(...)`, or `void $X`; also `.catch(() => {})` | `loggers` | `catch (e) { void e }`, `catch {}`, log-only |
 | CA-DEP-001 | dependencies/layer-direction | layer-edge | (`lock.layers`) | Barrel that re-exports infra, `import type`, `require('../infra')`, alias `@/infra`, `export * from` |
 | CA-DEP-002 | dependencies/banned-imports | banned-import | `paths: ["@layers:core"]`, `packages` (ORM, frameworks) | `require`, literal `import()`, barrel, subpath `@prisma/client/runtime` |

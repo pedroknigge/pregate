@@ -1,0 +1,7 @@
+it("rejects an array", () => {
+  request(createApp({
+    verify: (buf) => {
+      if (buf[0] === 0x5b) throw new Error("no arrays");
+    },
+  }));
+});

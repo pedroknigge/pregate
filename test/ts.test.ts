@@ -331,7 +331,7 @@ test("functions: symbol, line, lines = max(code lines, statements), params with 
     { symbol: "pick", line: 6, lines: 1, params: 4 },
     { symbol: "Invoice.constructor", line: 8, lines: 1, params: 1 },
     { symbol: "Invoice.calculate", line: 9, lines: 3, params: 0 },
-    { symbol: "Invoice.calculate", line: 10, lines: 1, params: 1 },
+    { symbol: "Invoice.calculate", line: 10, lines: 1, params: 1, callback: true },
     { symbol: "Invoice.handler", line: 12, lines: 1, params: 0 },
     { symbol: "api.get", line: 14, lines: 1, params: 1 },
     { symbol: "<module>", line: 15, lines: 1, params: 0 },

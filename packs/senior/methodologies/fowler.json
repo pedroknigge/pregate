@@ -45,15 +45,15 @@
       "id": "SR-CHAIN-001",
       "check": "senior/design/no-message-chain",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Refactoring (M. Fowler, 1999)",
         "locator": "message chains",
         "paraphrase": "A long chain of getters means the caller knows the layout of objects it does not own. Ask the first object for the result instead."
       },
-      "why": "The caller is navigating someone else's structure. When that structure changes, every chain breaks, which is the feature-envy smell in a form the tree can see.",
+      "why": "The caller is navigating someone else's structure. When that structure changes, every chain breaks. The tree cannot see who owns the objects, so the default severity is warn.",
       "fixHint": "Add a method on the owner that returns the value the caller actually needs, and call that once.",
-      "avoid": "Optional chaining does not shorten the chain. a.b.c is two hops and is allowed; a.b.c.d is the chain this rule rejects.",
+      "avoid": "Optional chaining does not shorten the chain. a.b.c is two hops and is allowed; a.b.c.d is the chain this rule reports. A hop is a property read, a getX() call with no argument, or toString(). A call with an argument is a fluent builder and is not a hop, unless properties are read through its result: find(id).customer.address. Not counted: a field of this, a built-in prototype method such as Object.prototype.hasOwnProperty.call, a platform global such as process or window, an assertion, and test files.",
       "examples": {
         "pass": "pass/two-hops",
         "fail": "fail/four-names"
@@ -70,8 +70,8 @@
         "paraphrase": "Do not leave a function that has a name and no behavior. Either it does the work or it is not in the code yet."
       },
       "why": "An empty body is a stub that looks finished. Callers compile against a function that does not do the thing its name says.",
-      "fixHint": "Write the operation, or delete the function until there is a real body. An empty constructor can stay.",
-      "avoid": "A comment inside the braces is not an implementation. Filling the body with a log line only to silence the rule is a stub of a different shape and is called out in the avoid text of the vibe-proof console rule.",
+      "fixHint": "Write the operation, or delete the function until there is a real body. An empty constructor, an inline no-op callback, and a function named noop can stay.",
+      "avoid": "A comment inside the braces is not an implementation. Filling the body with a log line only to silence the rule is a stub of a different shape and is called out in the avoid text of the vibe-proof console rule. Not reported: a constructor, a function declaration with a capital first letter (a constructor function), an inline function that is not the direct value of a variable, property, class field, assignment, or export, a function named noop, and test files.",
       "examples": {
         "pass": "pass/returns-id",
         "fail": "fail/empty-function"
@@ -81,7 +81,7 @@
       "id": "SR-NEST-001",
       "check": "senior/style/no-nested-ternary",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Refactoring (M. Fowler) and Google TypeScript style",
         "locator": "nested conditional expressions",
@@ -89,7 +89,7 @@
       },
       "why": "A nested ternary packs two decisions into one expression. The reader cannot see which branch matches which condition without counting question marks.",
       "fixHint": "Use if statements, or a function whose name is the decision.",
-      "avoid": "Parentheses around the inner ternary do not flatten it.",
+      "avoid": "Parentheses around the inner ternary do not flatten it. A flat else-if chain of ternaries is reported too. That is a style choice, so the default severity is warn.",
       "examples": {
         "pass": "pass/single-ternary",
         "fail": "fail/nested-alternative"
