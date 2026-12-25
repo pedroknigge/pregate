@@ -145,6 +145,10 @@ test("React preset denies Hooks in iterator callbacks but allows component callb
   expect(review("const Row = memo(function Row() { return useState(0); });")).not.toContain("react/REACT-CALLBACK-001");
 });
 
+// A rule for a framework that its files do not import asks the manifest for that framework.
+const manifestOf = (ns: string) => (rel: string): string | null =>
+  rel === "package.json" ? JSON.stringify({ dependencies: { [ns === "nextjs" ? "next" : ns]: "*" } }) : null;
+
 test.each([
   ["nextjs/NEXT-HEAD-001", { ns: "nextjs", method: "rendering", alias: "NEXT-HEAD-001", path: "src/app/layout.ts", valid: 'import { headers } from "next/headers";', invalid: 'import Head from "next/head";' }],
   ["authjs/AUTH-SERVER-001", { ns: "authjs", method: "session", alias: "AUTH-SERVER-001", path: "src/app/account/page.tsx", valid: '"use client"; import { signOut } from "next-auth/react"; export default function Page() { return <button onClick={() => signOut()}>Exit</button>; }', invalid: 'import { getSession } from "next-auth/react";' }],
@@ -166,7 +170,7 @@ test.each([
   p.overrides[`${ns}/${alias}`] = { enforcement: "enforce", severity: "deny" };
   const lock = compiled(p);
   const review = (code: string) => {
-    const out = analyze(lock, "pre", path, code, { read: () => null, now: clock });
+    const out = analyze(lock, "pre", path, code, { read: manifestOf(ns), now: clock });
     if ("cause" in out) throw new Error(out.cause);
     return blocking(lock, out.violations, null).violations.map((v) => v.rule);
   };
@@ -192,7 +196,7 @@ test.each([
   const p = preset();
   p.sources = [{ ns: "core", kind: "builtin", version: VERSIONS.core }, { ns, kind: "library", version: JSON.parse(librarySource(ns)!["source.json"]!).version }];
   p.methodologies = [`${ns}/${method}`]; p.enforcement = "enforce";
-  const lock = compiled(p), out = analyze(lock, "pre", path, code, { read: () => null, now: clock });
+  const lock = compiled(p), out = analyze(lock, "pre", path, code, { read: manifestOf(ns), now: clock });
   if ("cause" in out) throw new Error(out.cause);
   expect(blocking(lock, out.violations, null).violations).toEqual([]);
 });
