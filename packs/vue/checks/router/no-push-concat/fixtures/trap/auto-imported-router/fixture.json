@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "pages/users.vue",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "auto-imported-router",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A Nuxt component uses an auto-imported router and has no import."
+  }
+}

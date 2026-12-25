@@ -1,5 +1,5 @@
-declare function Catch(...exceptions: unknown[]): ClassDecorator;
-export interface ExceptionFilter { catch(exception: unknown, host: unknown): void; }
+import { Catch } from "@nestjs/common";
+import type { ExceptionFilter } from "@nestjs/common";
 @Catch()
 export class HttpErrorFilter implements ExceptionFilter {
   catch(_exception: unknown, _host: unknown): void {}

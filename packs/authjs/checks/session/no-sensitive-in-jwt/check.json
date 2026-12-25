@@ -14,96 +14,60 @@
         {
           "id": "sensitive-field-in-jwt",
           "rule": {
-            "any": [
+            "all": [
               {
-                "kind": "assignment_expression",
-                "has": {
-                  "field": "left",
-                  "kind": "member_expression",
-                  "all": [
-                    {
-                      "has": {
-                        "field": "object",
-                        "regex": "^token$"
+                "any": [
+                  {
+                    "kind": "assignment_expression",
+                    "has": {
+                      "field": "left",
+                      "kind": "member_expression",
+                      "all": [
+                        { "has": { "field": "object", "regex": "^token$" } },
+                        {
+                          "has": {
+                            "field": "property",
+                            "regex": "^(password|passwordHash|hash|secret|secretKey|privateKey|clientSecret|refreshToken)$"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "kind": "pair",
+                    "inside": {
+                      "stopBy": { "kind": "@fn" },
+                      "kind": "return_statement",
+                      "inside": {
+                        "stopBy": { "kind": "@fn" },
+                        "any": [
+                          { "kind": "method_definition", "has": { "field": "name", "regex": "^jwt$" } },
+                          { "kind": "@fn", "inside": { "kind": "pair", "has": { "field": "key", "regex": "^['\"]?jwt['\"]?$" } } }
+                        ]
                       }
                     },
-                    {
-                      "has": {
-                        "field": "property",
-                        "regex": "^(password|passwordHash|hash|secret|secretKey|privateKey|clientSecret|refreshToken)$"
-                      }
+                    "has": {
+                      "field": "key",
+                      "regex": "^['\"]?(password|passwordHash|hash|secret|secretKey|privateKey|clientSecret|refreshToken)['\"]?$"
                     }
+                  }
+                ],
+                "inside": {
+                  "stopBy": "end",
+                  "any": [
+                    { "kind": "method_definition", "has": { "field": "name", "regex": "^jwt$" } },
+                    { "kind": "pair", "has": { "field": "key", "regex": "^['\"]?jwt['\"]?$" } }
                   ]
                 }
               },
-              {
-                "kind": "pair",
-                "inside": {
-                  "stopBy": {
-                    "kind": "@fn"
-                  },
-                  "kind": "return_statement",
-                  "inside": {
-                    "stopBy": {
-                      "kind": "@fn"
-                    },
-                    "any": [
-                      {
-                        "kind": "method_definition",
-                        "has": {
-                          "field": "name",
-                          "regex": "^jwt$"
-                        }
-                      },
-                      {
-                        "kind": "@fn",
-                        "inside": {
-                          "kind": "pair",
-                          "has": {
-                            "field": "key",
-                            "regex": "^['\"]?jwt['\"]?$"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "has": {
-                  "field": "key",
-                  "regex": "^['\"]?(password|passwordHash|hash|secret|secretKey|privateKey|clientSecret|refreshToken)['\"]?$"
-                }
-              }
-            ],
-            "inside": {
-              "stopBy": "end",
-              "any": [
-                {
-                  "kind": "method_definition",
-                  "has": {
-                    "field": "name",
-                    "regex": "^jwt$"
-                  }
-                },
-                {
-                  "kind": "pair",
-                  "has": {
-                    "field": "key",
-                    "regex": "^['\"]?jwt['\"]?$"
-                  }
-                }
-              ]
-            }
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next-auth|@auth)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} persists a sensitive credential field (password, hash, secret, privateKey, refreshToken) into the Auth.js JWT token. Store only minimal non-secret claims."
   }

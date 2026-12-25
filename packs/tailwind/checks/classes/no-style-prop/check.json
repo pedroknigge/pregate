@@ -14,19 +14,36 @@
         {
           "id": "style-prop",
           "rule": {
-            "regex": "^style=\\{\\{"
+            "regex": "^style=\\{\\{",
+            "all": [
+              {
+                "has": {
+                  "regex": "^\\{",
+                  "has": {
+                    "kind": "object",
+                    "has": {
+                      "kind": "pair",
+                      "all": [
+                        { "not": { "has": { "field": "key", "regex": "^[\\[\"']*--" } } },
+                        {
+                          "has": {
+                            "field": "value",
+                            "any": [{ "kind": "string" }, { "kind": "number" }, { "kind": "unary_expression", "regex": "^-\\s*[\\d.]+$" }]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "(^|[\\s:])(-?[mp][trblxyse]?-(6|7|8|9|1\\d|2\\d|3\\d|4\\d|px)|(gap|space)-[xy]-\\d+|[wh]-(\\d|1\\d|2[0-46-9]|full|screen|fit)|size-\\d+|(min|max)-[wh]-\\w+|text-(xs|sm|base|lg|xl|[2-9]xl)|(bg|text|border|ring|fill|stroke|from|to)-[a-z]+-\\d{2,3}|items-(center|start|end)|justify-(center|between|start|end)|flex-(col|1)|grid-cols-\\d+|rounded-(sm|md|lg|xl|2xl|full)|font-(medium|semibold)|(leading|tracking)-\\w+|(hover|focus|dark|sm|md|lg|xl):[a-z]|[a-z]+-\\[)", "inside": { "stopBy": "end", "regex": "^(className|class)\\s*=", "has": { "kind": "property_identifier", "regex": "^(className|class)$" } } } } }
+            ],
+            "not": { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next/og|@vercel/og|satori|@react-email)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} sets an inline style object. Prefer a Tailwind utility class instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} sets a fixed style object. Use Tailwind utilities instead of inline styles." }
 }

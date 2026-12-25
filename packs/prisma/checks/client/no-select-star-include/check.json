@@ -14,19 +14,34 @@
         {
           "id": "include-true",
           "rule": {
-            "kind": "pair",
-            "regex": "^include\\s*:\\s*\\{[^}{]*:\\s*true"
+            "all": [
+              { "kind": "pair", "regex": "^include\\s*:\\s*\\{[^}{]*:\\s*true" },
+              {
+                "any": [
+                  {
+                    "inside": {
+                      "stopBy": "end",
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "has": {
+                          "field": "property",
+                          "regex": "^(find(First|Unique)(OrThrow)?|findMany|create|createManyAndReturn|update|updateManyAndReturn|upsert|delete)$"
+                        }
+                      }
+                    }
+                  },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(@prisma/client|prisma)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} includes a full relation with `: true` and loads every column. Nest a select or take so the query fetches only the fields the caller needs."
   }

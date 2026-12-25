@@ -1,0 +1,6 @@
+import { useRouter } from "next/navigation";
+
+export function useGoUser() {
+  const router = useRouter();
+  return (id: string) => router.push("/users/" + id);
+}

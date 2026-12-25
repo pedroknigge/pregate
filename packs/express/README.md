@@ -29,7 +29,7 @@ Ready-made combinations live in `packs/presets/`.
 | `EX-PATH-001` | `res.sendFile`/`res.download` whose path mentions `req.params`, `req.query` or `req.body` with no `root` option, unless the path goes through `basename`. | Decoded `../` segments walk out of the folder and serve any readable file. | deny |
 | `EX-V5-001` | Express 4 APIs removed in Express 5: `app.del`, `req.param()`, `res.sendfile`, `res.send(404)`, `res.json(body, 200)`, `res.redirect(url, 301)`, `res.redirect("back")`, singular `req.accepts*`. | Express 5 throws, sends the number as the body, or redirects to `/back`. | deny |
 | `EX-COOKIE-001` | `res.cookie` or `response.cookie` options explicitly setting `httpOnly: false` or `secure: false`. | `httpOnly: false` exposes cookies to `document.cookie` during XSS; `secure: false` sends them over plaintext HTTP. | deny |
-| `EX-SYNC-001` | Synchronous `fs.*Sync` calls (`readFileSync`, `writeFileSync`, etc.) inside `app.*` or `router.*` handlers. | Synchronous disk I/O blocks the single-threaded event loop for every concurrent request. | deny |
+| `EX-SYNC-001` | Synchronous `fs.*Sync` calls (`readFileSync`, `writeFileSync`, etc.) inside `app.*` or `router.*` handlers, outside test files. | Synchronous disk I/O blocks the single-threaded event loop for every concurrent request. | deny |
 
 ## Methodologies
 

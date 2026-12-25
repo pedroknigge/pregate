@@ -15,19 +15,64 @@
           "id": "danger-command",
           "rule": {
             "kind": "call_expression",
-            "regex": "\\.(flush[Aa]ll|flush[Dd]b|config|debug)\\s*\\("
-          }
+            "any": [
+              {
+                "has": {
+                  "field": "function",
+                  "kind": "member_expression",
+                  "all": [
+                    { "has": { "field": "property", "regex": "^(flush[Aa]ll|flush[Dd]b|config(Set|Rewrite|ResetStat))$" } },
+                    {
+                      "any": [
+                        { "has": { "field": "object", "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$" } },
+                        {
+                          "all": [
+                            { "has": { "field": "object", "regex": "^(this\\.)?(client|cache|db|kv|store|pub|sub|publisher|subscriber)$" } },
+                            { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "(?i)redis|valkey|@vercel/kv", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "kind": "member_expression",
+                      "all": [
+                        { "has": { "field": "property", "regex": "^(config|debug)$" } },
+                        {
+                          "any": [
+                            { "has": { "field": "object", "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$" } },
+                            {
+                              "all": [
+                                { "has": { "field": "object", "regex": "^(this\\.)?(client|cache|db|kv|store|pub|sub|publisher|subscriber)$" } },
+                                { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "(?i)redis|valkey|@vercel/kv", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "regex": "(?i)^\\(\\s*[\"'`](set|rewrite|resetstat|sleep|segfault|reload|loadaof|flushall|jmap|panic|restart|crash-and-recover|set-active-expire)\\b"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "ignores": ["**/*.{test,spec,e2e-spec,test-d}.*", "**/{test,tests,__tests__}/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} runs a server-danger command from app code. Keep flush/config/debug in ops tooling."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} runs a server-danger command from app code. Keep flush, config writes and debug in ops tooling." }
 }

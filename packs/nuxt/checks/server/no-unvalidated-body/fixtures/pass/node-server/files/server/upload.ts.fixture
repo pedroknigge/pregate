@@ -1,0 +1,3 @@
+import { readBody } from "./read-body";
+
+export const upload = (req: object) => readBody(req);

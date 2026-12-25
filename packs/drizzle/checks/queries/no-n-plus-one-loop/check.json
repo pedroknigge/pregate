@@ -15,33 +15,13 @@
           "id": "loop-query",
           "rule": {
             "kind": "await_expression",
-            "regex": "\\bdb\\.",
-            "inside": {
-              "stopBy": "end",
-              "any": [
-                {
-                  "kind": "for_statement"
-                },
-                {
-                  "kind": "for_in_statement"
-                },
-                {
-                  "kind": "while_statement"
-                }
-              ]
-            }
+            "regex": "\\bdb\\s*\\.\\s*(select|selectDistinct|selectDistinctOn|insert|update|delete|query|execute|transaction)\\b",
+            "inside": { "stopBy": "end", "any": [{ "kind": "for_statement" }, { "kind": "for_in_statement" }, { "kind": "while_statement" }] }
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} awaits a db query inside a loop. Load the related rows with one relational with: query or a join."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} awaits a db query inside a loop. Load the related rows with one relational with: query or a join." }
 }

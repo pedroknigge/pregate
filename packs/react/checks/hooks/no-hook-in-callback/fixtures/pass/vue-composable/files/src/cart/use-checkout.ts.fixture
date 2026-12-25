@@ -1,0 +1,8 @@
+import { useRoute } from "vue-router";
+import { useCart } from "./use-cart";
+
+export function useCheckout(ids: string[], open: boolean) {
+  if (open) useCart(0);
+  return ids.map((id) => useCart(id));
+}
+export const route = useRoute();

@@ -1,0 +1,5 @@
+import { nextTick } from "node:process";
+
+export function flush(): void {
+  nextTick();
+}

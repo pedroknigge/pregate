@@ -16,15 +16,19 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 | ID | Flags | Why | Default severity |
 | --- | --- | --- | --- |
-| `RN-PLAT-001` | DOM tags (`div`, `span`, `p`, `a`, `img`, `button`, `input`, `h1`-`h6`) in a return path. | No DOM on device; the tag renders nothing. | deny |
+| `RN-PLAT-001` | A JSX DOM tag (`div`, `span`, `p`, `a`, `img`, `button`, `input`, `h1`-`h6`) in a file that imports `react-native` or `@react-navigation`. Only the outermost tag is reported. An HTML string, a `.web` file and a `"use dom"` component pass. | No DOM on device; the tag renders nothing. | deny |
 | `RN-LIST-001` | `<FlatList>` without a `keyExtractor={` function. | Index-keyed rows show stale data after inserts. | deny |
 | `RN-PERM-001` | `BackHandler.exitApp()` or a bare `exitApp()` call. | Killing the process reads as a crash; the OS owns lifetime. | deny |
 | `RN-STORE-001` | Secret-shaped values in `AsyncStorage.setItem`/`multiSet`. | AsyncStorage is unencrypted on-device storage. | deny |
 | `RN-SECRET-001` | `EXPO_PUBLIC_*` names containing secret words. | `EXPO_PUBLIC_` values ship in the client bundle. | deny |
 | `RN-LOG-001` | `openURL` with an `exp://` development URL. | Shipped code links through the app scheme, not Expo Go. | deny |
 | `RN-NAV-001` | `navigate()` with a concatenated or templated route name. | Computed names bypass the typed route map. | deny |
-| `RN-OTA-001` | Secret-shaped values in `navigate()` params. | Params persist in navigation state and shared links. | deny |
+| `RN-OTA-001` | Secret-shaped names in the params object of `navigate()`. A route name is not a param. | Params persist in navigation state and shared links. | deny |
 | `RN-TEXT-001` | Literal text, a quoted string or a template directly inside `View`, `ScrollView`, `Pressable` and other react-native containers (renamed imports included). | A bare string outside `<Text>` throws at render time. | deny |
+
+## File evidence
+
+`RN-PLAT-001` needs an import of `react-native` or `@react-navigation` in the file. `RN-NAV-001` and `RN-OTA-001` need such an import (or `expo-router`), or a receiver named `navigation`, `nav` or `navigationRef`. The same call on a web router or a browser page is not matched.
 
 ## Methodologies
 

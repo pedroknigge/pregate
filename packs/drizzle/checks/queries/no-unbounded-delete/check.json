@@ -14,51 +14,30 @@
         {
           "id": "drizzle-delete-without-where",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "kind": "member_expression",
-              "all": [
-                {
-                  "has": {
-                    "field": "object",
-                    "regex": "^(db|tx)$"
-                  }
-                },
-                {
-                  "has": {
-                    "field": "property",
-                    "regex": "^delete$"
-                  }
-                }
-              ]
-            },
-            "not": {
-              "inside": {
-                "stopBy": "end",
+            "all": [
+              {
                 "kind": "call_expression",
                 "has": {
                   "field": "function",
                   "kind": "member_expression",
-                  "has": {
-                    "field": "property",
-                    "regex": "^where$"
+                  "all": [{ "has": { "field": "object", "regex": "^(db|tx)$" } }, { "has": { "field": "property", "regex": "^delete$" } }]
+                },
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": { "field": "function", "kind": "member_expression", "has": { "field": "property", "regex": "^where$" } }
                   }
                 }
-              }
-            }
+              },
+              { "has": { "field": "arguments", "regex": "^\\(\\s*[A-Za-z_$][\\w$.]*\\s*,?\\s*\\)$" } },
+              { "not": { "has": { "field": "arguments", "regex": "(?i)(key|id|path|url|name)\\s*,?\\s*\\)$" } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} calls db.delete(table) without chaining .where(...), which deletes every row in the table."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} calls db.delete(table) without chaining .where(...), which deletes every row in the table." }
 }

@@ -1,4 +1,4 @@
-declare function effect(fn: () => void): void;
+import { effect } from "@angular/core";
 export class CounterComponent {
   count = () => 2;
   doubled = { set: (_v: number) => {} };

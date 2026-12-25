@@ -14,28 +14,24 @@
         {
           "id": "nested-subscribe",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "\\.subscribe$"
-            },
-            "inside": {
-              "stopBy": "end",
-              "kind": "call_expression",
-              "regex": "\\.subscribe\\("
-            }
+            "all": [
+              {
+                "kind": "call_expression",
+                "has": { "field": "function", "regex": "\\.subscribe$" },
+                "inside": { "stopBy": "end", "kind": "call_expression", "has": { "field": "function", "regex": "\\.subscribe$" } }
+              },
+              {
+                "any": [
+                  { "has": { "field": "function", "has": { "field": "object", "regex": "\\$(\\(\\))?$|\\.pipe\\(" } } },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(@angular|rxjs)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} subscribes inside another subscribe callback. Flatten the stream with switchMap or mergeMap instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} subscribes inside another subscribe callback. Flatten the stream with switchMap or mergeMap instead." }
 }

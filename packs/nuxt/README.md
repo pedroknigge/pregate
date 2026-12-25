@@ -35,6 +35,10 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `NUXT-RULES-001` | `routeRules` in `nuxt.config` that cache `'/**'` beside a page rule whose path does not end in `/**`, when `nuxt` is below 4.7.0. | That page's `/_payload.json` skips redirect, proxy, headers, cors, `ssr: false`, and cache exclusions (GHSA-jxc9-w3j6-pwp2). | warn |
 | `NUXT-BUILDER-001` | `builder: 'rspack'` in `nuxt.config` when `nuxt` is >= 4.7.0. | Deprecated in 4.7.0 in favour of `builder: 'rsbuild'`. | warn |
 
+## File evidence
+
+Nuxt files use auto-imports, so a file often has no import that names the framework. The rules for app and server code apply only when a `package.json` above the file names `nuxt` or `@nuxt/kit`. A Next.js `app` directory or an Express `server` directory is not matched.
+
 ## Methodologies
 
 - `nuxt/server` — NUXT-SERVER-001, NUXT-VALID-001, NUXT-URL-001, NUXT-CTX-001

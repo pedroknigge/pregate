@@ -16,12 +16,7 @@
           "utils": {
             "only-returns-url": {
               "any": [
-                {
-                  "has": {
-                    "field": "body",
-                    "regex": "^(\\w+\\.)?url$"
-                  }
-                },
+                { "has": { "field": "body", "regex": "^(\\w+\\.)?url$" } },
                 {
                   "has": {
                     "field": "body",
@@ -30,27 +25,8 @@
                       "kind": "return_statement",
                       "regex": "^return\\s+(\\w+\\.)?url\\s*;?$",
                       "all": [
-                        {
-                          "nthChild": {
-                            "position": 1,
-                            "ofRule": {
-                              "not": {
-                                "kind": "comment"
-                              }
-                            }
-                          }
-                        },
-                        {
-                          "nthChild": {
-                            "position": 1,
-                            "reverse": true,
-                            "ofRule": {
-                              "not": {
-                                "kind": "comment"
-                              }
-                            }
-                          }
-                        }
+                        { "nthChild": { "position": 1, "ofRule": { "not": { "kind": "comment" } } } },
+                        { "nthChild": { "position": 1, "reverse": true, "ofRule": { "not": { "kind": "comment" } } } }
                       ]
                     }
                   }
@@ -61,52 +37,32 @@
           "rule": {
             "all": [
               {
-                "any": [
+                "all": [
                   {
-                    "kind": "pair",
-                    "regex": "^[\"']?redirect[\"']?\\s*:",
-                    "has": {
-                      "field": "value",
-                      "any": [
-                        {
-                          "kind": "arrow_function"
-                        },
-                        {
-                          "kind": "function_expression"
+                    "any": [
+                      {
+                        "kind": "pair",
+                        "regex": "^[\"']?redirect[\"']?\\s*:",
+                        "has": {
+                          "field": "value",
+                          "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }],
+                          "matches": "only-returns-url"
                         }
-                      ],
-                      "matches": "only-returns-url"
-                    }
+                      },
+                      { "kind": "method_definition", "has": { "field": "name", "regex": "^redirect$" }, "matches": "only-returns-url" }
+                    ]
                   },
-                  {
-                    "kind": "method_definition",
-                    "has": {
-                      "field": "name",
-                      "regex": "^redirect$"
-                    },
-                    "matches": "only-returns-url"
-                  }
+                  { "inside": { "stopBy": "end", "kind": "pair", "regex": "^[\"']?callbacks[\"']?\\s*:" } }
                 ]
               },
-              {
-                "inside": {
-                  "stopBy": "end",
-                  "kind": "pair",
-                  "regex": "^[\"']?callbacks[\"']?\\s*:"
-                }
-              }
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next-auth|@auth)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} returns the requested url without checking it. Auth.js then redirects to any host; allow relative paths and URLs on baseUrl, and fall back to baseUrl."
   }

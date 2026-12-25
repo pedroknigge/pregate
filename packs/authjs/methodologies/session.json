@@ -49,11 +49,11 @@
       "source": {
         "work": "Auth.js (NextAuth v5) documentation, jwt callback",
         "locator": "token and user/account trigger parameters",
-        "paraphrase": "The jwt callback runs on every request, but user and account arrive only on sign-in. A callback that spreads them unconditionally reads fields that are absent on later calls."
+        "paraphrase": "The jwt callback runs on every request, but user, account and profile arrive only on sign-in. A callback that reads them unconditionally reads fields that are absent on later calls."
       },
-      "why": "Spreading sign-in-only fields without a guard crashes or mints malformed tokens on every subsequent request.",
-      "fixHint": "Guard the callback: handle !token first, or apply user and account fields only inside if (user).",
-      "avoid": "Passing the token through untouched is still unguarded when later code assumes the sign-in fields exist.",
+      "why": "Reading sign-in-only fields without a guard crashes or mints malformed tokens on every subsequent request.",
+      "fixHint": "Apply user, account and profile fields only inside if (user) or if (account).",
+      "avoid": "user?.role is not a guard: on later calls it overwrites the stored role with undefined. A callback that only returns the token passes, because it reads no sign-in field.",
       "examples": {
         "pass": "pass/user-guard",
         "fail": "fail/spread-user"

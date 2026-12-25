@@ -16,6 +16,10 @@ The engine does not parse `.astro` files, the same limit as `.vue` and `.svelte`
 | `ASTRO-ROUTE-001` | A lowercase `get`, `post`, `put`, `patch`, `options`, `head`, or `all` export from `src/pages`. | Only the uppercase method names are handlers. `_` files are not routes. | deny |
 | `ASTRO-ACTION-001` | `defineAction` in `src/actions` with a closed object and no `handler`. | The handler is the server function. `input` may be omitted. | deny |
 
+## File evidence
+
+`ASTRO-MW-001` and `ASTRO-ROUTE-001` read files that need no Astro import, so they apply only when a `package.json` above the file names `astro`. `ASTRO-SCHEMA-001` and `ASTRO-ADAPTER-001` need an import from `astro:content` or `astro/*`.
+
 ## Methodologies
 
 - `astro/config` — ASTRO-ENV-001, ASTRO-ADAPTER-001

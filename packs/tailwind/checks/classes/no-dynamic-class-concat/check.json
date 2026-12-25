@@ -15,37 +15,50 @@
           "id": "dynamic-concat",
           "utils": {
             "class-holder": {
-              "any": [
-                {
-                  "regex": "^(className|class)\\s*=\\s*[{\"'`]"
-                },
-                {
-                  "kind": "pair",
-                  "regex": "^[\"']?(className|class)[\"']?\\s*:"
-                }
-              ]
+              "any": [{ "regex": "^(className|class)\\s*=\\s*[{\"'`]" }, { "kind": "pair", "regex": "^[\"']?(className|class)[\"']?\\s*:" }]
             }
           },
           "rule": {
             "any": [
               {
                 "kind": "binary_expression",
-                "regex": "\\+",
-                "has": {
-                  "stopBy": "end",
-                  "kind": "identifier"
-                },
-                "inside": {
-                  "stopBy": "end",
-                  "matches": "class-holder"
-                }
+                "all": [
+                  { "has": { "field": "operator", "regex": "^\\+$" } },
+                  {
+                    "any": [
+                      {
+                        "all": [
+                          { "has": { "field": "left", "regex": "[^\\s\"'`][\"'`]$" } },
+                          { "has": { "field": "right", "not": { "any": [{ "kind": "string" }, { "kind": "template_string" }] } } }
+                        ]
+                      },
+                      {
+                        "all": [
+                          { "has": { "field": "right", "regex": "^[\"'`][^\\s\"'`]" } },
+                          {
+                            "has": {
+                              "field": "left",
+                              "not": { "any": [{ "kind": "string" }, { "kind": "template_string" }, { "regex": "[\"'`]$" }] }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  { "inside": { "stopBy": "end", "matches": "class-holder" } }
+                ]
               },
               {
                 "kind": "template_substitution",
-                "inside": {
-                  "stopBy": "end",
-                  "matches": "class-holder"
-                }
+                "all": [
+                  {
+                    "any": [
+                      { "follows": { "kind": "string_fragment", "regex": "\\S$" } },
+                      { "precedes": { "kind": "string_fragment", "regex": "^\\S" } }
+                    ]
+                  },
+                  { "inside": { "stopBy": "end", "matches": "class-holder" } }
+                ]
               }
             ]
           }
@@ -53,13 +66,6 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} builds className with a dynamic expression. Make each possible utility a full source literal."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} builds part of a class name at run time. Make each possible utility a full source literal." }
 }

@@ -1,0 +1,12 @@
+import type { Env, MiddlewareHandler } from "hono";
+
+export const early = <E extends Env>(link: string): MiddlewareHandler<E> => {
+  return async (c, next) => {
+    c.header("link", link);
+    await next();
+  };
+};
+
+export const plain: MiddlewareHandler = async (c, next) => {
+  await next();
+};

@@ -14,19 +14,15 @@
         {
           "id": "styleurls-plural",
           "rule": {
-            "regex": "^styleUrls$"
+            "all": [
+              { "regex": "^styleUrls$" },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@angular/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} uses legacy styleUrls. Angular v17+ components declare a single styleUrl."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} uses legacy styleUrls. Angular v17+ components declare a single styleUrl." }
 }

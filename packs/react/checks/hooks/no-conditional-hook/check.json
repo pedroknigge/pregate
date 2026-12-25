@@ -14,36 +14,164 @@
         {
           "id": "conditional-hook",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "^use[A-Z][A-Za-z0-9]*$"
-            },
-            "any": [
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "field": "consequence", "kind": "if_statement" } },
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "field": "alternative", "kind": "if_statement" } },
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "field": "consequence", "kind": "ternary_expression" } },
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "field": "alternative", "kind": "ternary_expression" } },
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "kind": "for_statement" } },
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "kind": "for_in_statement" } },
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "kind": "while_statement" } },
-              { "inside": { "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] }, "kind": "do_statement" } },
+            "all": [
               {
-                "inside": {
-                  "stopBy": { "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }, { "kind": "function_declaration" }, { "kind": "generator_function" }, { "kind": "generator_function_declaration" }, { "kind": "method_definition" }] },
-                  "field": "right",
-                  "kind": "binary_expression",
-                  "has": { "field": "operator", "regex": "^(&&|\\|\\||\\?\\?)$" }
-                }
+                "kind": "call_expression",
+                "has": { "field": "function", "regex": "^use[A-Z][A-Za-z0-9]*$" },
+                "any": [
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "field": "consequence",
+                      "kind": "if_statement"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "field": "alternative",
+                      "kind": "if_statement"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "field": "consequence",
+                      "kind": "ternary_expression"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "field": "alternative",
+                      "kind": "ternary_expression"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "kind": "for_statement"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "kind": "for_in_statement"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "kind": "while_statement"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "kind": "do_statement"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          { "kind": "arrow_function" },
+                          { "kind": "function_expression" },
+                          { "kind": "function_declaration" },
+                          { "kind": "generator_function" },
+                          { "kind": "generator_function_declaration" },
+                          { "kind": "method_definition" }
+                        ]
+                      },
+                      "field": "right",
+                      "kind": "binary_expression",
+                      "has": { "field": "operator", "regex": "^(&&|\\|\\||\\?\\?)$" }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(vue|vue-router|pinia|nuxt|@nuxt|@vue|@vueuse|#imports|#app|svelte)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
               }
             ]
-          }
+          },
+          "ignores": ["**/*.vue", "**/*.svelte", "**/composables/**"]
         }
       ]
     }
   },
   "phase": ["pre", "stop", "commit", "ci"],
-  "feedback": {
-    "message": "{symbol} calls a Hook inside a branch or loop. Hooks run in the same order on every render."
-  }
+  "feedback": { "message": "{symbol} calls a Hook inside a branch or loop. Hooks run in the same order on every render." }
 }

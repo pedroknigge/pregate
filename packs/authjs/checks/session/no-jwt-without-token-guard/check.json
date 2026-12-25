@@ -1,1 +1,49 @@
-{"$schema":"../../../../../schema/check.v1.json","area":"session","cardinality":"singleton","dimension":"authjs.jwt-guard","feedback":{"message":"{symbol} spreads sign-in-only fields in the jwt callback with no token guard. Guard !token or user first."},"id":"authjs/session/no-jwt-without-token-guard","impl":{"kind":"pattern","patterns":{"typescript":[{"id":"jwt-without-guard","rule":{"kind":"pair","not":{"regex":"(!token|token\\?|token\\s*&&|\\bif\\s*\\(\\s*user\\b)"},"regex":"^jwt\\s*:"}}]}},"minSeverity":null,"params":{},"phase":["pre","stop","commit","ci"],"version":"1.0.0"}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "area": "session",
+  "cardinality": "singleton",
+  "dimension": "authjs.jwt-guard",
+  "feedback": { "message": "{symbol} spreads sign-in-only fields in the jwt callback with no token guard. Guard !token or user first." },
+  "id": "authjs/session/no-jwt-without-token-guard",
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "jwt-without-guard",
+          "rule": {
+            "any": [
+              {
+                "kind": "pair",
+                "all": [
+                  { "has": { "field": "key", "regex": "^[\"']?jwt[\"']?$" } },
+                  { "has": { "field": "value", "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }] } }
+                ]
+              },
+              { "kind": "method_definition", "has": { "field": "name", "regex": "^jwt$" } }
+            ],
+            "all": [
+              {
+                "has": {
+                  "stopBy": "end",
+                  "any": [
+                    { "kind": "member_expression", "has": { "field": "object", "regex": "^(user|account|profile)!?$" } },
+                    { "kind": "spread_element", "regex": "^\\.\\.\\.(user|account|profile)$" }
+                  ]
+                }
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next-auth|@auth)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ],
+            "not": {
+              "regex": "(!token|token\\?|token\\s*&&|\\bif\\s*\\(\\s*!?\\s*(user|account|profile|trigger)\\b|\\b(user|account|profile)\\s*(&&|\\?[^.:]))"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "minSeverity": null,
+  "params": {},
+  "phase": ["pre", "stop", "commit", "ci"],
+  "version": "1.0.0"
+}

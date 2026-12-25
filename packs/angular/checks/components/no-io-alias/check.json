@@ -14,32 +14,21 @@
         {
           "id": "io-alias",
           "rule": {
-            "any": [
+            "all": [
               {
-                "kind": "decorator",
-                "regex": "@Input\\(\\s*['\"]"
+                "any": [
+                  { "kind": "decorator", "regex": "@Input\\(\\s*['\"]" },
+                  { "kind": "decorator", "regex": "@Output\\(\\s*['\"]" },
+                  { "kind": "decorator", "regex": "@Input\\(\\s*\\{[^}]*alias" }
+                ]
               },
-              {
-                "kind": "decorator",
-                "regex": "@Output\\(\\s*['\"]"
-              },
-              {
-                "kind": "decorator",
-                "regex": "@Input\\(\\s*\\{[^}]*alias"
-              }
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@angular/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} aliases an input or output. Use the plain property name so renames stay searchable."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} aliases an input or output. Use the plain property name so renames stay searchable." }
 }

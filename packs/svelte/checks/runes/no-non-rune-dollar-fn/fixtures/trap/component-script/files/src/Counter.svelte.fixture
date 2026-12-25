@@ -1,0 +1,5 @@
+<script lang="ts">
+  let count = $State(0);
+</script>
+
+<button>{count}</button>

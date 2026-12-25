@@ -21,8 +21,9 @@ claimed trap coverage.
 | PG-CONCAT-001 | ``client.query(sql`... ${id}`)`` passes as a parameterizing tag (slonik, postgres.js), but so does any tag that only joins strings. | Library knowledge to tell a parameterizing tag from string assembly. |
 | PG-SSL-001 | `ssl: verifyTls()` where the helper returns false, or `sslmode` assembled from parts. | Return-value evaluation and string assembly. |
 | PG-TIMEOUT-001 | `new Pool(opts)` where `opts` carries the timeout from another module. | Object provenance across imports; only inline option text is seen. |
-| PG-RELEASE-001 | `client.release()` reached only in `catch`, or a client handed to `withClient(client)` that may never release it. | Path-sensitive control flow and callee behavior; any `client.release` reference or `return client` in the file passes. |
+| PG-RELEASE-001 | `client.release()` reached only in `catch`, or a client handed to `withClient(client)` that may never release it. | Path-sensitive control flow and callee behavior; any `client.release` reference or `return client` in the block of the declaration passes. |
 | PG-IDENT-001 | `const text = "SELECT * FROM $1"; pool.query(text, [table])`, or `FROM $1` followed by a keyword outside the listed clause starters (for example `FOR UPDATE`). | Same-file constant evaluation; only literal text inside the `.query(` arguments is read. |
+| PG-ERROR-001 | `pool.on("error", () => {})` where `pool` comes from a local module and the file imports no driver. | Cross-file identity of the pool. |
 
 ## Server-side candidates (need a SQL grammar)
 

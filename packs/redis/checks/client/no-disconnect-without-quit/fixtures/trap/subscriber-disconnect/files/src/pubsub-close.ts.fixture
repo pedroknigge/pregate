@@ -1,4 +1,4 @@
-declare const subscriber: { disconnect(): void };
+import { subscriber } from "./redis";
 export function teardownSub(): void {
   subscriber.disconnect();
 }

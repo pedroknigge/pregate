@@ -1,0 +1,8 @@
+import NextAuth from "next-auth";
+
+export const { auth } = NextAuth({
+  jwt: { maxAge: 60 * 60 },
+  callbacks: {
+    jwt: async ({ token, account }) => account ? { ...token, accessToken: account.access_token } : token,
+  },
+});

@@ -13,23 +13,13 @@
       "typescript": [
         {
           "id": "dollar-fn",
-          "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "^\\$[A-Z]"
-            }
-          }
+          "files": ["**/*.svelte", "**/*.svelte.*"],
+          "rule": { "kind": "call_expression", "has": { "field": "function", "regex": "^\\$[A-Z]" } }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} calls an unknown $Name. Only the documented runes ($state, $derived, $effect, $props, $bindable, $inspect, $host) exist."
   }

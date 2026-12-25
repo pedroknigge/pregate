@@ -24,7 +24,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `NEXT-IMG-001` | JSX `<img>` elements, self-closing and open-plus-close forms. A template string is not an element. | May skip image optimization. | warn |
 | `NEXT-FONT-001` | JSX `<link>` tags pointing at `fonts.googleapis.com`, literal and expression forms. A template string is not an element. | Remote font stylesheets undo self-hosting. | deny |
 | `NEXT-CACHE-001` | `fetch(...)` with no `cache`, `revalidate`, or `next` key, only when Cache Components is off. | Both models allow a bare fetch. With `cacheComponents` the check does not run. | off |
-| `NEXT-LINK-001` | `<a href="/internal">` anchors, literal and expression forms. `target="_blank"` and `download` are left alone. | A full reload may be intentional; consider `Link` for client-side transitions. | warn |
+| `NEXT-LINK-001` | `<a href="/internal">` anchors, literal and expression forms. `target="_blank"` and `download` are left alone. A path to a file (`/rss.xml`) or to `/api` passes. | A full reload may be intentional; consider `Link` for client-side transitions. | warn |
 | `NEXT-DOC-001` | Importing `next/document` under `app/` or `src/app/`, including runtime loaders. | Pages Router document; inert under the App Router. | deny |
 | `NEXT-ROUTE-001` | A proven imported Next Router or local imported `useRouter()` receiver pushes a `+`-built href. | Optional readability advice; Next accepts string hrefs and concatenation is not a universal production defect. | warn |
 | `NEXT-REVAL-001` | An exported `revalidate` on a page, layout, or route when the root Next config sets `cacheComponents: true`. | That export errors under Cache Components. `false` remains the previous model's default and is not reported. | deny |
@@ -42,6 +42,10 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `NEXT-PROXY-002` | `middleware.ts` with `export const config = { runtime: "nodejs" }`. | That Node.js file is the deprecated filename; proxy owns Node. Edge middleware, the default, stays. Does not run below 16. | warn on Next >= 16 |
 | `NEXT-SERVER-EXPORT-001` | Route segment exports from a `'use client'` page, layout, or route. With `cacheComponents: true`, also `dynamic`, `dynamicParams`, `fetchCache`, and `runtime` on the server, including `runtime = "nodejs"`. | Client Components cannot export them. Those four are removed or unsupported when Cache Components is on. | deny |
 | `NEXT-PIN-001` | `next` in `package.json` or a lockfile at <=15.5.28, or from 16.0.0 through 16.4.4. | Those releases are inside the advisories GitHub published on 2026-11-03. 15.5.29 and 16.4.5 are the patched releases. | warn |
+
+## File evidence
+
+`NEXT-IMG-001`, `NEXT-FONT-001` and `NEXT-LINK-001` read plain JSX, so they apply only when a `package.json` above the file names `next`. A file that imports `next/og`, `@vercel/og`, `satori` or `@react-email/*` can use `<img>` and `<link>`, because those renderers have no `Image` component.
 
 ## Methodologies
 

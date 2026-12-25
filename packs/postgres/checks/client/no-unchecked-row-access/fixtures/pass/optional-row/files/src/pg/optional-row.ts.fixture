@@ -1,6 +1,6 @@
 
-interface Res { rows: Array<{ email: string }> }
+import type { QueryResult } from "pg";
 
-export function emailOf(res: Res): string | null {
+export function emailOf(res: QueryResult): string | null {
   return res.rows[0]?.email ?? null;
 }

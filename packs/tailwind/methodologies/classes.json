@@ -17,7 +17,7 @@
       },
       "why": "Constructing fragments can hide utility candidates, but concatenating complete literal class names leaves those candidates visible to the scanner.",
       "fixHint": "Write the full class names as literals, or pass literals to clsx/cn with a boolean condition.",
-      "avoid": "clsx with a prebuilt dynamic string is still dynamic. Only literal arguments count. The expression must be inside a className or class attribute, or the value of a className or class property. A string built in a helper function or a variable and passed in later is not matched.",
+      "avoid": "The expression must complete part of a name, as in `text-${tone}-500`. A complete name, as in `${className}` or `${on ? \"font-medium\" : \"\"}`, passes. The expression must be inside a className or class attribute, or the value of a className or class property. A string built in a helper function or a variable and passed in later is not matched.",
       "examples": {
         "pass": "pass/clsx-literals",
         "fail": "fail/plus-concat"
@@ -111,11 +111,11 @@
       "source": {
         "work": "Tailwind CSS documentation, utility-first workflow",
         "locator": "inline styles versus utilities",
-        "paraphrase": "Styling belongs in utilities so spacing, color, and responsive behavior stay in one system. Inline style objects split the design into two authorities."
+        "paraphrase": "Styling belongs in utilities so spacing, color, and responsive behavior stay in one system. A fixed inline style splits the design into two authorities. A value known only at run time can stay in style."
       },
       "why": "A style object bypasses the theme, variants, and content pipeline, so the rule it encodes cannot respond to design tokens or breakpoints.",
       "fixHint": "Replace the style object with the matching utility class; keep style only for values utilities cannot express.",
-      "avoid": "A computed custom-property key is still an inline style object, not a utility.",
+      "avoid": "An object with only run-time values or custom properties passes; that is the documented use of style. The file must have Tailwind utilities in a class attribute. A file that builds an image or an email passes, because it has no Tailwind stylesheet.",
       "examples": {
         "pass": "pass/utility-class",
         "fail": "fail/style-object"

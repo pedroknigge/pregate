@@ -14,50 +14,33 @@
         {
           "id": "no-collection-without-schema",
           "rule": {
-            "kind": "call_expression",
             "all": [
               {
-                "has": {
-                  "field": "function",
-                  "regex": "^(defineCollection|defineLiveCollection)$"
-                }
-              },
-              {
-                "has": {
-                  "field": "arguments",
-                  "has": {
-                    "nthChild": 1,
-                    "kind": "object",
-                    "not": {
+                "kind": "call_expression",
+                "all": [
+                  { "has": { "field": "function", "regex": "^(defineCollection|defineLiveCollection)$" } },
+                  {
+                    "has": {
+                      "field": "arguments",
                       "has": {
-                        "any": [
-                          {
-                            "kind": "spread_element"
-                          },
-                          {
-                            "kind": "shorthand_property_identifier",
-                            "regex": "^schema$"
-                          },
-                          {
-                            "kind": "method_definition",
-                            "has": {
-                              "field": "name",
-                              "regex": "^schema$"
-                            }
-                          },
-                          {
-                            "kind": "pair",
-                            "has": {
-                              "field": "key",
-                              "regex": "^[\"']?schema[\"']?$"
-                            }
+                        "nthChild": 1,
+                        "kind": "object",
+                        "not": {
+                          "has": {
+                            "any": [
+                              { "kind": "spread_element" },
+                              { "kind": "shorthand_property_identifier", "regex": "^schema$" },
+                              { "kind": "method_definition", "has": { "field": "name", "regex": "^schema$" } },
+                              { "kind": "pair", "has": { "field": "key", "regex": "^[\"']?schema[\"']?$" } }
+                            ]
                           }
-                        ]
+                        }
                       }
                     }
                   }
-                }
-              }
+                ]
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^astro[:/]", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ]
           },
           "files": [
@@ -78,12 +61,7 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} defines a content collection without a schema. Add schema: z.object(...) and import z from \"astro/zod\" so entry data is validated."
   }

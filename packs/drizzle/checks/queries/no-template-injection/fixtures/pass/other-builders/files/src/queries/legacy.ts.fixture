@@ -1,0 +1,4 @@
+export const open = (knex: any, col: any) => [
+  knex("orders").where("status", "open"),
+  col.where("status", "==", "open"),
+];

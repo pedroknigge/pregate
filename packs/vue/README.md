@@ -21,6 +21,10 @@ Fixtures are `.ts` files with realistic Composition-API code. There is no `.vue`
 | `VUE-COMPUTED-001` | An async getter in `computed(...)`: async arrow, async function, or async `get` in the options form. | The computed value becomes a Promise and each dependency change fires another request. | deny |
 | `VUE-V2-001` | `new Vue(...)` and `Vue.config/component/directive/mixin/use/prototype/extend/filter`. | Vue 3 has no constructor; these moved to the `createApp` instance or were removed. Vue 2.7 projects can turn it off. | warn |
 
+## File evidence
+
+`VUE-REF-001`, `VUE-TICK-001`, `VUE-PUSH-001`, `VUE-COMPUTED-001`, `VUE-PROP-001` and `VUE-DOM-001` read names that other frameworks use too (`ref`, `computed`, `props`, `router.push`), and Vue files can use them with no import. They apply only when a `package.json` above the file names `vue`, `nuxt` or `@nuxt/kit`.
+
 ## Methodologies
 
 - `vue/sfc` — VUE-OPT-001, VUE-PROP-001, VUE-THIS-001, VUE-V2-001

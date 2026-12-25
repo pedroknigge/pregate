@@ -1,0 +1,6 @@
+import { db } from "./level";
+
+export async function remove(userKey: string) {
+  await db.delete(userKey);
+  await db.delete("users", userKey);
+}

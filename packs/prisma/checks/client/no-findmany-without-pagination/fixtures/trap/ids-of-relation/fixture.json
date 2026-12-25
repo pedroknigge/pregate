@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/shop/comment.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "ids-of-relation",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "An id list or the id of a relation can match many rows."
+  }
+}

@@ -14,73 +14,46 @@
         {
           "id": "no-server-output-without-adapter",
           "rule": {
-            "kind": "call_expression",
             "all": [
               {
-                "has": {
-                  "field": "function",
-                  "regex": "^defineConfig$"
-                }
-              },
-              {
-                "has": {
-                  "field": "arguments",
-                  "has": {
-                    "nthChild": 1,
-                    "kind": "object",
-                    "all": [
-                      {
-                        "has": {
-                          "kind": "pair",
-                          "all": [
-                            {
+                "kind": "call_expression",
+                "all": [
+                  { "has": { "field": "function", "regex": "^defineConfig$" } },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "has": {
+                        "nthChild": 1,
+                        "kind": "object",
+                        "all": [
+                          {
+                            "has": {
+                              "kind": "pair",
+                              "all": [
+                                { "has": { "field": "key", "regex": "^[\"']?output[\"']?$" } },
+                                { "has": { "field": "value", "regex": "^[\"']server[\"']" } }
+                              ]
+                            }
+                          },
+                          {
+                            "not": {
                               "has": {
-                                "field": "key",
-                                "regex": "^[\"']?output[\"']?$"
-                              }
-                            },
-                            {
-                              "has": {
-                                "field": "value",
-                                "regex": "^[\"']server[\"']"
+                                "any": [
+                                  { "kind": "spread_element" },
+                                  { "kind": "shorthand_property_identifier", "regex": "^adapter$" },
+                                  { "kind": "method_definition", "has": { "field": "name", "regex": "^adapter$" } },
+                                  { "kind": "pair", "has": { "field": "key", "regex": "^[\"']?adapter[\"']?$" } }
+                                ]
                               }
                             }
-                          ]
-                        }
-                      },
-                      {
-                        "not": {
-                          "has": {
-                            "any": [
-                              {
-                                "kind": "spread_element"
-                              },
-                              {
-                                "kind": "shorthand_property_identifier",
-                                "regex": "^adapter$"
-                              },
-                              {
-                                "kind": "method_definition",
-                                "has": {
-                                  "field": "name",
-                                  "regex": "^adapter$"
-                                }
-                              },
-                              {
-                                "kind": "pair",
-                                "has": {
-                                  "field": "key",
-                                  "regex": "^[\"']?adapter[\"']?$"
-                                }
-                              }
-                            ]
                           }
-                        }
+                        ]
                       }
-                    ]
+                    }
                   }
-                }
-              }
+                ]
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^astro[:/]", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ]
           },
           "files": [
@@ -95,13 +68,6 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} sets output to server without an adapter. On-demand rendering needs an adapter such as @astrojs/node."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} sets output to server without an adapter. On-demand rendering needs an adapter such as @astrojs/node." }
 }

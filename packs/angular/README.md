@@ -30,6 +30,10 @@ Ready-made combinations live in `packs/presets/`.
 | `ANG-HTTPMOD-001` | Importing or re-exporting `HttpClientModule`, `HttpClientTestingModule`, `HttpClientXsrfModule`, or `HttpClientJsonpModule`. | The NgModules are deprecated; `provideHttpClient()` and `provideHttpClientTesting()` replace them. | warn |
 | `ANG-SIGNAL-002` | Single-argument `.set(` or `.update(` signal writes inside `effect(`. | Writing to signals inside `effect()` risks circular updates and extra change-detection cycles; use `computed()` or `linkedSignal()`. | warn |
 
+## File evidence
+
+The rules that read a general name (`@Input`, `CanActivate`, `styleUrls`, `fetch` in a service, `inject`, `effect`, `computed`, `.http.get`) need an import from `@angular/*` in the file. `ANG-SUB-001` and `ANG-PROMISE-001` need an import from `@angular/*` or `rxjs`, or a receiver that ends in `$` or has a `.pipe(`. A NestJS guard or a store with `subscribe` is not matched.
+
 ## Methodologies
 
 - `angular/components` — ANG-IO-001, ANG-GUARD-001, ANG-STYLE-001, ANG-SVC-001, ANG-INJECT-001, ANG-HTTPMOD-001, ANG-SIGNAL-002

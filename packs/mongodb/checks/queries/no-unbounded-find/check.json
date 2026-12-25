@@ -15,21 +15,39 @@
           "id": "unbounded-find",
           "rule": {
             "kind": "expression_statement",
-            "regex": "\\.find\\s*\\(",
-            "not": {
-              "regex": "\\.limit\\s*\\("
-            }
+            "all": [
+              { "not": { "regex": "\\.limit\\s*\\(" } },
+              {
+                "has": {
+                  "stopBy": { "kind": "@fn" },
+                  "kind": "call_expression",
+                  "all": [
+                    { "has": { "field": "function", "kind": "member_expression", "all": [{ "has": { "field": "property", "regex": "^find$" } }] } },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "any": [
+                          { "regex": "^\\(\\s*\\)$" },
+                          { "has": { "nthChild": { "position": 1, "ofRule": { "not": { "kind": "comment" } } }, "not": { "kind": "@fn" } } }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "any": [
+                  { "regex": "\\.find\\s*\\(\\s*(\\)|\\{)[\\s\\S]*\\.(toArray|lean|exec)\\s*\\(" },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(mongodb|mongoose|@nestjs/mongoose|@typegoose)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} calls find() with no limit in the same statement. Add .limit(n) so one request cannot stream the whole collection."
   }

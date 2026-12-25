@@ -1,0 +1,3 @@
+import { connection } from "./mysql";
+
+await connection.execute("CREATE TABLE audit (id int)");

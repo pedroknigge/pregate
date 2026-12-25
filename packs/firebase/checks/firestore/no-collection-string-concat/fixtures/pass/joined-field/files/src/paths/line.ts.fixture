@@ -1,0 +1,3 @@
+import { doc, setDoc } from "firebase/firestore";
+
+export const save = (db: Firestore, id: string) => setDoc(doc(db, "lines", id), { label: "line " + id });

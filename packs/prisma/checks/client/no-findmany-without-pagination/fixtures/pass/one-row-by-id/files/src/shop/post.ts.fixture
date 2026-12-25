@@ -1,0 +1,5 @@
+import { prisma } from "~/server/db";
+
+export async function ownPost(id: number, authorId: number) {
+  return prisma.post.findFirst({ where: { id, authorId } });
+}

@@ -1,0 +1,4 @@
+import { effect } from "@preact/signals";
+
+export const run = (count: { value: number }, total: Map<string, number>) =>
+  effect(() => total.set(count.value));

@@ -13,6 +13,7 @@
       "typescript": [
         {
           "id": "no-lowercase-endpoint-export",
+          "since": { "dependencies": ["astro"], "version": "0.0.0" },
           "rule": {
             "any": [
               {
@@ -22,28 +23,11 @@
               {
                 "kind": "export_specifier",
                 "any": [
-                  {
-                    "has": {
-                      "field": "alias",
-                      "regex": "^(get|post|put|patch|options|head|all)$"
-                    }
-                  },
+                  { "has": { "field": "alias", "regex": "^(get|post|put|patch|options|head|all)$" } },
                   {
                     "all": [
-                      {
-                        "not": {
-                          "has": {
-                            "field": "alias",
-                            "regex": "."
-                          }
-                        }
-                      },
-                      {
-                        "has": {
-                          "field": "name",
-                          "regex": "^(get|post|put|patch|options|head|all)$"
-                        }
-                      }
+                      { "not": { "has": { "field": "alias", "regex": "." } } },
+                      { "has": { "field": "name", "regex": "^(get|post|put|patch|options|head|all)$" } }
                     ]
                   }
                 ]
@@ -58,20 +42,12 @@
             "**/src/pages/**/*.mjs",
             "**/src/pages/**/*.cjs"
           ],
-          "ignores": [
-            "**/_*",
-            "**/_*/**"
-          ]
+          "ignores": ["**/_*", "**/_*/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} exports a lowercase HTTP handler from src/pages. Astro calls GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD, and ALL."
   }

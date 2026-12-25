@@ -1,4 +1,4 @@
-export interface PipeTransform<T = unknown, R = unknown> { transform(value: T): R; }
+import type { PipeTransform } from "@nestjs/common";
 export class TrimPipe implements PipeTransform<string, string> {
   transform(value: string): string {
     return value.trim();

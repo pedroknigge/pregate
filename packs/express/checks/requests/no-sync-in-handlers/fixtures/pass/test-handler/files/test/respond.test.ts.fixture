@@ -1,0 +1,6 @@
+import fs from "node:fs";
+import { app } from "./app";
+
+app.use((ctx: { length: number }) => {
+  ctx.length = fs.readFileSync("package.json").length;
+});

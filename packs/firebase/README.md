@@ -30,6 +30,10 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `FB-INIT-001` | `initializeApp(...)` inside a function without a `getApps()` or `getApp()` guard. | Repeated calls crash with `Firebase App named '[DEFAULT]' already exists`. | deny |
 | `FB-TX-ORDER-001` | `transaction.get(...)` after `transaction.set`, `update`, or `delete` inside `runTransaction`. | Firestore transactions throw at runtime if any read runs after a write. | deny |
 
+## File evidence
+
+`FB-STORAGE-001`, `FB-READ-001`, `FB-QUERY-001`, `FB-INIT-001` and `FB-TX-ORDER-001` need an import of a Firebase package in the file. `FB-AUTH-001` needs that import or an `auth` receiver. `FB-QUERY-001` reads only the direct arguments of `doc` and `collection`.
+
 ## Methodologies
 
 - `firebase/auth` — FB-ADMIN-001, FB-AUTH-001, FB-FUNCTION-001, FB-STORAGE-001, FB-COMPAT-001, FB-INIT-001

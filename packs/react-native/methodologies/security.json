@@ -71,7 +71,7 @@
       },
       "why": "Params survive in state dumps, logs, and shared links, so a token param leaks the session wherever the state goes.",
       "fixHint": "Pass an order or session id and load the secret value from the server on the destination screen.",
-      "avoid": "Bundling the secret as credentials or a session object does not change what the param carries.",
+      "avoid": "Bundling the secret as credentials or a session object does not change what the param carries. The words are read from the names and keys of the params object. A route name such as ForgotPassword is not a param.",
       "examples": {
         "pass": "pass/order-id",
         "fail": "fail/token-param"

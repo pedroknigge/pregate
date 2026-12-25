@@ -13,35 +13,14 @@
       "typescript": [
         {
           "id": "process-env",
-          "rule": {
-            "kind": "member_expression",
-            "regex": "^process\\.env\\b"
-          },
-          "files": [
-            "pages/**",
-            "components/**",
-            "composables/**",
-            "app/**",
-            "src/pages/**",
-            "src/components/**",
-            "src/composables/**",
-            "src/app/**"
-          ],
-          "ignores": [
-            "**/server/**",
-            "server/**"
-          ]
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
+          "rule": { "kind": "member_expression", "regex": "^process\\.env\\b" },
+          "files": ["pages/**", "components/**", "composables/**", "app/**", "src/pages/**", "src/components/**", "src/composables/**", "src/app/**"],
+          "ignores": ["**/server/**", "server/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} reads process.env in app code. Read config with useRuntimeConfig so public values ship to the client safely."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} reads process.env in app code. Read config with useRuntimeConfig so public values ship to the client safely." }
 }

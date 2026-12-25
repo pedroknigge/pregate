@@ -1,0 +1,5 @@
+import { navigateTo } from "./browser";
+
+export function login(): void {
+  navigateTo("/login");
+}

@@ -13,6 +13,9 @@ const COMPARATOR = /^(<=|>=|<|>|\^|~|==|=)?\s*(v?\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z
 export function dependencySatisfies(read: Read, rel: string, since: DependencySince): boolean {
   const floor = canonical(since.version);
   if (floor === null || since.dependencies.length === 0) return false;
+  // A 0.0.0 floor asks one thing: does the package of this file, or a parent of it, name the
+  // dependency? Any range answers it, and a hoisted copy that no manifest names does not.
+  if (floor === "0.0.0") return since.dependencies.some((name) => nearestDeclared(read, rel, name) !== null);
   for (const name of since.dependencies) {
     const declared = nearestDeclared(read, rel, name);
     const installed = nearestInstalled(read, rel, name);
@@ -81,8 +84,22 @@ function versionOf(text: string | null): string | null {
   return typeof version === "string" && version.trim() !== "" ? version.trim() : null;
 }
 
+// Each gated rule asks for the same few manifests of a file. The text is the key, so an edited
+// manifest is parsed again, and the small bound keeps no more than one generation of texts.
+const MANIFESTS = 64;
+const manifests = new Map<string, Record<string, unknown> | null>();
+
 function parse(text: string | null): Record<string, unknown> | null {
   if (text === null) return null;
+  const known = manifests.get(text);
+  if (known !== undefined) return known;
+  if (manifests.size >= MANIFESTS) manifests.clear();
+  const doc = parseManifest(text);
+  manifests.set(text, doc);
+  return doc;
+}
+
+function parseManifest(text: string): Record<string, unknown> | null {
   try {
     const value = Bun.JSONC.parse(text);
     return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;

@@ -1,0 +1,5 @@
+import { db } from "~/server/db";
+
+export const reset = () => db.$transaction(async (tx) => {
+  await tx.session.deleteMany();
+});

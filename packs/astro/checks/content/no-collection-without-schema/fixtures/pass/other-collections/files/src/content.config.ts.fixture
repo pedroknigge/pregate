@@ -1,0 +1,3 @@
+import { defineCollection } from "@nuxt/content";
+
+export const blog = defineCollection({ type: "page", source: "blog/*.md" });

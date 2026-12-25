@@ -14,19 +14,17 @@
         {
           "id": "where-string",
           "rule": {
-            "kind": "call_expression",
             "all": [
               {
-                "has": {
-                  "field": "function",
-                  "regex": "\\.where$"
-                }
+                "kind": "call_expression",
+                "all": [{ "has": { "field": "function", "regex": "\\.where$" } }, { "has": { "field": "arguments", "regex": "^\\([\"'`]" } }]
               },
+              { "not": { "has": { "field": "function", "regex": "createQueryBuilder" } } },
               {
-                "has": {
-                  "field": "arguments",
-                  "regex": "^\\([\"'`]"
-                }
+                "any": [
+                  { "has": { "field": "function", "regex": "\\.(from|update|delete)\\(\\s*[A-Za-z_$][\\w$.]*\\s*\\)" } },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^drizzle-orm(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
               }
             ]
           }
@@ -34,13 +32,6 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} passes a raw string to where. Filter with eq, and, or over columns, or a parameterized sql`` fragment."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} passes a raw string to where. Filter with eq, and, or over columns, or a parameterized sql`` fragment." }
 }

@@ -13,44 +13,19 @@
       "typescript": [
         {
           "id": "absolute-url-fetch",
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
             "kind": "call_expression",
             "all": [
-              {
-                "has": {
-                  "field": "function",
-                  "regex": "^(fetch|useFetch|useAsyncData|\\$fetch)$"
-                }
-              },
-              {
-                "has": {
-                  "field": "arguments",
-                  "regex": "https?://"
-                }
-              }
+              { "has": { "field": "function", "regex": "^(fetch|useFetch|useAsyncData|\\$fetch)$" } },
+              { "has": { "field": "arguments", "regex": "https?://" } }
             ]
           },
-          "files": [
-            "pages/**",
-            "components/**",
-            "composables/**",
-            "app/**",
-            "src/pages/**",
-            "src/components/**",
-            "src/composables/**",
-            "src/app/**"
-          ]
+          "files": ["pages/**", "components/**", "composables/**", "app/**", "src/pages/**", "src/components/**", "src/composables/**", "src/app/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} fetches an absolute URL from app code. Use a relative path so the request goes through the Nitro proxy."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} fetches an absolute URL from app code. Use a relative path so the request goes through the Nitro proxy." }
 }

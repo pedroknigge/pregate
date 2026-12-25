@@ -1,0 +1,8 @@
+import { Hono } from "hono";
+
+export const late = (link: string) => {
+  return async (c, next) => {
+    await next();
+    c.header("link", link);
+  };
+};

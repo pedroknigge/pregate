@@ -1,0 +1,3 @@
+export async function login(page: { navigate: (o: object) => Promise<void> }, token: string): Promise<void> {
+  await page.navigate({ url: "/login", token });
+}

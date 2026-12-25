@@ -14,19 +14,21 @@
         {
           "id": "currentuser-chain",
           "rule": {
-            "kind": "member_expression",
-            "regex": "\\.currentUser\\s*\\.\\w+"
+            "all": [
+              { "kind": "member_expression", "regex": "\\.currentUser\\s*\\.\\w+" },
+              {
+                "any": [
+                  { "regex": "\\b(getAuth|auth)(\\([^)]*\\))?\\s*\\.\\s*currentUser\\b" },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(firebase|firebase-admin|firebase-functions|@firebase|@angular/fire|@react-native-firebase)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} chains off auth.currentUser, which is null when signed out. Assign it first and return early on null, or listen with onAuthStateChanged."
   }

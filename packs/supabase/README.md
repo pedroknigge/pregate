@@ -31,6 +31,10 @@ Ready-made combinations live in `packs/presets/`.
 | `SB-EDGE-001` | Raw `fetch` to a `functions/v1` URL. | Skips the client's auth header handling. | deny |
 | `SB-GETUSER-001` | `supabase.auth.getSession()` inside server route handlers (`GET`, `POST`, ...), `'use server'` modules, or `createServerClient` files. | `getSession()` reads cookies without revalidating the token with Supabase Auth; server code must use `getUser()`. | deny |
 
+## File evidence
+
+`SB-REALTIME-001` needs a receiver whose name contains `supabase` or an import of `@supabase/*` in the file.
+
 ## Methodologies
 
 - `supabase/client` — SB-KEY-001, SB-CLIENT-001, SB-QUERY-001, SB-AUTH-001, SB-HELPERS-001, SB-GETUSER-001

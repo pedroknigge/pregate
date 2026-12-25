@@ -1,3 +1,4 @@
+import type { NextAuthConfig } from "next-auth";
 export function clearSecret(record: { passwordHash?: string }): void {
   record.passwordHash = undefined;
 }

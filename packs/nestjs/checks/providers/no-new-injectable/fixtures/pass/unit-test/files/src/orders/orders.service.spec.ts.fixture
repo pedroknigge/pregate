@@ -1,0 +1,5 @@
+import { Logger } from "@nestjs/common";
+import { OrdersService } from "./orders.service";
+
+const service = new OrdersService(new Logger());
+test("counts", () => expect(service.count()).toBe(0));

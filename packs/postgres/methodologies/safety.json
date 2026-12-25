@@ -43,7 +43,7 @@
       },
       "why": "sslmode=disable, ssl false, or rejectUnauthorized false leaves the database link cleartext or MITM-able, exposing credentials and row data.",
       "fixHint": "Use sslmode=require or verify-full in the URL, or ssl with rejectUnauthorized true and the CA. Scope any exception to local-only config, not code.",
-      "avoid": "Moving the disable into the connection URL is the same open link as the ssl flag.",
+      "avoid": "Moving the disable into the connection URL is the same open link as the ssl flag. The ssl and rejectUnauthorized keys count only in a file with PostgreSQL evidence, so an HTTPS request in a test passes. sslmode=disable for localhost passes.",
       "examples": {
         "pass": "pass/verify-full",
         "fail": "fail/ssl-false"

@@ -1,0 +1,8 @@
+import { View, Text } from "react-native";
+
+export const Profile = ({ avatar }: { avatar: string }) => (
+  <View>
+    <Text>hi</Text>
+    <img src={avatar} />
+  </View>
+);

@@ -19,16 +19,20 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | ID | Flags | Why | Default severity |
 | --- | --- | --- | --- |
 | `PG-POOL-001` | `new Client(` anywhere. | A standalone Client is valid for one-off scripts; syntax cannot prove a per-request leak. | off |
-| `PG-ERROR-001` | `pool.on("error", () => {})` or `function () {}` with an empty body. | Swallowed pool errors hide dead connections until queries fail. | deny |
+| `PG-ERROR-001` | `pool.on("error", () => {})` or `function () {}` with an empty body, on a PostgreSQL pool, client or connection. | Swallowed pool errors hide dead connections until queries fail. | deny |
 | `PG-TX-001` | `pool.query("BEGIN")` in any quote style. | Pool calls can land on different backends; transactions need one dedicated client. | deny |
 | `PG-SLEEP-001` | `pg_sleep(` inside a `.query(` call. | It parks a pooled connection for the whole delay. | deny |
-| `PG-ROWS-001` | Chained reads off `rows[0]` (`rows[0].field`). | An empty result makes `rows[0]` undefined and the read throws. | deny |
-| `PG-RELEASE-001` | `const c = await pool.connect()` with no `c.release` or `return c` in the file. | An unreleased client leaks a pool slot; an empty pool makes every checkout wait forever. | warn |
+| `PG-ROWS-001` | Chained reads off `rows[0]` (`rows[0].field`) in a file that imports a driver or calls `.query(`. A `COUNT` query always gives a row, so the default is a warning. | An empty result makes `rows[0]` undefined and the read throws. | warn |
+| `PG-RELEASE-001` | `const c = await pool.connect()` with a `c.query` and no `c.release` or `return c` in the block that declares it. | An unreleased client leaks a pool slot; an empty pool makes every checkout wait forever. | warn |
 | `PG-CONCAT-001` | `+`, `+=` or `${}` in the first SQL argument of `.query(`, or in the `text` field of a config object (also through ternaries and `??`/`\|\|`/`&&` fallbacks). | Concatenated values are parsed as SQL: injection. Complements VP-SQL. | deny |
-| `PG-SSL-001` | `ssl: false`, `rejectUnauthorized: false`, `sslmode=disable`. | Cleartext or MITM-able database link exposes credentials and rows. | deny |
+| `PG-SSL-001` | `ssl: false` or `rejectUnauthorized: false` in a file with PostgreSQL evidence, and `sslmode=disable` for a host other than localhost. | Cleartext or MITM-able database link exposes credentials and rows. | deny |
 | `PG-TIMEOUT-001` | `new Pool(` with no `statement_timeout`, `idleTimeoutMillis`, or `query_timeout`. | One runaway query can hold a connection forever and starve the pool. | deny |
 | `PG-IDENT-001` | A `$n` placeholder after `FROM`, `INSERT INTO`, `UPDATE`, `JOIN`, `TABLE`, `ORDER BY` or `GROUP BY` in `.query(` text. | Parameters carry values, not identifiers: the query fails, or `ORDER BY $1` silently does not sort. | deny |
 | `PG-TX-ROLLBACK-001` | A `try` block running `client.query('BEGIN')` without a `catch` block running `client.query('ROLLBACK')`. | Releasing a pooled client without `ROLLBACK` leaves the connection in an aborted transaction state for the next request. | deny |
+
+## File evidence
+
+`PG-ERROR-001`, `PG-TIMEOUT-001`, `PG-ROWS-001` and the TLS keys of `PG-SSL-001` need evidence of PostgreSQL in the file: an import of `pg`, `pg-pool`, `pg-promise`, `postgres`, `slonik`, `@neondatabase/*` or `@vercel/postgres`. `PG-SSL-001` also accepts a `postgres://` URL or a `client`, `dialect` or `type` key with a PostgreSQL value, and `PG-ROWS-001` accepts a `.query(` call. An undici `Pool`, a socket or an HTML table is not matched.
 
 ## Methodologies
 

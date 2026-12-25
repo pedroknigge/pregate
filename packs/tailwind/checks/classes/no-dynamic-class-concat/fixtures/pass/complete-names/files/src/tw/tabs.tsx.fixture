@@ -1,0 +1,3 @@
+export function Tab({ on, className }: { on: boolean; className?: string }) {
+  return <div className={`py-1 ${on ? "font-medium" : "font-normal"} ${className ?? ""}`} />;
+}

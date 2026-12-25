@@ -1,6 +1,6 @@
 
-interface Res { rows: Array<{ id: number }> }
+import type { QueryResult } from "pg";
 
-export function idOf(res: Res): number {
+export function idOf(res: QueryResult): number {
   return res.rows[0].id;
 }

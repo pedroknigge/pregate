@@ -13,21 +13,41 @@
       "typescript": [
         {
           "id": "web-component",
+          "ignores": ["**/*.web.*"],
+          "utils": {
+            "dom-element": {
+              "any": [
+                {
+                  "regex": "^<[a-z]",
+                  "has": {
+                    "nthChild": 1,
+                    "regex": "^<",
+                    "has": { "field": "name", "kind": "identifier", "regex": "^(div|span|p|a|img|button|input|h[1-6])$" }
+                  }
+                },
+                {
+                  "has": { "field": "name", "kind": "identifier", "regex": "^(div|span|p|a|img|button|input|h[1-6])$" },
+                  "regex": "^<[a-z][\\s\\S]*/>$"
+                }
+              ]
+            }
+          },
           "rule": {
-            "kind": "return_statement",
-            "regex": "<(div|span|p|a|img|button|input|h[1-6])([\\s>/])"
+            "matches": "dom-element",
+            "all": [
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(react-native|@react-navigation)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ],
+            "not": {
+              "any": [
+                { "inside": { "stopBy": "end", "matches": "dom-element" } },
+                { "inside": { "stopBy": "end", "kind": "program", "has": { "kind": "expression_statement", "regex": "^[\"']use dom[\"'];?$" } } }
+              ]
+            }
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} returns a DOM element. React Native has no DOM: render View, Text, Image, or Pressable instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} renders a DOM element. React Native has no DOM: render View, Text, Image, or Pressable instead." }
 }

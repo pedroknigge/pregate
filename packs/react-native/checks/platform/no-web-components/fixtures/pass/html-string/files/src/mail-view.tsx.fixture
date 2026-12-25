@@ -1,0 +1,10 @@
+import { WebView } from "react-native-webview";
+import { View } from "react-native";
+
+const toHtml = (body: string) => {
+  return "<div>" + body + "</div>";
+};
+
+export function Mail({ body }: { body: string }) {
+  return <View><WebView source={{ html: toHtml(body) }} /></View>;
+}

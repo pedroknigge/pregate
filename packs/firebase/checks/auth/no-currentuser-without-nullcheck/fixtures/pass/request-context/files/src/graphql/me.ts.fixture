@@ -1,0 +1,1 @@
+export const me = (ctx: { currentUser: { id: string } }) => ctx.currentUser.id;

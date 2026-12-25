@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/late.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "untyped-factory",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A factory without a middleware type gives an untyped middleware function."
+  }
+}

@@ -1,3 +1,4 @@
+import { collection } from "firebase/firestore";
 export function tenantOrders(db: Firestore, tenant: string): ColRef {
   return collection(db, "tenants", tenant, "orders");
 }

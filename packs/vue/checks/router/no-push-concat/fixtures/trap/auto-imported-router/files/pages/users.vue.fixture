@@ -1,0 +1,4 @@
+<script setup lang="ts">
+const router = useRouter();
+const open = (id: string) => router.push("/users/" + id);
+</script>

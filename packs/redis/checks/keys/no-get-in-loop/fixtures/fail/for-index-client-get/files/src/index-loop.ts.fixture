@@ -1,4 +1,4 @@
-declare const client: { get(key: string): Promise<string | null> };
+import { client } from "./redis";
 export async function fetchAll(keys: string[]): Promise<(string | null)[]> {
   const list: (string | null)[] = [];
   for (let i = 0; i < keys.length; i++) {

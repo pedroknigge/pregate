@@ -1,3 +1,4 @@
+import { collection } from "firebase/firestore";
 export function dailyLogs(db: Firestore, day: string): ColRef {
   return collection(db, `logs/${day}`);
 }

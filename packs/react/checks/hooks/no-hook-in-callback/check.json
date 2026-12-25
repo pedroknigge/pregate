@@ -14,24 +14,26 @@
         {
           "id": "hook-in-iterator-effect-or-promise",
           "rule": {
-            "kind": "call_expression",
-            "has": { "field": "function", "regex": "^use[A-Z][A-Za-z0-9]*$" },
-            "inside": {
-              "stopBy": "end",
-              "any": [
-                { "kind": "arrow_function" },
-                { "kind": "function_expression" }
-              ],
-              "inside": {
-                "stopBy": "end",
+            "all": [
+              {
                 "kind": "call_expression",
-                "has": {
-                  "field": "function",
-                  "regex": "\\.(map|forEach|filter|reduce|then|catch)$|^(useEffect|setTimeout)$"
+                "has": { "field": "function", "regex": "^use[A-Z][A-Za-z0-9]*$" },
+                "inside": {
+                  "stopBy": "end",
+                  "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }],
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": { "field": "function", "regex": "\\.(map|forEach|filter|reduce|then|catch)$|^(useEffect|setTimeout)$" }
+                  }
                 }
+              },
+              {
+                "not": { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(vue|vue-router|pinia|nuxt|@nuxt|@vue|@vueuse|#imports|#app|svelte)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
               }
-            }
-          }
+            ]
+          },
+          "ignores": ["**/*.vue", "**/*.svelte", "**/composables/**"]
         }
       ]
     }

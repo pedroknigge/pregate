@@ -1,5 +1,5 @@
-declare function Injectable(): ClassDecorator;
-export interface CanActivate { canActivate(ctx: unknown): boolean; }
+import { Injectable } from "@nestjs/common";
+import type { CanActivate } from "@nestjs/common";
 @Injectable()
 export class RolesGuard implements CanActivate {
   canActivate(_ctx: unknown): boolean {

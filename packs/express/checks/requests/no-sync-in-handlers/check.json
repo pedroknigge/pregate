@@ -38,32 +38,18 @@
                 "field": "function",
                 "kind": "member_expression",
                 "all": [
-                  {
-                    "has": {
-                      "field": "object",
-                      "regex": "^(app|router)$"
-                    }
-                  },
-                  {
-                    "has": {
-                      "field": "property",
-                      "regex": "^(get|post|put|patch|delete|all|use)$"
-                    }
-                  }
+                  { "has": { "field": "object", "regex": "^(app|router)$" } },
+                  { "has": { "field": "property", "regex": "^(get|post|put|patch|delete|all|use)$" } }
                 ]
               }
             }
-          }
+          },
+          "ignores": ["**/*.{test,spec,e2e-spec,test-d}.*", "**/{test,tests,__tests__}/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} runs synchronous filesystem I/O inside an Express handler. Use fs/promises so the event loop stays unblocked across concurrent requests."
   }

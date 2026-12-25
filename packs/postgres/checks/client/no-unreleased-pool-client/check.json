@@ -16,45 +16,29 @@
           "rule": {
             "kind": "variable_declarator",
             "all": [
+              { "has": { "field": "name", "kind": "identifier", "pattern": "$CLIENT" } },
+              { "has": { "field": "value", "kind": "await_expression", "has": { "kind": "call_expression", "pattern": "$POOL.connect()" } } },
               {
-                "has": {
-                  "field": "name",
-                  "kind": "identifier",
-                  "pattern": "$CLIENT"
-                }
-              },
-              {
-                "has": {
-                  "field": "value",
-                  "kind": "await_expression",
-                  "has": {
-                    "kind": "call_expression",
-                    "pattern": "$POOL.connect()"
-                  }
-                }
-              },
-              {
-                "not": {
-                  "inside": {
-                    "stopBy": "end",
-                    "kind": "program",
-                    "has": {
-                      "stopBy": "end",
-                      "any": [
-                        {
-                          "kind": "member_expression",
-                          "pattern": "$CLIENT.release"
-                        },
-                        {
-                          "kind": "return_statement",
-                          "has": {
-                            "pattern": "$CLIENT"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
+                "any": [
+                  { "inside": { "kind": "lexical_declaration", "inside": {
+                    "any": [{ "kind": "statement_block" }, { "kind": "program" }, { "kind": "switch_case" }],
+                    "all": [
+                      { "has": { "stopBy": "end", "kind": "member_expression", "pattern": "$CLIENT.query" } },
+                      { "not": { "has": { "stopBy": "end", "any": [
+                        { "kind": "member_expression", "pattern": "$CLIENT.release" }, { "kind": "member_expression", "pattern": "$CLIENT?.release" },
+                        { "kind": "return_statement", "has": { "pattern": "$CLIENT" } }
+                      ] } } }
+                    ]
+                  } } },
+                  { "all": [
+                    { "inside": { "kind": "variable_declaration" } },
+                    { "inside": { "stopBy": "end", "kind": "statement_block", "has": { "stopBy": "end", "kind": "member_expression", "pattern": "$CLIENT.query" } } },
+                    { "not": { "inside": { "stopBy": "end", "kind": "statement_block", "has": { "stopBy": "end", "any": [
+                      { "kind": "member_expression", "pattern": "$CLIENT.release" }, { "kind": "member_expression", "pattern": "$CLIENT?.release" },
+                      { "kind": "return_statement", "has": { "pattern": "$CLIENT" } }
+                    ] } } } }
+                  ] }
+                ]
               }
             ]
           }
@@ -62,12 +46,7 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} checks a client out with pool.connect() and never calls release on it. Release it in a finally block, or use pool.query for a single statement."
   }
