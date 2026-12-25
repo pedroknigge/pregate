@@ -283,7 +283,7 @@ The other harnesses follow the same scheme with their equivalent events (session
 | `NotebookEdit` | `{ notebook_path, cell_id?, new_source, cell_type?, edit_mode? }`. Out of the MVP |
 | `Bash` / `PowerShell` | `{ command, description?, timeout?, run_in_background? }`. `PowerShell` also exists as an opt-in on macOS and Linux [V] |
 | `Monitor` | Runs commands in the background with the same permission rules as `Bash` [V]. Normalized to `ProposedCommand` with `background: true` |
-| `MultiEdit` | **Does not appear** in the current documentation. It is in the matcher for compatibility; if it arrives, `reconstruction: unknown` ⇒ `failMode` until there is a contract test |
+| `MultiEdit` | **Does not appear** in the current documentation. It is in the matcher for compatibility. `{ file_path, edits: [{ old_string, new_string, replace_all? }] }` is judged as those replacements in order; any other shape is `reconstruction: unknown` |
 
 **Other verified facts:**
 - On Write and Edit, `file_path` always arrives **absolute**. On Windows it uses backslashes.
@@ -2191,7 +2191,7 @@ its release remains conditional on the verifications listed there.
 
 **Spike, demo criterion: "two presets, two behaviors".**
 - **Core** agnostic over `ProposedChange` → `Decision` from day 1, even if there is only one adapter.
-- **Adapter:** Claude Code. `Write` and `Edit` (plus `MultiEdit` ⇒ `unknown`), guard on `Bash`/`PowerShell`/`Monitor` (POSIX + PowerShell cmdlets, other harness binaries, inline environment assignments), and `Stop` gate against the snapshot of each touched root. Payload that does not match ⇒ `failMode`. Installation in shell form with a relative path and a binary without a subcommand ⇒ `hook auto`. No NotebookEdit, Post, PostToolBatch, or SubagentStop. Bounded Grok Build profile if question 9 confirms it.
+- **Adapter:** Claude Code. `Write` and `Edit` (plus `MultiEdit` as replacements in order), guard on `Bash`/`PowerShell`/`Monitor` (POSIX + PowerShell cmdlets, other harness binaries, inline environment assignments), and `Stop` gate against the snapshot of each touched root. Payload that does not match ⇒ `failMode`. Installation in shell form with a relative path and a binary without a subcommand ⇒ `hook auto`. No NotebookEdit, Post, PostToolBatch, or SubagentStop. Bounded Grok Build profile if question 9 confirms it.
 - **Close of the guarantee (U10):** versioned pre-commit in `.pregate/git-hooks/` (`pregate check --staged --ratchet`, index content against HEAD) and a minimal CI template (`pregate check --ratchet`), with the same binary and the same lock on disk.
 - **Language pack:** TypeScript/JavaScript (`.ts`, `.tsx`, `.js`, `.mjs`). Relative imports + tsconfig `paths` + re-exports. `ERROR` nodes in the changed range ⇒ formal deny.
 - **Platforms:** macOS and Linux. Engine in TS/Bun with rules as data.

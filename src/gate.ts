@@ -3,20 +3,21 @@ import { dirname, join, resolve } from "node:path";
 import { agyNativeAsk, finishContract } from "./approval.ts";
 import { disabledNotice, enabled, enforcedHere, explicitlyDisabled } from "./consent.ts";
 import { delegate, form, globsOf, grammars, inputOf, type Loaded, locate, locatedForm, lockOf, machine, onSessionStart, pinned, redirect, rejected, settle, sourceDirs, sourcesOf, verify } from "./contract-diagnostic.ts";
-import { decide } from "./decide.ts";
+import { decide, merge } from "./decide.ts";
 import { canonical, escapedRoot, findRoot } from "./disk.ts";
 import { type Call, clock, commandGuarded, ENGINE_VERSION, engineHome, FLOOR, isCause, LAUNCHER, launcher, LOCK, NOTHING, PRESET, readText, REDIRECT, told, VERSIONS, within } from "./admission.ts";
 import { harnessConfigFiles, inScope, matches, pathKey, protects, relativePath as relative, slash } from "./paths.ts";
 import { approvalAskReview, literalPregate } from "./pending-review.ts";
-import { homeDir } from "./platform.ts";
+import { homeDir, WINDOWS } from "./platform.ts";
 import type { CheckMode } from "./recorded.ts";
 import { commandOnPath, controlInFile, readScriptFile } from "./control-file.ts";
 import { gitChanges, pregateGitHook } from "./git-changes.ts";
-import { directApprovalArgv, guard, type GuardContext } from "./shell.ts";
+import { directApprovalArgv, guard, type GuardContext, literalWrites } from "./shell.ts";
 import { skillFiles } from "./skill.ts";
 import * as state from "./state.ts";
 import { causeFix, unknownFix } from "./fix.ts";
 import { blockAt } from "./harness/wire.ts";
+import { shellWriteText } from "./message.ts";
 import type { Cause, Decision, HookEvent, Lock, ProposedChange, ProposedCommand, Session } from "./types.ts";
 
 // The imperative shell around the pure core (ARCHITECTURE §4): one function per hook event, plus
@@ -95,6 +96,48 @@ export function onPreCommand(c: ProposedCommand): Decision {
   const d = approvalCommandAsk(c, askAboutApproval(evaluatePreCommand(c), c));
   if (c.session.harness === "agy") state.queuePostInvocation(state.key(c.session), d);
   return d;
+}
+
+// The whole command hook. The guard answers first and its answer stands when it blocks, asks or could
+// not check the call. After a clean one, the files whose result the command spells out are judged as
+// the same change through an edit tool. Only such a command loads the edit gate.
+export async function onCommand(c: ProposedCommand): Promise<Decision> {
+  const guarded = onPreCommand(c);
+  const changes = guarded.verdict === "none" && guarded.cause === null ? literalChanges(c) : [];
+  if (changes.length === 0) return guarded;
+  const d = await onPreEdit(changes);
+  const judged = d.verdict === "deny" ? { ...d, full: shellWriteText(d.full) } : d;
+  return blockAt(merge([judged, guarded]), findRoot(dirname(changes[0]!.path), enabled));
+}
+
+// The literal writes of a command that land in an enabled root: any one when the command runs in an
+// enabled project, else (a disabled checkout, a plain directory) only one this session reached.
+// Everything the text does not settle is left to Stop: a missing folder, a target that is not a
+// regular file, two spellings of one file, a link out of every root. PowerShell and a Windows shell
+// read the same text in another way.
+function literalChanges(c: ProposedCommand): ProposedChange[] {
+  if (WINDOWS || c.tool.toLowerCase() === "powershell") return [];
+  const cwd = canonical(c.cwd);
+  const found = literalWrites(c.command, cwd);
+  if (found === null || found.writes.length === 0) return [];
+  const anywhere = enforcedHere(cwd);
+  const reached = anywhere ? [] : state.roots(state.key(c.session));
+  try {
+    if (!found.needs.every((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory())) return [];
+    const changes = found.writes.flatMap(({ path, edit }): ProposedChange[] => {
+      const abs = canonical(path);
+      const root = findRoot(dirname(abs), enabled);
+      if (root === null || !(anywhere || reached.includes(root))) return [];
+      return [{ session: c.session, callId: c.callId, tool: c.tool, path: abs, edit, from: null }];
+    });
+    const regular = changes.every(({ path }) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? true);
+    return regular && new Set(changes.map(({ path }) => pathKey(path))).size === changes.length ? changes : [];
+  } catch (error) {
+    // A path the file system refuses (a loop, a name too long, a file used as a folder) is not
+    // written by the command either. Stop judges the tree.
+    if (typeof (error as { code?: unknown }).code === "string" || (error instanceof Error && error.message.endsWith(": too many symbolic links"))) return [];
+    throw error;
+  }
 }
 
 // Same session as nativeApproval() in recorded.ts. That module is the edit gate; importing it

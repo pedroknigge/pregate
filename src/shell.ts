@@ -1,6 +1,6 @@
 import { basename, posix, win32 } from "node:path";
 import { absolutePath, matches, pathKey, PROTECTED_NAMES, REQUESTS, slash } from "./paths.ts";
-import type { Cause, HarnessId } from "./types.ts";
+import type { Cause, Edit, HarnessId } from "./types.ts";
 import { pregateControlCause } from "./control.ts";
 import { nodeInspection, pythonInspection } from "./python-inspection.ts";
 
@@ -187,11 +187,15 @@ function namedScript(head: Word, name: string, cwd: string | null, ctx: Ctx): Ca
 // `{…}` words, which only PowerShell runs (script blocks); a POSIX shell expands them as text.
 // `file`: the literal path a `<` redirection reads stdin from; a script fed that way is scanned
 // for pregate control commands when a shell or an interpreter runs it.
-interface Word { text: string; literal: boolean; subs: string[]; blocks?: string[]; file?: string }
-// `stdin`: the text a heredoc or a here-string feeds to the command.
-interface Redir { op: string; target: Word; stdin: Word | null }
-// A simple command and the operator that ends it.
-interface Command { words: Word[]; redirs: Redir[]; op: string; grouped: boolean }
+// `open`: a quote or an expansion never ends, so the shell refuses the line. `inexact`: `text` may
+// differ from the argument every POSIX shell passes (a backslash inside double quotes, `$"…"`, an
+// unquoted character zsh or bash reads in its own way). The guard ignores both; literalWrites does not.
+interface Word { text: string; literal: boolean; subs: string[]; blocks?: string[]; file?: string; open?: true; inexact?: true }
+// `stdin`: the text a heredoc or a here-string feeds to the command. `fd`: the descriptor as
+// written, "" for the default one. `body`: how a heredoc reads, once its terminator is found.
+interface Redir { op: string; fd: string; target: Word; stdin: Word | null; body?: "literal" | "expands" }
+// A simple command and the operator that ends it. `keyword`: a reserved word before it was dropped.
+interface Command { words: Word[]; redirs: Redir[]; op: string; grouped: boolean; keyword?: true }
 type Flag = [name: string, value: Word | undefined];
 
 // A target that exists but cannot be named: files fed by xargs, a download's remote name, a patch.
@@ -202,10 +206,12 @@ const UNREAD: Word = { text: "", literal: true, subs: [] };
 const META = new Set([" ", "\t", "\n", ";", "&", "|", "(", ")", "<", ">"]);
 const OPS = ["&&", "||", "|&", ";", "&", "|", "(", ")"];
 // `<(` and `>(` are process substitutions, not redirections.
-const REDIR = /(?:\d+|\{\w+\})?(&>>|&>|>>|>\||>&|>|<<<|<<-|<<|<>|<&|<)(?!\()[ \t]*/y;
+const REDIR = /(\d+|\{\w+\})?(&>>|&>|>>|>\||>&|>|<<<|<<-|<<|<>|<&|<)(?!\()[ \t]*/y;
 const WRITE_REDIRS = new Set([">", ">>", ">|", "&>", "&>>", "<>", ">&"]);
 const DATA_REDIRS = new Set(["<<", "<<-", "<<<"]);
 const ASSIGNMENT = /^([A-Za-z_]\w*)=/;
+// Unquoted characters every POSIX shell passes unchanged.
+const PLAIN = /[\w./,:+@%-]/;
 const PIECES = /[^\w./@+~%-]+/;
 
 const HARNESS = /(^|[/@])(claude|claude-code|codex|grok|gemini|gemini-cli|qwen|qwen-code|copilot|cursor|cursor-agent|agy|antigravity|aider|aider-chat|opencode|opencode-ai|kilo|kilocode|amp|cline|junie|kiro-cli|droid|auggie)(@[^/]*)?(\/|$)/;
@@ -419,9 +425,11 @@ function readWord(src: string, start: number): [Word, number] {
       break;
     } else if (c === "\\") {
       if (next !== "\n") w.text += next ?? "";
+      if (quoted && !'$`"\\\n'.includes(next ?? "")) w.inexact = true;   // the shell keeps this backslash
       i += 2;
     } else if (c === '"' || (c === "$" && next === '"' && !quoted)) {
       quoted = !quoted;   // a locale string `$"…"` is a double-quoted string
+      if (c === "$") w.inexact = true;
       i += c === "$" ? 2 : 1;
     } else if (c === "'" && !quoted) {
       const end = upTo(src, "'", i + 1);
@@ -431,19 +439,27 @@ function readWord(src: string, start: number): [Word, number] {
       const end = endQuote(src, i + 2, "'");
       const body = src.slice(i + 2, end);
       if (body.includes("\\")) w.literal = false;   // ANSI-C quoting decodes escapes such as `\x73`
+      w.inexact = true;
       w.text += body;
       i = end + 1;
     } else {
-      // Variables, unquoted globs and braces, and a leading tilde expand: the argument is no longer
-      // the text. A `[` that the word does not close is literal (the `[` command).
-      const glob = "*?{".includes(c) || (c === "[" && /^[^\s;&|<>()]*\]/.test(src.slice(i + 1)));
-      const variable = c === "$" && /[\w@*#?$!-]/.test(next ?? "");
-      if (variable || (!quoted && (glob || (c === "~" && i === start)))) w.literal = false;
-      w.text += c;
+      character(w, src, i, quoted, i === start);
       i++;
     }
   }
+  if (quoted || i > src.length) w.open = true;   // the text ended before the quote or the expansion did
   return [w, i];
+}
+
+// Variables, unquoted globs and braces, and a leading tilde expand: the argument is no longer the
+// text. A `[` that the word does not close is literal (the `[` command).
+function character(w: Word, src: string, i: number, quoted: boolean, leading: boolean): void {
+  const c = src[i]!;
+  const glob = "*?{".includes(c) || (c === "[" && /^[^\s;&|<>()]*\]/.test(src.slice(i + 1)));
+  const variable = c === "$" && /[\w@*#?$!-]/.test(src[i + 1] ?? "");
+  if (variable || (!quoted && (glob || (c === "~" && leading)))) w.literal = false;
+  if (quoted ? c === "$" : !PLAIN.test(c)) w.inexact = true;
+  w.text += c;
 }
 
 // Text the shell expands by running a script, kept whole up to `end`, with the scripts it runs:
@@ -481,14 +497,17 @@ function expansionAt(src: string, i: number, wordStart: boolean): { end: number;
 function heredocBodies(src: string, i: number, pending: [Redir, boolean][]): number {
   for (const [h, expands] of pending.splice(0)) {
     let body = "";
+    let closed = false;
     while (i < src.length) {
       const end = upTo(src, "\n", i);
-      const line = src.slice(i, end);
+      const raw = src.slice(i, end);
+      const line = h.op === "<<-" ? raw.replace(/^\t+/, "") : raw;
       i = end + 1;
-      if ((h.op === "<<-" ? line.replace(/^\t+/, "") : line) === h.target.text) break;
+      if (line === h.target.text) { closed = true; break; }
       body += `${line}\n`;
     }
     h.stdin = { text: body, literal: true, subs: [] };
+    if (closed) h.body = expands ? "expands" : "literal";
     if (expands) h.target.subs.push(...substitutions(body));
   }
   return i;
@@ -538,12 +557,18 @@ function lex(src: string): Command[] {
     } else {
       const [word, end] = readWord(src, i);
       if (word.text === "}" && depth > 0 && cmd.words.length === 0) depth--;
-      if (cmd.words.length > 0 || !KEYWORDS.has(word.text)) cmd.words.push(word);
+      addWord(cmd, word);
       i = end;
     }
   }
   finish(";");
   return commands;
+}
+
+// A reserved word before a command names nothing: the command after it runs all the same.
+function addWord(cmd: Omit<Command, "op" | "grouped">, word: Word): void {
+  if (cmd.words.length > 0 || !KEYWORDS.has(word.text)) cmd.words.push(word);
+  else cmd.keyword = true;
 }
 
 // `((…))` and `[[ … ]]`: the shell evaluates them itself, so each is one word that is never a
@@ -568,8 +593,150 @@ function redirection(src: string, i: number): [Redir, number, boolean | null] | 
   const m = REDIR.exec(src);
   if (m === null) return null;
   const [target, end] = readWord(src, REDIR.lastIndex);
-  const r: Redir = { op: m[1]!, target, stdin: m[1] === "<<<" ? target : null };
+  const r: Redir = { op: m[2]!, fd: m[1] ?? "", target, stdin: m[2] === "<<<" ? target : null };
   return [r, end, r.op === "<<" || r.op === "<<-" ? !/['"\\]/.test(src.slice(REDIR.lastIndex, end)) : null];
+}
+
+// ── Literal writes ────────────────────────────────────────────────────────────────
+
+// Programs whose every use here reads: an output redirection is judged apart, and rg's program
+// options are refused. `SURE` ones always succeed, so what follows their `&&` runs.
+const SURE: ReadonlySet<string> = new Set(["echo", "printf", "pwd", "true", ":"]);
+const READS = (name: string): boolean => SURE.has(name) || READERS.has(name) || name === "cat" || name === "ls";
+
+// The files a command line writes when every result is known from the text alone, in order, with
+// their exact edits; null when any part of the line is something else. The caller evaluates those
+// edits before the command runs, so a doubt here must be null: Stop judges the tree either way.
+// Accepted: a heredoc without expansion into `cat >` or `tee`, plain `echo` and `printf` into a
+// file, a literal `cd`, `mkdir`, and commands that only read. `needs`: folders that must already
+// exist for the writes to happen.
+export function literalWrites(command: string, cwd: string): { writes: { path: string; edit: Edit }[]; needs: string[] } | null {
+  if (!/>|\btee\b/.test(command) || command.includes("\0")) return null;
+  const line: Line = { dir: cwd, made: [], needs: new Set(), written: new Map() };
+  let piped = false;
+  for (const call of lex(command)) {
+    if (call.words.length + call.redirs.length === 0 && !call.keyword) {
+      if (call.op !== ";" || piped) return null;   // an empty line or a comment; before any operator, a syntax error
+      continue;
+    }
+    const effect = readable(call) ? statementEffect(call, line) : null;
+    const pipe = call.op === "|";
+    // A pipeline only between commands that read; `&&` only after one that does not decide anything.
+    if (effect === null || ((piped || pipe) && !effect.reads) || (call.op === "&&" && !effect.sure)) return null;
+    piped = pipe;
+  }
+  if (piped) return null;
+  const writes = [...line.written].map(([path, steps]) => ({ path, edit: steps.length === 1 ? steps[0]! : { form: "sequence" as const, steps } }));
+  return { writes, needs: [...line.needs] };
+}
+
+// What the statements read so far did: the working directory, the folders made, the folders that
+// must exist and the edits of each file in order.
+interface Line { dir: string; made: string[]; needs: Set<string>; written: Map<string, Edit[]> }
+// `sure`: it succeeds, so what follows its `&&` runs. `reads`: it only reads and prints.
+interface Effect { sure: boolean; reads: boolean }
+
+// A plain foreground command: no group, reserved word or subshell, nothing that runs a script, and
+// every quote, expansion and heredoc closed.
+function readable(call: Command): boolean {
+  return !call.grouped && !call.keyword && [";", "&&", "|"].includes(call.op) && call.words[0] !== undefined && exact(call.words[0])
+    && [...call.words, ...call.redirs.map((r) => r.target)].every((w) => !w.open && w.subs.length === 0 && w.blocks === undefined)
+    && call.redirs.every((r) => (r.op !== "<<" && r.op !== "<<-") || r.body !== undefined);
+}
+
+function statementEffect(call: Command, line: Line): Effect | null {
+  const [head, ...args] = call.words;
+  const redirs = call.redirs.filter((r) => !silencer(r));
+  if (head!.text === "cd") {
+    if (redirs.length > 0 || args.length !== 1 || !pathWord(args[0]!)) return null;
+    line.dir = posix.resolve(line.dir, args[0]!.text);
+    need(line, line.dir);
+    return { sure: true, reads: false };
+  }
+  if (head!.text === "mkdir") {
+    const folders = args.filter((w) => !MKDIR_FLAG.test(w.text));
+    if (redirs.length > 0 || !folders.every(pathWord)) return null;
+    line.made.push(...folders.map((w) => posix.resolve(line.dir, w.text)));
+    return { sure: args.some((w) => MKDIR_FLAG.test(w.text) && w.text.includes("p")), reads: false };   // without -p a folder that exists fails
+  }
+  const output = outputs(head!.text, args, redirs);
+  if (output === null) return null;
+  if (output === "reads") return { sure: SURE.has(head!.text), reads: true };
+  for (const target of output.targets) {
+    if (!pathWord(target) || target.text.endsWith("/")) return null;
+    const path = posix.resolve(line.dir, target.text);
+    need(line, posix.dirname(path));
+    line.written.set(path, [...line.written.get(path) ?? [], output.edit]);
+  }
+  return { sure: true, reads: false };
+}
+
+const MKDIR_FLAG = /^(?:-p|-v|-pv|-vp|--parents)$/;
+
+function need(line: Line, dir: string): void {
+  if (!line.made.some((made) => made === dir || made.startsWith(`${dir}/`))) line.needs.add(dir);
+}
+
+function exact(w: Word): boolean {
+  return w.literal && !w.inexact && !w.open && w.subs.length === 0;
+}
+
+// `..` is left out: the kernel follows a symlink before it, and the text does not say if there is one.
+function pathWord(w: Word): boolean {
+  return exact(w) && w.text !== "" && !w.text.startsWith("-") && !w.text.split("/").includes("..");
+}
+
+
+// `2>/dev/null` and `2>&1`: the commands accepted here print nothing there that reaches a file.
+function silencer(r: Redir): boolean {
+  return r.fd === "2" && ((r.op === ">" && r.target.text === "/dev/null") || (r.op === ">&" && r.target.text === "1"));
+}
+
+// The files one command writes, with the exact edit; "reads" when it writes none; null if unknown.
+function outputs(name: string, args: Word[], redirs: Redir[]): { targets: Word[]; edit: Edit } | "reads" | null {
+  const out = redirs.filter((r) => WRITE_REDIRS.has(r.op));
+  const input = redirs.filter((r) => !WRITE_REDIRS.has(r.op));
+  const [sink] = out;
+  if (out.length > 1 || input.length > 1) return null;
+  if (sink !== undefined && (![">", ">>", ">|"].includes(sink.op) || !["", "1"].includes(sink.fd))) return null;
+  const dropped = sink === undefined || sink.target.text === "/dev/null";
+  if (name === "tee") {
+    const append = args[0]?.text === "-a";
+    const targets = append ? args.slice(1) : args;
+    return dropped && targets.length > 0 ? change(targets, heredocText(input[0]), append) : null;
+  }
+  if (dropped) return READS(name) && !args.some((w) => /^--(?:pre|hostname-bin)/.test(w.text)) ? "reads" : null;
+  const text = name === "cat" && args.length === 0 ? heredocText(input[0]) : input.length === 0 ? printed(name, args) : null;
+  return change([sink!.target], text, sink!.op === ">>");
+}
+
+function change(targets: Word[], text: string | null, append: boolean): { targets: Word[]; edit: Edit } | null {
+  return text === null ? null : { targets, edit: append ? { form: "append", text } : { form: "full", content: text } };
+}
+
+// An unquoted delimiter expands `$`, backticks and backslashes: with none of them the body is literal.
+function heredocText(r: Redir | undefined): string | null {
+  if (r?.body === undefined || r.stdin === null || r.fd !== "" || !exact(r.target)) return null;
+  return r.body === "expands" && /[$`\\]/.test(r.stdin.text) ? null : r.stdin.text;
+}
+
+// What `echo` and `printf` print, only where bash, zsh and dash agree. A first word with a dash may
+// be an option, and echo decodes a backslash in some shells and not in others.
+const PRINTF_TOKEN = /%[%s]|\\[nt\\]/g;
+function printed(name: string, args: Word[]): string | null {
+  if (!args.every(exact) || args[0]?.text.startsWith("-")) return null;
+  const [format, ...values] = args.map((w) => w.text);
+  if (name === "echo") {
+    const text = args.map((w) => w.text).join(" ");
+    return text.includes("\\") ? null : `${text}\n`;
+  }
+  if (name !== "printf" || format === undefined || /[%\\]/.test(format.replace(PRINTF_TOKEN, ""))) return null;
+  const specs = (format.match(PRINTF_TOKEN) ?? []).filter((t) => t === "%s").length;
+  if (specs === 0 ? values.length > 0 : values.length === 0 || values.length % specs !== 0) return null;
+  let at = 0;
+  const decoded: Record<string, string> = { "%%": "%", "\\n": "\n", "\\t": "\t", "\\\\": "\\" };
+  const once = (): string => format.replace(PRINTF_TOKEN, (t) => t === "%s" ? values[at++]! : decoded[t]!);
+  return Array.from({ length: specs === 0 ? 1 : values.length / specs }, once).join("");
 }
 
 // ── Analysis ──────────────────────────────────────────────────────────────────────

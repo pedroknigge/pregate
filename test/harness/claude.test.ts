@@ -142,10 +142,29 @@ describe("decode: captured payloads", () => {
     expect(firstChange(e).edit).toEqual({ form: "oldnew", old: "a\r\nb", neu: "c\r\n", all: false, lines: null });
   });
 
-  test("MultiEdit and NotebookEdit cannot be reconstructed, but their path is still checked", () => {
-    const multi = { ...json("pre-edit.json"), tool_name: "MultiEdit", tool_input: { file_path: `${PROJECT}/a.ts`, edits: [] } };
+  const multiEdit = (input: object) => firstChange(decode("pre", raw({ ...json("pre-edit.json"), tool_name: "MultiEdit", tool_input: { file_path: `${PROJECT}/a.ts`, ...input } }), ENV));
+
+  test("MultiEdit is its replacements in order", () => {
+    const edits = [{ old_string: "a", new_string: "b" }, { old_string: "b", new_string: "c", replace_all: true }];
+    expect(multiEdit({ edits })).toMatchObject({ path: `${PROJECT}/a.ts`, tool: "MultiEdit", edit: { form: "sequence", steps: [
+      { form: "oldnew", old: "a", neu: "b", all: false, lines: null },
+      { form: "oldnew", old: "b", neu: "c", all: true, lines: null },
+    ] } });
+  });
+
+  test.each([
+    ["no edits", {}], ["an empty list", { edits: [] }], ["not a list", { edits: { old_string: "a", new_string: "b" } }],
+    ["an extra key", { edits: [{ old_string: "a", new_string: "b" }], dry_run: true }],
+    ["an extra key in a step", { edits: [{ old_string: "a", new_string: "b", regex: true }] }],
+    ["a step without its new text", { edits: [{ old_string: "a", new_string: "b" }, { old_string: "b" }] }],
+    ["a replace_all that is not a boolean", { edits: [{ old_string: "a", new_string: "b", replace_all: "yes" }] }],
+    ["a step that is not an object", { edits: ["a"] }],
+  ])("a MultiEdit with %s stays unknown, and its path is still checked", (_, input) => {
+    expect(multiEdit(input)).toMatchObject({ path: `${PROJECT}/a.ts`, edit: { form: "unknown", cause: "MultiEdit" } });
+  });
+
+  test("NotebookEdit cannot be reconstructed, but its path is still checked", () => {
     const notebook = { ...json("pre-edit.json"), tool_name: "NotebookEdit", tool_input: { notebook_path: `${PROJECT}/n.ipynb`, new_source: "" } };
-    expect(firstChange(decode("pre", raw(multi), ENV))).toMatchObject({ path: `${PROJECT}/a.ts`, edit: { form: "unknown", cause: "MultiEdit" } });
     expect(firstChange(decode("pre", raw(notebook), ENV))).toMatchObject({ path: `${PROJECT}/n.ipynb`, edit: { form: "unknown" } });
   });
 

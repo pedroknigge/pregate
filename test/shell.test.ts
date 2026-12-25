@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inScope, machineGlobs, protectedGlobs, protects, scopeUnder } from "../src/paths.ts";
-import { guard, guideCommandMention, recoveryCommand, ungatedHarnessMessage } from "../src/shell.ts";
+import { guard, guideCommandMention, literalWrites, recoveryCommand, ungatedHarnessMessage } from "../src/shell.ts";
+import { apply } from "../src/reconstruct.ts";
+import { WINDOWS } from "../src/platform.ts";
 import type { Cause, HarnessId, Lock } from "../src/types.ts";
 
 // The context the gate builds: real protections and a real scope over a repository at /repo.
@@ -1647,4 +1650,92 @@ test("git -C names the repository whose hook --no-verify skips", () => {
   expect(guard("git -C /other commit --no-verify -m x", ROOT, hooked)).toBe("shell-admin");
   expect(guard("git -C /elsewhere commit --no-verify -m x", ROOT, hooked)).toBeNull();
   expect(guard("git commit --no-verify -m x", ROOT, hooked)).toBeNull();
+});
+
+// ── Literal writes ────────────────────────────────────────────────────────────────
+
+// Each command is known in full: what the lexer reads is what every shell writes.
+const KNOWN: [name: string, command: string, files: string[]][] = [
+  ["heredoc, redirection first", "cat > src/a.ts <<'EOF'\nconst a = `$x \\n`;\nEOF\n", ["src/a.ts"]],
+  ["heredoc first", "cat <<'EOF' > src/a.ts\nconst a = 1;\nEOF", ["src/a.ts"]],
+  ["double-quoted and escaped delimiters", "cat > src/a.ts <<\"EOF\"\n$a\nEOF\ncat > src/b.ts <<\\EOF\n$b\nEOF\n", ["src/a.ts", "src/b.ts"]],
+  ["unquoted delimiter without an expansion", "cat > src/a.ts <<EOF\nconst a = 'x';\nEOF\n", ["src/a.ts"]],
+  ["<<- strips leading tabs only", "cat > src/a.ts <<-'EOF'\n\t\ta\n\t  b\n\tEOF\n", ["src/a.ts"]],
+  ["CRLF body", "cat > src/a.ts <<'EOF'\na\r\nb\r\nEOF\n", ["src/a.ts"]],
+  ["empty body", "cat > src/a.ts <<'EOF'\nEOF\n", ["src/a.ts"]],
+  ["a line that only looks like the terminator", "cat > src/a.ts <<'EOF'\n EOF\nEOF \nEOF\n", ["src/a.ts"]],
+  ["append to an existing file", "cat >> src/old.ts <<'EOF'\nb\nEOF\n", ["src/old.ts"]],
+  ["append to a new file", "cat >> src/a.ts <<'EOF'\nb\nEOF\n", ["src/a.ts"]],
+  ["write then append", "echo one > src/a.ts\necho two >> src/a.ts && printf 'three\\n' >> src/a.ts", ["src/a.ts"]],
+  ["clobber", "cat >| src/old.ts <<'EOF'\nb\nEOF\n", ["src/old.ts"]],
+  ["explicit descriptor and a silenced stderr", "cat 1> src/a.ts 2>/dev/null <<'EOF'\nb\nEOF\n", ["src/a.ts"]],
+  ["tee", "tee src/a.ts src/b.ts <<'EOF' > /dev/null\nb\nEOF\n", ["src/a.ts", "src/b.ts"]],
+  ["tee -a", "tee -a src/old.ts <<'EOF'\nb\nEOF\n", ["src/old.ts"]],
+  ["two heredocs and a reader", "cat > src/a.ts <<'A'\na\nA\ncat > src/b.ts <<'B' && ls -la src | head -5\nb\nB\n", ["src/a.ts", "src/b.ts"]],
+  ["mkdir and cd", "mkdir -p src/new/deep && cd src/new && cat > deep/a.ts <<'EOF'\na\nEOF\n", ["src/new/deep/a.ts"]],
+  ["comment and line continuation", "# create it\ncat \\\n  > src/a.ts <<'EOF' # here\na\nEOF\n", ["src/a.ts"]],
+  ["quoted path", "cat > 'src/[id] (x).ts' <<'EOF'\na\nEOF\n", ["src/[id] (x).ts"]],
+  ["echo", "echo 'const a = 1;' \"it's \\\"b\\\"\" c > src/a.ts", ["src/a.ts"]],
+  ["echo nothing", "echo > src/a.ts", ["src/a.ts"]],
+  ["printf escapes", "printf 'a\\n\\tb\\\\n%%\\n' > src/a.ts", ["src/a.ts"]],
+  ["printf %s reuses the format", "printf '%s\\n' 'a\\n' \"b\" '%d' > src/a.ts", ["src/a.ts"]],
+  ["printf with two values a round", "printf '%s=%s;' a 1 b 2 > src/a.ts", ["src/a.ts"]],
+];
+
+test.skipIf(WINDOWS)("literalWrites predicts byte for byte what bash, zsh, dash and sh write", () => {
+  const shells = ["bash", "zsh", "dash", "sh"].map((name) => Bun.which(name)).filter((path): path is string => path !== null);
+  expect(shells.length).toBeGreaterThan(0);
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "pregate-literal-writes-")));
+  try {
+    for (const [i, [name, command, files]] of KNOWN.entries()) for (const shell of shells) {
+      const dir = join(base, `${i}-${shell.replaceAll("/", "_")}`);
+      mkdirSync(join(dir, "src"), { recursive: true });
+      writeFileSync(join(dir, "src/old.ts"), "old");
+      const known = literalWrites(command, dir);
+      expect(known?.writes.map((w) => w.path), name).toEqual(files.map((file) => join(dir, file)));
+      expect(known!.needs.every((need) => existsSync(need)), name).toBe(true);
+      const current = known!.writes.map(({ path }) => existsSync(path) ? readFileSync(path, "utf8") : null);
+      const ran = Bun.spawnSync([shell, "-c", command], { cwd: dir, stdout: "ignore", stderr: "pipe" });
+      expect(ran.exitCode, `${name} in ${shell}: ${ran.stderr}`).toBe(0);
+      for (const [k, { path, edit }] of known!.writes.entries()) {
+        const written = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+        expect(apply(current[k]!, edit), `${name} in ${shell}`).toEqual({ after: written, status: "exact" });
+      }
+    }
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+}, 20_000);
+
+test("literalWrites answers nothing when any part of the line is not known", () => {
+  const doc = "cat > src/a.ts <<'EOF'\na\nEOF\n";
+  const unknown = [
+    // Another statement may change the file, or decide whether the write runs.
+    `${doc}sed -i s/a/b/ src/a.ts`, `${doc}bun test`, `${doc}prettier --write src`, `${doc}git add -A`, `${doc}rm src/a.ts`, `${doc}python3 x.py`,
+    "test -f x && echo a > src/a.ts", "grep -q a src/b.ts && echo a > src/a.ts", "ls src && echo a > src/a.ts", "mkdir src && echo a > src/a.ts",
+    "false || echo a > src/a.ts", "echo a > src/a.ts || true", "echo a > src/a.ts &", "(echo a > src/a.ts)", "{ echo a > src/a.ts; }",
+    "if true; then echo a > src/a.ts; fi", "for f in a b; do echo a > src/a.ts; done", "while true; do echo a > src/a.ts; done", "! echo a > src/a.ts",
+    "write() { echo a > src/a.ts; }", "case x in x) echo a > src/a.ts;; esac", "exec > src/a.ts", "set -C\necho a > src/a.ts",
+    // Pipes, substitutions and expansions.
+    "echo a | cat > src/a.ts", "echo a | tee src/a.ts", "echo a > src/a.ts | cat", "ls | xargs echo > src/a.ts", "sort src/b.ts > src/a.ts", "cat src/b.ts > src/a.ts", "ls > src/a.ts",
+    "echo $(date) > src/a.ts", "echo `date` > src/a.ts", "echo \"$x\" > src/a.ts", "echo a > \"$dir/a.ts\"", "echo a > src/*.ts", "echo a > ~/a.ts", "echo {a,b} > src/a.ts",
+    "echo a > src/a.ts; echo $(rm src/a.ts)", "cat <(echo a) > src/a.ts", "x=1 echo a > src/a.ts",
+    // Text that shells print in different ways, or that needs a rule of its own.
+    "echo -n a > src/a.ts", "echo -e 'a' > src/a.ts", "echo 'a\\nb' > src/a.ts", "echo \"a\\nb\" > src/a.ts", "echo $'a' > src/a.ts", "echo $\"a\" > src/a.ts", "echo a=b > src/a.ts",
+    "printf 'a%d' 1 > src/a.ts", "printf 'a\\x41' > src/a.ts", "printf '%s' > src/a.ts", "printf '%s%s' a > src/a.ts", "printf a b > src/a.ts", "printf -v x a > src/a.ts", "printf \"a\\n\" > src/a.ts",
+    "cat > src/a.ts <<EOF\n$x\nEOF\n", "cat > src/a.ts <<EOF\n`x`\nEOF\n", "cat > src/a.ts <<EOF\na\\b\nEOF\n", "cat > src/a.ts <<< 'a'", "cat -n > src/a.ts <<'EOF'\na\nEOF\n",
+    // The shell refuses the line, or the file is not where the text says.
+    "cat > src/a.ts <<'EOF'\na\n", "cat > src/a.ts <<'EOF'", "echo 'a > src/a.ts", `${doc}echo 'open`, `${doc}echo "open`, "cat > src/a.ts\r\n", "cat <<'EOF' > src/a.ts\r\na\r\nEOF\r\n",
+    "echo a > ../a.ts", "cd .. && echo a > src/a.ts", "cd - && echo a > src/a.ts", "cd && echo a > src/a.ts", "cd \"$x\" && echo a > src/a.ts", "pushd src && echo a > a.ts",
+    "echo a > src/a.ts > src/b.ts", "echo a 2> src/a.ts", "echo a &> src/a.ts", "echo a > src/a.ts <src/b.ts", "tee -i src/a.ts <<'EOF'\na\nEOF\n", "tee src/a.ts", "> src/a.ts",
+    "sudo tee src/a.ts <<'EOF'\na\nEOF\n", "cat > src/a.ts <<'A' <<'B'\na\nA\nb\nB\n", "rg --pre ./x a; echo a > src/a.ts",
+  ];
+  for (const command of unknown) expect(literalWrites(command, ROOT), command).toBeNull();
+  // Nothing here writes: no file, so nothing to evaluate.
+  for (const command of ["git status", "bun test 2>&1 | tail -5", "ls src"]) expect(literalWrites(command, ROOT)?.writes ?? [], command).toEqual([]);
+});
+
+test("literalWrites names the folders that must exist, except the ones the command makes", () => {
+  expect(literalWrites("cd src && echo a > lib/a.ts", ROOT)?.needs).toEqual(["/repo/src", "/repo/src/lib"]);
+  expect(literalWrites("mkdir -p src/lib && cd src && echo a > lib/a.ts", ROOT)?.needs).toEqual([]);
 });

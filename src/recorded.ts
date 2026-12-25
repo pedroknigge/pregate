@@ -10,7 +10,7 @@ import { openDependencyCache } from "./dependency-cache.ts";
 import { scriptControlCause } from "./control.ts";
 import { acceptedByEnvironment, loosening, looseningText } from "./loosening.ts";
 import { canonical, escapedRoot, findRoot, readTree, samePlace } from "./disk.ts";
-import { analyze, placement } from "./evaluate.ts";
+import { analyze, placement, readsText } from "./evaluate.ts";
 import { forgetPatternTree } from "./match.ts";
 import { cachedReview, openCheckCache, rememberReview, saveCheckCache, type CheckCache } from "./check-cache.ts";
 import { causeFix } from "./fix.ts";
@@ -593,6 +593,11 @@ async function preEdit(planned: Planned, overlay: Overlay, startedAt: number, lo
   return edit({ ...call, root, rel }, loaded, { disk, current, r }, overlaid(root, overlay), importsOf);
 }
 
+// Whether a rule would read the text this edit leaves, on the file itself or through an importer.
+function reads(lock: Lock, rel: string): boolean {
+  return readsText(lock, "pre", rel) || (contextFile(rel) && needsDependencyReview(lock, "pre", new Set([rel])));
+}
+
 // §4.1 steps 6 to 15, for a path below an accepted root.
 async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c" | "abs">, read: Read, importsOf: ImportMemo): Promise<Decision> {
   const sid = state.key(call.session);
@@ -605,7 +610,11 @@ async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c
   if (marked && (scoped || !excluded)) await grammars();
   const placed = placement(loaded.lock, "pre", call.rel, f.disk === null, f.disk);
   if (!scoped) return settle(call, { ...known, introduced: placed, after: f.r.after });
-  if (f.r.after === null) return settle(call, { ...known, form: form(f.r.status === "tool-will-fail" ? "tool-will-fail" : "cannot-reconstruct") });
+  if (f.r.after === null && (f.r.status === "tool-will-fail" || reads(loaded.lock, call.rel))) {
+    return settle(call, { ...known, form: form(f.r.status === "tool-will-fail" ? "tool-will-fail" : "cannot-reconstruct") });
+  }
+  // The result is unknown and no rule reads it: the path rules are the whole answer for any text.
+  const after = f.r.after ?? normalize(f.current ?? "");
   const snap = state.ensureSnapshot(sid, call.root, null);
   if (isCause(snap)) return settle(call, { ...known, form: form(snap) });
   const before = snapshotReader(sid, snap);
@@ -614,7 +623,7 @@ async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c
   const touched = usesPrimitive(loaded.lock, "adr-touch") ? worktreePaths(call.root) : undefined;
   let listed: readonly string[] | undefined;
   const list = () => listed ??= workspacePaths(call.root);
-  const j = judge(loaded.lock, "pre", { rel: call.rel, base: f.current, before, after: f.r.after }, read, { beforeRead: before, importsOf: memo, list,
+  const j = judge(loaded.lock, "pre", { rel: call.rel, base: f.current, before, after }, read, { beforeRead: before, importsOf: memo, list,
     changed: touched === undefined || touched === null ? undefined : [...new Set([...touched, call.rel])],
     commits: usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(call.root) : undefined });
   return settle(call, { ...known, introduced: [...placed, ...j.violations], form: j.form, astHash: j.astHash, after: f.r.after, before: j.before ?? null });

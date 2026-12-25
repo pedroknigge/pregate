@@ -159,6 +159,14 @@ export function adviseText(vs: Violation[], lock: Lock, ctx: DenyContext, beside
   return { compact, full: clip([compact, ...rest, tail].join("\n"), ctx.max ?? TEXT_MAX), fix: ruleFix(first, lock) };
 }
 
+// The same denial when the text comes from a shell command: the first line stays, for a UI that shows
+// only that one, and the next says what happened to the rest of the command.
+const SHELL_WRITE = "PREGATE checked the text this shell command writes. No part of the command ran. Correct that text and send the command again, or write the file with the edit tool.";
+export function shellWriteText(full: string): string {
+  const [first = "", ...rest] = full.split("\n");
+  return clip([first, SHELL_WRITE, ...rest].join("\n"), TEXT_MAX);
+}
+
 export function warnText(vs: Violation[], lock: Lock): Text {
   const lines = ordered(vs).map((v) => {
     const head = `PREGATE WARN ${safe(v.rule)} ${where(v)} ${message(v, ruleOf(lock, v.rule))}`;
