@@ -33,7 +33,7 @@ import type { Recorded } from "./report.ts";
 import { sarifReport } from "./sarif.ts";
 import { validate } from "./schema.ts";
 import * as state from "./state.ts";
-import { eventFiles, sha256, stateDir } from "./state.ts";
+import { eventFiles, sha256 } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
 import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
 import { accepted, changed, changes, contextFile, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
@@ -58,12 +58,10 @@ interface DependencyAdmission { contract: Loaded | Cause; importsOf: ImportMemo 
 
 export const CLEAN: Review = { violations: [], form: null, astHash: null };
 
-// Reports and feedback share the same dated selection and legacy root inference.
-export function records(since = 0): Recorded[] {
-  const dir = join(stateDir(), "sessions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((session) => {
-    const folder = join(dir, session);
+// Reports and feedback share the same dated selection and legacy root inference. A session of this
+// project can hold events of others: the caller still selects by root.
+export function records(root: string, since = 0): Recorded[] {
+  return state.projectSessions(root).flatMap(({ session, folder }) => {
     if (!existsSync(join(folder, "events"))) return [];
     let roots: string[] | undefined;
     const legacyRoots = () => roots ??= readdirSync(folder).filter((d) => existsSync(join(folder, d, "snapshot.json")))
@@ -79,18 +77,13 @@ export function records(since = 0): Recorded[] {
 
 // The findings a human disputed since `since`, one per call and rule.
 export function disputes(root: string, since = 0): DisputeMark[] {
-  const dir = join(stateDir(), "sessions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((session) => state.disputeMarks(join(dir, session)))
+  return state.projectSessions(root).flatMap(({ folder }) => state.disputeMarks(folder))
     .filter((mark) => mark.at >= since && (mark.root === root || samePlace(mark.root, root)));
 }
 
 export function findings(root: string): Finding[] {
-  const dir = join(stateDir(), "sessions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((session) => {
-    const folder = join(dir, session), events = join(folder, "events");
-    if (!existsSync(events)) return [];
+  return state.projectSessions(root).flatMap(({ session, folder }) => {
+    if (!existsSync(join(folder, "events"))) return [];
     return eventFiles(folder).flatMap((file) => {
       const event = JSON.parse(readFileSync(file, "utf8")) as CallEvent;
       return event.root === root && (event.form !== null || event.violations.length > 0)

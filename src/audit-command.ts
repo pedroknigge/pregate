@@ -193,7 +193,7 @@ async function scan(root: string, lock: NonNullable<ReturnType<typeof contractSt
     || JSON.stringify(workspacePaths(root, () => true)) !== JSON.stringify(inventory);
   if (cache !== null && !changedDuringAudit) saveAuditCache(cache);
   const finished = summary.finish(), applied = appliedFiles(fileCoverage);
-  const promotable = promotionCandidates(lock, selected.lock.rules, new Set(finished.rules.map((r) => r.rule)), applied, await promotionDoubts(root));
+  const promotable = promotionCandidates(lock, selected.lock.rules, new Set(finished.rules.map((r) => r.rule)), applied, await promotionDoubts(root, lock));
   return { filesScanned: hashes.length, contentHash: sha256(JSON.stringify(hashes)), fileHashes: hashes, changedDuringAudit,
     incremental: cache === null ? { enabled: false as const } : { enabled: true as const, evaluator: EVALUATOR, ...cache.stats },
     budgets: { maxSourceBytes: MAX_SOURCE_BYTES, maxSourceCacheBytes: MAX_SOURCE_CACHE_BYTES, peakSourceCacheBytes: reader.peakBytes(), parserConcurrency: 1 },
@@ -241,7 +241,8 @@ function promotionCandidates(lock: Lock, rules: LockRule[], violating: Set<strin
 }
 
 // The rules this machine's recorded outcomes, labels or disputes put in doubt.
-async function promotionDoubts(root: string): Promise<Set<string>> {
+async function promotionDoubts(root: string, lock: Lock): Promise<Set<string>> {
+  if (!lock.rules.some((r) => enforcementOf(lock, r) === "advisor")) return new Set();
   try { return new Set((await import("./report-command.ts")).promotionHolds(root)); }
   catch {
     // fail-closed: unreadable local history must not stop an audit. The offer is a suggestion, and

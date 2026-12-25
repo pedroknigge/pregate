@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fixtureLock, patternsOf } from "./compile.ts";
 import { canonical, findRoot, writeAtomic } from "./disk.ts";
 import { equal } from "./schema.ts";
 import { grammarOf } from "./languages.ts";
-import { eventFiles, markDisputed, sha256, stateDir } from "./state.ts";
+import { eventFiles, markDisputed, projectSessions, sha256 } from "./state.ts";
 import type { CallEvent, Files, Fixture, RuleLanguage } from "./types.ts";
 import { pathKey } from "./paths.ts";
 
@@ -18,11 +18,8 @@ function rulesTold(event: CallEvent): string[] {
 }
 
 function toldCalls(root: string): Told[] {
-  const sessions = join(stateDir(), "sessions");
-  if (!existsSync(sessions)) return [];
-  return readdirSync(sessions).flatMap((session) => {
-    const folder = join(sessions, session), events = join(folder, "events");
-    if (!existsSync(events)) return [];
+  return projectSessions(root).flatMap(({ session, folder }) => {
+    if (!existsSync(join(folder, "events"))) return [];
     return eventFiles(folder).flatMap((file) => {
       const event = JSON.parse(readFileSync(file, "utf8")) as CallEvent;
       const rules = event.root === root && event.kind === "pre-edit" ? rulesTold(event) : [];

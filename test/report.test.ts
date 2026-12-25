@@ -350,3 +350,14 @@ test("a rule that a human or the outcomes put in doubt is not offered for enforc
   expect(heldFromPromotion(noisy, "/repo", 0, label("false-positive"), [])).toEqual(["a/X", "a/Y"]);
   expect(heldFromPromotion(noisy, "/other", 0, [], [])).toEqual([]);
 });
+
+test("a report reads only the sessions that can hold an event of its project", () => inStateArea("pregate-report-other-", (area) => {
+  const old = JSON.parse(readFileSync("test/fixtures/report-events.json", "utf8")) as Recorded[];
+  const event = { ...old[1]!.event, root: area, path: join(area, "a.ts"), at: Date.now() };
+  // One session reached both projects, one has no snapshot, and one reached only the other project.
+  for (const session of ["both", "unsnapped", "elsewhere"]) record(session, event, null);
+  for (const [session, root] of [["both", area], ["both", "/other"], ["elsewhere", "/other"]] as const) mkdirSync(join(stateDir(), "sessions", session, H(root)), { recursive: true });
+  const events = join(stateDir(), "sessions/elsewhere/events", new Date(event.at).toISOString().slice(0, 10));
+  if (process.platform !== "win32") writeFileSync(join(events, "unreadable.json"), "not JSON");
+  expect(JSON.parse(report(["--json", "--repo", area]).text).calls).toBe(process.platform === "win32" ? 3 : 2);
+}));

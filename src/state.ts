@@ -111,6 +111,18 @@ export function eventName(e: CallEvent): string {
   return `${[H(e.turn), e.agentId === null ? "-" : H(e.agentId), file, e.verdict, e.form === null ? 0 : 1, call].join("~")}.json`;
 }
 
+// The session folders that can hold an event of `root`. A session creates <rootHash>/ on first
+// contact, so one that reached only other projects is skipped without reading its events: a machine
+// can hold thousands of sessions. On Windows a root has two spellings and so two hashes: skip none.
+export function projectSessions(root: string): { session: string; folder: string }[] {
+  const sessions = join(stateDir(), "sessions");
+  if (!existsSync(sessions)) return [];
+  return readdirSync(sessions).map((session) => ({ session, folder: join(sessions, session) })).filter(({ folder }) => {
+    if (WINDOWS || existsSync(join(folder, H(root)))) return true;
+    return !readdirSync(folder).some((name) => /^[0-9a-f]{12}$/.test(name));
+  });
+}
+
 // New histories are date-partitioned before any event content is read. Flat histories remain
 // readable for compatibility, but their timestamps require reading the old event content.
 export function eventFiles(folder: string, since = 0): string[] {

@@ -23,7 +23,7 @@ export function report(args: string[]): { code: number; text: string } {
   const cwd = canonical(resolve(repo ?? process.cwd()));
   const root = canonical(findRoot(cwd, () => true) ?? git(cwd, ["rev-parse", "--show-toplevel"])?.trim() ?? cwd);
   const since = Date.now() - days * 86_400_000;
-  const selected = unifyRoot(records(since), root).filter(({ event }) => event.root === root && event.at >= since);
+  const selected = unifyRoot(records(root, since), root).filter(({ event }) => event.root === root && event.at >= since);
   const result = summarize(selected, root, since, feedbackLabels(root), disputes(root, since));
   result.enforceCandidates = applicable(root, result.enforceCandidates);
   const currentHead = git(root, ["rev-parse", "--verify", "HEAD"])?.trim() ?? null;
@@ -34,7 +34,7 @@ export function report(args: string[]): { code: number; text: string } {
 
 // The session-start offer: rules that stayed clean, that nobody doubted, and that read a file here.
 export function readyToPromote(root: string, now = Date.now()): { rules: string[]; edits: number } {
-  const recorded = unifyRoot(records(now - 2 * PROMOTION_DAYS * 86_400_000), root);
+  const recorded = unifyRoot(records(root, now - 2 * PROMOTION_DAYS * 86_400_000), root);
   const ready = promotionReady(recorded, root, now, feedbackLabels(root), disputes(root));
   return { ...ready, rules: applicable(root, ready.rules) };
 }
@@ -42,7 +42,7 @@ export function readyToPromote(root: string, now = Date.now()): { rules: string[
 // The rules `audit` and `promote` do not offer by themselves, from the same window as the session line.
 export function promotionHolds(root: string, now = Date.now()): string[] {
   const since = now - PROMOTION_DAYS * 86_400_000;
-  return heldFromPromotion(unifyRoot(records(since), root), root, since, feedbackLabels(root), disputes(root, since));
+  return heldFromPromotion(unifyRoot(records(root, since), root), root, since, feedbackLabels(root), disputes(root, since));
 }
 
 // The audit's idle filter: a rule that reads no file in scope (an evidence obligation, a language the
