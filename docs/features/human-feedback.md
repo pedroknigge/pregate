@@ -55,7 +55,8 @@ pregate dispute <event-id> --rule <rule-id>
 ```
 
 `dispute` works on a call that told the agent about a rule: a denial, an advisor note or
-a warning. When one call told several rules, it lists them and asks for `--rule`, because
+a warning. `--last` alone is the newest of them, so name the rule when a later edit told
+another one. When one call told several rules, it lists them and asks for `--rule`, because
 the other findings may be correct. It writes a `pass` fixture with the recorded source,
 the baseline, the language of the file and the check definition under `pregate-drafts/`.
 Copy the case into the check's `fixtures/pass/` in the rule source. The check must then
@@ -80,8 +81,9 @@ It has exactly one outcome:
 The report matches a finding by rule and symbol, because lines move. An edit is a check
 only when PREGATE judged the file with that rule. An edit it could not read, a delete, and
 an edit after the rule left the contract are not checks. A finding that the answer did not
-name is not told: a shadow observation, a rule past the end of a long note, or an advisory
-beside a denial. Stop messages are not counted.
+name is not told: a shadow observation, a rule past the end of a long note, an advisory
+beside a denial or on another file of a blocked call, or a rule that the one line of a later
+file in a multi-file call leaves out. Stop messages are not counted.
 
 Ignored is a signal, not proof of a false positive. The agent can be wrong to leave a
 finding, and an edit can remove a finding by accident. These counts are not precision.

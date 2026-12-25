@@ -399,7 +399,7 @@ export function settle(call: Call, o: Outcome): Decision {
   const silent = allowed.verdict === "none" && allowed.full === "" && allowed.notice === null;
   const input = silent ? bare : counted(call, bare);
   const d = diagnosticNotice(silent ? allowed : decide(input), input);
-  const told = call.kind === "pre-edit" ? toldRules(d, o.introduced) : [];
+  const told = call.kind === "pre-edit" ? toldRules(d, o.introduced, call.beside === true) : [];
   // Only a call that told a finding is worth a replay. The agent hears a rule once per file and
   // session, so these copies do not grow with every edit; retention can prune them.
   const kept = d.verdict !== "none" || d.shadowed || told.length > 0 ? o.after : null;
@@ -430,9 +430,10 @@ export function recordedChecks(lock: Lock | null, violations: Violation[]): Reco
 }
 
 // The rules this answer told the agent about: the ones that blocked, or the ones the note names. A
-// rule already told on this file, muted by shadow, or cut from a long note is not among them.
-function toldRules(d: Decision, introduced: Violation[]): string[] {
-  const named = new Set(d.full.split(/[^\w/-]+/));
+// rule already told on this file, muted by shadow, or cut from a long note is not among them. For a
+// later file of one call, merge() shows the first line only.
+function toldRules(d: Decision, introduced: Violation[], beside: boolean): string[] {
+  const named = new Set((beside ? d.compact : d.full).split(/[^\w/-]+/));
   const vs = d.verdict !== "none" ? d.violations : introduced.filter((v) => named.has(v.rule));
   return [...new Set(vs.map((v) => v.rule))];
 }

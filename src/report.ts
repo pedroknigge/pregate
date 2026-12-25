@@ -122,6 +122,7 @@ function ruleOutcomes(selected: Recorded[], disputes: DisputeMark[]): { outcomes
   const totals = new Map<string, RuleOutcome>();
   const of = (rule: string) => totals.get(rule) ?? totals.set(rule, { rule, told: 0, gone: 0, goneLater: 0, ignored: 0, open: 0, disputed: 0 }).get(rule)!;
   const open = new Map<string, Map<string, Telling>>(), heard = new Map<string, Set<string>>();
+  const blocked = blockedCalls(selected);
   let advised = 0, advisedResolved = 0;
   for (const { session, event: e } of selected) {
     if (e.kind !== "pre-edit" || e.path === null) continue;
@@ -136,7 +137,7 @@ function ruleOutcomes(selected: Recorded[], disputes: DisputeMark[]): { outcomes
       tellings.delete(rule);
     }
     const agent = JSON.stringify([key, e.agentId]), before = heard.get(agent) ?? new Set<string>();
-    for (const rule of e.told ?? legacyTold(e, before)) {
+    for (const rule of unsaid(blocked, { session, event: e }) ? [] : e.told ?? legacyTold(e, before)) {
       if (tellings.has(rule)) continue;
       const advisor = e.enforcement?.[rule] === "advisor";
       of(rule).told++; if (advisor) advised++;
@@ -147,6 +148,16 @@ function ruleOutcomes(selected: Recorded[], disputes: DisputeMark[]): { outcomes
   for (const tellings of open.values()) for (const [rule, { seen }] of tellings) of(rule)[seen ? "ignored" : "open"]++;
   for (const mark of disputes) of(mark.rule).disputed++;
   return { outcomes: [...totals.values()].sort((a, b) => b.told - a.told || a.rule.localeCompare(b.rule)), advised, advisedResolved };
+}
+
+// An answer that blocks names only the files it blocks. A note on another file of the same call was
+// recorded and never reached the agent.
+const callOf = ({ session, event: e }: Recorded) => JSON.stringify([session, e.agentId, e.turn, e.callId]);
+export function blockedCalls(records: Recorded[]): Set<string> {
+  return new Set(records.filter(({ event: e }) => e.kind === "pre-edit" && e.verdict !== "none").map(callOf));
+}
+export function unsaid(blocked: Set<string>, record: Recorded): boolean {
+  return record.event.verdict === "none" && blocked.has(callOf(record));
 }
 
 // Events recorded before `told`: a denial told its enforced rules; any other answer told what this
@@ -172,6 +183,7 @@ function noisy(outcomes: RuleOutcome[], reviewed: Report["calibration"]["rules"]
     }
     if (reasons.length === 0) return [];
     const override = `propose {"enforcement": "${policy.get(rule) === "enforce" ? "advisor" : "shadow"}"} for it in overrides with pregate preset apply <request.json> --preview`;
+    if (policy.get(rule) === "shadow") return [{ rule, reasons, next: "it already runs in shadow; fix the check before you raise it" }];
     return [{ rule, reasons, next: o !== undefined && o.disputed > 0 ? `fix the check with the disputed case, or ${override}`
       : `if it was wrong, run pregate dispute --last --rule ${rule}; if it does not fit this project, ${override}` }];
   });

@@ -317,6 +317,8 @@ test("a rule is noisy from five resolved outcomes with a majority ignored, and t
   expect(text).toContain("Ignored is a signal, not proof of a false positive; none of these numbers is precision.");
   expect(text).toContain("a/X: 5 of 5 resolved findings were ignored. Next: if it was wrong, run pregate dispute --last --rule a/X;");
   expect(text).toContain('propose {"enforcement": "shadow"} for it in overrides with pregate preset apply <request.json> --preview');
+  const lowered = steps.map((r) => ({ ...r, event: { ...r.event, enforcement: { ...r.event.enforcement, "a/X": "shadow" as const } } }));
+  expect(summarize([...steps, ...lowered.map((r) => ({ ...r, event: { ...r.event, at: r.event.at + 50 } }))], "/repo", 0).noisyRules[0]!.next).toStartWith("it already runs in shadow");
   const mark = (at: number) => ({ event: "e", rule: "a/X", root: "/repo", at });
   const disputed = summarize(steps, "/repo", 50, [], [mark(60), mark(10)]);
   expect(disputed.outcomes[0]!.disputed).toBe(1);
@@ -359,5 +361,6 @@ test("a report reads only the sessions that can hold an event of its project", (
   for (const [session, root] of [["both", area], ["both", "/other"], ["elsewhere", "/other"]] as const) mkdirSync(join(stateDir(), "sessions", session, H(root)), { recursive: true });
   const events = join(stateDir(), "sessions/elsewhere/events", new Date(event.at).toISOString().slice(0, 10));
   if (process.platform !== "win32") writeFileSync(join(events, "unreadable.json"), "not JSON");
+  writeFileSync(join(stateDir(), "sessions/.DS_Store"), "");   // a file manager's entry is not a session
   expect(JSON.parse(report(["--json", "--repo", area]).text).calls).toBe(process.platform === "win32" ? 3 : 2);
 }));

@@ -119,7 +119,7 @@ export function projectSessions(root: string): { session: string; folder: string
   if (!existsSync(sessions)) return [];
   return readdirSync(sessions).map((session) => ({ session, folder: join(sessions, session) })).filter(({ folder }) => {
     if (WINDOWS || existsSync(join(folder, H(root)))) return true;
-    return !readdirSync(folder).some((name) => /^[0-9a-f]{12}$/.test(name));
+    return statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && !readdirSync(folder).some((name) => /^[0-9a-f]{12}$/.test(name));
   });
 }
 

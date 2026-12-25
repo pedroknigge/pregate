@@ -30,6 +30,7 @@ export interface Call {            // one hook call, as decide and its event rec
   session: Session; kind: HookEvent["kind"]; callId: string;
   startedAt: number;               // monotonic boundary start, supplied by the imperative shell
   abs: string | null; root: string | null; rel: string | null;
+  beside?: boolean;                // another file of this call already has a note: only this one's first line is shown
 }
 export type Rooted = Call & { root: string; rel: string };   // a call on a file below an accepted root
 export interface Outcome {

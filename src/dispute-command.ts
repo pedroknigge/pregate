@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fixtureLock, patternsOf } from "./compile.ts";
 import { canonical, findRoot, writeAtomic } from "./disk.ts";
+import { blockedCalls, unsaid } from "./report.ts";
 import { equal } from "./schema.ts";
 import { grammarOf } from "./languages.ts";
 import { eventFiles, markDisputed, projectSessions, sha256 } from "./state.ts";
@@ -14,15 +15,17 @@ interface Told { id: string; folder: string; event: CallEvent; rules: string[] }
 // The rules a call told the agent about: a denial, an advisory or a warning. Older events have no
 // `told`; there only a denial by a rule is known to have reached the agent.
 function rulesTold(event: CallEvent): string[] {
-  return event.told ?? (event.verdict === "deny" && event.form === null ? [...new Set(event.violations.map((v) => v.rule))] : []);
+  return event.told ?? (event.verdict === "deny" && event.form === null
+    ? [...new Set(event.violations.map((v) => v.rule).filter((rule) => (event.enforcement?.[rule] ?? "enforce") === "enforce"))] : []);
 }
 
 function toldCalls(root: string): Told[] {
   return projectSessions(root).flatMap(({ session, folder }) => {
     if (!existsSync(join(folder, "events"))) return [];
-    return eventFiles(folder).flatMap((file) => {
-      const event = JSON.parse(readFileSync(file, "utf8")) as CallEvent;
-      const rules = event.root === root && event.kind === "pre-edit" ? rulesTold(event) : [];
+    const recorded = eventFiles(folder).map((file) => ({ file, session, event: JSON.parse(readFileSync(file, "utf8")) as CallEvent }));
+    const blocked = blockedCalls(recorded);
+    return recorded.flatMap(({ file, event }) => {
+      const rules = event.root === root && event.kind === "pre-edit" && !unsaid(blocked, { session, event }) ? rulesTold(event) : [];
       return rules.length > 0 ? [{ id: sha256(`${session}\0${basename(file)}`).slice(0, 24), folder, event, rules }] : [];
     });
   }).sort((a, b) => b.event.at - a.event.at || a.id.localeCompare(b.id));

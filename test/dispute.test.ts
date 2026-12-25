@@ -8,7 +8,8 @@ import { canonical, readTree } from "../src/disk.ts";
 import { dispute } from "../src/dispute-command.ts";
 import { analyze } from "../src/evaluate.ts";
 import { testCheck } from "../src/fixtures.ts";
-import { disputes } from "../src/recorded.ts";
+import { disputes, records } from "../src/recorded.ts";
+import { summarize } from "../src/report.ts";
 import { prunePlan, storageInspection } from "../src/storage.ts";
 import { clock, LOCK, onPreEdit, PRESET, sourcesOf, VERSIONS } from "../src/gate.ts";
 import { eventName, history, H, key, record, sha256, stateDir } from "../src/state.ts";
@@ -252,4 +253,40 @@ test("a disputed fixture names the language of its file and runs in its pack", (
     const tested = testCheck({ ...source, ...candidate }, checkId, clock);
     expect(only(tested.lines.filter((l) => l.startsWith("FAIL")))).toContain("(expected pass [])");
   }
+}));
+
+test("a legacy denial offers only the rules that blocked it", () => inRepo(async (root) => {
+  const current = only(events(root)), blocked = only(current.violations);
+  record(key(session), { ...current, told: undefined, callId: "old-mixed", at: current.at + 1,
+    violations: [blocked, { ...blocked, rule: "clean-code/CC-FN-001" }], enforcement: { ...current.enforcement, "clean-code/CC-FN-001": "advisor" } }, denied, was);
+  const result = dispute(["--last"]);
+  expect([result.code, result.text]).toEqual([0, expect.stringContaining("Disputed: clean-code/CC-FN-002")]);
+}));
+
+const editAll = (root: string, callId: string, files: Record<string, string>) => onPreEdit(Object.entries(files).map(([target, content]) =>
+  ({ session, callId, tool: "apply_patch", path: join(root, target), edit: { form: "full" as const, content }, from: null })));
+const outcomes = (root: string) => Object.fromEntries(summarize(records(root), root, 0).outcomes.map((o) => [o.rule, o.told]));
+const long = denied.replace("{\n", `{\n${"  a += 1;\n".repeat(60)}`);
+
+test("an advisory on another file of a blocked call was not told", () => inProject({
+  enforcement: "advisor", overrides: { "clean-code/CC-FN-001": { severity: "deny", enforcement: "enforce" } },
+}, async (root) => {
+  // a.ts is blocked by CC-FN-001. The answer does not mention b.ts, whose only finding is an advisory.
+  const answer = await editAll(root, "patch", { "src/domain/a.ts": long.replace(", e: number", "").replace(" + e", ""), "src/domain/b.ts": denied });
+  expect([answer.verdict, answer.full.includes("clean-code/CC-FN-001"), answer.full.includes("b.ts")]).toEqual(["deny", true, false]);
+  expect(outcomes(root)["clean-code/CC-FN-001"]).toBe(1);
+  expect(outcomes(root)["clean-code/CC-FN-002"]).toBeUndefined();
+  process.chdir(root);
+  expect(dispute(["--last", "--rule", "CC-FN-002"]).code).toBe(1);
+}));
+
+test("a second advised file of one call was told only the rule its line names", () => inProject({ enforcement: "advisor" }, async (root) => {
+  const answer = await editAll(root, "patch", { "src/domain/a.ts": denied, "src/domain/b.ts": long });
+  const [a] = events(root, "src/domain/a.ts"), [b] = events(root, "src/domain/b.ts");
+  expect(a!.told).toEqual(["clean-code/CC-FN-002"]);
+  const line = answer.full.split("Also in this call:")[1]!;
+  expect(line).toContain("b.ts");
+  expect([line.includes("clean-code/CC-FN-002"), line.includes("clean-code/CC-FN-001")]).toEqual([true, false]);
+  expect(b!.warnings!.map((v) => v.rule)).toEqual(["clean-code/CC-FN-001"]);
+  expect(b!.told).toEqual(["clean-code/CC-FN-002"]);
 }));
