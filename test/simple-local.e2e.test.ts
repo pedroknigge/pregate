@@ -231,3 +231,17 @@ test("the agent runs git and the check itself, also when a command names the con
     expect(out.text, command).not.toContain("PREGATE DENY");
   }
 });
+
+test.skipIf(process.platform === "win32")("a heredoc is judged like the same Write, and one with an unknown step is left to Stop", () => {
+  const p = project();
+  const heredoc = `mkdir -p src/domain && cat > src/domain/price.ts <<'EOF'\n${BREAKS_THE_LAYER}EOF\n`;
+  const unknown = p.bash(`${heredoc}bun test`);
+  expect(unknown.code, unknown.text).toBe(0);
+  expect(unknown.stdout).toBe("");
+  const told = p.bash(heredoc);
+  expect(told.code, told.text).toBe(0);
+  expect(told.text).toContain("PREGATE ADVISOR");
+  expect(told.text).toContain("src/domain/price.ts");
+  // The same finding is not said again when the edit tool writes the same file.
+  expect(p.write("src/domain/price.ts", BREAKS_THE_LAYER).stdout).toBe("");
+});

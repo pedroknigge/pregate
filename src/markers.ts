@@ -6,13 +6,18 @@ import { commentKinds } from "./languages.ts";
 interface Site { line: number; key: string }
 interface Token { text: string; line: number }
 
+// JSON and plain text hold data, where a marker is a string and exempts nothing: never counted.
+export function markersRead(rel: string): boolean {
+  return !/\.(?:json|jsonl|ndjson|txt|rst)$/i.test(rel) && !/(?:^|\/)README$/i.test(rel);
+}
+
 export function markerLocations(rel: string, text: string, markers: string[], parsed?: Parsed | null, documentMarkers: string[] = []): Site[] {
   if (!markers.some(marker => text.includes(marker))) return [];
   if (grammarOf(rel) !== null) {
     return commentSites(rel, text, markers, parsed ?? parse(rel, text), !parsed);
   }
   if (/\.(?:md|markdown)$/i.test(rel)) return sites(markdownComments(text), markers.filter(marker => documentMarkers.includes(marker)));
-  if (/\.(?:json|jsonl|ndjson|txt|rst)$/i.test(rel) || /(?:^|\/)README$/i.test(rel)) return [];
+  if (!markersRead(rel)) return [];
   return sites([{ text, line: 1 }], markers);
 }
 

@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { canonical as lockText, compile } from "../src/compile.ts";
 import * as compiler from "../src/compile.ts";
 import { disable, disableProject, enable, enabled, explicitlyDisabled } from "../src/consent.ts";
-import { check, delegate, engineHome, FLOOR, launcher, LOCK, lockOf, onPostInvocation, onPreCommand, onPreEdit, onSessionStart, onStop, sessionStart, pinned, PRESET, REDIRECT, redirect, rejected, sourcesOf, VERSIONS } from "../src/gate.ts";
+import { check, delegate, engineHome, FLOOR, launcher, LOCK, lockOf, onCommand, onPostInvocation, onPreCommand, onPreEdit, onSessionStart, onStop, sessionStart, pinned, PRESET, REDIRECT, redirect, rejected, sourcesOf, VERSIONS } from "../src/gate.ts";
 import { protectionStatus, statusText } from "../src/status.ts";
 import { decode as claude } from "../src/harness/claude.ts";
 import { decode as codex } from "../src/harness/codex.ts";
@@ -2059,4 +2059,177 @@ test("out-of-scope writes skip snapshot, grammars and dependency git baselines",
   } finally {
     snap.mockRestore(); grammar.mockRestore(); batches.mockRestore(); spawned.mockRestore();
   }
+});
+
+// ── Literal shell writes and edits that cannot be rebuilt ─────────────────────────
+
+describe("a shell command that spells out the file it writes", () => {
+  const heredoc = (path: string, text: string) => `cat > ${path} <<'EOF'\n${text}EOF\n`;
+  let calls = 0;
+  const run = (root: string, command: string, s = session(), tool = "Bash") => onCommand({ session: s, callId: `shell-${++calls}`, tool, cwd: root, command });
+  const mode = (root: string, enforcement: string): void => {
+    put(join(root, PRESET), JSON.stringify({ ...JSON.parse(readFileSync(join(root, PRESET), "utf8")), enforcement }));
+    const result = compile(readFileSync(join(root, PRESET), "utf8"), sourcesOf(root), VERSIONS);
+    if ("errors" in result) throw new Error(result.errors.join("\n"));
+    put(join(root, LOCK), result.text);
+  };
+
+  test.skipIf(WINDOWS)("an enforced rule blocks it before it runs, for every harness, with one event per file", async () => {
+    const root = repo();
+    for (const harness of Object.keys(HARNESSES) as Session["harness"][]) {
+      const s = session(harness, `literal-${harness}`);
+      const d = await run(root, heredoc("src/domain/b.ts", SETTER), s);
+      expect(d, harness).toMatchObject({ verdict: "deny", cause: null, enforcedAt: root });
+      expect(d.compact, harness).toStartWith("PREGATE DENY ddd/DDD-ENT-001 src/domain/b.ts:3");
+      expect(d.full.split("\n")[1], harness).toEndWith("No part of the command ran. An edit tool gets the same answer. After a correction, send the complete command again.");
+      expect(events(s, join(root, "src/domain/b.ts")), harness).toHaveLength(1);
+      expect(state.turnDenials(state.key(s), state.H("turn"), "-"), harness).toBe(1);
+      const out = HARNESSES[harness].encode("pre-command", enabledWire(d), harness === "cursor");
+      expect(out.stdout + out.stderr, harness).toContain("ddd/DDD-ENT-001");
+    }
+  });
+
+  test.skipIf(WINDOWS)("tee, append, echo, printf and a tracked cd reach the same rule", async () => {
+    const root = repo();
+    const oneLine = "export class Invoice { constructor(private customer: string) {} setCustomer(c: string): void { this.customer = c; } }";
+    for (const [i, command] of [
+      `tee src/domain/b.ts <<'EOF' >/dev/null\n${SETTER}EOF\n`,
+      `cat >> src/domain/a.ts <<'EOF'\n${SETTER}EOF\n`,
+      `echo '${oneLine}' > src/domain/b.ts`,
+      `printf '%s\\n' '${oneLine}' > src/domain/b.ts`,
+      `mkdir -p src/domain/deep && cd src/domain/deep && ${heredoc("b.ts", SETTER)}ls -la`,
+      `echo 'export const ok = 1;' > src/domain/ok.ts; ${heredoc(join(root, "src/domain/b.ts"), SETTER)}`,
+    ].entries()) {
+      const d = await run(root, command, session("claude-code", `forms-${i}`));
+      expect(d.verdict, command).toBe("deny");
+      expect(d.violations.map((v) => v.rule), command).toContain("ddd/DDD-ENT-001");
+    }
+  });
+
+  test.skipIf(WINDOWS)("clean text, a later overwrite and a command that is not known in full say nothing", async () => {
+    const root = repo();
+    put(join(root, "src/domain/plain"), "a file, not a folder\n");
+    symlinkSync(join(area, "outside.ts"), join(root, "src/domain/link.ts"));
+    for (const command of [
+      heredoc("src/domain/b.ts", "export const b = 1;\n"),
+      `${heredoc("src/domain/b.ts", SETTER)}${heredoc("src/domain/b.ts", "export const b = 1;\n")}`,
+      `${heredoc("src/domain/b.ts", SETTER)}rm src/domain/b.ts`,
+      `${heredoc("src/domain/b.ts", SETTER)}bun run fix`,
+      heredoc("src/missing/b.ts", SETTER), `cd nowhere; ${heredoc("src/domain/b.ts", SETTER)}`, heredoc("src/domain/plain/b.ts", SETTER), heredoc("src/domain", SETTER),
+      heredoc("src/domain/link.ts", SETTER), heredoc(join(area, "elsewhere.ts"), SETTER), heredoc("notes.md", SETTER),
+    ]) {
+      const d = await run(root, command, session("claude-code", "quiet"));
+      expect(d, command).toMatchObject({ verdict: "none", full: "", notice: null });
+    }
+    expect(await run(root, heredoc("src/domain/b.ts", SETTER), session("claude-code", "powershell"), "PowerShell")).toMatchObject({ verdict: "none", full: "" });
+  });
+
+  test.skipIf(WINDOWS)("existing debt stays allowed: the baseline is the session's, as for an edit", async () => {
+    const root = repo();
+    put(join(root, "src/domain/old.ts"), SETTER);
+    git(root, "add", "."); git(root, "commit", "-qm", "debt");
+    const s = session("claude-code", "debt");
+    expect(await run(root, "echo '// note' >> src/domain/old.ts", s)).toMatchObject({ verdict: "none", full: "" });
+  });
+
+  test.skipIf(WINDOWS)("advisor informs once and shadow is silent", async () => {
+    const root = repo();
+    mode(root, "advisor");
+    const s = session("claude-code", "advisor");
+    const told = await run(root, heredoc("src/domain/b.ts", SETTER), s);
+    expect(told.verdict).toBe("none");
+    expect(told.full).toStartWith("PREGATE ADVISOR ddd/DDD-ENT-001 src/domain/b.ts:3");
+    expect(told.full).not.toContain("No part of the command ran");
+    expect((await run(root, heredoc("src/domain/b.ts", SETTER), s)).full).toBe("");
+    mode(root, "shadow");
+    expect(await run(root, heredoc("src/domain/b.ts", SETTER), session("claude-code", "shadow"))).toMatchObject({ verdict: "none", full: "", shadowed: true });
+  });
+
+  test.skipIf(WINDOWS)("a guard denial is returned unchanged, and nothing is evaluated after it", async () => {
+    const root = repo(), s = session("claude-code", "guarded");
+    const c = { session: s, callId: "both", tool: "Bash", cwd: root, command: `${heredoc("src/domain/b.ts", SETTER)}echo '{}' > .pregate/preset.json` };
+    const d = await onCommand(c);
+    expect(d).toMatchObject({ verdict: "deny", cause: "protected-path" });
+    expect(d.full).not.toContain("No part of the command ran");
+    expect(events(s, join(root, "src/domain/b.ts"))).toHaveLength(0);
+  });
+
+  test.skipIf(WINDOWS)("a script that switches hooks off is the same control cause as through an edit tool", async () => {
+    const root = repo(), s = session("claude-code", "control-parity");
+    mkdirSync(join(root, "scripts"));
+    const both = async (rel: string, text: string) => [
+      await run(root, heredoc(rel, text), s),
+      await onPreEdit([{ ...change(root, rel, { form: "full", content: text }, s), callId: `edit-${++calls}` }]),
+    ].map((d) => [d.verdict, d.cause]);
+    expect(await both("scripts/off.sh", "pregate uninstall\n")).toEqual([["deny", "hook-switch"], ["deny", "hook-switch"]]);
+    // The agent may not send this one again in another form.
+    const { full } = await run(root, heredoc("scripts/off.sh", "pregate uninstall\n"), s);
+    expect(full).toContain("No part of the command ran.");
+    expect(full).not.toContain("send the complete command again");
+    expect(await both("notes.md", "Run pregate uninstall to remove it.\n")).toEqual([["none", null], ["none", null]]);
+  });
+
+  test.skipIf(WINDOWS)("agy hears an advisory once, after the call", async () => {
+    const root = repo(), s = session("agy", "agy-literal");
+    mode(root, "advisor");
+    await run(root, heredoc("src/domain/b.ts", SETTER), s, "run_command");
+    const after = onPostInvocation({ kind: "post-invocation", session: s, cwd: root });
+    expect(after.full.split("PREGATE ADVISOR")).toHaveLength(2);
+  });
+
+  test.skipIf(WINDOWS)("a disabled checkout judges only a worktree this session reached", async () => {
+    const off = repo("off"), kept = repo("kept");
+    disable(off);
+    const command = heredoc(join(kept, "src/domain/b.ts"), SETTER);
+    const stranger = await run(off, command, session("claude-code", "stranger"));
+    expect(stranger.verdict).toBe("none");
+    const s = session("claude-code", "knows-kept");
+    onSessionStart({ kind: "session-start", session: s, cwd: kept });
+    expect(await run(off, command, s)).toMatchObject({ verdict: "deny", enforcedAt: kept });
+    const own = await run(off, heredoc("src/domain/b.ts", SETTER), s);
+    expect(own.verdict).toBe("none");
+    expect(own.full).toContain("disabled");
+  });
+
+  test.skipIf(WINDOWS)("a command without a literal write into the project never loads the edit gate", async () => {
+    const root = repo(), s = session("claude-code", "cheap");
+    const edits = spyOn(await import("../src/recorded.ts"), "onPreEdit");
+    try {
+      for (const command of ["git status", "bun test 2>&1 | tail -5", "sed -i s/a/b/ src/domain/a.ts", `echo a > '${join(area, "x.txt")}'`]) await run(root, command, s);
+      expect(edits).not.toHaveBeenCalled();
+      await run(root, "echo 'export const c = 1;' > src/domain/c.ts", s);
+      expect(edits).toHaveBeenCalledTimes(1);
+    } finally { edits.mockRestore(); }
+  });
+});
+
+test("a MultiEdit is judged on the text all its steps leave", async () => {
+  const root = repo(), s = session("claude-code", "multi");
+  const step = (old: string, neu: string): Edit => ({ form: "oldnew", old, neu, all: false, lines: null });
+  const multi = (...steps: Edit[]) => onPreEdit([change(root, "src/domain/a.ts", { form: "sequence", steps }, s)]);
+  expect((await multi(step("export const a = 1;\n", "// TODO\n"), step("// TODO\n", SETTER))).violations).toContainEqual(expect.objectContaining({ rule: "ddd/DDD-ENT-001" }));
+  expect(await multi(step("export const a = 1;\n", SETTER), step(SETTER, "export const a = 2;\n"))).toMatchObject({ verdict: "none", cause: null, full: "" });
+  expect(await multi(step("a = 1", "a = 2"), step("a = 1", "a = 3"))).toMatchObject({ verdict: "none", cause: "tool-will-fail" });
+});
+
+test("an edit that cannot be rebuilt is noted only where a rule reads the text; path rules always apply", async () => {
+  const root = repo(), s = session("claude-code", "unread");
+  const unknown = (rel: string) => onPreEdit([change(root, rel, { form: "unknown", cause: "NotebookEdit" }, s)]);
+  // The suppression and generated-marker rules count markers in any file but JSON and plain text.
+  expect(await unknown("src/domain/a.ts")).toMatchObject({ verdict: "none", cause: "cannot-reconstruct" });
+  expect(await unknown("src/domain/n.ipynb")).toMatchObject({ verdict: "none", cause: "cannot-reconstruct" });
+  expect(await unknown("src/domain/notes.txt")).toMatchObject({ verdict: "none", cause: null, full: "" });
+  expect(await unknown("n.ipynb")).toMatchObject({ verdict: "none", cause: null, full: "" });
+  // An import rule resolves through JSON configuration, so its text still matters.
+  expect(await unknown("src/domain/tsconfig.json")).toMatchObject({ verdict: "none", cause: "cannot-reconstruct" });
+  // Without those rules nothing reads a notebook.
+  const presetText = JSON.parse(readFileSync(join(root, PRESET), "utf8"));
+  presetText.overrides = { ...presetText.overrides, "core/EVA-GEN-001": "off", "core/EVA-SUP-001": "off" };
+  const result = compile(JSON.stringify(presetText), sourcesOf(root), VERSIONS);
+  if ("errors" in result) throw new Error(result.errors.join("\n"));
+  put(join(root, PRESET), JSON.stringify(presetText));
+  put(join(root, LOCK), result.text);
+  expect(await unknown("src/domain/m.ipynb")).toMatchObject({ verdict: "none", cause: null, full: "" });
+  expect(await unknown("src/infra/migrations/n.ipynb")).toMatchObject({ verdict: "deny", cause: null, violations: [expect.objectContaining({ rule: "core/EVA-SCOPE-001" })] });
+  expect(await unknown(".pregate/n.ipynb")).toMatchObject({ verdict: "deny", cause: "protected-path" });
 });

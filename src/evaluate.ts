@@ -9,7 +9,7 @@ import { importCycles } from "./import-cycles.ts";
 import { astHash, classes, fileMeasure, functions, grammarOf, imports, nestings, type Node, type Parsed, parse, publicExports, suggestFunctionSplit, suggestNestingFix, symbolBodies, symbolOf, symbols } from "./ts.ts";
 import type { Analysis, Form, Grammar, Host, Impl, Lock, LockRule, PatternConfig, Phase, Placement, Read, Severity, Violation } from "./types.ts";
 import { languageApplies } from "./languages.ts";
-import { markerLocations } from "./markers.ts";
+import { markerLocations, markersRead } from "./markers.ts";
 import { unboundedDrizzleSelects } from "./drizzle-query.ts";
 import { intervalsWithoutCleanup } from "./interval-cleanup.ts";
 import { reactIndexKeys } from "./react-index-key.ts";
@@ -228,6 +228,14 @@ function analyzedRules(lock: Lock): LockRule[] {
     ANALYZED_RULES.set(lock, rules);
   }
   return rules;
+}
+
+// Whether a rule of this phase can read the text of `rel`. The other rules judge the path alone, so
+// an edit whose result is unknown still gets their complete answer.
+const PATH_ONLY: ReadonlySet<string> = new Set(["forbidden-path", "sibling-test"]);
+export function readsText(lock: Lock, phase: Phase, rel: string): boolean {
+  return running(lock, phase, rel, analyzedRules(lock)).some(({ impl }) => impl.kind === "pattern"
+    || (impl.primitive === "diff" && impl.count === "markers" ? markersRead(rel) : !PATH_ONLY.has(impl.primitive)));
 }
 
 // params.minNode is the first Node.js major a removal or deprecation applies to. The rule stays

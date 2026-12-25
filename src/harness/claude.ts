@@ -108,11 +108,24 @@ function tool(p: Payload, session: Session, cwd: string): HookEvent | "quiet" | 
 // Write and Edit are strict: an unknown key may change what the tool writes. `effort` is the
 // envelope's effort object when a build also copies it onto the tool input; it does not.
 // An empty old_string reaches reconstruct as is: it creates a file that does not exist (MH-13).
+// NotebookEdit changes one cell of a JSON document, which is not rebuilt.
 function editOf(tool: string, i: Payload): Edit | null {
-  if (tool === "MultiEdit" || tool === "NotebookEdit") return { form: "unknown", cause: tool };
+  if (tool === "MultiEdit") return multiEdit(i);
+  if (tool === "NotebookEdit") return { form: "unknown", cause: tool };
   if (tool === "Write") return keys(i, ["file_path", "content"], ["effort"]) && typeof i.content === "string" ? { form: "full", content: i.content } : null;
-  const valid = keys(i, ["file_path", "old_string", "new_string"], ["replace_all", "effort"]) && typeof i.old_string === "string"
-    && typeof i.new_string === "string" && (i.replace_all === undefined || typeof i.replace_all === "boolean");
+  return keys(i, ["file_path", "old_string", "new_string"], ["replace_all", "effort"]) ? replacement(i) : null;
+}
+
+// MultiEdit applies its replacements in order, each to the result of the one before, or none of
+// them. No capture exists (test/payloads/README.md), so another shape stays unknown, not refused.
+function multiEdit(i: Payload): Edit {
+  const steps = keys(i, ["file_path", "edits"], ["effort"]) && Array.isArray(i.edits)
+    ? i.edits.map((e) => isObject(e) && keys(e, ["old_string", "new_string"], ["replace_all"]) ? replacement(e) : null) : [];
+  return steps.length > 0 && steps.every((step) => step !== null) ? { form: "sequence", steps } : { form: "unknown", cause: "MultiEdit" };
+}
+
+function replacement(i: Payload): Edit | null {
+  const valid = typeof i.old_string === "string" && typeof i.new_string === "string" && (i.replace_all === undefined || typeof i.replace_all === "boolean");
   if (!valid) return null;
   return { form: "oldnew", old: i.old_string as string, neu: i.new_string as string, all: i.replace_all === true, lines: null };
 }

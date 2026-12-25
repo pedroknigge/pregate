@@ -223,7 +223,7 @@ function dispatch(e: HookEvent, gate: Gate): Decision | Promise<Decision> {
     case "session-start": return gate.sessionStart(e);
     case "post-invocation": return gate.onPostInvocation(e);
     case "pre-edit": return gate.onPreEdit(e.changes);
-    case "pre-command": return gate.onPreCommand(e.command);
+    case "pre-command": return gate.onCommand(e.command);
     case "stop": return gate.onStop(e);
   }
 }
