@@ -19,7 +19,8 @@ import { usesPrimitive } from "./proxy-checks.ts";
 import { workspacePaths } from "./workspace.ts";
 import { projectFitness } from "./fitness-command.ts";
 import { fileRole, refactorPlan, refactorPlanText } from "./refactor-plan.ts";
-import { sarifReport } from "./sarif.ts";
+import { sarifFailure, sarifReport } from "./sarif.ts";
+import { VERSIONS } from "./versions.ts";
 import type { Lock, LockRule, Preset, Read } from "./types.ts";
 import { cachedAnalysis, openAuditCache, rememberAnalysis, saveAuditCache, type AuditCache } from "./audit-cache.ts";
 import { writeAll } from "./write-all.ts";
@@ -49,7 +50,11 @@ export async function audit(args: string[], emit: Emit = writeRecord): Promise<{
 
 async function completedAudit(args: string[], emit: Emit): Promise<{ code: number; text: string }> {
   try { return await runAudit(args, emit); }
-  catch (e) { return { code: 2, text: `PREGATE audit incomplete: ${visible((e as Error).message)}` }; }
+  // fail-closed: exit 2 is "not finished"; the caller may save this output as a SARIF file, so the reason goes there.
+  catch (e) {
+    const text = `PREGATE audit incomplete: ${visible((e as Error).message)}`;
+    return { code: 2, text: args.includes("--sarif") ? sarifFailure(VERSIONS.engine, text) : text };
+  }
 }
 
 function writeRecord(record: Record<string, unknown>): void {
@@ -91,9 +96,10 @@ async function runAudit(args: string[], output: Emit): Promise<{ code: number; t
   if ("code" in options) return options;
   const { repo, json, jsonl, sarif, full, plan, incremental, fresh, strict } = options;
   const root = findRoot(canonical(resolve(repo ?? process.cwd())), () => true);
-  if (root === null) return { code: 2, text: "Audit needs an established preset and compiled lock. Run pregate enable first." };
+  const failed = (text: string) => ({ code: 2, text: sarif ? sarifFailure(VERSIONS.engine, text) : text });
+  if (root === null) return failed("Audit needs an established preset and compiled lock. Run pregate enable first.");
   const start = performance.now(), contract = contractState(root);
-  if (contract.lock === null || contract.text === null) return { code: 2, text: contract.errors.join("\n") };
+  if (contract.lock === null || contract.text === null) return failed(contract.errors.join("\n"));
   // The contract in effect, not the lock file: the file may be missing or behind the preset.
   const lockHash = sha256(contract.text);
   const emit = jsonl ? output : null;
@@ -114,7 +120,11 @@ async function runAudit(args: string[], output: Emit): Promise<{ code: number; t
     emit({ schemaVersion: 1, type: "end", code, report: streamReport });
     return { code, text: "" };
   }
-  if (sarif) return { code, text: sarifReport(contract.lock, report.findings, report.errors.length === 0 && !report.changedDuringAudit) };
+  if (sarif) return { code, text: sarifReport(contract.lock, report.findings, report.errors.length === 0 && !report.changedDuringAudit, [
+    ...report.errors.map((e) => ({ level: "error" as const, text: `UNRESOLVED ${e.path}${e.line === null ? "" : `:${e.line}`}: ${e.cause}` })),
+    ...fitness.filter((f) => f.rationale !== null && f.status !== "pass").map((f) => ({ level: "error" as const, text: `${f.rule}: ${f.status.toUpperCase()} — ${f.reason}` })),
+    ...(code === 2 && report.errors.length === 0 ? [{ level: "error" as const, text: exitLine(report, code, strict) }] : []),
+  ]) };
   return { code, text: json ? JSON.stringify({ ...report, ...(ranked ? { refactorPlan: ranked } : {}) }, null, 2)
     : auditText(report, full) + (report.tsconfig ? `\n${report.tsconfig}` : "") + (ranked ? "\n\n" + visible(refactorPlanText(ranked)) : "") + exclusion.text + `\n${visible(exitLine(report, code, strict))}` };
 }

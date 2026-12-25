@@ -15,7 +15,7 @@ import { forgetPatternTree } from "./match.ts";
 import { cachedReview, openCheckCache, rememberReview, saveCheckCache, type CheckCache } from "./check-cache.ts";
 import { causeFix } from "./fix.ts";
 import { ruleEnforcements } from "./enforcement.ts";
-import { fitnessViolations, projectFitness } from "./fitness-command.ts";
+import { adoptedFitness, fitnessViolations, projectFitness } from "./fitness-command.ts";
 import { catFileBytesBatch, git } from "./git.ts";
 import { type Call, clock, isCause, json, launcher, LOCK, NOTHING, PRESET, PROTECTED, readText, type Rooted, told, VERSIONS, within } from "./admission.ts";
 import { grammarOf } from "./languages.ts";
@@ -30,7 +30,7 @@ import { commitCounts, worktreePaths } from "./proxy-diff.ts";
 import { comparedLock, introduced } from "./ratchet.ts";
 import { apply, normalize, window } from "./reconstruct.ts";
 import type { Recorded } from "./report.ts";
-import { sarifReport } from "./sarif.ts";
+import { sarifFailure, sarifReport } from "./sarif.ts";
 import { validate } from "./schema.ts";
 import * as state from "./state.ts";
 import { eventFiles, sha256, stateDir } from "./state.ts";
@@ -49,11 +49,12 @@ export function unifyRoot(records: Recorded[], root: string): Recorded[] {
     return { ...record, event: { ...record.event, root } };
   });
 }
-export type CheckMode = { kind: "stdin"; path: string; text: string } | { kind: "staged" } | { kind: "base"; sha: string; ratchet?: boolean } | { kind: "tree" };
+export type CheckMode = { kind: "stdin"; path: string; text: string } | { kind: "staged" } | { kind: "base"; sha: string; ratchet?: boolean; noFitness?: boolean } | { kind: "tree"; noFitness?: boolean };
 export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[] }
 export type JudgedFile = Omit<FileState, "before"> & { before: string | null | BaselineRead };
 export interface Review { violations: Violation[]; form: Form | null; astHash: string | null; before?: string | null }
 interface Planned { c: ProposedChange; abs: string; disk: string | null; current: string | null; r: ReturnType<typeof apply> }
+interface Output { format: "agent" | "sarif"; refused: string | null; notes: string[] }
 interface DependencyAdmission { contract: Loaded | Cause; importsOf: ImportMemo }
 
 export const CLEAN: Review = { violations: [], form: null, astHash: null };
@@ -222,12 +223,13 @@ function checkEvaluator(): string {
 // whole-tree checks may reuse the disposable per-file result cache in the engine state dir.
 export async function check(root: string, m: CheckMode, format: "agent" | "sarif" = "agent"): Promise<{ code: 0 | 1; text: string }> {
   root = canonical(root);
+  const failed = (text: string): { code: 1; text: string } => ({ code: 1, text: format === "sarif" ? sarifFailure(VERSIONS.engine, text) : text });
   const loaded = m.kind === "stdin" ? fromDisk(root) : recompiled(root, m.kind === "staged");
-  if ("errors" in loaded) return { code: 1, text: loaded.errors.join("\n") };
+  if ("errors" in loaded) return failed(loaded.errors.join("\n"));
   if (m.kind === "tree") Bun.gc(true);
   const files = m.kind === "stdin" ? stdinFile(root, m.path, m.text) : m.kind === "tree"
     ? treeFiles(root, loaded.lock) : changes(root, m);
-  if (isCause(files)) return { code: 1, text: formText(form(files), null).full };
+  if (isCause(files)) return failed(formText(form(files), null).full);
   const phase: Phase = m.kind === "stdin" ? "pre" : m.kind === "staged" ? "commit" : "ci";
   const disk = reader(root, m.kind === "staged");
   const read: Read = m.kind === "stdin" ? (rel) => rel === m.path ? normalize(m.text) : disk(rel) : disk;
@@ -304,7 +306,11 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
         cache: openDependencyCache(root), ...evaluationProgress(),
         ...(m.kind === "staged" ? {} : { identity: (rel: string) => relative(root, canonical(join(root, rel))) }) })));
   }
-  const fitness = phase === "pre" ? [] : projectFitness(root, loaded.lock, phase,
+  // Evidence lives in local state, which a fresh CI runner does not have. The job that made it runs
+  // project code, so it cannot be this one: `--no-fitness` says what it leaves there and judges the rest.
+  const separate = (m.kind === "base" || m.kind === "tree") && m.noFitness === true;
+  const deferred = separate ? adoptedFitness(loaded.lock, phase) : 0;
+  const fitness = phase === "pre" || separate ? [] : projectFitness(root, loaded.lock, phase,
     m.kind === "staged" ? (rel) => catFileBytesBatch(root, [`:./${rel}`])?.[0] ?? null : undefined, m.kind === "staged" ? paths : undefined);
   reviews.push({ rel: ".pregate/preset.json", ...CLEAN, violations: fitnessViolations(loaded.lock, fitness) });
   // A looser contract fails the check against the base revision only: that is the pull request,
@@ -313,8 +319,9 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   // `check` and the pre-commit check say it in a note and judge the rules.
   const ratchet = m.kind === "base" && m.ratchet === true;
   const contract = m.kind === "staged" || m.kind === "base" ? refusedLoosening(root, ratchet ? "base" : "staged", loaded, before, read) : null;
-  const result = report(loaded, reviews, phase, format, ratchet ? contract : null);
-  return !ratchet && contract !== null && format === "agent" ? { code: result.code, text: `${result.text}${result.text === "" ? "" : "\n\n"}${contract}` } : result;
+  const notes = [...(ratchet || contract === null ? [] : [contract]),
+    ...(deferred === 0 ? [] : [`PREGATE NOTE fitness: ${deferred} adopted assertion${deferred === 1 ? "" : "s"} not judged here (--no-fitness); left to the separate job that runs \`pregate fitness run --all\`.`])];
+  return report(loaded, reviews, phase, { format, refused: ratchet ? contract : null, notes });
 }
 
 // A contract loosened since the last commit (staged) or the base revision (CI), unless the exact
@@ -331,9 +338,9 @@ function refusedLoosening(root: string, where: "staged" | "base", loaded: Loaded
 }
 
 // Exit 1 for anything blocking: a kept form cause, a blocking violation or a refused loosening;
-// advisor and warn only inform.
-function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Phase, format: "agent" | "sarif", contract: string | null = null): { code: 0 | 1; text: string } {
-  const forms = [...(contract === null ? [] : [contract]),
+// advisor and warn only inform. `notes` are said and never change the exit code.
+function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Phase, out: Output): { code: 0 | 1; text: string } {
+  const forms = [...(out.refused === null ? [] : [out.refused]),
     ...reviews.flatMap((r) => (r.form !== null && blocking(loaded.lock, [], r.form.cause, { rel: r.rel, phase }).cause !== null ? [formText(r.form, r.rel).full] : []))];
   const found = reviews.flatMap((r) => r.violations);
   const blocked = blocking(loaded.lock, found, null).violations;
@@ -344,7 +351,10 @@ function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Ph
     return [cause.cause === "syntax" ? syntaxAdvisory(cause, r.rel).full : unresolvedAdvisory(cause, r.rel).full];
   });
   const code = forms.length > 0 || blocked.length > 0 ? 1 : 0;
-  if (format === "sarif") return { code, text: sarifReport(loaded.lock, found, forms.length === 0 && held.length === 0) };
+  if (out.format === "sarif") return { code, text: sarifReport(loaded.lock, found, forms.length === 0 && held.length === 0, [
+    ...forms.map((text) => ({ level: "error" as const, text })), ...held.map((text) => ({ level: "warning" as const, text })),
+    ...out.notes.map((text) => ({ level: "note" as const, text })),
+  ]) };
   const policies = ruleEnforcements(loaded.lock);
   const advised = found.filter((v) => (policies[v.rule] ?? loaded.lock.enforcement) === "advisor");
   // The CLI pre-check is where "+N more" points, so it lists every finding (rule lines stay capped).
@@ -356,7 +366,7 @@ function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Ph
     adviseText(advised, loaded.lock, ctx, forms.length > 0 || blocked.length > 0).full,
     warnText(found.filter((v) => v.severity === "warn" && (policies[v.rule] ?? loaded.lock.enforcement) !== "advisor"), loaded.lock).full,
   ].filter((t) => t !== "");
-  return { code, text: text.length === 0 ? "PREGATE: no introduced violations." : text.join("\n\n") };
+  return { code, text: [...(text.length === 0 ? ["PREGATE: no introduced violations."] : text), ...out.notes].join("\n\n") };
 }
 
 // Directories that show this hook was started for an enabled project, even when the edited

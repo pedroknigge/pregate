@@ -5,7 +5,6 @@ src/audit-cache.ts	catch { cache.stats.error = "Cache checkpoint unavailable; cu
 src/audit-cache.ts	catch { cache.stats.error = "Cache temporary-file cleanup unavailable."; }
 src/audit-cache.ts	catch { cache.stats.error = "Cache unavailable or invalid; analysis runs without reuse."; }
 src/audit-command.ts	catch (e) { return { code: 1, text: visible(`Promotion failed: ${(e as Error).message}`) }; }
-src/audit-command.ts	catch (e) { return { code: 2, text: `PREGATE audit incomplete: ${visible((e as Error).message)}` }; }
 src/audit-command.ts	catch { return true; }
 src/cli.ts	catch (e) { return { code: 1, text: (e as Error).message }; }
 src/cli.ts	catch (e) { return { code: 1, text: `Cannot replay fixture: ${(e as Error).message}` }; }

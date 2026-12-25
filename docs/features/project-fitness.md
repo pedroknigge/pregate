@@ -244,7 +244,8 @@ pregate check --all
 
 `status` never executes a verifier. `run --all` executes the reviewed bindings
 of active fitness rules and leaves unbound requirements unverified. An explicit
-unbound selection, or `--all` with no bindings, executes nothing and returns 1. Identical
+unbound selection executes nothing and returns 1. `--all` with no adopted binding
+executes nothing, says so and returns 0. Identical
 command arrays, input lists and timeouts run once for all matching requirements.
 Separate bindings retain their own rationale and receipt.
 The status summary distinguishes unbound requirements from adopted assertions that
@@ -278,6 +279,37 @@ A passing check means no blocking finding; it is not full-project certification.
 Pre checks remain available so the agent can repair code before rerunning verification.
 The existing bounded Stop loop can eventually end an incomplete turn; reports
 retain that state and `check` still fails. Turn completion is not admission.
+
+## Evidence in CI
+
+A fresh CI runner has no receipts, so a plain `pregate check` there reports every
+adopted assertion as unverified. Verifiers run code of the change under review, so
+they must not run before the contract check or in its job: that code could replace
+the engine or change the job's environment. `pregate install --ci github` writes two jobs:
+
+| Job | What it runs | What it holds |
+| --- | --- | --- |
+| `pregate` | `check --ratchet --base <sha> --no-fitness`; no project code | Rules and the contract. A removed or changed binding is a contract loosening and fails here. |
+| `pregate-fitness` | your setup steps, then `fitness run --all` | The adopted assertions. No secrets, a read-only token, its own runner. |
+
+`check --no-fitness` prints how many adopted assertions it left to the other job
+(a notification in SARIF). It is refused with `--stdin`, which never judges evidence,
+and with `--staged`, which reads the receipts of this machine.
+
+- Require **both** checks in the branch protection. A failing `pregate-fitness`
+  that is not required does not stop a merge.
+- Put what the verifiers need between the `project setup` marks of the workflow.
+  Running `pregate install --ci github` again keeps those lines.
+- `fitness run --all` fails for every adopted assertion that does not pass, also when its
+  rule is in advisor or shadow mode.
+- Code of the change runs in the evidence job, and it can lie about its own result
+  as in any test job. The reviewed `verificationHash` protects the declared
+  verifier files, not the setup steps.
+- When the engine that the base branch pins has no `--no-fitness`, the `pregate` job
+  judges the evidence as before and the second job says so.
+- The composite Action has the same split: `no-fitness: "true"` with mode `check` or
+  `ratchet`, and mode `fitness` in a separate job.
+- A Vercel build has one job. See [the Vercel guide](../guides/vercel-ci.md#what-the-build-runs).
 
 ## Freshness, scope and local state
 

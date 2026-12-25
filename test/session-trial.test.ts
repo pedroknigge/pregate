@@ -67,6 +67,8 @@ test("the SARIF report of the check gives rule, path and line; other text gives 
   const advisory = JSON.stringify({ runs: [{ results: [{ ruleId: RULE, level: "warning", locations: [{ physicalLocation: { artifactLocation: { uri: "src/a.ts" }, region: { startLine: 4 } } }] }] }] });
   expect(sarifFindings(advisory)).toEqual([{ rule: RULE, path: "src/a.ts", line: 4, level: "warning" }]);
   expect(sarifFindings(JSON.stringify({ runs: [{ results: [] }] }))).toEqual([]);
+  // A check that could not judge the tree is not a clean tree.
+  expect(sarifFindings(JSON.stringify({ runs: [{ invocations: [{ executionSuccessful: false }], results: [] }] }))).toBeNull();
   expect(sarifFindings("PREGATE DENY git-error")).toBeNull();
   expect(sarifFindings("{}")).toBeNull();
 });
