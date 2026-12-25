@@ -1,0 +1,3 @@
+export function walk(rows: [string, string][]): void {
+  for (let [key, value] of rows) record(key, value);
+}

@@ -65,7 +65,7 @@
         {
           "with": "typescript/TS-THROW-001",
           "kind": "contradicts",
-          "why": "SK-ERROR-001 tells load functions to throw error(500, ...) with a static message, and TS-THROW-001 denies that throw inside the exported load.",
+          "why": "SK-ERROR-001 tells load functions to throw error(500, ...) with a static message, and TS-THROW-001 reports that throw inside the exported load.",
           "settle": "On SvelteKit 2 call error(...) without the throw keyword: it throws itself and no throw statement remains. On SvelteKit 1, exclude the **/+page.server.ts, **/+layout.server.ts and **/+server.ts route files from TS-THROW-001."
         }
       ],

@@ -49,11 +49,11 @@
       "source": {
         "work": "Express 5 API reference (expressjs.com)",
         "locator": "res.status",
-        "paraphrase": "status only sets the code. The request stays open until something sends the body, so a bare status call leaves the client hanging."
+        "paraphrase": "status only sets the code. The request stays open until something sends the body, so a bare status call with nothing after it leaves the client hanging."
       },
       "why": "A handler that sets a status and never sends holds the connection until the client times out, and the caller cannot tell an error from a slow success.",
       "fixHint": "Chain a sender: res.status(201).json(order), .send, .end, or use res.sendStatus where no body is needed.",
-      "avoid": "Referencing .send without calling it sends nothing. Assigning res.statusCode directly has the same hang without a later send.",
+      "avoid": "Referencing .send without calling it sends nothing. Assigning res.statusCode directly has the same hang without a later send. Reported only when no later statement on the same path sends, passes res or next on, calls next or a callback named done, cb or callback, throws, or returns a value. A bare return is still reported. A helper whose first parameter is res is left to its caller, and a send started before the status is not seen.",
       "examples": {
         "pass": "pass/chained-json",
         "fail": "fail/lonely-status"

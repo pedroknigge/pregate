@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+import { total } from "./total.js";
+
+console.log(total());

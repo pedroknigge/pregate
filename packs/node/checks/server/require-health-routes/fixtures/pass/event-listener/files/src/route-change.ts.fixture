@@ -1,0 +1,5 @@
+import { createServerClient } from "auth";
+
+history.listen(() => refresh(createServerClient()));
+appWindow.listen("focus", refresh);
+history.listen(refresh);

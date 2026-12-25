@@ -18,7 +18,8 @@ const PATTERNS = new Set(["object_pattern", "array_pattern", "rest_pattern", "as
 
 export function typescriptFactNodes(fact: TypescriptFact, parsed: Parsed): Node[] {
   const root = parsed.root;
-  if (fact === "prefer-const") return preferConst(root);
+  // A component template can assign a script binding (bind:value, @click="open = true"), and only the script is parsed.
+  if (fact === "prefer-const") return /\.(vue|svelte)$/i.test(parsed.rel) ? [] : preferConst(root);
   if (fact === "type-only-import") return typeOnlyImports(root);
   if (fact === "boundary-parse") return boundaryParses(root);
   if (fact === "parameter-sort") return parameterSorts(root);
@@ -83,30 +84,62 @@ function resolutionProblem(options: Record<string, unknown>): { key: string; abs
 
 function preferConst(root: Node): Node[] {
   const hits: Node[] = [];
-  for (const decl of root.descendantsOfType("lexical_declaration")) {
-    if (!decl.children.some((child) => child.type === "let") || ambient(decl)) continue;
-    for (const declarator of decl.namedChildren) if (declarator.type === "variable_declarator" && !reassigned(declarator, root)) hits.push(declarator);
-  }
-  for (const loop of root.descendantsOfType("for_in_statement")) {
-    if (!loop.children.some((child) => child.type === "let") || ambient(loop)) continue;
-    const name = loop.namedChildren.find((child) => child.type === "identifier");
-    if (name && !reassigned(name, root)) hits.push(name);
+  const lets = [...root.descendantsOfType("lexical_declaration"), ...root.descendantsOfType("for_in_statement")]
+    .filter((node) => node.children.some((child) => child.type === "let") && !ambient(node));
+  const written = reassignedBindings(root, letNames(lets));
+  const constant = (declarator: Node): boolean => declarator.childForFieldName("value") !== null && !written.has(declarator.id);
+  for (const decl of lets) {
+    if (decl.type === "for_in_statement") {
+      const left = decl.childForFieldName("left");
+      if (left && !written.has(left.id)) hits.push(left);
+      continue;
+    }
+    const declarators = decl.namedChildren.filter((child) => child.type === "variable_declarator");
+    // One keyword covers a whole for header: `let i = 0, end = n` cannot make only `end` const.
+    if (decl.parent?.type === "for_statement" && !declarators.every(constant)) continue;
+    hits.push(...declarators.filter(constant));
   }
   return hits;
 }
 
-function reassigned(decl: Node, root: Node): boolean {
-  for (const node of root.descendantsOfType(["assignment_expression", "update_expression"])) {
-    const left = node.type === "assignment_expression" ? node.childForFieldName("left") : node.namedChildren[0] ?? null;
-    if (left && assignmentNames(left).some((name) => same(resolveBinding(name), decl))) return true;
+function letNames(lets: Node[]): Set<string> {
+  const names = new Set<string>();
+  for (const node of lets) {
+    const patterns = node.type === "for_in_statement" ? [node.childForFieldName("left")] : node.namedChildren.map((child) => child.childForFieldName("name"));
+    for (const pattern of patterns) {
+      for (const name of pattern?.descendantsOfType(["identifier", "shorthand_property_identifier_pattern"]) ?? []) names.add(name.text);
+    }
   }
-  return false;
+  return names;
+}
+
+// The declarations that an assignment, an update, or a `for (x of xs)` header without a keyword writes.
+// Binding lookup walks every enclosing scope, so only a name that some `let` declares is looked up.
+function reassignedBindings(root: Node, names: Set<string>): Set<number> {
+  const written = new Set<number>();
+  if (!names.size) return written;
+  for (const node of root.descendantsOfType(["assignment_expression", "augmented_assignment_expression", "update_expression", "for_in_statement"])) {
+    if (node.type === "for_in_statement" && declaresLoopBinding(node)) continue;
+    const target = node.type === "update_expression" ? node.childForFieldName("argument") : node.childForFieldName("left");
+    for (const name of target ? assignmentNames(target) : []) {
+      const decl = names.has(name.text) ? resolveBinding(name) : null;
+      if (decl) written.add(decl.id);
+    }
+  }
+  return written;
+}
+
+function declaresLoopBinding(loop: Node): boolean {
+  return loop.children.some((child) => child.type === "let" || child.type === "const" || child.type === "var");
 }
 
 function assignmentNames(node: Node): Node[] {
-  if (node.type === "identifier") return [node];
-  if (node.type === "parenthesized_expression") return node.namedChildren[0] ? assignmentNames(node.namedChildren[0]) : [];
-  if (node.type === "pair_pattern" || node.type === "assignment_pattern" || node.type === "rest_pattern") {
+  if (node.type === "identifier" || node.type === "shorthand_property_identifier_pattern") return [node];
+  if (node.type === "assignment_pattern" || node.type === "object_assignment_pattern" || node.type === "parenthesized_expression"
+    || node.type === "non_null_expression" || node.type === "as_expression" || node.type === "satisfies_expression") {
+    return node.namedChildren[0] ? assignmentNames(node.namedChildren[0]) : [];
+  }
+  if (node.type === "pair_pattern" || node.type === "rest_pattern" || node.type === "type_assertion") {
     const inner = node.namedChildren[node.namedChildren.length - 1];
     return inner ? assignmentNames(inner) : [];
   }
@@ -402,16 +435,15 @@ function declaredHere(scope: Node, use: Node): Node | null {
   }
   if (scope.type === "for_statement" || scope.type === "for_in_statement") {
     const header = loopBinding(scope, name);
-    if (header && !contains(header, use)) return header;
+    if (header) return header;
   }
-  if (scope.type === "statement_block" || scope.type === "program") {
-    let found: Node | null = null;
-    for (const stmt of scope.namedChildren) {
-      if (stmt.startIndex > use.startIndex) break;
+  if (scope.type === "statement_block" || scope.type === "program" || scope.type === "switch_body") {
+    // A block binding covers its whole block: a function above `let x`, or in its own initial value, still writes that x.
+    const statements = scope.type === "switch_body" ? scope.namedChildren.flatMap((clause) => clause.namedChildren) : scope.namedChildren;
+    for (const stmt of statements) {
       const decl = statementBinding(stmt, name);
-      if (decl && !contains(decl, use)) found = decl;
+      if (decl) return decl;
     }
-    return found;
   }
   return null;
 }
@@ -421,7 +453,8 @@ function loopBinding(scope: Node, name: string): Node | null {
     const init = scope.namedChildren.find((child) => child.type === "lexical_declaration");
     return init ? declaratorNamed(init, name) : null;
   }
-  return scope.namedChildren.find((child) => child.type === "identifier" && child.text === name) ?? null;
+  const left = declaresLoopBinding(scope) ? scope.childForFieldName("left") : null;
+  return binds(left, name) ? left : null;
 }
 
 function statementBinding(stmt: Node, name: string): Node | null {
@@ -461,7 +494,7 @@ function importBinding(stmt: Node, name: string): Node | null {
 function binds(pattern: Node | null, name: string): boolean {
   if (!pattern) return false;
   if (pattern.type === "identifier" || pattern.type === "shorthand_property_identifier_pattern") return pattern.text === name;
-  if (pattern.type === "rest_pattern" || pattern.type === "assignment_pattern") return binds(pattern.namedChildren[0] ?? null, name);
+  if (pattern.type === "rest_pattern" || pattern.type === "assignment_pattern" || pattern.type === "object_assignment_pattern") return binds(pattern.namedChildren[0] ?? null, name);
   if (pattern.type === "pair_pattern") return binds(pattern.namedChildren[pattern.namedChildren.length - 1] ?? null, name);
   if (pattern.type === "object_pattern" || pattern.type === "array_pattern") return pattern.namedChildren.some((child) => binds(child, name));
   return false;

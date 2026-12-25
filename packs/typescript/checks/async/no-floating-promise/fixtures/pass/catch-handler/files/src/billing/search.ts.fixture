@@ -1,0 +1,15 @@
+export function search(db: Db, next: (error: unknown) => void): void {
+  db.find("a").then(send).catch((error) => {
+    next(error);
+  });
+  db.find("b").then(send).catch(next);
+  db.find("c").then(send).catch(report).finally(() => done());
+  db.find("d").then(send, onError("d"));
+}
+
+interface Db { find(key: string): Promise<string> }
+
+export function warm(db: Db, pending: Record<string, boolean>): void {
+  db.find("e").catch(() => { delete pending.e; });
+  db.find("f").catch(/* reported, not fatal */ report);
+}

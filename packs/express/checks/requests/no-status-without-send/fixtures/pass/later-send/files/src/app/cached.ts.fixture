@@ -1,0 +1,9 @@
+import type { NextFunction, Request, Response } from "express";
+
+export function cached(req: Request, res: Response): void {
+  if (req.query.partial) {
+    res.status(206);
+  }
+  res.set("ETag", "v1");
+  res.send("ok");
+}

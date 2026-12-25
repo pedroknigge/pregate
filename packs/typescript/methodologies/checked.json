@@ -33,9 +33,9 @@
         "locator": "let that is never reassigned",
         "paraphrase": "If a binding is never assigned again, const says so. let promises a later assignment that does not exist."
       },
-      "why": "Fidelity: same-file. A let with no assignment, update, or destructuring assignment in this file should be const. Mutation such as push is not a reassignment, so the binding is still const. var and parameter mutation belong to senior, not this rule.",
+      "why": "Fidelity: same-file. A let with an initial value and no assignment, compound assignment, update, loop-header or destructuring assignment in this file should be const. Mutation such as push is not a reassignment, so the binding is still const. var and parameter mutation belong to senior, not this rule.",
       "fixHint": "Change the let to const. If the binding is assigned later in this file, keep let.",
-      "avoid": "A for-loop i++ is a reassignment. An inner let is a different binding from an outer one with the same name. An assignment in another file, including to an export, is invisible. declare let is skipped. push, index writes, and property writes do not count as reassignment.",
+      "avoid": "A for-loop i++ is a reassignment, and it keeps the other names of that loop header. A let with no initial value and a .vue or .svelte script, whose template can assign the binding, are skipped. An inner let is a different binding from an outer one with the same name. An assignment in another file, including to an export, is invisible. declare let is skipped. push, index writes, and property writes do not count as reassignment.",
       "examples": {
         "pass": "pass/reassigned",
         "fail": "fail/never-reassigned"

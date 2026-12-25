@@ -104,25 +104,36 @@
               }
             ],
             "not": {
-              "inside": {
-                "stopBy": "neighbor",
-                "kind": "binary_expression"
-              }
+              "any": [
+                {
+                  "inside": {
+                    "stopBy": "neighbor",
+                    "kind": "binary_expression"
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "kind": "hash_bang_line"
+                    }
+                  }
+                }
+              ]
             }
           },
           "ignores": [
-            "**/*.test.ts",
-            "**/*.spec.ts",
-            "**/*.test.tsx",
-            "**/*.spec.tsx",
-            "**/*.test.js",
-            "**/*.spec.js",
-            "**/*.test.jsx",
-            "**/*.spec.jsx",
+            "**/*.test.*",
+            "**/*.spec.*",
             "**/__tests__/**",
             "**/test/**",
             "**/tests/**",
-            "**/test.{js,jsx,mjs,cjs,ts,tsx}"
+            "**/test.*",
+            "**/bin/**",
+            "**/cli/**",
+            "**/cli.*",
+            "**/scripts/**"
           ]
         }
       ]

@@ -1,0 +1,6 @@
+import http from "node:http";
+
+app.listen = function listen(...args) {
+  const server = http.createServer(this);
+  return server.listen.apply(server, args);
+};

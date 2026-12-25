@@ -216,7 +216,7 @@ test("Solana's bounded syntax warnings preserve literal import denials", () => {
 test.each(["enforce", "shadow"] as const)("per-rule overrides reverse the %s default across gate and check phases", (mode) => {
   const p = preset();
   p.enforcement = mode;
-  p.overrides = { "typescript/TS-THROW-001": { enforcement: mode === "enforce" ? "shadow" : "enforce" } };
+  p.overrides = { "typescript/TS-THROW-001": { severity: "deny", enforcement: mode === "enforce" ? "shadow" : "enforce" } };
   const lock = compiled(p);
   const vs = findings(lock);
   expect(vs.map((v) => v.rule).sort()).toEqual(["typescript/TS-DEFAULT-001", "typescript/TS-THROW-001"]);
@@ -261,6 +261,7 @@ test("warn and off remain independent of enforcement; shadow weakens an approval
 
 test("a shadow finding on a denied call never consumes that rule's later denial budget", () => {
   const p = preset(); p.enforcement = "enforce";
+  p.overrides = { "typescript/TS-THROW-001": { severity: "deny" } };
   const lock = compiled(p);
   const vs = findings(lock);
   const hit = vs.find((v) => v.rule === "typescript/TS-THROW-001")!;

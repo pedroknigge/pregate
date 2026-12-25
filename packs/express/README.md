@@ -23,7 +23,7 @@ Ready-made combinations live in `packs/presets/`.
 | `EX-FILE-001` | A `multer(...)` call that mentions neither `limits` nor `fileFilter`. | Unbounded uploads fill the disk with files of any size and type. | deny |
 | `EX-BODY-001` | Spreading `req.body` into an object literal, or `Object.assign`ing it. | The body can carry role, price, or owner. Copying it whole persists fields the caller was never offered. | deny |
 | `EX-QUERY-001` | A `redirect(...)` whose arguments mention `req.query` or `req.params`. | The destination is caller-controlled, which turns the app's domain into a phishing launchpad. | deny |
-| `EX-STATUS-001` | A `res.status(...)` statement with no chained sender, or a `res.statusCode =` assignment. | The request stays open until something sends, so the client hangs. | deny |
+| `EX-STATUS-001` | A `res.status(...)` statement with no chained sender, or a `res.statusCode =` assignment, when no later statement on that path sends, passes `res` or `next` on, throws or returns a value. | The request stays open until something sends, so the client hangs. | deny |
 | `EX-NEXT-001` | `next("route")` or `next("router")`. | String-skipping hides control flow in a magic value a typo can silently change. | deny |
 | `EX-CORS-001` | A `res.set`/`res.header` of `Access-Control-Allow-Origin` to `*`, any letter case. | Every site can then read the response, including one holding the user's credentials. | deny |
 | `EX-PATH-001` | `res.sendFile`/`res.download` whose path mentions `req.params`, `req.query` or `req.body` with no `root` option, unless the path goes through `basename`. | Decoded `../` segments walk out of the folder and serve any readable file. | deny |

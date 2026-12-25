@@ -1,0 +1,9 @@
+export function open(): void {
+  ready = true;
+}
+
+let ready = false;
+
+let timer: Timer | null = setTimeout(() => {
+  timer = null;
+}, 10);

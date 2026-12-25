@@ -64,71 +64,242 @@
                       ]
                     }
                   }
+                },
+                {
+                  "kind": "assignment_expression",
+                  "has": {
+                    "field": "left",
+                    "kind": "member_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "object",
+                          "kind": "identifier",
+                          "regex": "^res$"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "property",
+                          "regex": "^statusCode$"
+                        }
+                      }
+                    ]
+                  }
                 }
               ]
             },
             "not": {
-              "precedes": {
-                "stopBy": "neighbor",
+              "any": [
+                {
+                  "precedes": {
+                    "stopBy": "end",
+                    "matches": "answers"
+                  }
+                },
+                {
+                  "not": {
+                    "precedes": {
+                      "stopBy": "end",
+                      "kind": "return_statement"
+                    }
+                  },
+                  "inside": {
+                    "stopBy": {
+                      "kind": "@fn"
+                    },
+                    "not": {
+                      "kind": "@fn"
+                    },
+                    "precedes": {
+                      "stopBy": "end",
+                      "matches": "answers"
+                    }
+                  }
+                },
+                {
+                  "matches": "in-status-helper"
+                }
+              ]
+            }
+          },
+          "utils": {
+            "answers": {
+              "not": {
                 "any": [
                   {
-                    "kind": "expression_statement",
-                    "regex": "^\\s*res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\("
+                    "kind": "else_clause"
                   },
                   {
-                    "kind": "expression_statement",
-                    "regex": "^\\s*next\\s*\\("
+                    "kind": "catch_clause"
                   },
                   {
-                    "kind": "return_statement",
-                    "regex": "^\\s*return\\s+(?:res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\(|next\\s*\\()"
+                    "kind": "switch_case"
+                  },
+                  {
+                    "kind": "switch_default"
                   }
                 ]
-              }
-            }
-          }
-        },
-        {
-          "id": "statuscode-assign",
-          "rule": {
-            "kind": "expression_statement",
-            "has": {
-              "kind": "assignment_expression",
-              "has": {
-                "field": "left",
-                "kind": "member_expression",
-                "all": [
+              },
+              "any": [
+                {
+                  "matches": "hands-over"
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "matches": "hands-over"
+                  }
+                },
+                {
+                  "matches": "leaves-with-value"
+                },
+                {
+                  "has": {
+                    "stopBy": {
+                      "kind": "@fn"
+                    },
+                    "matches": "leaves-with-value"
+                  }
+                }
+              ]
+            },
+            "hands-over": {
+              "all": [
+                {
+                  "any": [
+                    {
+                      "kind": "call_expression"
+                    },
+                    {
+                      "kind": "new_expression"
+                    }
+                  ]
+                }
+              ],
+              "any": [
+                {
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "object",
+                          "regex": "^res\\b"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "property",
+                          "regex": "^(send|json|jsonp|end|render|sendFile|sendfile|sendStatus|redirect|download|format|write|pipe)$"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "has": {
+                    "field": "function",
+                    "kind": "identifier",
+                    "regex": "^(next|done|cb|callback)$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "arguments",
+                    "has": {
+                      "any": [
+                        {
+                          "kind": "identifier",
+                          "regex": "^(res|next)$"
+                        },
+                        {
+                          "kind": "object",
+                          "has": {
+                            "any": [
+                              {
+                                "kind": "shorthand_property_identifier",
+                                "regex": "^res$"
+                              },
+                              {
+                                "kind": "pair",
+                                "has": {
+                                  "field": "value",
+                                  "kind": "identifier",
+                                  "regex": "^res$"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "leaves-with-value": {
+              "any": [
+                {
+                  "kind": "throw_statement"
+                },
+                {
+                  "kind": "return_statement",
+                  "has": {
+                    "not": {
+                      "any": [
+                        {
+                          "kind": "comment"
+                        },
+                        {
+                          "kind": "null"
+                        },
+                        {
+                          "kind": "undefined"
+                        },
+                        {
+                          "regex": "^(return|;|void 0)$"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "in-status-helper": {
+              "inside": {
+                "stopBy": {
+                  "kind": "@fn"
+                },
+                "kind": "@fn",
+                "any": [
                   {
                     "has": {
-                      "field": "object",
-                      "kind": "identifier",
+                      "field": "parameter",
                       "regex": "^res$"
                     }
                   },
                   {
                     "has": {
-                      "field": "property",
-                      "regex": "^statusCode$"
+                      "field": "parameters",
+                      "has": {
+                        "nthChild": 1,
+                        "any": [
+                          {
+                            "kind": "identifier",
+                            "regex": "^res$"
+                          },
+                          {
+                            "kind": "required_parameter",
+                            "has": {
+                              "field": "pattern",
+                              "regex": "^res$"
+                            }
+                          }
+                        ]
+                      }
                     }
-                  }
-                ]
-              }
-            },
-            "not": {
-              "precedes": {
-                "stopBy": "neighbor",
-                "any": [
-                  {
-                    "kind": "expression_statement",
-                    "regex": "^\\s*res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\("
-                  },
-                  {
-                    "kind": "expression_statement",
-                    "regex": "^\\s*next\\s*\\("
-                  },
-                  {
-                    "kind": "return_statement",
-                    "regex": "^\\s*return\\s+(?:res\\s*\\.\\s*(?:send|json|jsonp|end|render|sendFile|sendStatus|redirect|download|format)\\s*\\(|next\\s*\\()"
                   }
                 ]
               }
@@ -145,6 +316,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} sets a status without sending a response. Chain .send, .json, or .end so the request does not hang."
+    "message": "{symbol} sets a status and then neither sends, hands over nor returns a value. Chain .send, .json, or .end so the request does not hang."
   }
 }
