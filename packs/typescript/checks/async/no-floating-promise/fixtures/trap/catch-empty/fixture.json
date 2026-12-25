@@ -8,10 +8,13 @@
     "verdict": "fail",
     "violations": [
       {
-        "line": 2
+        "line": 3
       },
       {
-        "line": 3
+        "line": 4
+      },
+      {
+        "line": 5
       }
     ]
   },
@@ -19,6 +22,6 @@
     "family": "catch-empty",
     "origin": "forge",
     "discovered": "2026-12-25",
-    "note": "An empty handler hides the error, and finally handles nothing."
+    "note": "An empty handler handles the rejection. finally, catch(undefined) and a step after the catch do not."
   }
 }

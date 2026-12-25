@@ -37,16 +37,7 @@
                         "kind": "number"
                       },
                       {
-                        "kind": "unary_expression",
-                        "regex": "^!",
-                        "has": {
-                          "stopBy": "end",
-                          "kind": "member_expression",
-                          "has": {
-                            "field": "property",
-                            "regex": "^length$"
-                          }
-                        }
+                        "matches": "negated-length"
                       }
                     ]
                   }
@@ -74,16 +65,7 @@
                         "kind": "number"
                       },
                       {
-                        "kind": "unary_expression",
-                        "regex": "^!",
-                        "has": {
-                          "stopBy": "end",
-                          "kind": "member_expression",
-                          "has": {
-                            "field": "property",
-                            "regex": "^length$"
-                          }
-                        }
+                        "matches": "negated-length"
                       }
                     ]
                   }
@@ -111,16 +93,7 @@
                         "kind": "number"
                       },
                       {
-                        "kind": "unary_expression",
-                        "regex": "^!",
-                        "has": {
-                          "stopBy": "end",
-                          "kind": "member_expression",
-                          "has": {
-                            "field": "property",
-                            "regex": "^length$"
-                          }
-                        }
+                        "matches": "negated-length"
                       }
                     ]
                   }
@@ -146,21 +119,49 @@
                       "kind": "number"
                     },
                     {
-                      "kind": "unary_expression",
-                      "regex": "^!",
-                      "has": {
-                        "stopBy": "end",
-                        "kind": "member_expression",
-                        "has": {
-                          "field": "property",
-                          "regex": "^length$"
-                        }
-                      }
+                      "matches": "negated-length"
                     }
                   ]
                 }
               }
             ]
+          },
+          "utils": {
+            "negated-length": {
+              "kind": "unary_expression",
+              "regex": "^!",
+              "has": {
+                "any": [
+                  {
+                    "kind": "member_expression",
+                    "has": {
+                      "field": "property",
+                      "regex": "^length$"
+                    }
+                  },
+                  {
+                    "matches": "negated-length"
+                  },
+                  {
+                    "kind": "parenthesized_expression",
+                    "has": {
+                      "any": [
+                        {
+                          "kind": "member_expression",
+                          "has": {
+                            "field": "property",
+                            "regex": "^length$"
+                          }
+                        },
+                        {
+                          "matches": "negated-length"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
           }
         }
       ]

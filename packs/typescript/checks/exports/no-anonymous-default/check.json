@@ -24,6 +24,52 @@
                 {
                   "kind": "function_expression"
                 }
+              ],
+              "matches": "markup"
+            }
+          },
+          "utils": {
+            "markup": {
+              "any": [
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "return_statement"
+                      },
+                      {
+                        "kind": "parenthesized_expression"
+                      },
+                      {
+                        "kind": "ternary_expression"
+                      },
+                      {
+                        "kind": "arrow_function"
+                      }
+                    ],
+                    "has": {
+                      "regex": "^<[\\s\\S]*>$",
+                      "not": {
+                        "any": [
+                          {
+                            "kind": "type_arguments"
+                          },
+                          {
+                            "kind": "type_parameters"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "kind": "arrow_function",
+                  "has": {
+                    "field": "body",
+                    "regex": "^<[\\s\\S]*>$"
+                  }
+                }
               ]
             }
           }
@@ -38,6 +84,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} default-exports an anonymous function. Name the function so stack traces and refresh name it."
+    "message": "{symbol} default-exports an anonymous component. Name the function so that fast refresh and React DevTools can identify it."
   }
 }

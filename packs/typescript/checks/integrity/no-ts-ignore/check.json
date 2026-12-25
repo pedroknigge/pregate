@@ -15,7 +15,7 @@
           "id": "ts-ignore-comment",
           "rule": {
             "kind": "comment",
-            "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b"
+            "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b(?:[\\s:;,.*/-]|\\b(?:suppress|ignore|disable|silence|hide|skip)(?:e?s|e?d|ing)?\\b|\\b(?:the|this|type|types|typescript|ts|compiler|error|errors|next|line|here)\\b)*$"
           }
         }
       ]

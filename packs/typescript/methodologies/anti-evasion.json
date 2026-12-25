@@ -39,7 +39,7 @@
       },
       "why": "A double assertion silences the compiler where the types disagree. `as unknown as T` is also the documented way to cross a boundary the checker cannot see, so the default contract advises.",
       "fixHint": "Validate the value with a type guard or a parser and build the target type from it, or fix the type where the value comes from.",
-      "avoid": "Parentheses around the inner assertion, angle-bracket assertions, going through never or unknown[] instead of unknown, or an intermediate variable typed as unknown.",
+      "avoid": "Parentheses around the inner assertion, angle-bracket assertions, going through never or unknown[] instead of unknown, or an intermediate variable typed as unknown. Test files are ignored, and so is an assertion on this, globalThis, window, self, global or process, because no parser can check those.",
       "examples": {
         "pass": "pass/single-assertions",
         "fail": "fail/as-unknown-as"
@@ -55,9 +55,9 @@
         "locator": "https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html#-ts-expect-error-comments",
         "paraphrase": "Prefer @ts-expect-error comments to @ts-ignore comments because @ts-expect-error forces an error to be present."
       },
-      "why": "A @ts-ignore comment suppresses the next line without requiring an error to be present. Prefer @ts-expect-error, but an existing @ts-ignore is not itself a defect, so the default contract advises. New suppressions are still denied by core/EVA-SUP-001.",
+      "why": "A bare @ts-ignore hides every diagnostic on the next line, does not say which one, and stays after the error is gone. @ts-expect-error reports when the error is gone. A project that supports several compiler versions can need @ts-ignore, so the default contract advises. New suppressions are still denied by core/EVA-SUP-001.",
       "fixHint": "Replace @ts-ignore with @ts-expect-error and provide an issue URL or description, or fix the underlying type error.",
-      "avoid": "Do not leave bare @ts-ignore without justification or in a block comment. Use narrowing or type assertions only when sound.",
+      "avoid": "Words that only repeat the directive (\"suppress error\") are not a reason. A comment that names the diagnostic (TS6133) or gives a reason is not reported. The check does not judge the reason.",
       "examples": {
         "pass": "pass/expect-error",
         "fail": "fail/bare-ts-ignore"

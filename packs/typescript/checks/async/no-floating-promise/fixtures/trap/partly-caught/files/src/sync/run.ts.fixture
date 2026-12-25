@@ -1,0 +1,17 @@
+export function run(job: Promise<void>): void {
+  (async () => {
+    try {
+      await job;
+    } catch (error) {
+      report(error);
+    }
+    await flush();
+  })();
+  (async () => {
+    try {
+      await job;
+    } catch (error) {
+      throw new Error("sync failed", { cause: error });
+    }
+  })();
+}

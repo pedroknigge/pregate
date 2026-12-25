@@ -1,0 +1,7 @@
+export default class Queue {
+  size = 0;
+}
+
+export default interface Queue {
+  on(name: string): void;
+}

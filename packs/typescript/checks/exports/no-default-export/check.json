@@ -26,7 +26,98 @@
                   "regex": "^default$|\\bas\\s+default$"
                 }
               }
-            ]
+            ],
+            "not": {
+              "any": [
+                {
+                  "has": {
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^define[A-Z]\\w*$"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "kind": "object",
+                    "has": {
+                      "any": [
+                        {
+                          "kind": "pair",
+                          "has": {
+                            "field": "key",
+                            "regex": "^fetch$"
+                          }
+                        },
+                        {
+                          "kind": "method_definition",
+                          "has": {
+                            "field": "name",
+                            "regex": "^fetch$"
+                          }
+                        },
+                        {
+                          "kind": "shorthand_property_identifier",
+                          "regex": "^fetch$"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "kind": "satisfies_expression",
+                    "has": {
+                      "kind": "object",
+                      "has": {
+                        "any": [
+                          {
+                            "kind": "pair",
+                            "has": {
+                              "field": "key",
+                              "regex": "^fetch$"
+                            }
+                          },
+                          {
+                            "kind": "method_definition",
+                            "has": {
+                              "field": "name",
+                              "regex": "^fetch$"
+                            }
+                          },
+                          {
+                            "kind": "shorthand_property_identifier",
+                            "regex": "^fetch$"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "kind": "interface_declaration"
+                  },
+                  "any": [
+                    {
+                      "follows": {
+                        "stopBy": "end",
+                        "kind": "export_statement",
+                        "regex": "^\\s*export\\s+default\\b"
+                      }
+                    },
+                    {
+                      "precedes": {
+                        "stopBy": "end",
+                        "kind": "export_statement",
+                        "regex": "^\\s*export\\s+default\\b"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
           },
           "ignores": [
             "**/*.config.*",
@@ -35,7 +126,8 @@
             "**/*.vue",
             "**/*.svelte",
             "**/app/**/{page,layout,template,loading,error,global-error,not-found,default}.{js,jsx,ts,tsx}",
-            "**/app/**/{sitemap,robots,manifest,icon,apple-icon,opengraph-image,twitter-image}.{js,jsx,ts,tsx}"
+            "**/app/**/{sitemap,robots,manifest,icon,apple-icon,opengraph-image,twitter-image}.{js,jsx,ts,tsx}",
+            "**/.*rc.*"
           ]
         }
       ]

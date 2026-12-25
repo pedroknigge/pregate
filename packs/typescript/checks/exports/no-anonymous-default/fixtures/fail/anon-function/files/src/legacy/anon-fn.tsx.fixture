@@ -1,0 +1,6 @@
+export default function () {
+  const total = 42;
+  return (
+    <p>{total}</p>
+  );
+}

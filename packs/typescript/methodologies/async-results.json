@@ -17,7 +17,7 @@
       },
       "why": "A floating promise rejects into an unhandled rejection. The caller continues as if the work had been scheduled with a result.",
       "fixHint": "Await the call, return the promise, or prefix it with void when the fire-and-forget is intentional.",
-      "avoid": "A .catch that ignores the error (an empty body or a constant) or throws again still leaves the promise floating; a .catch or a second .then argument that handles it does not. void is the explicit discard. Cypress cy chains are not promises. fetch without an Async name is a timeout rule in the vibe-proof pack, not this one.",
+      "avoid": "An explicit .catch handler, also an empty one, handles the rejection; clean-code/CC-ER-002 judges what the handler does. A handler that throws again, .catch() without a handler, and .finally alone still leave the promise floating. A second .then argument handles it. An async block whose whole body is a try with a catch cannot reject, and Promise.allSettled does not reject. void is the explicit discard. Cypress cy chains are not promises. fetch without an Async name is a timeout rule in the vibe-proof pack, not this one.",
       "examples": {
         "pass": "pass/awaited",
         "fail": "fail/bare-call"
@@ -53,7 +53,7 @@
       ],
       "check": "typescript/errors/no-throw-in-export",
       "defaults": {},
-      "severity": "warn",
+      "severity": "off",
       "source": {
         "work": "Functional error handling, typed results",
         "locator": "return a result instead of throwing across a boundary",
@@ -61,7 +61,7 @@
       },
       "why": "A throw on the exported boundary forces every caller into try/catch and loses the typed failure the caller could have handled.",
       "fixHint": "Return a result object such as { ok: true, value } or { ok: false, error } and let the caller branch.",
-      "avoid": "Advisory: the syntax cannot prove that a failure is expected. Only exported functions with a declared return type are read. A language error such as TypeError or RangeError, a rethrown value, an unreachable branch (satisfies never, or a never return type), a typeof guard on an argument, and a throw that the same function catches are defects or local control flow and are not reported. Throwing from an exported arrow is the same boundary. A private function that is not inside the export may throw; the export should translate that into a result.",
+      "avoid": "Off by default. An exception is the normal way for a JavaScript function to report misuse, a broken invariant or a failure that no caller can handle, and the syntax cannot tell such a throw from an expected failure. Enable the rule (severity warn) in a project that returns typed results from its boundaries. Only exported functions with a declared return type are read. A language error such as TypeError or RangeError, a rethrown value, an unreachable branch (satisfies never, or a never return type), a typeof guard on an argument, and a throw that the same function catches are not reported. Throwing from an exported arrow is the same boundary. A private function that is not inside the export may throw; the export should translate that into a result.",
       "examples": {
         "pass": "pass/returns-result",
         "fail": "fail/exported-throw"

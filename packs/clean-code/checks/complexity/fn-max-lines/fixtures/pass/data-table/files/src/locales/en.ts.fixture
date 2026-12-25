@@ -1,0 +1,21 @@
+export function unitOf(kind: string): string {
+  const units = {
+    string: { unit: "string", verb: "to have" },
+    file: { unit: "file", verb: "to have" },
+    array: { unit: "array", verb: "to have" },
+    set: { unit: "set", verb: "to have" },
+    map: { unit: "map", verb: "to have" },
+    record: { unit: "record", verb: "to have" },
+    tuple: { unit: "tuple", verb: "to have" },
+    date: { unit: "date", verb: "to have" },
+    number: { unit: "number", verb: "to have" },
+    bigint: { unit: "bigint", verb: "to have" },
+    symbol: { unit: "symbol", verb: "to have" },
+    buffer: { unit: "buffer", verb: "to have" },
+  };
+  const extra = [
+    "a",
+    "b",
+  ];
+  return units[kind]?.unit ?? extra[0];
+}

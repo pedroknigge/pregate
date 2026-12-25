@@ -15,7 +15,12 @@
           "id": "star-export",
           "rule": {
             "kind": "export_statement",
-            "regex": "^\\s*export\\s*\\*"
+            "regex": "^\\s*export\\s*\\*",
+            "not": {
+              "has": {
+                "kind": "namespace_export"
+              }
+            }
           }
         }
       ]

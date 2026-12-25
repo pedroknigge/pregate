@@ -1,0 +1,5 @@
+export interface Failure {
+  detail: { issues: string[] };
+  done: Promise<{ rows: string[] }>;
+  each: (row: { cells: string[] }) => void;
+}

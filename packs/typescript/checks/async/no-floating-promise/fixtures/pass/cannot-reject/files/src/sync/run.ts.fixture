@@ -1,0 +1,12 @@
+export function run(jobs: Promise<void>[], schema: { catch(value: string): void }): void {
+  (async () => {
+    try {
+      await jobs[0];
+    } catch (error) {
+      report(error);
+    }
+  })();
+  Promise.allSettled(jobs);
+  schema.catch("fallback");
+  throwAsync();
+}

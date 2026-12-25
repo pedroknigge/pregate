@@ -1,0 +1,23 @@
+import type { Task } from "./task";
+
+export const tasks = { ping: async () => "pong" };
+export const task: Task = async () => "done";
+queue.add(async () => {
+  results.push("kept");
+});
+
+export const load = async (id: string) => client.get(id);
+
+export async function save(id: string): Promise<Response> {
+  return fetch(`/save/${id}`);
+}
+
+export async function refuse(): Promise<never> {
+  throw new Error("closed");
+}
+
+export async function drain(rows: AsyncIterable<string>): Promise<number> {
+  let count = 0;
+  for await (const _row of rows) count++;
+  return count;
+}

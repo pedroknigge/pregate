@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/sorted.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "copy-is-not-output",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A write to a copy does not need a mutable parameter. Only `other` is written to."
+  }
+}

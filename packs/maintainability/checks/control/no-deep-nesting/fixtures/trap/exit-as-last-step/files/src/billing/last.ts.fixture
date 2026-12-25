@@ -1,0 +1,10 @@
+export function first(rows: Row[]): string | null {
+  for (const row of rows) {
+    if (row.open) {
+      const text = render(row);
+      if (text.length > 0) return text;
+      // nothing after this
+    }
+  }
+  return null;
+}

@@ -1,0 +1,8 @@
+export async function nextSerial(ids: number[]): Promise<number> {
+  const seen: number[] = [];
+  ids.forEach((id) => {
+    if (id < 0) throw new Error("bad id");
+    seen.push(id);
+  });
+  return seen.length;
+}

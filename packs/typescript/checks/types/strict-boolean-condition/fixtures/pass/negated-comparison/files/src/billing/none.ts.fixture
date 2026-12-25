@@ -1,0 +1,6 @@
+export function label(items: string[], known: Record<number, boolean>): string {
+  if (!(items.length > 0)) return "empty";
+  if (!known[items.length]) return "odd";
+  if (!isFull(items.length)) return "open";
+  return "has";
+}

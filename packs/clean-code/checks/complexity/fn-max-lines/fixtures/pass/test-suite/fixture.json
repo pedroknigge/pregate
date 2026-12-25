@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 8
+  },
+  "target": "test/work.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

@@ -87,9 +87,9 @@
         "locator": "boolean conditions",
         "paraphrase": "Conditions should be booleans. Do not rely on the truthiness of a number or a string when the comparison can be written."
       },
-      "why": "A length or a literal used as a condition hides the comparison. Using length as a condition is idiomatic JavaScript, so the default contract advises.",
+      "why": "This policy asks for a written comparison: a length or a literal used as a condition leaves the reader to remember that 0 and an empty string are false. Length as a condition is common JavaScript, so the default contract advises.",
       "fixHint": "Compare length to 0, or name a boolean. Leave a plain identifier alone when the checker cannot see the type.",
-      "avoid": "if (!!items.length) is still a length used as a boolean. if (items.length > 0) is the comparison.",
+      "avoid": "if (!!items.length) is still a length used as a boolean. if (items.length > 0) is the comparison. A negated comparison or call, such as !(items.length > 0), is already a boolean.",
       "examples": {
         "pass": "pass/named-boolean",
         "fail": "fail/length-if"
