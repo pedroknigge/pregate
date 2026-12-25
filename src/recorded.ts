@@ -221,7 +221,7 @@ function checkEvaluator(): string {
   return evaluatorId ??= (require("./embedded.ts") as typeof import("./embedded.ts")).evaluator();
 }
 
-// Same evaluation and the same `blocking` as the hook, without session state or counters;
+// Same evaluation as the hook, without session state or counters, but every cause `blocking` keeps fails;
 // whole-tree checks may reuse the disposable per-file result cache in the engine state dir.
 export async function check(root: string, m: CheckMode, format: "agent" | "sarif" = "agent"): Promise<{ code: 0 | 1; text: string }> {
   root = canonical(root);
@@ -384,7 +384,7 @@ function invocationRoots(session: Session): string[] {
       }
     } catch (error) {
       // A path with no existing ancestor is not a project. A symlink loop or any other
-      // failure stays a failure: canonical() denies those on purpose.
+      // failure stays a failure: canonical() throws them on purpose.
       if (error instanceof Error && error.message.endsWith(": no existing ancestor")) continue;
       throw error;
     }

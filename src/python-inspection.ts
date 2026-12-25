@@ -124,7 +124,7 @@ class JsonInspection {
 }
 
 // Closed grammar for `node -e`/`-p` and `bun -e` (the same flag). A program this accepts is
-// read-only and is allowed; anything else keeps today's deny path.
+// read-only and is allowed; anything else goes on to the ordinary scan.
 //
 // Allowed: locals, literals, member reads, `+`, `{` blocks, and `for (const|let|var name of …)`
 // where the iterable is an array of string literals or a local bound to one. Calls are only
@@ -133,11 +133,11 @@ class JsonInspection {
 // `./`, `../` or `/`, and its last static piece must itself end with `.json`. A hole
 // (`+ name` or `${name}`) is allowed only between those pieces, and only when `name` is bound
 // directly to one string literal or is that `for…of` variable. A path made of literals must be
-// one string: `"./a" + ".json"` stays denied. A bare package name, a `.js`
+// one string: `"./a" + ".json"` stays out. A bare package name, a `.js`
 // path, a `require` of a variable, and a concatenation whose suffix is not the static `.json`
 // stay out.
 //
-// Not in the grammar, so still denied: `fs` write/append/rm/rename/mkdir/copy, `child_process`/
+// Not in the grammar, so left to that scan: `fs` write/append/rm/rename/mkdir/copy, `child_process`/
 // `spawn`/`exec`, `process.binding`, `Bun.write`, `eval`/`Function`, network calls, a call
 // through a computed member, method calls other than the list above, arrows, and any source
 // containing `#` or `\`.

@@ -18,11 +18,11 @@ export const LOCK = ".pregate/pregate.lock.json";
 export const LAUNCHER = ".pregate/bin/pregate";
 // The engine is package.json's version; core is the embedded catalog's.
 export { VERSIONS } from "./versions.ts";
-// MH-20: pins below FLOOR are denied rather than redirected.
+// MH-20: a pin below FLOOR is never redirected to: this engine judges the call.
 // Raised whenever an adapter fail-open is fixed, so that no repo keeps running the engine that had it.
 export const FLOOR = "0.0.1";
 // The launcher protocol (MULTI-HARNESS §10.1): exit 0 and 2 carry the engine's own output; exit 3
-// with stdout = one ENGINE_VERSION line means "run that engine"; any other exit is fail-closed.
+// with stdout = one ENGINE_VERSION line means "run that engine"; any other exit is an engine failure.
 export const REDIRECT = 3;
 export { ENGINE_VERSION } from "./product.ts";
 
@@ -104,7 +104,7 @@ export function inert(event: HookEvent | Rejected): boolean {
     return !invoked.some((dir) => typeof dir === "string" && absolutePath(dir) && here(dir));
   }
   // A session that reached a root is judged at Stop even when its consent is gone: Stop warns.
-  // No snapshot yet: an enabled project Git cannot read still denies. A readable repository
+  // No snapshot yet: an enabled project Git cannot read still gets a note. A readable repository
   // this session never reached stays quiet, without loading the gate.
   if (event.kind === "stop") {
     if (roots(key(event.session)).length > 0) return false;
@@ -167,7 +167,7 @@ export function told(notice: string | null, full = ""): Decision {
   };
 }
 
-// state.ts returns a text or a cause in one string: a file whose whole text is a cause name denies (safe side).
+// state.ts returns a text or a cause in one string: a file whose whole text is a cause name reads as that cause.
 export function isCause<T>(v: T | Cause): v is Cause {
   return typeof v === "string" && Object.hasOwn(FIXABLE_BY, v);
 }

@@ -3,7 +3,7 @@ import type { Cause } from "./types.ts";
 
 // Scan of one literal script, Makefile or interpreter program, whole. This is a text heuristic:
 // it does not execute the program or expand variables (control-file.ts decodes file encodings).
-// A pregate invocation whose subcommand it cannot read (`pregate "$verb"`) counts as one.
+// A pregate invocation whose subcommand it cannot read (`pregate "$verb"`) is not judged.
 const SWITCH = new Set(["uninstall", "setup", "install"]);
 
 // `pregate` as a command word, then a separator on the same line, then a verb. A quoted-list

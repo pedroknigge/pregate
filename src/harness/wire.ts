@@ -41,7 +41,7 @@ export function absolute(path: unknown): path is string {
 }
 
 // A rejected payload still needs its directories: traversal must locate the consenting root
-// and deny there, rather than disappearing as a rootless call.
+// and answer there, rather than disappearing as a rootless call.
 export function absoluteLocation(path: unknown): path is string {
   return typeof path === "string" && (/^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path));
 }
@@ -112,7 +112,7 @@ export function blockAt(decision: Decision, root: string | null): Decision {
 }
 
 // A project block is emitted only for a root where pregate enable is in effect.
-// An unreadable payload still fail-closes while a review is pending. A session that reached some other root does not.
+// `protocol` is for a blocked unreadable payload while a review is pending; decide only notes that cause.
 export function wireOf(decision: Decision, dirs: readonly string[], place: (dir: string) => Place): WireDecision {
   const named = decision.enforcedAt !== undefined && located(place, decision.enforcedAt) === "enforced" ? decision.enforcedAt : null;
   const root = named ?? (decision.verdict === "none" ? null : first(dirs, place, "enforced"));

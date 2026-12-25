@@ -5,7 +5,7 @@ import type { Cause, Files } from "./types.ts";
 
 const GIT_TIMEOUT_MS = 5000;
 
-// The three ways a Git read can fail closed. A later successful command does not clear this:
+// The three ways a Git read can fail. A later successful command does not clear this:
 // `listed === null || fresh === null` must still name the command that failed.
 export type GitFailure = Extract<Cause, "git-missing" | "git-not-repository" | "git-error">;
 let lastFailure: GitFailure = "git-error";
@@ -14,7 +14,7 @@ export function gitFailure(): GitFailure {
   return lastFailure;
 }
 
-// null when this directory is a Git worktree. Otherwise the failure that should deny the edit.
+// null when this directory is a Git worktree. Otherwise the cause to report.
 export function repositoryFailure(root: string): GitFailure | null {
   const inside = git(root, ["rev-parse", "--is-inside-work-tree"]);
   return inside?.trim() === "true" ? null : gitFailure();

@@ -22,7 +22,7 @@ import type { Cause, Decision, HookEvent, Lock, ProposedChange, ProposedCommand,
 
 // The imperative shell around the pure core (ARCHITECTURE §4): one function per hook event, plus
 // `check` for the pre-check, pre-commit and CI. Every known cause goes through decide; anything
-// unforeseen throws, exits 1, and the launcher denies (A6).
+// unforeseen throws and exits 1: the launcher gives a note, or a deny if uncertainty is "closed" (A6).
 
 export { ENGINE_VERSION, FLOOR, LAUNCHER, LOCK, PRESET, REDIRECT, VERSIONS, clock, delegate, engineHome, launcher, pinned, readText, redirect, rejected, within };
 export { grammars, lockOf, onSessionStart, sourceDirs, sourcesOf };
@@ -273,8 +273,8 @@ function enforcedElsewhere(own: string, others: string[], p: string): boolean {
 
 // What the guard asks about a path, answered on its canonical form by the root that holds it: a
 // command run from one root can write into a sibling or a nested one. Any root counts, accepted or
-// not, and without a valid lock every path below it is in scope (inScope(null, …)): both err
-// towards deny. `machineOnly`: a path is guarded beyond the machine's files only by the root it
+// not. The guard does not use the inScope answer: asking registers the root for Stop.
+// `machineOnly`: a path is guarded beyond the machine's files only by the root it
 // reaches, and reaching one is what `touched` reports.
 function shellContext(sid: string, root: string | null, load: () => Loaded | Cause, machineOnly: boolean): GuardContext & { failure: () => Cause | null } {
   // Valid compiled sourceDirs come directly from the preset's path sources.

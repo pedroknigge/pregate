@@ -22,12 +22,12 @@ export interface Host {
   commits?: (rel: string) => number | null;
 } // baselines need findings, not a whole-tree hash
 
-// ── Causes of a deny that is not a rule violation (closed list) ─────────────────
+// ── Causes other than a rule violation (closed list). A hook blocks only on CONTROL (decide.ts) ──
 export type Cause =
-  // the agent can fix it ⇒ form deny: does not consume the (file, rule) counter
+  // the agent can fix it; a form deny does not consume the (file, rule) counter
   | "protected-path" | "request-invalid" | "tool-will-fail" | "cannot-reconstruct"
   | "syntax" | "unresolvable-import" | "shell-write" | "shell-admin" | "shell-uncertain" | "hook-switch" | "approval"
-  // only the human can fix it ⇒ deny + halt + notice
+  // only the human can fix it ⇒ a note in a hook, a failure in `check`
   | "payload-unrecognized" | "lock-stale" | "version-mismatch"
   | "snapshot-missing" | "state-io" | "git-missing" | "git-not-repository" | "git-error"
   | "regex-limit" | "contract-loosened";
@@ -42,7 +42,7 @@ export const FIXABLE_BY = Object.freeze({
 } as const satisfies Record<Cause, "agent" | "human">);
 // "lock-stale" covers a missing, invalid or old lock, sources that fail verification and a vanished
 // preset: same remedy. "git-missing", "git-not-repository" and "git-error" replace one git failure:
-// the edit is still denied. "timeout" and "engine-crash" are not causes: launcher.sh emits them (A6).
+// a hook notes that the call was not checked. "timeout" and "engine-crash" are not causes: launcher.sh emits them (A6).
 // "shell-uncertain": the shell lexer cannot finish a token, so the command was not classified.
 // "regex-limit": a rule's regex may have given up on this file, so its "no match" is not an answer
 // (O27); the rule's author fixes it. "contract-loosened": the contract now enforces less than the

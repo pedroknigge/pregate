@@ -118,7 +118,7 @@ function tool(p: Payload, session: Session): HookEvent | Rejected | "ignore" | n
 // set may change what is written, and so may Append with Overwrite: that edit cannot be rebuilt.
 function editOf(tool: string, a: Payload): Edit | null {
   const unknown: Edit = { form: "unknown", cause: tool };
-  // No captured shape [V]: what these write cannot be rebuilt, so the call is refused inside a root.
+  // No captured shape [V]: what these write cannot be rebuilt, so only the path is judged.
   if (UNCAPTURED.has(tool)) return unknown;
   if (tool === "write_file") {
     // An unknown key is not a missing field: the call is a write whose result cannot be rebuilt.
@@ -175,7 +175,7 @@ function knownKeys(a: Payload, allowed: string[]): boolean {
   return Object.keys(a).every((k) => allowed.includes(k));
 }
 
-// `dirs` holds every directory the call names, so a refused call inside a root is still denied (MH-06).
+// `dirs` holds every directory the call names, so a refused call inside a root is still told (MH-06).
 function refuse(event: HookKind, p: Payload | null, session: Session | null, cause: Cause): Rejected {
   const call = isObject(p?.toolCall) ? p.toolCall : {};
   const a = isObject(call.args) ? call.args : {};

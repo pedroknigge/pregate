@@ -251,7 +251,7 @@ function lineOf(n: Node): number {
 
 // window: [start, end) in UTF-16 units of the text, as reconstruct.window computes it; null = no
 // base, the whole file is new. Bounds are inclusive so that an error touching a pure deletion or the
-// edge of the change counts. Any ERROR or MISSING node that intersects denies, even one that starts
+// edge of the change counts. Any ERROR or MISSING node that intersects counts, even one that starts
 // outside; the line reported is the innermost error first in the text (recovery often wraps the real
 // spot in an ERROR that starts many lines above), clamped to the window. 1-based.
 export function errorIn(p: Parsed, window: [number, number] | null): number | null {

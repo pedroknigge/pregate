@@ -11,12 +11,12 @@ import type { Close, Halt, Text } from "./message.ts";
 
 export { LOOP_DEFAULTS } from "./enforcement.ts";
 
-// A grammar gap or a bad reconstruction must not loop forever (ARCHITECTURE §7.2 #14).
+// An agent that repeats a control cause must not loop forever (ARCHITECTURE §7.2 #14).
 const FORM_RUN_MAX = 3;
 
-// Causes that leave a protected path unevaluated: shadow never mutes them. A non-literal shell
-// target may be a protected path. An unresolved import is not one of these: shadow still blocks
-// it, and advisor blocks it only when an enforced static rule would be skipped.
+// Causes that leave a protected path unevaluated: `blocking` keeps them in every mode. A non-literal
+// shell target may be a protected path. An unresolved import is not one of these: shadow keeps it
+// too, and advisor keeps it only when an enforced static rule would be skipped.
 const GUARDS: ReadonlySet<Cause> = new Set<Cause>([
   "protected-path", "request-invalid", "shell-admin", "shell-write", "shell-uncertain", "hook-switch", "approval",
 ]);
@@ -88,8 +88,8 @@ export function merge(ds: Decision[]): Decision {
   return { ...chosen, full, notice: notices.length === 0 ? null : notices.join("\n\n") };
 }
 
-// Enforcement, shared with `check`: integrity and human/protected-path causes still block in shadow.
-// Syntax and an unresolved import block when they hide an applicable static enforce policy.
+// Enforcement, shared with `check`, which fails on the cause kept here. A hook blocks on it only when
+// it is in CONTROL. Syntax and an unresolved import are kept when they hide a static enforce policy.
 // Shadow keeps every unresolved import, because integrity stays enforced there. `warn` never blocks.
 export function blocking(lock: Lock, vs: Violation[], cause: Cause | null, context?: { rel: string | null; phase: Phase }): { cause: Cause | null; violations: Violation[] } {
   const on = enforced(lock);
@@ -193,8 +193,8 @@ function loopHalt(i: DecideInput, loop: Loop, attempt: number, streak: number): 
   return null;
 }
 
-// Stop blocks up to maxStopBlocks per turn. A human cause blocks once: on reentry the agent cannot fix
-// it, so the turn ends and the human is told (same rule as the launcher's fail-closed Stop).
+// Stop blocks up to maxStopBlocks per turn. A human cause would block once, then end the turn and tell
+// the human, but no cause in CONTROL is a human one today.
 function stopBlock(i: DecideInput, s: Sorted, text: Text): Decision {
   const stop = i.stop ?? NO_STOP;
   const cause = s.form?.cause ?? null;

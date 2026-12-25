@@ -153,7 +153,7 @@ function absent(error: unknown, path: string): boolean {
 
 // The path a write to `abs` lands on: realpath of the deepest existing ancestor plus the rest. A
 // dangling symlink on the way is replaced by its target, since writing through it creates the
-// target. A symlink loop throws (ELOOP or too many hops): unforeseen, so the launcher denies.
+// target. A symlink loop throws (ELOOP or too many hops): unforeseen, so the engine fails (A6).
 export function canonical(abs: string): string {
   let path = abs;
   for (let hops = 0; hops < 40; hops++) {
@@ -190,7 +190,7 @@ export function samePlace(a: string, b: string): boolean {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     // A path that is not there is a different place. A permission or loop error is not
-    // "different": the caller denies instead of treating an unreadable directory as unmatched.
+    // "different": it throws instead of treating an unreadable directory as unmatched.
     if (code === "ENOENT" || code === "ENOTDIR") return false;
     throw error;
   }
@@ -206,7 +206,7 @@ function realPathOf(existing: string, rest: string): string | null {
   }
 }
 
-// Missing is absent. A permission or loop error is not "no project": the caller denies.
+// Missing is absent. A permission or loop error is not "no project": it throws.
 function nodeExists(path: string): boolean {
   try { return statSync(path, { throwIfNoEntry: false }) !== undefined; }
   catch (error) {

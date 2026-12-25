@@ -45,7 +45,7 @@ export function redirect(_e: HookEvent | Rejected): string | null {
 }
 
 // MH-19, MH-20: the engine that the lock of the root at or above `dir` pins, when it is another one
-// and not below FLOOR. null: this engine decides, and lockOf denies an older or unreadable pin.
+// and not below FLOOR. null: this engine decides, and lockOf judges from the preset.
 export function pinned(dir: string): string | null {
   const root = findRoot(canonical(dir), () => true);
   const lock = root === null ? undefined : json(readText(join(root, LOCK)) ?? "") as { engine?: unknown } | undefined;
@@ -61,9 +61,9 @@ export function delegate(_dir: string, _argv: string[], _data = engineHome()): {
   return null;
 }
 
-// MH-06: a call its adapter refused denies through the event's channel when it may reach a root:
+// MH-06: a call its adapter refused is answered on the event's channel when it may reach a root:
 // one of its directories does, or names a machine file (MH-17), or the session already reached one,
-// or it carries no directory at all. Otherwise a changed contract must not block every repo.
+// or it carries no directory at all. Otherwise it is silent. Only a control cause blocks.
 export function rejected(r: Rejected): Decision {
   if (r.kind === "post-invocation" || !reaches(r)) return told(null);
   const call: Call = { session: NOBODY, kind: r.kind, callId: "", abs: null, root: null, rel: null, startedAt: clock() };
@@ -136,7 +136,7 @@ export function contractDiagnostic(presetText: string | null, lockText: string |
 const CONFLICT = /^<{7}(?: |$)[\s\S]*^>{7}(?: |$)/m;
 
 // #67: a merge, rebase or cherry-pick conflicted on the contract. The lock is derived, so either side
-// of it serves; the preset is the human's to merge. Every agent call stays denied (fail closed).
+// of it serves; the preset is the human's to merge. With a conflicted preset hooks give a note and `check` fails.
 export function conflictDiagnostic(paths: string[]): string {
   return `Merge conflict: git left ${paths.join(" and ")} unmerged or with conflict markers, so no contract can be evaluated: every edit and Stop stays denied and \`pregate session rebase\` is unavailable. The agent cannot resolve contract files. The human resolves the conflict outside the agent: merge ${PRESET} by hand or take one side, take either side of ${LOCK} (it is recompiled, e.g. \`git checkout --theirs -- ${LOCK}\`), \`git add\` both, then prepare \`pregate update --project --preview\` and approve only its displayed digest-bound command, then conclude the merge, rebase or cherry-pick (\`git commit\`, or \`git rebase --continue\` / \`git cherry-pick --continue\`). If an older hook blocks recovery, the human can type \`! pregate update\` inside the harness.`;
 }
@@ -145,7 +145,7 @@ export function conflictDiagnostic(paths: string[]): string {
 export function conflictedContract(root: string): string[] {
   try { return unmerged(root, [PRESET, LOCK]); }
   catch (error) {
-    // This list only decorates a denial. Git failing is not proof that no conflict exists.
+    // This list only adds detail to a message. Git failing is not proof that no conflict exists.
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
@@ -389,7 +389,7 @@ export function recompiled(root: string, staged: boolean): Loaded | { errors: st
 }
 
 // decide, then the event record (§4.1 steps 14 and 15). Without state there are no counters: a
-// failed record turns the call into a human-cause deny.
+// failed record adds a state-io note, and an enforced rule still blocks.
 export function settle(call: Call, o: Outcome): Decision {
   // Counters only shape a denial; an allowed call skips reading the session's history.
   const bare = inputOf(call, o);

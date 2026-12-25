@@ -5,10 +5,10 @@ import type { GitChanges } from "./shell.ts";
 
 // The files a git command that moves history or the worktree would change, found with read-only
 // git queries before it runs. `worktree`: files it writes or deletes; `index`: entries it stages.
-// The shell denies an in-scope worktree path and a protected path on either list. A plain checkout
+// The shell denies a protected path on either list. Other paths are not a cause. A plain checkout
 // or switch of an existing branch on a clean worktree reports the differing files on the index
 // only: they arrive with that branch. null: a form not read here (an in-progress sequence, a
-// `--stdin` list, a prefix), which the guard treats as a write to anything. The shell layer runs
+// `--stdin` list, a prefix), which the guard does not judge. The shell layer runs
 // git; the core only judges the paths.
 const MAX_PATHS = 50_000;
 
