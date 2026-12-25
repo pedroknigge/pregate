@@ -9,7 +9,7 @@ const ROOT = join(import.meta.dir, "..");
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name === "dist" || name === ".git" || name === "vendor") continue;
+    if (name === "node_modules" || name === "dist" || name === ".git" || name === ".cache" || name === "vendor") continue;
     const path = join(dir, name);
     const st = lstatSync(path);
     if (st.isSymbolicLink()) continue;

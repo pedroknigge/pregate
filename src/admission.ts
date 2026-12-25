@@ -30,11 +30,13 @@ export interface Call {            // one hook call, as decide and its event rec
   session: Session; kind: HookEvent["kind"]; callId: string;
   startedAt: number;               // monotonic boundary start, supplied by the imperative shell
   abs: string | null; root: string | null; rel: string | null;
+  beside?: boolean;                // another file of this call already has a note: only this one's first line is shown
 }
 export type Rooted = Call & { root: string; rel: string };   // a call on a file below an accepted root
 export interface Outcome {
   lock: Lock | null; lockHash: string | null; introduced: Violation[]; form: Form | null;
   protectedPath: boolean; astHash: string | null; after: string | null; before: string | null;
+  importsOnly?: true;              // an importer the call did not edit, judged by the import rules alone
 }
 
 export const NOTHING: Outcome = { lock: null, lockHash: null, introduced: [], form: null, protectedPath: false, astHash: null, after: null, before: null };

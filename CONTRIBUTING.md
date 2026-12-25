@@ -40,6 +40,19 @@ bun test
 
 `bun run deadcode` runs knip with `knip.json`. It reports no unused file, export or dependency; a new finding names a real entry point to add or code to remove.
 
+The `precision` job in CI measures the labeled sample again on the pinned corpus and compares it
+with the committed report. Run it after you change a rule or a check:
+
+```sh
+bun scripts/bench-audit-repos.ts --precision --baseline bench/precision-report.json
+```
+
+It fetches the pinned repositories into `.cache/precision` once and takes about 20 seconds after
+that. It fails when a resolved false positive comes back, when a true positive is lost, or when a
+pack with at least 6 labels loses precision. Fix the rule. If a reviewed label changes on purpose,
+correct it in `bench/labels` and commit the report as [the reproduce command](docs/guides/rule-precision.md#reproduce)
+writes it. Commit a new report also when more false positives are resolved, so that the check holds them.
+
 `bun test` signs and verifies release archives offline. It uses the cosign shim at
 `test/shims/cosign` (a fixed path in this repository). It does not download cosign, does
 not copy a cosign binary into a temporary directory, and does not contact Sigstore.

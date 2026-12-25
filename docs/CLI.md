@@ -37,7 +37,7 @@ usage:
   pregate feedback list [--days <n>] [--json]
   pregate feedback draft <finding-id> --as correct|false-positive|uncertain [--note <text>] [--days <n>]
   pregate feedback show | apply <digest> [--yes]
-  pregate dispute [--last | <event id>]
+  pregate dispute [--last | <event id>] [--rule <id>]
   pregate issue list
   pregate issue draft (--last | <event id>) [--include-code | --repro <dir|repro.json>] [--note <text>] [--title <text>]
   pregate issue draft --no-event --title <text> --note <text> [--repro <dir|repro.json>]
@@ -228,6 +228,10 @@ Evidence is bound to the current contract and selected input tree; edits/additio
 `report` and `feedback list/draft` default to a seven-day window. `--days` accepts a positive finite number up to 36500. Reports are observations; `check --all` or `audit` evaluates current code. `storage prune --older-than` uses the same positive day bound; preview/recover only draft a plan, and apply requires its digest.
 
 `report --json` includes `sessionBaselines` for sessions with observations in the selected window: retained `head`, `currentHead`, `startedWithSession`, `dirtyFiles`, `createdAt` in Unix milliseconds, `status` and `reason`. Legacy capture times stay null; missing/invalid snapshots are disclosed without recreation. Stop retains its session baseline across commits, while CLI check uses HEAD/index/merge-base. A clean CLI check does not clear a Stop finding. The report reads metadata, not snapshot contents, and does not reset history. Legacy events without a root still need readable snapshots for root inference.
+
+`report --json` also includes `outcomes`, one row per rule from recorded events alone: `told`, `gone`, `goneLater`, `ignored`, `open` and `disputed`. `outcomesBasis` defines them. `noisyRules` lists a rule when at least 5 findings have an outcome and most were ignored, or when human labels put its reviewed precision below 70%, with the next step. Neither changes the contract. A noisy rule, a rule with a human false-positive label and a rule disputed in the window are not in `enforceCandidates`, in the session-start offer, or in the list `audit` and `promote` propose; `audit --json` names them in `heldCandidates`, and `promote --rule <id>` still proposes one.
+
+`dispute` drafts a regression case from a call that told the agent about a rule: a denial, an advisory or a warning. `--last` is the most recent one, `--rule` is needed when the call told several, and `--last --rule <id>` is the last call that told that rule. The report counts a disputed finding once.
 
 `preset compile` validates source fixtures and refreshes the lock; it does not grant local consent or migrate pins. Compilation and update previews report interactive import-review cost. Shadow/warn rules do not initiate unchanged-importer sweeps on Pre/Stop or stdin checks; direct-file observations and audit/commit/CI remain.
 

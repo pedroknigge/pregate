@@ -33,9 +33,9 @@ import type { Recorded } from "./report.ts";
 import { sarifFailure, sarifReport } from "./sarif.ts";
 import { validate } from "./schema.ts";
 import * as state from "./state.ts";
-import { eventFiles, sha256, stateDir } from "./state.ts";
+import { eventFiles, sha256 } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
-import type { Analysis, BaselineRead, CallEvent, Cause, Decision, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
+import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
 import { accepted, changed, changes, contextFile, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
 
 export interface Finding { id: string; session: string; folder: string; event: CallEvent }
@@ -55,16 +55,15 @@ export type JudgedFile = Omit<FileState, "before"> & { before: string | null | B
 export interface Review { violations: Violation[]; form: Form | null; astHash: string | null; before?: string | null }
 interface Planned { c: ProposedChange; abs: string; disk: string | null; current: string | null; r: ReturnType<typeof apply> }
 interface Output { format: "agent" | "sarif"; refused: string | null; notes: string[] }
-interface DependencyAdmission { contract: Loaded | Cause; importsOf: ImportMemo }
+interface Placed extends Planned { beside: boolean }   // a file of a call, and whether an earlier one already has a note
+interface DependencyAdmission { contract: Loaded | Cause; importsOf: ImportMemo; beside: boolean }
 
 export const CLEAN: Review = { violations: [], form: null, astHash: null };
 
-// Reports and feedback share the same dated selection and legacy root inference.
-export function records(since = 0): Recorded[] {
-  const dir = join(stateDir(), "sessions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((session) => {
-    const folder = join(dir, session);
+// Reports and feedback share the same dated selection and legacy root inference. A session of this
+// project can hold events of others: the caller still selects by root.
+export function records(root: string, since = 0): Recorded[] {
+  return state.projectSessions(root).flatMap(({ session, folder }) => {
     if (!existsSync(join(folder, "events"))) return [];
     let roots: string[] | undefined;
     const legacyRoots = () => roots ??= readdirSync(folder).filter((d) => existsSync(join(folder, d, "snapshot.json")))
@@ -78,12 +77,15 @@ export function records(since = 0): Recorded[] {
   });
 }
 
+// The findings a human disputed since `since`, one per call and rule.
+export function disputes(root: string, since = 0): DisputeMark[] {
+  return state.projectSessions(root).flatMap(({ folder }) => state.disputeMarks(folder))
+    .filter((mark) => mark.at >= since && (mark.root === root || samePlace(mark.root, root)));
+}
+
 export function findings(root: string): Finding[] {
-  const dir = join(stateDir(), "sessions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((session) => {
-    const folder = join(dir, session), events = join(folder, "events");
-    if (!existsSync(events)) return [];
+  return state.projectSessions(root).flatMap(({ session, folder }) => {
+    if (!existsSync(join(folder, "events"))) return [];
     return eventFiles(folder).flatMap((file) => {
       const event = JSON.parse(readFileSync(file, "utf8")) as CallEvent;
       return event.root === root && (event.form !== null || event.violations.length > 0)
@@ -476,15 +478,17 @@ export async function onPreEdit(changes: ProposedChange[]): Promise<Decision> {
   };
   const ds: Decision[] = [];
   const importsOf = memoizedImports();
-  for (const p of planned) ds.push(await preEdit(p, overlay, startedAt, load, importsOf));
+  for (const p of planned) ds.push(await preEdit({ ...p, beside: noted(ds) }, overlay, startedAt, load, importsOf));
   for (const root of [...new Set(planned.map((p) => findRoot(dirname(p.abs), enabled)).filter((r): r is string => r !== null))]) {
-    ds.push(...await preDependencies(root, planned, overlay, startedAt, { contract: load(root), importsOf }));
+    ds.push(...await preDependencies(root, planned, overlay, startedAt, { contract: load(root), importsOf, beside: noted(ds) }));
   }
   return merge(ds);
 }
 
+const noted = (ds: Decision[]) => ds.some((d) => d.full !== "");
+
 async function preDependencies(root: string, planned: Planned[], overlay: Overlay, startedAt: number, admission: DependencyAdmission): Promise<Decision[]> {
-  const { contract, importsOf } = admission;
+  const { contract, importsOf, beside } = admission;
   const members = planned.filter((p) => within(root, p.abs));
   if (members.length === 0) return [];
   const c = members[0]!.c;
@@ -512,10 +516,12 @@ async function preDependencies(root: string, planned: Planned[], overlay: Overla
   const reviews = importReviewProgress(dependencyRules(loaded.lock, "pre").map(rule => rule.id), () =>
     dependencyReviews(() => owned(root, workspacePaths(root), accepted(sid)), { lock: loaded.lock, phase: "pre", changed, read, before, now: clock, importsOf, cache: openDependencyCache(root), ...evaluationProgress(),
       identity: rel => relative(root, canonical(join(root, rel))) }));
-  return reviews.filter((r) => r.form !== null || r.violations.length > 0).map((r) => settle(
-    { session: c.session, callId: c.callId, kind: "pre-edit", abs: join(root, r.rel), root, rel: r.rel, startedAt },
-    { ...NOTHING, lock: loaded.lock, lockHash: loaded.hash, introduced: r.violations, form: r.form, astHash: r.astHash, after: read(r.rel), before: r.form === null ? before(r.rel) : null },
+  const ds: Decision[] = [];
+  for (const r of reviews.filter((r) => r.form !== null || r.violations.length > 0)) ds.push(settle(
+    { session: c.session, callId: c.callId, kind: "pre-edit", abs: join(root, r.rel), root, rel: r.rel, startedAt, beside: beside || noted(ds) },
+    { ...NOTHING, lock: loaded.lock, lockHash: loaded.hash, introduced: r.violations, form: r.form, astHash: r.astHash, after: read(r.rel), before: r.form === null ? before(r.rel) : null, importsOnly: true },
   ));
+  return ds;
 }
 
 async function contractEdit(planned: Planned[], overlay: Overlay, startedAt: number): Promise<Decision | null> {
@@ -571,13 +577,13 @@ function plan(c: ProposedChange, abs: string): Planned {
   return { c, abs, disk, current, r: apply(current, c.edit) };
 }
 
-async function preEdit(planned: Planned, overlay: Overlay, startedAt: number, load: (root: string) => Loaded | Cause, importsOf: ImportMemo): Promise<Decision> {
-  const { c, abs, disk, current, r } = planned;
+async function preEdit(planned: Placed, overlay: Overlay, startedAt: number, load: (root: string) => Loaded | Cause, importsOf: ImportMemo): Promise<Decision> {
+  const { c, abs, disk, current, r, beside } = planned;
   const sid = state.key(c.session);
   const located = locate(sid, dirname(abs));
   const root = isCause(located) ? null : located;
   const rel = root === null ? null : relative(root, abs);
-  const call: Call = { session: c.session, kind: "pre-edit", callId: c.callId, abs, root, rel, startedAt };
+  const call: Call = { session: c.session, kind: "pre-edit", callId: c.callId, abs, root, rel, startedAt, beside };
   if (isCause(located)) return settle(call, { ...NOTHING, form: locatedForm(sid, located, dirname(abs)) });
   // MH-17: a session that reached no root has only the machine's files guarded, and writes nothing.
   if (root === null && state.roots(sid).filter((r) => enabled(r)).length === 0) return told(null);

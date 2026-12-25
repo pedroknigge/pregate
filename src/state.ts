@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { markReached } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
 import { catFileBatch, git, gitFailure } from "./git.ts";
-import type { CallEvent, Cause, Decision, Session, Snapshot } from "./types.ts";
+import type { CallEvent, Cause, Decision, DisputeMark, Session, Snapshot } from "./types.ts";
 import { storageDir, WINDOWS } from "./platform.ts";
 import { pathKey } from "./paths.ts";
 import { withStateWrite } from "./state-lease.ts";
@@ -13,6 +13,7 @@ import { withStateWrite } from "./state-lease.ts";
 // <sid> is key(session):
 //   sessions/<sid>/events/<UTC date>/<turnH>~<agentH>~<fileH>~<verdict>~<form>~<callIdH>.json
 //   sessions/<sid>/blobs/<sha256>
+//   sessions/<sid>/disputes/<H(event, rule)>.json   a human's dispute of one told finding
 //   sessions/<sid>/<rootHash>/snapshot.json · head/<H(rel)>.json · sources.json
 
 export function sha256(text: string | Uint8Array): string {
@@ -108,6 +109,18 @@ export function eventName(e: CallEvent): string {
   const file = e.kind === "stop" ? "stop" : e.path === null ? "-" : H(pathKey(e.path));
   const call = H(e.kind === "stop" ? String(e.at) : e.callId);
   return `${[H(e.turn), e.agentId === null ? "-" : H(e.agentId), file, e.verdict, e.form === null ? 0 : 1, call].join("~")}.json`;
+}
+
+// The session folders that can hold an event of `root`. A session creates <rootHash>/ on first
+// contact, so one that reached only other projects is skipped without reading its events: a machine
+// can hold thousands of sessions. On Windows a root has two spellings and so two hashes: skip none.
+export function projectSessions(root: string): { session: string; folder: string }[] {
+  const sessions = join(stateDir(), "sessions");
+  if (!existsSync(sessions)) return [];
+  return readdirSync(sessions).map((session) => ({ session, folder: join(sessions, session) })).filter(({ folder }) => {
+    if (WINDOWS || existsSync(join(folder, H(root)))) return true;
+    return statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true && !readdirSync(folder).some((name) => /^[0-9a-f]{12}$/.test(name));
+  });
 }
 
 // New histories are date-partitioned before any event content is read. Flat histories remain
@@ -232,7 +245,22 @@ export function agentEdits(sid: string): Map<string, { paths: Set<string>; finis
   return agents;
 }
 
-// `after` goes to blobs/ (with deny, ask or shadowed) before the event that names it.
+// Disputing the same finding again replaces its mark, so it counts once.
+export function markDisputed(folder: string, mark: DisputeMark): void {
+  withStateWrite(folder, () => {
+    mkdirSync(join(folder, "disputes"), { recursive: true });
+    writeAtomic(join(folder, "disputes", `${H(`${mark.event}\0${mark.rule}`)}.json`), JSON.stringify(mark));
+  });
+}
+
+export function disputeMarks(folder: string): DisputeMark[] {
+  const dir = join(folder, "disputes");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((name) => /^[0-9a-f]{12}\.json$/.test(name))
+    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")) as DisputeMark);
+}
+
+// `after` goes to blobs/ (with deny, ask, shadowed or a told finding) before the event that names it.
 export function record(sid: string, e: CallEvent, after: string | null, before: string | null = null): void | Cause {
   if ((after === null ? null : sha256(after)) !== e.afterSha) throw new Error("record: afterSha does not match after");
   const dir = sessionDir(sid);

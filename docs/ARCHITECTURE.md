@@ -501,7 +501,7 @@ export interface CallEvent {       // contents of the event file (for decide and
   callId: string; turn: string; agentId: string | null; kind: HookEvent["kind"]; path: string | null;
   verdict: Decision["verdict"]; halted: boolean; form: Cause | null; shadowed: boolean;
   violations: Violation[];         // introduced deny/ask (counters, precision, correction in one attempt)
-  afterSha: string | null;         // on deny, ask, or shadowed, `after` is copied to blobs/<afterSha>
+  afterSha: string | null;         // on deny, ask, shadowed, or a told finding, `after` is copied to blobs/<afterSha>
   astHash: string | null;
 }
 // Name: <turnH>~<agentH>~<fileH>~<verdict>~<form:0|1>~<callIdH>.json   (H = sha256[:12]; agentH "-" = principal;
@@ -518,7 +518,8 @@ export interface CallEvent {       // contents of the event file (for decide and
 ```
 sessions/<harness>:<sid>/
   events/<turnH>~<agentH>~<fileH>~<verdict>~<form>~<callIdH>.json    CallEvent (tmp + rename)
-  blobs/<sha256>                    content: dirty files at start and `after` of deny/ask/shadowed
+  blobs/<sha256>                    content: dirty files at start and `after` of deny/ask/shadowed/told
+  disputes/<H(event, rule)>.json    a human's dispute of one told finding: {event, rule, root, at}
   <rootHash>/snapshot.json          Snapshot. The <rootHash>/ directory is created complete in a temporary
                                     directory and moved with rename (fails if it already exists): there is never
                                     a <rootHash>/ without a snapshot
@@ -571,7 +572,7 @@ Every known cause goes through `decide → encode`. The unforeseen exits with ex
 | 12 | `analyze(before_session)`, recomputed (A12), **[Δ wave 3]** under `comparedLock(lock, after)`: diff rules, those the "after" violates, and import rules; the rest cannot change `introduced()` (`ratchet.test.ts` proves it on the catalog fixtures) | ~4 ms (300 lines) / ~25 ms (2,000); less with `comparedLock` | **[Δ wave 2]** A form cause in the "before" counts as an absent `before`: all of `after` is new (strict), which the agent can correct; a deny on text that cannot change does not |
 | 13 | `ratchet.introduced(lock, rel, before, after)` | < 1 ms | — |
 | 14 | `decide()`: `readdir` of `events/` (the agent's per-turn cap, including form denies), read of events for the same (agent, file) ordered by `at` for counters, no progress (repeated `astHash` or a count that does not fall), and **3 form denies in a row on the file ⇒ halt** **[Δ]**. `ask` only if `session.interactive ∧ loop.allowAsk ∧ path not protected`. In `shadow`, `shadowed` is set (`blocking`, §7.2 #3) | 1–3 ms | — |
-| 15 | Write the `CallEvent` (tmp + rename; name with keys) and, on deny, ask, or `shadowed`, `after` in `blobs/<afterSha>` | < 1 ms | `state-io` (deny + halt): without state there are no counters |
+| 15 | Write the `CallEvent` (tmp + rename; name with keys) and, on deny, ask, `shadowed`, or a told finding, `after` in `blobs/<afterSha>` | < 1 ms | `state-io` (deny + halt): without state there are no counters |
 | 16 | Selected adapter `encode`, one `writeSync` per channel. Five dialects: MULTI-HARNESS MH-14; no adapter emits `allow` | < 1 ms | — |
 
 **Why an ERROR outside the window cannot hide anything new (A19).** What is outside the window is byte for byte equal to `current`. `current` is either the state left by a call already evaluated in this session, or the base (snapshot or HEAD), or the result of a shell escape, which Stop evaluates with the window against `before_session`. That text contributes no introduced violations, and the ratchet discounts it. If the new text falls inside an ERROR node that starts outside, that node intersects the window and denies.

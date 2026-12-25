@@ -48,11 +48,9 @@ async function promotionLine(cwd: string): Promise<string | null> {
   mkdirSync(dirname(marker), { recursive: true });
   writeFileSync(marker, "");
   try {
-    const [{ records, unifyRoot }, { promotionReady, promotionText }, { applicable }] = await Promise.all([import("./recorded.ts"), import("./report.ts"), import("./report-command.ts")]);
-    const now = Date.now();
-    const ready = promotionReady(unifyRoot(records(now - 14 * 86_400_000), root), root, now);
-    const rules = applicable(root, ready.rules);
-    return rules.length === 0 ? null : promotionText({ rules, edits: ready.edits });
+    const [{ promotionText }, { readyToPromote }] = await Promise.all([import("./report.ts"), import("./report-command.ts")]);
+    const ready = readyToPromote(root);
+    return ready.rules.length === 0 ? null : promotionText(ready);
   } catch {
     // fail-closed: an unreadable event history omits this optional line only. The briefing and every
     // check are unchanged, and pregate report names the failure.

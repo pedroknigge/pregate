@@ -58,7 +58,8 @@ test("a protected-path block is one line, and a retry deny carries the bounded-a
   const text = denyText([v(1, 1)], LOCK, 1, "retry", CTX).full;
   expect(text).toContain("propose a bounded rule/pack change");
   expect(text).toContain("Do not suggest disabling PREGATE or its hooks just to unblock the task");
-  expect(text).toContain("ask the user to run `pregate dispute --last`");
+  // --last alone is the newest finding, which can be an advisory told after this denial.
+  expect(text).toContain("ask the user to run `pregate dispute --last` with --rule and the rule ID");
   expect(text).toContain("pregate explain core/CC-FN-001");
   // The harness-specific procedure stays in explain, not repeated on every deny.
   expect(text).not.toContain("Codex 0.166");

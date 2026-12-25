@@ -19,8 +19,8 @@
       "path": "examples/error/index.js",
       "line": 52,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "console.log('Express started on port 3000') is a console.log call in an example server, not in a test file."
+      "verdict": "false-positive",
+      "note": "The start message of a runnable example server is its terminal output, not a leftover debug call."
     },
     {
       "corpus": "express",
@@ -39,8 +39,8 @@
       "path": "examples/static-files/index.js",
       "line": 43,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "console.log('  GET /css/style.css') is a console.log call in an example server, not in a test file."
+      "verdict": "false-positive",
+      "note": "The start message of a runnable example server is its terminal output, not a leftover debug call."
     },
     {
       "corpus": "react-markdown",

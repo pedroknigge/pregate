@@ -11,7 +11,7 @@ import { readTree } from "../src/disk.ts";
 import type { Files, Host, Lock, Preset } from "../src/types.ts";
 import { VERSIONS } from "../src/versions.ts";
 import {
-  applyLabels, assertAgentSample, assertUniqueLabels, labelCounts, LIMITS, parseLabelFile, renderPrecision, siteKey, strideSample,
+  applyLabels, assertAgentSample, assertUniqueLabels, labelCounts, LIMITS, parseLabelFile, precisionLosses, renderPrecision, siteKey, strideSample,
   type CorpusRow, type FindingSite, type LabeledSample, type PrecisionReport,
 } from "./precision.ts";
 
@@ -19,7 +19,8 @@ const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|svelte|py|go|rs)$/i;
 const CONFIG = /(^|\/)(package\.json|tsconfig.*\.json)$/;
 const EXCLUDE = new Set(["node_modules", "vendor", "dist", "build", "coverage", ".next", "target", ".git"]);
 const MAX_SOURCE_BYTES = 32 * 1024 * 1024;
-const USAGE = "usage: bench-audit-repos.ts --precision [--corpus <file>] [--labels <dir>] [--packs <dir>] [--catalog <dir>] [--cache <dir>] [--out <file>] [--markdown <file>] [--findings <file>] [--sample <file>] [--agent-sample <file>] [--skip-offline]";
+const RATCHET_HELP = "Fix the rule. If a reviewed label changed on purpose, correct it in bench/labels and commit the report written without --baseline.";
+const USAGE = "usage: bench-audit-repos.ts --precision [--corpus <file>] [--labels <dir>] [--packs <dir>] [--catalog <dir>] [--cache <dir>] [--out <file>] [--markdown <file>] [--findings <file>] [--sample <file>] [--agent-sample <file>] [--baseline <report.json>] [--skip-offline]";
 
 interface Options {
   corpus: string;
@@ -32,6 +33,7 @@ interface Options {
   findings: string | null;
   sample: string | null;
   agentSample: string;
+  baseline: string | null;
   skipOffline: boolean;
 }
 
@@ -69,8 +71,8 @@ export async function measurePrecision(options: Options): Promise<PrecisionRepor
   const applied = applyLabels(prepared.map((pack) => pack.ns), found, labels);
   const lost = applied.unmatched.filter((label) => label.verdict !== "false-positive");
   if (lost.length) {
-    const sample = lost.slice(0, 8).map((label) => `${label.pack} ${label.path}:${label.line}`).join("; ");
-    throw new Error(`${lost.length} labels did not match a finding: ${sample}`);
+    const sample = lost.map((label) => `${label.pack} ${label.path}:${label.line}`).join("; ");
+    throw new Error(`${lost.length} labels did not match a finding: ${sample}${options.baseline === null ? "" : `\n${RATCHET_HELP}`}`);
   }
   assertAgentSample(found, applied.matched, recorded);
   const resolved = applied.unmatched.filter((label) => label.verdict === "false-positive");
@@ -106,14 +108,30 @@ export function parsePrecisionArgs(argv: string[], root: string): Options {
   const options: Options = {
     corpus: resolve(root, "bench/corpus.json"), labels: resolve(root, "bench/labels"),
     packs: resolve(root, "packs"), catalog: resolve(root, "catalog"), cache: resolve(root, ".cache/precision"),
-    out: null, markdown: null, findings: null, sample: null, agentSample: resolve(root, "bench/agent-sample.json"), skipOffline: false,
+    out: null, markdown: null, findings: null, sample: null, agentSample: resolve(root, "bench/agent-sample.json"), baseline: null, skipOffline: false,
   };
   const args = [...argv];
   while (args.length) takePrecision(options, args, root);
   return options;
 }
 
-export function writeReport(report: PrecisionReport, options: Options): void {
+// The ratchet: `--baseline <committed report>`. Without --out it only compares.
+export async function runPrecision(options: Options): Promise<number> {
+  const committed = options.baseline === null ? null : JSON.parse(readFileSync(options.baseline, "utf8")) as PrecisionReport;
+  if (committed !== null && committed.schemaVersion !== 3) throw new Error(`${options.baseline}: expected a schema 3 precision report`);
+  const report = await measurePrecision(options);
+  if (report === null) return 0;
+  const losses = committed === null ? [] : precisionLosses(committed, report);
+  if (losses.length > 0) {
+    console.error(`precision ratchet: ${losses.length} regression${losses.length === 1 ? "" : "s"} against ${options.baseline}\n${losses.map((loss) => `  ${loss}`).join("\n")}\n${RATCHET_HELP}`);
+    return 1;
+  }
+  if (committed === null || options.out !== null) writeReport(report, options);
+  if (committed !== null) console.error(`precision ratchet: ${report.labels.resolved} resolved false positives stay resolved; no true positive or pack precision was lost${report.resolved.length > committed.resolved.length ? ". More are resolved now: commit a new report to hold them" : ""}`);
+  return 0;
+}
+
+function writeReport(report: PrecisionReport, options: Options): void {
   const json = stableJson(report);
   const markdown = renderPrecision(report);
   if (options.out) writeFileSync(options.out, json);
@@ -141,6 +159,7 @@ function takePrecision(options: Options, args: string[], root: string): void {
   else if (flag === "--findings") options.findings = path;
   else if (flag === "--sample") options.sample = path;
   else if (flag === "--agent-sample") options.agentSample = path;
+  else if (flag === "--baseline") options.baseline = path;
   else throw new Error(USAGE);
 }
 
