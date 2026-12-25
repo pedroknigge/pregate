@@ -1,1 +1,202 @@
-{"$schema": "../../../../../schema/check.v1.json","id": "javascript/safety/no-await-in-loop","version": "1.0.1","area": "safety","cardinality": "singleton","dimension": "javascript.await-in-loop","minSeverity": null,"params": {},"impl": {"kind": "pattern","patterns": {"typescript": [{"id": "await-in-loop","rule": {"kind": "await_expression","inside": {"stopBy": {"any": [{"kind": "function_declaration"},{"kind": "function_expression"},{"kind": "arrow_function"},{"kind": "generator_function"},{"kind": "generator_function_declaration"},{"kind": "method_definition"}]},"any": [{"kind": "for_statement"},{"kind": "for_in_statement"},{"kind": "while_statement"},{"kind": "do_statement"}]}}}]}},"phase": ["pre","stop","commit","ci"],"feedback": {"message": "{symbol} directly awaits inside a loop. Review ordering and backpressure; parallelize only independent work within an explicit concurrency budget."}}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "javascript/safety/no-await-in-loop",
+  "version": "1.0.1",
+  "area": "safety",
+  "cardinality": "singleton",
+  "dimension": "javascript.await-in-loop",
+  "minSeverity": null,
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "await-in-loop",
+          "rule": {
+            "kind": "await_expression",
+            "inside": {
+              "stopBy": {
+                "any": [
+                  {
+                    "kind": "function_declaration"
+                  },
+                  {
+                    "kind": "function_expression"
+                  },
+                  {
+                    "kind": "arrow_function"
+                  },
+                  {
+                    "kind": "generator_function"
+                  },
+                  {
+                    "kind": "generator_function_declaration"
+                  },
+                  {
+                    "kind": "method_definition"
+                  }
+                ]
+              },
+              "any": [
+                {
+                  "kind": "for_statement"
+                },
+                {
+                  "kind": "for_in_statement"
+                },
+                {
+                  "kind": "while_statement"
+                },
+                {
+                  "kind": "do_statement"
+                }
+              ],
+              "field": "body",
+              "not": {
+                "matches": "sequential"
+              }
+            }
+          },
+          "utils": {
+            "sequential": {
+              "any": [
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": {
+                        "any": [
+                          {
+                            "kind": "function_declaration"
+                          },
+                          {
+                            "kind": "function_expression"
+                          },
+                          {
+                            "kind": "arrow_function"
+                          },
+                          {
+                            "kind": "generator_function"
+                          },
+                          {
+                            "kind": "generator_function_declaration"
+                          },
+                          {
+                            "kind": "method_definition"
+                          }
+                        ]
+                      },
+                      "kind": "return_statement"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": {
+                        "any": [
+                          {
+                            "kind": "function_declaration"
+                          },
+                          {
+                            "kind": "function_expression"
+                          },
+                          {
+                            "kind": "arrow_function"
+                          },
+                          {
+                            "kind": "generator_function"
+                          },
+                          {
+                            "kind": "generator_function_declaration"
+                          },
+                          {
+                            "kind": "method_definition"
+                          },
+                          {
+                            "kind": "for_statement"
+                          },
+                          {
+                            "kind": "for_in_statement"
+                          },
+                          {
+                            "kind": "while_statement"
+                          },
+                          {
+                            "kind": "do_statement"
+                          },
+                          {
+                            "kind": "switch_statement"
+                          }
+                        ]
+                      },
+                      "kind": "break_statement"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": {
+                        "any": [
+                          {
+                            "kind": "function_declaration"
+                          },
+                          {
+                            "kind": "function_expression"
+                          },
+                          {
+                            "kind": "arrow_function"
+                          },
+                          {
+                            "kind": "generator_function"
+                          },
+                          {
+                            "kind": "generator_function_declaration"
+                          },
+                          {
+                            "kind": "method_definition"
+                          }
+                        ]
+                      },
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "^(\\w+\\.)?(sleep|delay|wait|setTimeout|backoff|throttle)$"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.*",
+            "**/bench/**",
+            "**/benches/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} directly awaits inside a loop. Review ordering and backpressure; parallelize only independent work within an explicit concurrency budget."
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/config.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "config-module",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "An application module named config is imported by application code. Only *.config.* files are read by a tool."
+  }
+}

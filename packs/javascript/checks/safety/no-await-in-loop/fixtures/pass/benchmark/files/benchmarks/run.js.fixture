@@ -1,0 +1,3 @@
+for (const task of tasks) {
+  await measure(task);
+}

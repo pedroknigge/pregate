@@ -1,0 +1,7 @@
+export function walk(items: string[]): void {
+  for (let i = 0, end = items.length; i < end; i++) record(items[i]);
+  for (let [key, value] of Object.entries(items)) {
+    value = value.trim();
+    record(key, value);
+  }
+}

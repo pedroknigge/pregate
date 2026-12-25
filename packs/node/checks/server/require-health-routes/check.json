@@ -20,7 +20,42 @@
                 "has": {
                   "stopBy": "end",
                   "kind": "call_expression",
-                  "regex": "createServer|\\.listen\\s*\\("
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "has": {
+                          "field": "property",
+                          "regex": "^listen$"
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "has": {
+                          "field": "arguments",
+                          "has": {
+                            "nthChild": 1,
+                            "any": [
+                              {
+                                "kind": "arrow_function"
+                              },
+                              {
+                                "kind": "function_expression"
+                              },
+                              {
+                                "kind": "string"
+                              },
+                              {
+                                "kind": "template_string"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               {
@@ -61,14 +96,51 @@
                   }
                 ]
               }
-            ]
+            ],
+            "not": {
+              "any": [
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^(net|tls)\\.createServer$"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "import_statement"
+                      },
+                      {
+                        "kind": "call_expression",
+                        "has": {
+                          "field": "function",
+                          "regex": "^(require|import)$"
+                        }
+                      }
+                    ],
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "string",
+                      "regex": "^[\"'](\\.{1,2}/.*[A-Za-z]|@/|~/|#)"
+                    }
+                  }
+                }
+              ]
+            }
           },
           "ignores": [
-            "**/*.test.ts",
-            "**/*.spec.ts",
-            "**/*.test.tsx",
-            "**/*.spec.tsx",
-            "**/__tests__/**"
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.*"
           ]
         }
       ]

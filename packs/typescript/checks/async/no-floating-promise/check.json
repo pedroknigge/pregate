@@ -55,39 +55,193 @@
                 },
                 {
                   "not": {
+                    "matches": "handled"
+                  }
+                },
+                {
+                  "not": {
+                    "has": {
+                      "field": "function",
+                      "regex": "^cy\\s*\\."
+                    }
+                  }
+                }
+              ]
+            },
+            "handled": {
+              "any": [
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "has": {
+                          "field": "property",
+                          "regex": "^then$"
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "nthChild": {
+                            "position": 2
+                          },
+                          "any": [
+                            {
+                              "kind": "identifier"
+                            },
+                            {
+                              "kind": "member_expression"
+                            },
+                            {
+                              "kind": "arrow_function"
+                            },
+                            {
+                              "kind": "function_expression"
+                            },
+                            {
+                              "kind": "call_expression"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "has": {
+                          "field": "property",
+                          "regex": "^catch$"
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "nthChild": 1,
+                          "any": [
+                            {
+                              "kind": "identifier",
+                              "not": {
+                                "regex": "^(undefined|noop)$"
+                              }
+                            },
+                            {
+                              "kind": "member_expression"
+                            },
+                            {
+                              "kind": "call_expression"
+                            },
+                            {
+                              "any": [
+                                {
+                                  "kind": "arrow_function"
+                                },
+                                {
+                                  "kind": "function_expression"
+                                }
+                              ],
+                              "has": {
+                                "field": "body",
+                                "any": [
+                                  {
+                                    "any": [
+                                      {
+                                        "kind": "call_expression"
+                                      },
+                                      {
+                                        "kind": "assignment_expression"
+                                      },
+                                      {
+                                        "kind": "augmented_assignment_expression"
+                                      },
+                                      {
+                                        "kind": "update_expression"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "call_expression"
+                                        },
+                                        {
+                                          "kind": "assignment_expression"
+                                        },
+                                        {
+                                          "kind": "augmented_assignment_expression"
+                                        },
+                                        {
+                                          "kind": "update_expression"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "not": {
+                                "has": {
+                                  "field": "body",
+                                  "has": {
+                                    "stopBy": {
+                                      "any": [
+                                        {
+                                          "kind": "function_declaration"
+                                        },
+                                        {
+                                          "kind": "generator_function_declaration"
+                                        },
+                                        {
+                                          "kind": "function_expression"
+                                        },
+                                        {
+                                          "kind": "generator_function"
+                                        },
+                                        {
+                                          "kind": "arrow_function"
+                                        },
+                                        {
+                                          "kind": "method_definition"
+                                        }
+                                      ]
+                                    },
+                                    "kind": "throw_statement"
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
                     "all": [
                       {
                         "has": {
-                          "field": "function",
-                          "kind": "member_expression",
-                          "has": {
-                            "field": "property",
-                            "regex": "^then$"
-                          }
+                          "field": "property",
+                          "regex": "^finally$"
                         }
                       },
                       {
                         "has": {
-                          "field": "arguments",
-                          "has": {
-                            "nthChild": {
-                              "position": 2
-                            },
-                            "any": [
-                              {
-                                "kind": "identifier"
-                              },
-                              {
-                                "kind": "member_expression"
-                              },
-                              {
-                                "kind": "arrow_function"
-                              },
-                              {
-                                "kind": "function_expression"
-                              }
-                            ]
-                          }
+                          "field": "object",
+                          "matches": "handled"
                         }
                       }
                     ]

@@ -59,8 +59,8 @@ proxy, or a helper whose name is not the one listed.
 | `NODE-EDGE-001` | Security headers are set at the edge when the process does not set them. | evidence | deny |
 | `NODE-SIGNAL-001` | A file that calls `createServer` or `.listen(` registers SIGTERM and SIGINT handlers that call `.close(`. | proxy, same-file | warn |
 | `NODE-TIMEOUT-001` | That server file sets `headersTimeout`, `requestTimeout`, `keepAliveTimeout`, and a `limit` / `maxBodySize` / `bodyLimit`. | proxy, same-file | warn |
-| `NODE-ROUTE-001` | That server file registers `"/health"` and `"/ready"`. | proxy, same-file | warn |
-| `NODE-ENVPARSE-001` | A raw `process.env` read shares a file with a schema `parse` / `safeParse` / `cleanEnv` of `process.env`. | proxy, same-file | warn |
+| `NODE-ROUTE-001` | A file that calls `.listen(` and imports no local module registers `"/health"` and `"/ready"`. | proxy, same-file | warn |
+| `NODE-ENVPARSE-001` | A raw `process.env` read, other than `NODE_ENV`, shares a file with a schema `parse` / `safeParse` / `cleanEnv` of `process.env`. | proxy, same-file | warn |
 | `NODE-HEADERS-001` | That server file calls `helmet` or sets a common security header. Edge proof is `NODE-EDGE-001`. | proxy, same-file | warn |
 | `NODE-OBSERVE-001` | That server file imports or constructs pino or winston and names `requestId` or `x-request-id`. | proxy, same-file | warn |
 | `NODE-ASYNC-001` | An async `get`/`post`/`put`/`patch`/`delete`/`all` or `createServer` callback is wrapped (`asyncHandler`, `catchAsync`, `wrap`) or contains `try`. | proxy, call | warn |

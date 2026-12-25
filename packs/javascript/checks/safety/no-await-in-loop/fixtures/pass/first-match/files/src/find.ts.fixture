@@ -1,0 +1,17 @@
+async function find(mirrors) {
+  for (const mirror of mirrors) {
+    const found = await probe(mirror);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function drain(reader) {
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    use(value);
+  }
+}
+
+export const runner = { find, drain };

@@ -50,14 +50,42 @@
                   ]
                 }
               }
+            },
+            "not": {
+              "any": [
+                {
+                  "regex": "^process\\.env(\\??\\.NODE_ENV|(\\?\\.)?\\[[\"']NODE_ENV[\"']\\])$"
+                },
+                {
+                  "inside": {
+                    "field": "left",
+                    "any": [
+                      {
+                        "kind": "assignment_expression"
+                      },
+                      {
+                        "kind": "augmented_assignment_expression"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "unary_expression",
+                    "regex": "^delete\\b"
+                  }
+                }
+              ]
             }
           },
           "ignores": [
-            "**/*.test.ts",
-            "**/*.spec.ts",
-            "**/*.test.tsx",
-            "**/*.spec.tsx",
-            "**/__tests__/**"
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.*",
+            "**/*.config.*"
           ]
         }
       ]

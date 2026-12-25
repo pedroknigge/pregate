@@ -1,0 +1,7 @@
+async function send() {
+  for (const message of await list()) {
+    post(message);
+  }
+}
+
+export const runner = send;

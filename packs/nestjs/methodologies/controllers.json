@@ -61,7 +61,7 @@
         {
           "with": "typescript/TS-THROW-001",
           "kind": "contradicts",
-          "why": "NEST-CODE-001 directs error responses to a thrown HttpException, and TS-THROW-001 denies throws inside methods of an exported controller class.",
+          "why": "NEST-CODE-001 directs error responses to a thrown HttpException, and TS-THROW-001 reports throws inside methods of an exported controller class.",
           "settle": "Exclude **/*.controller.ts from TS-THROW-001: Nest maps a thrown HttpException to the response. Keep TS-THROW-001 on services and domain code."
         }
       ],

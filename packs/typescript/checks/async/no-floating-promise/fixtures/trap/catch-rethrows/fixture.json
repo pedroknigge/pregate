@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/again.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "catch-rethrows",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A handler that throws leaves a second rejected promise with no owner."
+  }
+}

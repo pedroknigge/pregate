@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app/pair.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "next-handler-sends",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A send in the next function of the file does not answer this request."
+  }
+}

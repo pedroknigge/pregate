@@ -1,0 +1,6 @@
+export function save(order: string): void {
+  saveInvoiceAsync(order).catch((error) => {
+    report(error);
+    throw error;
+  });
+}

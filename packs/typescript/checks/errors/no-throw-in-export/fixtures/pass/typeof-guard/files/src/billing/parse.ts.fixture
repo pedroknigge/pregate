@@ -1,0 +1,6 @@
+export function parse(text: string): number {
+  if (typeof text !== "string" || text.length === 0) {
+    throw new Error("text must be a string");
+  }
+  return Number(text);
+}

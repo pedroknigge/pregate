@@ -1,0 +1,9 @@
+import type { NextFunction, Request, Response } from "express";
+
+export function show(req: Request, res: Response): void {
+  if (!req.query.id) {
+    res.status(400);
+    return;
+  }
+  res.send("ok");
+}

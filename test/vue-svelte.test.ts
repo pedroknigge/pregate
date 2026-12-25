@@ -120,3 +120,21 @@ test("Svelte component with module and instance scripts evaluates TypeScript and
     );
   }
 });
+
+test("component scripts keep their default export, and a let the template may assign is not const", () => {
+  const compiled = compile(JSON.stringify({
+    name: "component-script", version: "0.0.0", engine: VERSIONS.engine, enforcement: "enforce",
+    methodologies: ["typescript/named-exports", "typescript/checked"],
+    sources: [{ ns: "core", kind: "builtin", version: VERSIONS.core }, { ns: "typescript", kind: "library", version: JSON.parse(librarySource("typescript")!["source.json"]!).version }],
+  }), (source) => source.kind === "builtin" ? BUILTIN : source.kind === "library" ? librarySource(source.ns) : null, VERSIONS);
+  if ("errors" in compiled) throw new Error(compiled.errors.join("\n"));
+  const rules = (path: string, text: string): string[] => {
+    const out = analyze(compiled.lock, "pre", path, text, { read: () => null, now: () => 0 });
+    if ("cause" in out) throw new Error(out.cause);
+    return out.violations.map((v) => v.rule).filter((rule) => /TS-(DEFAULT|CONST)-001$/.test(rule)).sort();
+  };
+  const script = 'let count = 0;\nexport default { name: "Counter" };\n';
+  expect(rules("src/Counter.vue", `<template><b @click="count += 1">{{ count }}</b></template>\n<script lang="ts">\n${script}</script>\n`)).toEqual([]);
+  expect(rules("src/Counter.svelte", `<script lang="ts">\n${script}</script>\n<b on:click={() => (count += 1)}>{count}</b>\n`)).toEqual([]);
+  expect(rules("src/counter.ts", script)).toEqual(["typescript/TS-CONST-001", "typescript/TS-DEFAULT-001"]);
+});

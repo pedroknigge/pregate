@@ -1,0 +1,8 @@
+async function send(messages) {
+  for (const message of messages) {
+    await post(message);
+    await sleep(200);
+  }
+}
+
+export const runner = send;
