@@ -22,15 +22,144 @@
                 "kind": "optional_parameter"
               }
             ],
-            "has": {
-              "field": "type",
+            "all": [
+              {
+                "has": {
+                  "field": "type",
+                  "has": {
+                    "stopBy": "neighbor",
+                    "kind": "predefined_type",
+                    "regex": "^boolean$"
+                  }
+                }
+              },
+              {
+                "has": {
+                  "field": "pattern",
+                  "kind": "identifier",
+                  "pattern": "$P"
+                }
+              },
+              {
+                "inside": {
+                  "kind": "formal_parameters",
+                  "inside": {
+                    "not": {
+                      "inside": {
+                        "any": [
+                          {
+                            "kind": "arguments"
+                          },
+                          {
+                            "kind": "pair"
+                          },
+                          {
+                            "kind": "parenthesized_expression"
+                          },
+                          {
+                            "kind": "as_expression"
+                          },
+                          {
+                            "kind": "satisfies_expression"
+                          }
+                        ]
+                      }
+                    },
+                    "has": {
+                      "field": "body",
+                      "any": [
+                        {
+                          "matches": "selected"
+                        },
+                        {
+                          "kind": "parenthesized_expression",
+                          "has": {
+                            "matches": "selected"
+                          }
+                        },
+                        {
+                          "kind": "statement_block",
+                          "has": {
+                            "any": [
+                              {
+                                "kind": "if_statement",
+                                "has": {
+                                  "field": "condition",
+                                  "has": {
+                                    "matches": "flag"
+                                  }
+                                }
+                              },
+                              {
+                                "kind": "return_statement",
+                                "has": {
+                                  "any": [
+                                    {
+                                      "matches": "selected"
+                                    },
+                                    {
+                                      "kind": "parenthesized_expression",
+                                      "has": {
+                                        "matches": "selected"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "utils": {
+            "flag": {
+              "any": [
+                {
+                  "kind": "identifier",
+                  "pattern": "$P"
+                },
+                {
+                  "kind": "unary_expression",
+                  "regex": "^!",
+                  "has": {
+                    "field": "argument",
+                    "kind": "identifier",
+                    "pattern": "$P"
+                  }
+                },
+                {
+                  "kind": "binary_expression",
+                  "regex": "^[\\w$]+\\s*[!=]==?\\s*(true|false)$",
+                  "has": {
+                    "field": "left",
+                    "kind": "identifier",
+                    "pattern": "$P"
+                  }
+                }
+              ]
+            },
+            "selected": {
+              "kind": "ternary_expression",
               "has": {
-                "stopBy": "neighbor",
-                "kind": "predefined_type",
-                "regex": "^boolean$"
+                "field": "condition",
+                "matches": "flag"
               }
             }
-          }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.{js,jsx,mjs,cjs,ts,tsx}"
+          ]
         }
       ]
     }
@@ -42,6 +171,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} takes a boolean parameter. Split the operation or name the mode."
+    "message": "{symbol} takes a boolean parameter that selects what the function does. Split the operation or name the mode."
   }
 }

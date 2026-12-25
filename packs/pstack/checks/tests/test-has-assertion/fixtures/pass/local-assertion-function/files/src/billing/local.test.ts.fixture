@@ -1,0 +1,13 @@
+function same(left: Invoice, right: Invoice): void {
+  expect(left).toEqual(right);
+}
+const rejects = (value: unknown): void => {
+  if (accepts(value)) throw new Error("accepted");
+};
+
+test("copies the invoice", () => {
+  same(copy(invoice), invoice);
+});
+test("refuses text", () => {
+  rejects("1200");
+});

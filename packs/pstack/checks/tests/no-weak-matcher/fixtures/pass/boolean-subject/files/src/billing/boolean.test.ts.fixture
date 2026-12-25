@@ -1,0 +1,7 @@
+it("marks every line as paid", () => {
+  expect(lines.every((line) => line.paid)).toBeTruthy();
+  expect(invoice.total === 1200).toBeTruthy();
+  expect(isPaid(invoice)).toBeTruthy();
+  expect(invoice.isOpen).toBeFalsy();
+  expect(screen.queryByText("open")).toBeFalsy();
+});

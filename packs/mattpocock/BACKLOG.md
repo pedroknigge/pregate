@@ -4,7 +4,7 @@ The [complete skill ledger](INVARIANTS.md) is the canonical inventory. This docu
 
 ## Testing beyond local syntax
 
-The engine cannot determine whether a seam was approved, whether it is public, whether a test observes a private collaborator or external contract, or whether an expected value was derived independently from the spec. MP-SELF-001 admits only identical identifiers/scalars; arithmetic recomputation through variables would require dataflow and an independent oracle. MP-MOCK-001 admits relative module replacements; path naming cannot establish ownership or system boundaries. MP-CALLS-001 and MP-MOCK-BRANCH-001 require review of external ordering/count contracts and stateful fakes.
+The engine cannot determine whether a seam was approved, whether it is public, whether a test observes a private collaborator or external contract, or whether an expected value was derived independently from the spec. MP-SELF-001 admits only identical identifiers/scalars; arithmetic recomputation through variables would require dataflow and an independent oracle. MP-MOCK-001 admits relative module replacements; path naming cannot establish ownership or system boundaries. MP-CALLS-001 and MP-MOCK-BRANCH-001 require review of external ordering/count contracts and stateful fakes; MP-CALLS-001 is off by default for that reason.
 
 One logical assertion may require multiple syntactic assertions. Do not ship a maximum-expect-count rule. Do not require every matcher argument to be a literal: an independently sourced fixture or worked example is valid. Red-before-green, one slice per cycle and refactoring deferred to review need ordered execution/session evidence. The seam note added at this pin (what a proposed seam catches and what it misses) is text in the conversation that agrees the seam. A test file does not carry that note.
 
@@ -12,7 +12,7 @@ Deepening explicitly replaces shallow-module tests. A blanket test/assertion del
 
 ## Deep modules and interfaces
 
-A module may be a function, class, package or a tier-spanning slice. The interface includes caller knowledge, ordering, invariants, configuration and error behavior. MP-PARAMS-001 only measures effective input width with a local max; upstream does not specify four inputs.
+A module may be a function, class, package or a tier-spanning slice. The interface includes caller knowledge, ordering, invariants, configuration and error behavior. MP-PARAMS-001 only measures the number of inputs a caller writes in order with a local max; upstream does not specify four inputs.
 
 Depth is leverage, not implementation-line padding or a class-method count. The deletion test, locality, actual adapter variation, accepting dependencies and returning results all require semantic context. A ban on every constructor or void-returning function would reject legitimate adapters and stateful modules. A one-adapter port is a candidate for design review, not an AST violation.
 

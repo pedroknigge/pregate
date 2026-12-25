@@ -1,0 +1,6 @@
+it("loads the invoice", async () => {
+  expect(invoice).toBeDefined();
+  expect(invoice.lines).toBeDefined();
+  await expect(load("none")).rejects.toBeDefined();
+  expect(other.total).toBe(1200);
+});

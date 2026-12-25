@@ -1,0 +1,23 @@
+export type Listener = (data: string, isBinary: boolean) => void;
+
+export interface Queue {
+  enable(on?: boolean): this;
+}
+
+export function limit(kind: "min" | "max", inclusive: boolean): Limit {
+  return { kind, inclusive };
+}
+
+export const codec = {
+  reverse: (input: boolean) => {
+    if (input) return "yes";
+    return "no";
+  },
+};
+
+export function safe(config: Config, isServer: boolean): Config {
+  return (set) => {
+    if (!isServer) return config(set);
+    throw new Error("server");
+  };
+}

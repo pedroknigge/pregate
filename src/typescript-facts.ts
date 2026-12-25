@@ -32,15 +32,26 @@ export function typescriptFactNodes(fact: TypescriptFact, parsed: Parsed): Node[
 }
 
 // Tests explain their setup in the words of the code under test.
-const TEST_FILE = /(^|\/)(__tests__|tests?)\/|\.(test|spec)\.[^/]*$|(^|\/)test\.[cm]?[jt]sx?$/;
+const TEST_FILE = /(^|\/)(__tests__|tests?)\/|\.(test|spec|tst)(-d)?\.[^/]*$|(^|\/)test\.[cm]?[jt]sx?$/;
 // Comments a tool or an editor reads, and debt with an owner.
 const MARKER = /\b(TODO|FIXME|HACK|XXX)\([A-Za-z0-9][A-Za-z0-9._-]+|@ts-expect-error|eslint-|biome-ignore|pregate-|istanbul|#(end)?region\b|\bc8\b|SPDX-License-Identifier|Copyright|@license|\/\/\/\s*<reference/i;
 // A retired API with no word on what replaces it.
 const RETIRED = /@deprecated[\s*]*(\/\s*$|\n\s*\*\s*(@|$))/;
 const SILENCED = /@ts-(ignore|nocheck)\b/;
+const UNEXPLAINED = /@ts-(ignore|nocheck)[\s*:-]*(\/\s*)?$/;
 const ORDER = /^\/\/\s*do not (remove|delete|touch|edit|modify)\b/i;
 // A block, a citation, a license, a label, or a comment that gives a reason or a condition.
-const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why)\b/i;
+const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why|must|never|always|only|unless|until|except|already|cannot|no-?op|intentional(ly)?|(special|edge|corner) case)\b/i;
+// Code that is commented out, or a line of it. PS-COMMENTED-001 owns that shape.
+const CODE = /[;{(,<]\s*$|=>|^\/\/\s*(export|import|const|let|var|function|class|interface|type)\s[^=({<:;]*[=({<:;]|^\/\/\s*[\w$.]+(<|\??:\s|\(.*\)$)|^\/\/\s*[}\])<]/;
+// What the code does not do is not in its names.
+const DENIES = /\bnot\b/i;
+// A line of rules or dashes draws a section.
+const RULED = /^\/\/\s*([-=*#~/_+])\1{2,}|([-=*#~/])\2{2,}\s*$/;
+// Where statements run. Everywhere else (a module, a type, a class, a list) a comment that names the
+// next item is a heading, unless it is an instruction that says the operation again.
+const BODIES = new Set(["statement_block", "switch_case", "switch_default"]);
+const INSTRUCTION = /^\/\/\s*(load|get|fetch|read|write|create|make|return|define|declare|initiali[sz]e|init|handle|check|verify|validate|parse|convert|compute|calculate|call|invoke|run|start|stop|add|remove|delete|update|send|save|store|render|print|log|generate|construct|instantiate|assign|append|iterate|loop|increment|decrement|register|skip|exit)s?\s+[\w"'`]/i;
 // The unit of a value is a fact a number does not carry.
 const UNIT = /\bin (ms|(milli|micro|nano)?seconds|minutes|hours|days|bytes|[kmg]i?b|px|pixels|percent|cents|degrees|radians|utc)\b/i;
 const FILLER = new Set(["the", "and", "its", "for", "with", "when", "then", "that", "this", "from", "into", "our", "all", "any", "are", "was", "has", "have", "will", "non", "not", "but", "you", "your", "them", "their", "can", "now", "here"]);
@@ -48,7 +59,9 @@ const SHORT: Record<string, string> = { err: "error", req: "request", res: "resp
 
 // A comment narrates when at least half of its words are names in the code it sits on. That is what
 // the tree can decide; a paraphrase in other words stays unreported. A comment that runs over
-// several lines is usually an explanation: only its first line is judged, and it needs two thirds.
+// several lines is usually an explanation: only its first line is judged. That line, and a comment of
+// more than four words, needs two thirds.
+// A heading and a line of code that is commented out repeat names by nature, so they are not judged.
 function narrations(parsed: Parsed): Node[] {
   if (TEST_FILE.test(parsed.rel)) return [];
   const comments = parsed.root.descendantsOfType("comment");
@@ -57,15 +70,24 @@ function narrations(parsed: Parsed): Node[] {
     const text = comment.text;
     if (MARKER.test(text)) return false;
     if (RETIRED.test(text)) return true;
-    if (EXPLAINS.test(text) || UNIT.test(text)) return false;
-    if (SILENCED.test(text) || ORDER.test(text)) return true;
+    if (EXPLAINS.test(text) || UNIT.test(text)) return UNEXPLAINED.test(text);
+    if (SILENCED.test(text)) return UNEXPLAINED.test(text);
+    if (ORDER.test(text)) return true;
+    if (DENIES.test(text) || RULED.test(text) || CODE.test(text) || heading(comment, runs[index])) return false;
     const { code, lines } = narrated(comment, runs[index], parsed.text);
     const names = words(code);
     const said = words(text).filter((word) => !FILLER.has(word));
     const repeated = said.filter((word) => names.some((name) => sameWord(word, name)));
     // A number alone is not a name: `4096 KB` beside 4096 gives the unit.
-    return repeated.some((word) => !/^[0-9]/.test(word)) && repeated.length / said.length >= (lines > 1 ? 2 / 3 : 1 / 2);
+    return repeated.some((word) => !/^[0-9]/.test(word)) && repeated.length / said.length >= (lines > 1 || said.length > 4 ? 2 / 3 : 1 / 2);
   });
+}
+
+// A name over an item of a module, a type, a class or a list, or one word over a block of statements.
+function heading(comment: Node, last: Node | undefined): boolean {
+  if (!BODIES.has(comment.parent?.type ?? "")) return !INSTRUCTION.test(comment.text);
+  const next = last?.nextNamedSibling;
+  return !!next && next.endPosition.row - next.startPosition.row > 2 && /^\/\/\s*\S+$/.test(comment.text);
 }
 
 // The last comment of each run of comments on consecutive lines, at the index of the first one. A

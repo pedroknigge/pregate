@@ -404,10 +404,20 @@ function recWidth(n: Rec | null, info: GrammarInfo, g: Grammar): number {
   }
 }
 
-function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar): number {
+// named: an object of named fields is one input, and a placeholder (`_`, `__`) is none.
+function recNamedWidth(param: Rec, info: GrammarInfo, g: Grammar): number {
+  const pattern = recField(param, "pattern", g) ?? recField(param, "left", g) ?? recField(param, "name", g) ?? param;
+  if (/^_+$/.test(recText(pattern))) return 0;
+  const type = recField(param, "type", g);
+  const shape = type && (recType(type, info) === "type_annotation" ? recMembers(type, info)[0] ?? null : type);
+  if (recType(pattern, info) === "object_pattern" || (shape && ["object_type", "intersection_type", "union_type", "generic_type"].includes(recType(shape, info)))) return 1;
+  return recWidth(param, info, g);
+}
+
+function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar, named = false): number {
   if (recType(fn, info) === "arrow_function" && recField(fn, "parameter", g)) return 1;
   const list = recField(fn, "parameters", g);
-  return list ? recMembers(list, info).reduce((sum, param) => sum + recWidth(param, info, g), 0) : 0;
+  return list ? recMembers(list, info).reduce((sum, param) => sum + (named ? recNamedWidth(param, info, g) : recWidth(param, info, g)), 0) : 0;
 }
 
 function recFunctions(p: Parsed): FunctionFact[] {
@@ -418,7 +428,7 @@ function recFunctions(p: Parsed): FunctionFact[] {
     const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0);
     const body = recField(fn, "body", g);
     const count = body ? firstAtOrAfter(statements, body.end) - firstAtOrAfter(statements, body.start) : 0;
-    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g), ...(fn.parent && recType(fn.parent, info) === "arguments" ? { callback: true } : {}) };
+    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g), named: recParamCount(fn, info, g, true), ...(fn.parent && recType(fn.parent, info) === "arguments" ? { callback: true } : {}) };
   });
 }
 // The "statement" supertype of the grammar, without blocks and empty statements.
@@ -436,8 +446,9 @@ const STATEMENT_KINDS = [
 // lines = max(non-blank non-comment lines, statements): packing statements onto one line does not
 // shrink a function. params counts each member of an inline object or tuple type and of a
 // destructured pattern, so `opts: {a; b; c; d}` weighs 4. callback: a TypeScript or JavaScript function
-// written as a call argument, whose parameters the called function fixes.
-interface FunctionFact { symbol: string; line: number; lines: number; params: number; callback?: boolean }
+// written as a call argument, whose parameters the called function fixes. named: the parameters as a
+// caller writes them, where one object of named fields is one input (TypeScript and JavaScript only).
+interface FunctionFact { symbol: string; line: number; lines: number; params: number; named?: number; callback?: boolean }
 export function functions(p: Parsed): FunctionFact[] {
   const g = grammarOf(p.rel)!;
   if (g === "rust") return rustFunctions(p, codeLinePrefix(p));

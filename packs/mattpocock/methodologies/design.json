@@ -17,7 +17,10 @@
       ],
       "check": "mattpocock/interfaces/fn-max-params",
       "defaults": {
-        "max": 4
+        "max": 4,
+        "exempt": [
+          "<named-fields>"
+        ]
       },
       "severity": "warn",
       "source": {
@@ -27,7 +30,7 @@
       },
       "why": "A wide function input surface makes calling and testing the function harder. Four inputs is this pack's starting calibration, not an upstream numeric rule or a measure of module depth.",
       "fixHint": "Group inputs that form a genuine domain concept, or simplify the function's responsibility.",
-      "avoid": "This metric counts effective inputs, including destructuring, inline object leaves and tuple-rest slots. Named aggregate types are opaque. It applies to parsed functions/methods, including internal helpers; it does not identify public seams or measure leverage, semantic depth, method count, ordering constraints or error modes. Tune max and paths; do not pad an implementation or disguise unrelated inputs in an options bag.",
+      "avoid": "This metric counts the inputs a caller writes in order. An object parameter with named fields (a destructured pattern, an inline object type or a named type) is one input, and tuple-rest slots count one by one. A placeholder parameter named _ or __ is not counted: another API fixes that signature. It applies to parsed functions/methods, including internal helpers; it does not identify public seams or measure leverage, semantic depth, method count, ordering constraints or error modes. Tune max and paths; do not pad an implementation or disguise unrelated inputs in an options bag. Remove <named-fields> from exempt to count each field.",
       "examples": {
         "pass": "pass/four",
         "fail": "fail/five"

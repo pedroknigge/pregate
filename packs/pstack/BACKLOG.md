@@ -26,9 +26,9 @@ PS-LEGACY-001 refuses an import whose specifier contains `.legacy` or `/legacy/`
 
 ### Minimize reader load
 
-PS-LET-001 refuses a module-level `let`. PS-COMMENT-001 reports comments that may be narration. Counting layers between a question and its answer, and deciding that a one-caller wrapper should collapse, are judgment. Deleting the comment without changing the structure wins PS-COMMENT-001, which is why the preset `pstack-way` keeps it in shadow rather than pretending it is ungameable.
+PS-LET-001 reports a module-level `let` that a function writes or that the module exports. Whether that state must live as long as the module is judgment, so it warns. PS-COMMENT-001 reports comments that may be narration. Counting layers between a question and its answer, and deciding that a one-caller wrapper should collapse, are judgment. Deleting the comment without changing the structure wins PS-COMMENT-001, which is why the preset `pstack-way` keeps it in shadow rather than pretending it is ungameable.
 
-PS-COMMENT-001 decides one narrow question: whether the words of a comment are already names in the code beside it. The `comment-narration` fact compares them. It reports a comment when at least half of its words are there, or two thirds for the first line of a comment that runs over several lines. Until pack 1.2.1 the rule could not compare the two texts, so it reported every comment outside a list of exempt shapes, and on the pinned public corpus 12 of 17 sampled findings were false: domain facts, setup steps, and fragments of longer explanations. The exempt shapes stay. A paraphrase in other words is not reported, because meaning is judgment, so the default severity stays `warn`.
+PS-COMMENT-001 decides one narrow question: whether the words of a comment are already names in the code beside it. The `comment-narration` fact compares them. It reports a comment when at least half of its words are there, or two thirds for a comment of more than four words and for the first line of a comment that runs over several lines. A heading over an item, and code that is commented out, repeat names by nature and are exempt. Until pack 1.2.1 the rule could not compare the two texts, so it reported every comment outside a list of exempt shapes, and on the pinned public corpus 12 of 17 sampled findings were false: domain facts, setup steps, and fragments of longer explanations. The exempt shapes stay. A paraphrase in other words is not reported, because meaning is judgment, so the default severity stays `warn`.
 
 ### Model the domain
 
@@ -40,7 +40,7 @@ PS-COMMENTED-001 refuses a comment that starts with a statement keyword. "This c
 
 ### Test behavior, not implementation
 
-PS-WEAK-001 refuses matchers that pass on presence or truthiness. PS-EXPECT-001 refuses an `it` or `test` with no `expect` or `assert` call. Whether the assertion is the behavior a user sees, rather than a call count with the right name, is still judgment once the matcher is specific.
+PS-WEAK-001 reports matchers that pass on presence or truthiness when nothing stronger follows for the same value. PS-EXPECT-001 reports an `it` or `test` with no assertion that the file shows. An assertion helper from another file with a neutral name is not visible, so both rules warn. Whether the assertion is the behavior a user sees, rather than a call count with the right name, is still judgment once the matcher is specific.
 
 ### Type system discipline
 
@@ -48,7 +48,7 @@ PS-AS-001 is the domain slice. Branded ids, making illegal states unrepresentabl
 
 ### Prove it works
 
-PS-EXPECT-001 only checks that a test calls `expect` or `assert`. Running the real artifact, reading the real value, and refusing a self-report are a human or a harness step. The tree cannot see that the expected literal is the right one.
+PS-EXPECT-001 only checks that a test contains an assertion. Running the real artifact, reading the real value, and refusing a self-report are a human or a harness step. The tree cannot see that the expected literal is the right one.
 
 ## Principles with no binary slice
 

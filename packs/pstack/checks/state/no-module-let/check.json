@@ -16,21 +16,85 @@
           "rule": {
             "kind": "lexical_declaration",
             "regex": "^let\\b",
+            "any": [
+              {
+                "inside": {
+                  "kind": "export_statement"
+                }
+              },
+              {
+                "has": {
+                  "kind": "variable_declarator",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "name",
+                        "stopBy": "end",
+                        "any": [
+                          {
+                            "kind": "identifier"
+                          },
+                          {
+                            "kind": "shorthand_property_identifier_pattern"
+                          }
+                        ],
+                        "pattern": "$N"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "program",
+                        "has": {
+                          "any": [
+                            {
+                              "kind": "export_statement"
+                            },
+                            {
+                              "kind": "expression_statement",
+                              "regex": "^(module\\.)?exports\\b"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "program",
+                        "has": {
+                          "stopBy": {
+                            "kind": "program"
+                          },
+                          "matches": "write"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
             "not": {
               "inside": {
                 "stopBy": "end",
                 "any": [
                   {
-                    "kind": "function_declaration"
+                    "kind": "arrow_function"
                   },
                   {
-                    "kind": "arrow_function"
+                    "kind": "function_expression"
+                  },
+                  {
+                    "kind": "function_declaration"
                   },
                   {
                     "kind": "method_definition"
                   },
                   {
-                    "kind": "function_expression"
+                    "kind": "generator_function"
+                  },
+                  {
+                    "kind": "generator_function_declaration"
                   },
                   {
                     "kind": "class_declaration"
@@ -47,7 +111,152 @@
                 ]
               }
             }
-          }
+          },
+          "utils": {
+            "fn": {
+              "any": [
+                {
+                  "kind": "arrow_function"
+                },
+                {
+                  "kind": "function_expression"
+                },
+                {
+                  "kind": "function_declaration"
+                },
+                {
+                  "kind": "method_definition"
+                },
+                {
+                  "kind": "generator_function"
+                },
+                {
+                  "kind": "generator_function_declaration"
+                }
+              ]
+            },
+            "write": {
+              "any": [
+                {
+                  "kind": "assignment_expression",
+                  "has": {
+                    "field": "left",
+                    "any": [
+                      {
+                        "kind": "identifier",
+                        "pattern": "$N"
+                      },
+                      {
+                        "any": [
+                          {
+                            "kind": "array_pattern"
+                          },
+                          {
+                            "kind": "object_pattern"
+                          }
+                        ],
+                        "has": {
+                          "stopBy": "end",
+                          "pattern": "$N"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind": "augmented_assignment_expression",
+                  "has": {
+                    "field": "left",
+                    "kind": "identifier",
+                    "pattern": "$N"
+                  },
+                  "not": {
+                    "has": {
+                      "field": "operator",
+                      "regex": "^\\?\\?=$"
+                    }
+                  }
+                },
+                {
+                  "kind": "update_expression",
+                  "has": {
+                    "field": "argument",
+                    "kind": "identifier",
+                    "pattern": "$N"
+                  }
+                }
+              ],
+              "all": [
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "matches": "fn"
+                  }
+                }
+              ],
+              "not": {
+                "inside": {
+                  "stopBy": {
+                    "any": [
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "function_expression"
+                      },
+                      {
+                        "kind": "function_declaration"
+                      },
+                      {
+                        "kind": "method_definition"
+                      },
+                      {
+                        "kind": "generator_function"
+                      },
+                      {
+                        "kind": "generator_function_declaration"
+                      }
+                    ]
+                  },
+                  "kind": "if_statement",
+                  "has": {
+                    "field": "condition",
+                    "has": {
+                      "any": [
+                        {
+                          "kind": "unary_expression",
+                          "regex": "^!",
+                          "has": {
+                            "field": "argument",
+                            "pattern": "$N"
+                          }
+                        },
+                        {
+                          "kind": "binary_expression",
+                          "regex": "^[\\w$]+\\s*===?\\s*(undefined|null)$",
+                          "has": {
+                            "field": "left",
+                            "pattern": "$N"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.{js,jsx,mjs,cjs,ts,tsx}",
+            "**/*.svelte",
+            "**/{bench,benchmark,benchmarks}/**"
+          ]
         }
       ]
     }
@@ -59,6 +268,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} is a mutable module binding. Keep the let inside the operation that owns it."
+    "message": "{symbol} is a mutable module binding that a function of this module writes, or that the module exports. Keep the state inside the operation or the object that owns it."
   }
 }

@@ -1,0 +1,8 @@
+export const post = (id: string, isDraft?: boolean): void => {
+  const invoice = load(id);
+  if (!isDraft) {
+    send(invoice);
+  }
+};
+
+export const label = (id: string, long: boolean): string => (long ? `Invoice ${id}` : id);

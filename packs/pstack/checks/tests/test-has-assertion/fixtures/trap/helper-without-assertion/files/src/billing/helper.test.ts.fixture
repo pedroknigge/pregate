@@ -1,0 +1,14 @@
+function prepare(): Invoice {
+  return load("inv_1");
+}
+async function fetcher(): Promise<never> {
+  throw new Error("offline");
+}
+
+test("prepares the invoice", () => {
+  prepare();
+});
+test("queries the total", () => {
+  render(invoice);
+  screen.queryByText("1200");
+});

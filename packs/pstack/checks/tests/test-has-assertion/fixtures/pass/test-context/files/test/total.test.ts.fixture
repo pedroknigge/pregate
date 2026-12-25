@@ -1,0 +1,3 @@
+test("adds the lines", (t) => {
+  t.is(total([1, 2]), 3);
+});
