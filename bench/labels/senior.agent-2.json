@@ -109,8 +109,8 @@
       "path": "tslib.es6.js",
       "line": 217,
       "symbol": "__spreadArray",
-      "verdict": "uncertain",
-      "note": "Array.prototype.slice.call walks three members, which is the counted shape. It is a standard idiom on a builtin, not the layout of an object the caller does not own."
+      "verdict": "false-positive",
+      "note": "Array.prototype.slice.call walks three members, which is the counted shape. It is a standard idiom on a builtin, not the layout of an object the caller does not own. Reviewed 2026-12-25: false, because no owner can offer the method the rule asks for."
     }
   ]
 }
