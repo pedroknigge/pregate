@@ -307,6 +307,11 @@ if (!WINDOWS) test("the Vercel build leaves fitness evidence only to a job the b
   expect(checked(knows, older, older)).toBe("check --ratchet --base <base>");
   // The change under review cannot excuse itself by adding the job.
   expect(checked(knows, older, current)).toBe("check --ratchet --base <base>");
+  // Nor by removing it, and a job that is commented out makes no evidence.
+  expect(checked(knows, current, older)).toBe("check --ratchet --base <base>");
+  const disabled = current.replace(/^.*fitness run --all.*$/m, "            # $&");
+  expect(disabled).not.toBe(current);
+  expect(checked(knows, disabled, disabled)).toBe("check --ratchet --base <base>");
   expect(checked(before, current, current)).toBe("check --ratchet --base <base>");
 }, 60_000);
 

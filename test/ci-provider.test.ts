@@ -184,7 +184,7 @@ test("install --ci vercel writes the recipe and leaves an existing buildCommand"
     expect(actions.text).toContain("pregate-fitness");
     // The project's own setup steps survive a second install; the rest of the file is the template's.
     const workflow = join(dir, ".github/workflows/pregate.yml"), fresh = readFileSync(workflow, "utf8");
-    const own = fresh.replace("      # - run: npm ci\n", "      - run: npm ci && echo '$&'\n");
+    const own = fresh.replace("      # - run: npm ci\n", "      - run: npm ci && echo '$&'\n").replace("# <<< project setup\n", "# <<< project setup  \n");
     expect(own).not.toBe(fresh);
     writeFileSync(workflow, own.replace("timeout-minutes: 15", "timeout-minutes: 99"));
     install(dir, { gitHook: false, ci: ["github-actions"] });

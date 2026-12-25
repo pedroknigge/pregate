@@ -112,7 +112,7 @@ function ci(root: string, top: string): string {
 }
 
 // The project's own dependency setup in the evidence job. Everything else in the file is the template's.
-const SETUP = /^ *# >>> project setup[\s\S]*?^ *# <<< project setup$/m;
+const SETUP = /^ *# >>> project setup[\s\S]*?^ *# <<< project setup[ \t]*$/m;
 function keepSetup(template: string, current: string | null): string {
   const own = current === null ? null : SETUP.exec(current.replaceAll("\r\n", "\n"));
   return own === null ? template : template.replace(SETUP, () => own[0]);

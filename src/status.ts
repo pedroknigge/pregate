@@ -83,7 +83,7 @@ function backstops(root: string) {
   const top = repository ? git(root, ["rev-parse", "--show-toplevel"])?.trim() : undefined;
   return { repository, available, baseline: repository ? "CLI: Git HEAD/index/merge-base; Stop: retained session snapshot (pregate report --json)" : "filesystem snapshot; check --all scans the complete tree",
     preCommitConfigured: hook !== undefined && present(resolve(root, hook)) && (text(resolve(root, hook)) ?? "").includes("check --staged"),
-    ciRunsFitness: top !== undefined && /^[^#\n]*\bfitness run --all\b/m.test(text(join(top, ".github/workflows/pregate.yml")) ?? ""),
+    ciRunsFitness: top !== undefined && /^[^#\n]*(?:\bfitness run --all\b|\bmode:\s*["']?fitness\b)/m.test(text(join(top, ".github/workflows/pregate.yml")) ?? ""),
     ciTemplatePresent: top !== undefined && existsSync(join(top, ".github/workflows/pregate.yml")),
     ciProviders: detectProviders(root).map((provider) => ({ id: provider.id, detail: provider.detail, checks: provider.checks })) };
 }

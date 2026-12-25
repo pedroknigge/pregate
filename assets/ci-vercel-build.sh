@@ -108,20 +108,19 @@ fi
 pregate_bin="${work}/pregate"
 
 # This build has one job, so it never runs fitness verifiers: they run code of the change. When the
-# base commit's GitHub workflow has the job that runs them, the evidence is left to it. Without that
-# job the check judges the evidence here, and an adopted assertion with none fails the build.
+# GitHub workflow has the job that runs them, in the base commit and in this one, the evidence is left
+# to it: a change can neither add nor remove the job to excuse itself. Without that job the check
+# judges the evidence here, and an adopted assertion with none fails the build.
+evidence_job() {
+  # shellcheck disable=SC2016
+  git show "$1:.github/workflows/pregate.yml" 2>/dev/null | grep -E '^[^#]*"\$PREGATE" fitness run --all' >/dev/null
+}
 fitness=""
-workflow=""
-if [ -n "$base" ]; then
-  workflow=$(git show "${base}:.github/workflows/pregate.yml" 2>/dev/null || true)
+if [ -n "$base" ] && evidence_job "$base" && evidence_job HEAD; then
+  case "$("$pregate_bin" check --help)" in
+    *--no-fitness*) fitness="--no-fitness" ;;
+  esac
 fi
-case "$workflow" in
-  *'"$PREGATE" fitness run --all'*)
-    case "$("$pregate_bin" check --help)" in
-      *--no-fitness*) fitness="--no-fitness" ;;
-    esac
-    ;;
-esac
 
 head_sha=$(git rev-parse HEAD)
 if [ -n "$base" ] && [ "$base" != "$head_sha" ]; then

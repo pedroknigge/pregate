@@ -63,6 +63,15 @@ test("a throw from pregate check exits non-zero", () => {
     toolExecutionNotifications: [{ level: "error", message: { text: "pregate: Git exceeded its 5000 ms command deadline." } }] }]);
 });
 
+test("a throw from pregate audit --sarif is a report that did not finish", () => {
+  enable(root, data);
+  stallGit();
+  const audited = run(["audit", "--sarif"]);
+  expect(audited.code).toBe(2);
+  expect(JSON.parse(audited.stdout).runs[0].invocations[0]).toMatchObject({ executionSuccessful: false,
+    toolExecutionNotifications: [{ level: "error", message: { text: "PREGATE audit incomplete: Git exceeded its 5000 ms command deadline." } }] });
+});
+
 test("a hook whose engine throws is not an allow", () => {
   enable(root, data);
   stallGit();

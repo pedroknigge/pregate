@@ -177,6 +177,8 @@ test("status counts actual current, stale and failed fitness evidence separately
     expect(statusText(protectionStatus(root), true)).not.toContain(hint);
     put(".github/workflows/pregate.yml", "jobs:\n  pregate:\n    steps:\n      # fitness run --all\n      - run: pregate check --ratchet\n");
     expect(statusText(protectionStatus(root), true)).toContain(hint);
+    put(".github/workflows/pregate.yml", "jobs:\n  evidence:\n    steps:\n      - uses: pedroknigge/pregate@v1\n        with:\n          mode: fitness\n");
+    expect(statusText(protectionStatus(root), true)).not.toContain(hint);
     put(".github/workflows/pregate.yml", readFileSync(join(import.meta.dir, "../assets/ci-github.yml"), "utf8"));
     expect(statusText(protectionStatus(root), true)).not.toContain(hint);
     put("src/order.cjs", domain + "// Changed source invalidates proof.\n");

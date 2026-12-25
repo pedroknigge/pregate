@@ -313,6 +313,11 @@ test("check --no-fitness leaves the evidence to another job and still holds a ch
   const report = JSON.parse(run("check", "--all", "--no-fitness", "--format", "sarif").stdout).runs[0];
   expect(report.invocations[0]).toMatchObject({ executionSuccessful: true, toolExecutionNotifications: [{ level: "note" }] });
   expect(report.invocations[0].toolExecutionNotifications[0].message.text).toContain("1 adopted assertion not judged here");
+  // An audit fails on missing evidence too, and its report must say so: it has no finding to show.
+  const audited = run("audit", "--sarif"), auditRun = JSON.parse(audited.stdout).runs[0];
+  expect(audited.status).toBe(1); expect(auditRun.results).toEqual([]);
+  expect(auditRun.invocations[0].toolExecutionNotifications[0]).toMatchObject({ level: "error" });
+  expect(auditRun.invocations[0].toolExecutionNotifications[0].message.text).toContain("CORE-INV-001: UNVERIFIED");
   for (const local of [["--staged"], ["--stdin", "--path", "src/value.txt"]]) {
     const refused = run("check", ...local, "--no-fitness");
     expect(refused.status).toBe(1); expect(refused.stdout).toContain("usage:");
