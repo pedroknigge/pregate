@@ -171,4 +171,4 @@ test.skipIf(POWERSHELL === null)("the PowerShell parser follows the same preset 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-});
+}, 30_000);
