@@ -77,6 +77,56 @@ if (!WINDOWS) test("the CI template installs the base branch engine and verifies
   }
 });
 
+interface Step { name?: string; uses?: string; run?: string; with?: Record<string, unknown>; env?: Record<string, string> }
+interface Workflow { permissions: Record<string, string>; jobs: Record<string, { permissions?: unknown; env?: unknown; steps: Step[] }> }
+
+test("the evidence job is separate, gets the same engine first, and holds no secret", () => {
+  const yaml = readFileSync(join(import.meta.dir, "../assets/ci-github.yml"), "utf8");
+  const workflow = Bun.YAML.parse(yaml) as Workflow;
+  expect(workflow.permissions).toEqual({ contents: "read" });
+  expect(Object.keys(workflow.jobs)).toEqual(["pregate", "pregate-fitness"]);
+  const gate = workflow.jobs.pregate!, evidence = workflow.jobs["pregate-fitness"]!;
+  // Verifiers never run in the job that judges the contract.
+  expect(JSON.stringify(gate)).not.toContain("fitness run");
+  expect(gate.steps.at(-1)!.run).toContain('check --ratchet --base "$BASE" --no-fitness');
+  expect(JSON.stringify(evidence)).not.toMatch(/secrets\.|vars\./);
+  expect([evidence.permissions, evidence.env]).toEqual([undefined, undefined]);
+  expect(evidence.steps[0]!.with).toEqual({ "fetch-depth": 0, "persist-credentials": false });
+  const named = (steps: Step[], name: string) => steps.findIndex((step) => step.name === name);
+  const install = "Install the engine the base branch pins", run = "Run the adopted fitness assertions";
+  expect(evidence.steps[named(evidence.steps, install)]!.run).toBe(gate.steps[named(gate.steps, install)]!.run);
+  expect(evidence.steps.at(-1)!.name).toBe(run);
+  expect(evidence.steps.at(-1)!.env).toBeUndefined();
+  // The project's setup goes after the engine is installed and before the verifiers.
+  const marks = [yaml.lastIndexOf(`name: ${install}`), yaml.indexOf("# >>> project setup"), yaml.indexOf("# <<< project setup"), yaml.indexOf(`name: ${run}`)];
+  expect(marks.every((at, i) => at > (marks[i - 1] ?? 0))).toBe(true);
+});
+
+if (!WINDOWS) test("an engine from before --no-fitness keeps judging the evidence in the first job", () => {
+  const yaml = readFileSync(join(import.meta.dir, "../assets/ci-github.yml"), "utf8");
+  const jobs = (Bun.YAML.parse(yaml) as Workflow).jobs;
+  const area = mkdtempSync(join(tmpdir(), "pregate-ci-evidence-"));
+  try {
+    const said = (job: string, usage: string, exit: number) => {
+      const engine = join(area, "pregate");
+      writeFileSync(engine, `#!/bin/sh\nif [ "$2" = "--help" ]; then echo "${usage}"; exit 0; fi\necho "ran $*"; exit ${exit}\n`);
+      chmodSync(engine, 0o755);
+      const child = Bun.spawnSync(["bash", "-e", "-c", jobs[job]!.steps.at(-1)!.run!], { cwd: area, env: { PATH: process.env.PATH!, PREGATE: engine, BASE: "abc" }, stdout: "pipe", stderr: "pipe" });
+      return [child.exitCode, child.stdout.toString().trim()];
+    };
+    const knows = "check --ratchet --base <sha> [--no-fitness]", before = "check --ratchet --base <sha>";
+    for (const exit of [0, 1]) {
+      expect(said("pregate", knows, exit)).toEqual([exit, "ran check --ratchet --base abc --no-fitness"]);
+      expect(said("pregate", before, exit)).toEqual([exit, "ran check --ratchet --base abc"]);
+      expect(said("pregate-fitness", knows, exit)).toEqual([exit, "ran fitness run --all"]);
+    }
+    const [code, text] = said("pregate-fitness", before, 1);
+    expect(code).toBe(0); expect(text).toContain("The pregate job judges the fitness evidence"); expect(text).not.toContain("ran ");
+  } finally {
+    removeTree(area);
+  }
+});
+
 async function runTemplate(input: { area: string; cwd: string; base: string; script: string; cosignExit: string }): Promise<{ code: number; text: string; gh: string; cosign: string; envFile: string; runner: string }> {
   const { area, cwd, base, script, cosignExit } = input;
   const id = `run-${cosignExit}-${Math.random().toString(36).slice(2)}`;

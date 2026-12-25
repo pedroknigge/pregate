@@ -97,9 +97,12 @@ test("unrelated checks are not Pregate's Actions provider", () => {
   expect(comments).toBeNull();
 });
 
-test("the generated Actions workflow requires the pregate job", () => {
+test("the generated Actions workflow requires the pregate job and the fitness evidence job", () => {
   const yaml = readFileSync(join(import.meta.dir, "../assets/ci-github.yml"), "utf8");
-  expect(pregateJobNames(yaml)).toEqual(["pregate"]);
+  expect(pregateJobNames(yaml)).toEqual(["pregate", "pregate-fitness"]);
+  // The one-job template of an engine before check --no-fitness is still recognized.
+  const older = yaml.slice(0, yaml.indexOf("  # The fitness assertions the preset adopts")).replaceAll(" --no-fitness", "");
+  expect(pregateJobNames(older)).toEqual(["pregate"]);
 });
 
 test("detection sees Actions, Vercel, both, or neither", () => {
@@ -178,6 +181,17 @@ test("install --ci vercel writes the recipe and leaves an existing buildCommand"
     expect(actions.code).toBe(0);
     expect(readFileSync(join(dir, ".github/workflows/pregate.yml"), "utf8")).toContain("check --ratchet");
     expect(actions.text).toContain(`CI template`);
+    expect(actions.text).toContain("pregate-fitness");
+    // The project's own setup steps survive a second install; the rest of the file is the template's.
+    const workflow = join(dir, ".github/workflows/pregate.yml"), fresh = readFileSync(workflow, "utf8");
+    const own = fresh.replace("      # - run: npm ci\n", "      - run: npm ci && echo '$&'\n");
+    expect(own).not.toBe(fresh);
+    writeFileSync(workflow, own.replace("timeout-minutes: 15", "timeout-minutes: 99"));
+    install(dir, { gitHook: false, ci: ["github-actions"] });
+    expect(readFileSync(workflow, "utf8")).toBe(own);
+    writeFileSync(workflow, "name: PREGATE\n");
+    install(dir, { gitHook: false, ci: ["github-actions"] });
+    expect(readFileSync(workflow, "utf8")).toBe(fresh);
     expect(VERSIONS.engine.length).toBeGreaterThan(0);
   } finally {
     removeTree(dir);

@@ -204,7 +204,7 @@ A preview does not apply a contract. Approval is bound to a SHA-256 digest of th
 pregate install --git-hook --ci github     # or --ci vercel, or --ci github,vercel
 ```
 
-The generated workflow runs `check --ratchet` against the PR base and pins the engine from the base branch's lock. It rejects a loosened contract unless a maintainer accepts that exact change outside the PR. The [guarantees](docs/guarantees.md#contract-loosening) state the boundary:
+The generated workflow runs `check --ratchet` against the PR base and pins the engine from the base branch's lock. A second job, `pregate-fitness`, runs the project's adopted [fitness assertions](docs/features/project-fitness.md#evidence-in-ci); require both checks. It rejects a loosened contract unless a maintainer accepts that exact change outside the PR. The [guarantees](docs/guarantees.md#contract-loosening) state the boundary:
 
 > This is the boundary: protect `.pregate/` and `.github/workflows/` with CODEOWNERS and required reviews, or a pull request can rewrite the workflow that runs the check.
 

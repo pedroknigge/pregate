@@ -180,43 +180,7 @@ if (!WINDOWS && process.arch === "x64") test("the Vercel build recipe fails the 
   git("commit", "-qm", "clean");
   git("update-ref", "refs/remotes/origin/main", "HEAD");
 
-  writeFileSync(join(bin, "curl"), `#!/bin/bash
-set -eu
-out=""
-url=""
-prev=""
-for arg in "$@"; do
-  if [ "$prev" = "-o" ]; then out=$arg; fi
-  case "$arg" in
-    http://*|https://*) url=$arg ;;
-  esac
-  prev=$arg
-done
-printf '%s\\n' "$url" >> "$CURL_LOG"
-mkdir -p "$CURL_STAGE"
-ver=$(printf '%s' "$url" | sed -n 's|.*/download/v\\([^/]*\\)/.*|\\1|p')
-name="pregate-\${ver}-linux-x64.tar.gz"
-if [ ! -f "$CURL_STAGE/archive.tar.gz" ]; then
-  src=$(mktemp -d)
-  cp "$PREGATE_FIXTURE_BIN" "$src/pregate"
-  chmod 755 "$src/pregate"
-  tar -czf "$CURL_STAGE/archive.tar.gz" -C "$src" pregate
-  rm -rf "$src"
-  sum=$(sha256sum "$CURL_STAGE/archive.tar.gz" | awk '{print $1}')
-  printf '%s  %s\\n' "$sum" "$name" > "$CURL_STAGE/SHA256SUMS"
-fi
-case "$url" in
-  */SHA256SUMS) cp "$CURL_STAGE/SHA256SUMS" "$out" ;;
-  *.tar.gz) cp "$CURL_STAGE/archive.tar.gz" "$out" ;;
-  *) printf 'bundle\\n' > "$out" ;;
-esac
-`);
-  writeFileSync(join(bin, "cosign"), `#!/bin/sh
-printf '%s\\n' "$*" >> "$COSIGN_LOG"
-exit "\${COSIGN_EXIT:-0}"
-`);
-  chmodSync(join(bin, "curl"), 0o755);
-  chmodSync(join(bin, "cosign"), 0o755);
+  releaseShims(bin);
   const buildEnv = (cosignExit: string): Record<string, string> => ({
     ...gitEnv,
     PATH: `${bin}:${process.env.PATH}`,
@@ -264,6 +228,88 @@ exit "\${COSIGN_EXIT:-0}"
   expect(existsSync(join(repo, "built.txt"))).toBe(false);
 });
 
+// The build machine's downloads: the release archive holds PREGATE_FIXTURE_BIN, and cosign answers COSIGN_EXIT.
+function releaseShims(bin: string): void {
+  writeFileSync(join(bin, "curl"), `#!/bin/bash
+set -eu
+out=""
+url=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "-o" ]; then out=$arg; fi
+  case "$arg" in
+    http://*|https://*) url=$arg ;;
+  esac
+  prev=$arg
+done
+printf '%s\\n' "$url" >> "$CURL_LOG"
+mkdir -p "$CURL_STAGE"
+ver=$(printf '%s' "$url" | sed -n 's|.*/download/v\\([^/]*\\)/.*|\\1|p')
+name="pregate-\${ver}-linux-x64.tar.gz"
+if [ ! -f "$CURL_STAGE/archive.tar.gz" ]; then
+  src=$(mktemp -d)
+  cp "$PREGATE_FIXTURE_BIN" "$src/pregate"
+  chmod 755 "$src/pregate"
+  tar -czf "$CURL_STAGE/archive.tar.gz" -C "$src" pregate
+  rm -rf "$src"
+  sum=$(sha256sum "$CURL_STAGE/archive.tar.gz" | awk '{print $1}')
+  printf '%s  %s\\n' "$sum" "$name" > "$CURL_STAGE/SHA256SUMS"
+fi
+case "$url" in
+  */SHA256SUMS) cp "$CURL_STAGE/SHA256SUMS" "$out" ;;
+  *.tar.gz) cp "$CURL_STAGE/archive.tar.gz" "$out" ;;
+  *) printf 'bundle\\n' > "$out" ;;
+esac
+`);
+  writeFileSync(join(bin, "cosign"), `#!/bin/sh
+printf '%s\\n' "$*" >> "$COSIGN_LOG"
+exit "\${COSIGN_EXIT:-0}"
+`);
+  chmodSync(join(bin, "curl"), 0o755);
+  chmodSync(join(bin, "cosign"), 0o755);
+}
+
+// A build has one job and never runs verifiers. The evidence is left out only when the base commit's
+// workflow has the job that makes it, and only for an engine that can say so. `uname` is a shim, so
+// this runs on any POSIX host.
+if (!WINDOWS) test("the Vercel build leaves fitness evidence only to a job the base branch already has", () => {
+  const repo = join(area, "evidence"), bin = join(area, "evidence-bin"), log = join(area, "evidence.log");
+  mkdirSync(join(repo, "scripts"), { recursive: true }); mkdirSync(join(repo, ".pregate")); mkdirSync(join(repo, ".github/workflows"), { recursive: true });
+  mkdirSync(bin);
+  releaseShims(bin);
+  writeFileSync(join(bin, "uname"), "#!/bin/sh\necho x86_64\n"); chmodSync(join(bin, "uname"), 0o755);
+  const asset = (name: string) => readFileSync(join(import.meta.dir, "../assets", name), "utf8");
+  writeFileSync(join(repo, "scripts/pregate-vercel-build.sh"), asset("ci-vercel-build.sh"));
+  writeFileSync(join(repo, ".pregate/pregate.lock.json"), '{"engine":"1.2.3"}\n');
+  const git = (...args: string[]): string => {
+    const child = Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: repo, stdout: "pipe", stderr: "pipe" });
+    if (child.exitCode !== 0) throw new Error(child.stderr.toString());
+    return child.stdout.toString().trim();
+  };
+  const workflow = join(repo, ".github/workflows/pregate.yml"), current = asset("ci-github.yml");
+  const older = current.slice(0, current.indexOf("  # The fitness assertions the preset adopts"));
+  const checked = (usage: string, base: string, head: string): string => {
+    const engine = join(area, `evidence-engine-${usage.length}`);
+    writeFileSync(engine, `#!/bin/sh\nif [ "$2" = "--help" ]; then echo "${usage}"; exit 0; fi\nprintf '%s\\n' "$*" >> "$ENGINE_LOG"\n`); chmodSync(engine, 0o755);
+    writeFileSync(workflow, base); git("add", "-A"); git("commit", "-q", "--allow-empty", "-m", "base"); git("update-ref", "refs/remotes/origin/main", "HEAD");
+    const sha = git("rev-parse", "HEAD");
+    writeFileSync(workflow, head); git("add", "-A"); git("commit", "-q", "--allow-empty", "-m", "head");
+    writeFileSync(log, "");
+    const built = Bun.spawnSync(["bash", "scripts/pregate-vercel-build.sh", "--", "true"], { cwd: repo, stdout: "pipe", stderr: "pipe", env: {
+      ...process.env, PATH: `${bin}:${process.env.PATH}`, VERCEL_ENV: "preview", PREGATE_FIXTURE_BIN: engine, ENGINE_LOG: log,
+      CURL_LOG: join(area, "evidence-curl.log"), CURL_STAGE: join(area, `evidence-stage-${usage.length}`), COSIGN_LOG: join(area, "evidence-cosign.log") } });
+    expect(built.exitCode, `${built.stdout}${built.stderr}`).toBe(0);
+    return readFileSync(log, "utf8").trim().replace(sha, "<base>");
+  };
+  git("init", "-q");
+  const knows = "check --ratchet --base <sha> [--no-fitness]", before = "check --ratchet --base <sha>";
+  expect(checked(knows, current, current)).toBe("check --ratchet --base <base> --no-fitness");
+  expect(checked(knows, older, older)).toBe("check --ratchet --base <base>");
+  // The change under review cannot excuse itself by adding the job.
+  expect(checked(knows, older, current)).toBe("check --ratchet --base <base>");
+  expect(checked(before, current, current)).toBe("check --ratchet --base <base>");
+}, 60_000);
+
 function fixtureRepo(name: "vercel-only" | "both"): string {
   const dir = join(area, name);
   mkdirSync(join(dir, "scripts"), { recursive: true });
@@ -291,11 +337,11 @@ function statusesFor(sha: string): unknown[] {
 function checksFor(sha: string): unknown {
   if (sha === "6666666" || sha === "7777777") {
     return {
-      total_count: 1,
-      check_runs: [{
-        name: "pregate", status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1",
+      total_count: 2,
+      check_runs: ["pregate", "pregate-fitness"].map((name) => ({
+        name, status: "completed", conclusion: "success", html_url: "https://github.com/acme/web/runs/1",
         output: { title: "pass", summary: "" }, app: { slug: "github-actions" },
-      }],
+      })),
     };
   }
   return { total_count: 0, check_runs: [] };

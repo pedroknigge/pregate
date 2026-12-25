@@ -142,6 +142,7 @@ pregate/
 │  ├─ pre-commit.sh             global pregate check --staged --ratchet
 │  └─ ci-github.yml             timeout-minutes; installs the base branch's engine (sha256 + cosign);
 │                               pregate rules test (path sources) + pregate check --ratchet --base <sha>
+│                               --no-fitness; a second job runs pregate fitness run --all (project code)
 ├─ src/                        135 TypeScript modules, 28,874 lines, plus wasm.d.ts (5). Counts are `wc -l`.
 │  The longest are shell.ts (2116), machine.ts (1333), match.ts (851), guided.ts (609), and compile.ts (597).
 │  ├─ admission.ts                     185

@@ -15,6 +15,7 @@ import { testCheck, testFixture } from "./fixtures.ts";
 import { readFixture } from "./fixture-replay.ts";
 import { check, clock, grammars, launcher, LOCK, lockOf, PRESET, readText, sourceDirs, sourcesOf, VERSIONS } from "./gate.ts";
 import { tsconfigNotice } from "./resolve.ts";
+import { sarifFailure } from "./sarif.ts";
 import { contract, formText, POLICY_ADAPTATION } from "./message.ts";
 import { inScope, layerOf, matches } from "./paths.ts";
 import type { Lock, LockRule } from "./types.ts";
@@ -169,28 +170,37 @@ async function statusCommand(args: string[]): Promise<Result> {
 
 // --ratchet is accepted as SPEC §13.8 spells it: staged and base always ratchet (§4.5).
 async function checkCommand(args: string[]): Promise<Result> {
-  const o = options(args, ["--path", "--format", "--base"], ["--stdin", "--staged", "--ratchet", "--all"]);
+  const o = options(args, ["--path", "--format", "--base"], ["--stdin", "--staged", "--ratchet", "--all", "--no-fitness"]);
   const format = o?.opts.get("--format") ?? "agent";
   if (o === null || o.operands.length > 0 || (format !== "agent" && format !== "sarif")) return BAD;
   const path = o.opts.get("--path");
   const base = o.opts.get("--base");
   const modes = [o.opts.has("--stdin"), o.opts.has("--staged"), base !== undefined].filter(Boolean).length;
   if (modes > 1 || (o.opts.has("--all") && modes > 0) || o.opts.has("--stdin") !== (path !== undefined) || (base !== undefined && !o.opts.has("--ratchet"))) return BAD;
-  const finish = (root: string, res: Result): Result => format === "sarif" ? res : withTsconfigNotice(root, res);
+  // A proposed edit is never judged on evidence, and a commit reads the evidence this machine holds:
+  // only a CI-style check has another job to leave it to.
+  const noFitness = o.opts.has("--no-fitness");
+  if (noFitness && (o.opts.has("--stdin") || o.opts.has("--staged"))) return BAD;
+  const failed = (res: Result): Result => format === "sarif" ? { ...res, text: sarifFailure(VERSIONS.engine, res.text) } : res;
+  const judged = async (root: string, mode: () => Parameters<typeof check>[1]): Promise<Result> => {
+    if (format !== "sarif") return withTsconfigNotice(root, await check(root, mode(), format));
+    try { return await check(root, mode(), format); }
+    // fail-closed: a Git deadline throws. The caller saves this output as a SARIF file, so the reason goes there, with exit 1.
+    catch (e) { return failed({ code: 1, text: `pregate: ${(e as Error).message}` }); }
+  };
   if (path !== undefined) {
     const abs = canonical(resolve(path));
     const root = findRoot(dirname(abs), () => true);
-    if (root === null) return noPreset(dirname(abs));
+    if (root === null) return failed(noPreset(dirname(abs)));
     const input = await readStdin();
-    return input.timedOut ? { code: 1, text: `${STDIN_TIMEOUT}.` }
-      : input.invalid ? { code: 1, text: "stdin must be valid UTF-8 and at most 16 MiB." }
-      : finish(root, await check(root, { kind: "stdin", path: relative(root, abs), text: input.text }, format));
+    return input.timedOut ? failed({ code: 1, text: `${STDIN_TIMEOUT}.` })
+      : input.invalid ? failed({ code: 1, text: "stdin must be valid UTF-8 and at most 16 MiB." })
+      : judged(root, () => ({ kind: "stdin", path: relative(root, abs), text: input.text }));
   }
   const root = here();
-  if (root === null) return noPreset(process.cwd());
-  const mode = o.opts.has("--all") || (modes === 0 && !hasRepository(root)) ? { kind: "tree" } as const
-    : o.opts.has("--staged") ? { kind: "staged" } as const : { kind: "base", sha: base ?? "HEAD", ratchet: o.opts.has("--ratchet") } as const;
-  return finish(root, await check(root, mode, format));
+  if (root === null) return failed(noPreset(process.cwd()));
+  return judged(root, () => o.opts.has("--all") || (modes === 0 && !hasRepository(root)) ? { kind: "tree", noFitness }
+    : o.opts.has("--staged") ? { kind: "staged" } : { kind: "base", sha: base ?? "HEAD", ratchet: o.opts.has("--ratchet"), noFitness });
 }
 
 function withTsconfigNotice(root: string, result: Result): Result {

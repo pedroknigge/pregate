@@ -107,10 +107,27 @@ fi
 )
 pregate_bin="${work}/pregate"
 
+# This build has one job, so it never runs fitness verifiers: they run code of the change. When the
+# base commit's GitHub workflow has the job that runs them, the evidence is left to it. Without that
+# job the check judges the evidence here, and an adopted assertion with none fails the build.
+fitness=""
+workflow=""
+if [ -n "$base" ]; then
+  workflow=$(git show "${base}:.github/workflows/pregate.yml" 2>/dev/null || true)
+fi
+case "$workflow" in
+  *'"$PREGATE" fitness run --all'*)
+    case "$("$pregate_bin" check --help)" in
+      *--no-fitness*) fitness="--no-fitness" ;;
+    esac
+    ;;
+esac
+
 head_sha=$(git rev-parse HEAD)
 if [ -n "$base" ] && [ "$base" != "$head_sha" ]; then
   echo "Pregate: check --ratchet --base ${base}"
-  "$pregate_bin" check --ratchet --base "$base"
+  # shellcheck disable=SC2086
+  "$pregate_bin" check --ratchet --base "$base" $fitness
 else
   parent=""
   if [ -n "$base" ]; then
@@ -118,7 +135,8 @@ else
   fi
   if [ -n "$parent" ]; then
     echo "Pregate: check --ratchet --base ${parent}"
-    "$pregate_bin" check --ratchet --base "$parent"
+    # shellcheck disable=SC2086
+    "$pregate_bin" check --ratchet --base "$parent" $fitness
   else
     echo "Pregate: no earlier commit to ratchet against. Checking the whole tree."
     "$pregate_bin" check --all

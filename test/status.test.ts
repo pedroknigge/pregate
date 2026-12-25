@@ -171,6 +171,14 @@ test("status counts actual current, stale and failed fitness evidence separately
     expect(current.fitnessCoverage).toEqual({ active: 64, pass: 1, fail: 0, unverified: 63, complete: false, adopted: true });
     expect(statusText(current, true)).toContain("Unverified: 63 (no passing project evidence); 0 failed; 1 passing.");
     expect(statusText(current, true)).toContain("1 current assertions passed, 0 failed, 63 unverified");
+    // An older CI template has no job that makes the evidence. The current one does, and a comment does not count.
+    const git = Bun.spawnSync(["git", "init", "-q"], { cwd: root }); expect(git.exitCode).toBe(0);
+    const hint = "has no job that runs the adopted fitness assertions";
+    expect(statusText(protectionStatus(root), true)).not.toContain(hint);
+    put(".github/workflows/pregate.yml", "jobs:\n  pregate:\n    steps:\n      # fitness run --all\n      - run: pregate check --ratchet\n");
+    expect(statusText(protectionStatus(root), true)).toContain(hint);
+    put(".github/workflows/pregate.yml", readFileSync(join(import.meta.dir, "../assets/ci-github.yml"), "utf8"));
+    expect(statusText(protectionStatus(root), true)).not.toContain(hint);
     put("src/order.cjs", domain + "// Changed source invalidates proof.\n");
     expect(protectionStatus(root).fitnessCoverage).toEqual({ active: 64, pass: 0, fail: 0, unverified: 64, complete: false, adopted: true });
     put("src/order.cjs", domain.replace('if (!lines.length) throw new Error("empty order"); ', ""));

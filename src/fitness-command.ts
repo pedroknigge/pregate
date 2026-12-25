@@ -32,6 +32,11 @@ function receiptPath(root: string, hash: string, verifier: string): string {
   return join(stateDir(), "fitness", H(root), hash, `${H(verifier)}.json`);
 }
 
+// Rules of this phase that a reviewed binding answers for.
+export function adoptedFitness(lock: Lock, phase: Phase): number {
+  return fitnessRules(lock, phase).filter((r) => bindingOf(lock, String(r.params.verifier ?? ""))).length;
+}
+
 // Hash the contracted scope plus explicitly declared verifier inputs. New/deleted files invalidate
 // the proof too. Receipts never come from an agent-writable project file or from fixture metadata.
 function inputHash(root: string, lock: Lock, binding: FitnessBinding, read?: InputRead, paths?: string[]): string {
@@ -121,6 +126,8 @@ export async function fitness(args: string[]): Promise<{ code: number; text: str
     if (!current.valid) return { code: 1, text: `Fitness verification unavailable: ${current.errors.join("\n")}` };
     const lock = loaded.lock;
     if (sub === "run") {
+      // CI runs `--all` for every project. Nothing adopted is nothing to prove, not a failure.
+      if (rest[0] === "--all" && adoptedFitness(lock, "ci") === 0) return { code: 0, text: "No adopted fitness assertions: no active rule has a reviewed verifier, so nothing ran. pregate fitness plan shows how to bind one." };
       const error = runSelectedVerifiers(root, lock, rest[0]!, loaded.hash);
       if (error !== null) return { code: 1, text: error };
     }
@@ -218,7 +225,7 @@ async function bindCandidates(args: string[]): Promise<{ code: number; text: str
 function runSelectedVerifiers(root: string, lock: Lock, selection: string, lockHash: string): string | null {
   const selected = selection === "--all" ? [...new Set(fitnessRules(lock, "ci").map((r) => String(r.params.verifier ?? "")))].filter((name) => bindingOf(lock, name)) : [selection];
   const missing = selected.filter((name) => !name || !bindingOf(lock, name));
-  if (!selected.length || missing.length) return "No reviewed fitness binding for one or more selected requirements. Propose bindings in the preset and obtain human contract approval; nothing executed.";
+  if (missing.length) return "No reviewed fitness binding for one or more selected requirements. Propose bindings in the preset and obtain human contract approval; nothing executed.";
   const definitions = new Map<string, string>(), paths = workspacePaths(root, () => true);
   if (selected.some((name) => {
     const binding = bindingOf(lock, name)!;

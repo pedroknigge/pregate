@@ -73,6 +73,8 @@ On a preview deployment (`VERCEL_ENV` is not `production`):
 4. Run `pregate check --ratchet --base <merge-base>`.
 5. Run the framework build only if the gate passed.
 
+The build never runs [fitness verifiers](../features/project-fitness.md#evidence-in-ci): they run code of the change, and a Vercel build has no separate job for them. When `.github/workflows/pregate.yml` in the base commit has the `pregate-fitness` job, step 4 adds `--no-fitness`, prints how many adopted assertions it left to that job, and judges the rest. Without that job the check stays strict: an adopted assertion on an enforcing rule has no evidence on the build machine and fails the build. A project that adopts fitness assertions therefore needs both providers (`pregate install --ci github,vercel`).
+
 A preview with no merge base is refused. The gate does not fall back to the pull request's lock.
 
 A production deployment uses the lock in the commit being built (that commit is already on the production branch) and ratchets against the parent commit when there is one. The first commit on a repository, which has no parent, runs `pregate check --all` so the tree is still judged.

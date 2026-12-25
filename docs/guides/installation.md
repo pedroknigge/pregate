@@ -195,6 +195,13 @@ are outside the change under review; the workflow file is not, so protect
 This CI check is the only place that holds a loosened contract. Locally a
 loosening is a note, and a commit is not refused for it.
 
+The workflow has two jobs. `pregate` checks the contract and the rules and runs no
+project code. `pregate-fitness` runs `pregate fitness run --all`: the
+[fitness assertions](../features/project-fitness.md#evidence-in-ci) that the preset
+adopts. It passes when there are none. Require both checks in the branch protection.
+If the verifiers need dependencies, add the setup steps between the `project setup`
+marks; running the install command again keeps them.
+
 The same gate can run inside the Vercel build, with or without that workflow:
 
 ```sh

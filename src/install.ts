@@ -106,8 +106,16 @@ function gitHook(root: string, top: string): string {
 // binary by editing its own lock (MH-28).
 function ci(root: string, top: string): string {
   const workflow = join(top, ".github/workflows/pregate.yml");
-  write(workflow, ASSETS["ci-github.yml"]!.replaceAll("@ROOT@", relative(top, root) || "."), false);
-  return `CI template at ${relative(top, workflow)}; commit it.`;
+  const template = ASSETS["ci-github.yml"]!.replaceAll("@ROOT@", relative(top, root) || ".");
+  write(workflow, keepSetup(template, readText(workflow)), false);
+  return `CI template at ${relative(top, workflow)}; commit it. Require both of its checks in the branch protection: pregate (contract and rules) and pregate-fitness (adopted fitness assertions).`;
+}
+
+// The project's own dependency setup in the evidence job. Everything else in the file is the template's.
+const SETUP = /^ *# >>> project setup[\s\S]*?^ *# <<< project setup$/m;
+function keepSetup(template: string, current: string | null): string {
+  const own = current === null ? null : SETUP.exec(current.replaceAll("\r\n", "\n"));
+  return own === null ? template : template.replace(SETUP, () => own[0]);
 }
 
 const VERCEL_BUILD = "bash scripts/pregate-vercel-build.sh -- npm run build";

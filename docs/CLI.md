@@ -8,7 +8,7 @@ Run `pregate --help --all` for this synopsis. `pregate --help` and `pregate -h` 
 usage:
   pregate guide [--json|--preview [--full]] [--packs <ns,ns|none>] [--custom-pack <path>] [--custom-from-docs] [--layers <layers.json>] [--compile <proposals.json>] [--enforcement shadow|advisor|enforce] [--preset <name>]
   pregate guide [--json|--preview [--full]] --projects <path...>
-  pregate check [--all] [--format agent|sarif]
+  pregate check [--all] [--no-fitness] [--format agent|sarif]
   pregate audit [--repo <path>] [--json|--jsonl|--sarif|--full] [--plan] [--incremental] [--fresh]
   pregate promote [--rule <id,id>] [--repo <path>] [--preview|--yes]
   pregate fitness status [--json] | plan [--candidates <path>] [--json|--template [--auto]] | run <verifier|--all>
@@ -17,7 +17,7 @@ usage:
   pregate fitness bind --candidates <path> [--only <assertion-id,...>] --preview
   pregate check --stdin --path <file> [--format agent|sarif]
   pregate check --staged [--ratchet]
-  pregate check --ratchet --base <sha>
+  pregate check --ratchet --base <sha> [--no-fitness] [--format agent|sarif]
   pregate explain <rule> | --path <file>
   pregate preset show [--json] | request-schema | compile [--yes] | apply <request.json> [--preview|--yes]
   pregate preset diagnose [--json] | schema
@@ -183,7 +183,13 @@ The tested Cursor Shell Mode reaches gated Pre without a trusted human-origin ma
 
 ## Evaluation modes and exit codes
 
-`check` compares with HEAD in a Git repository and evaluates the current tree without Git. `--all` evaluates the complete selected tree; `--staged` compares the index with HEAD; `--ratchet --base <sha>` compares against a Git base. `--stdin --path <file>` checks proposed contents read from stdin; the input must be valid UTF-8, at most 16 MiB and reach EOF within five seconds after the engine starts reading. Pre-engine wrapper buffering is outside this deadline. These stdin limits do not limit the whole-project audit size. `--format` accepts `agent` or `sarif`. Evaluation modes are mutually exclusive. Bare `--ratchet` uses the default mode.
+`check` compares with HEAD in a Git repository and evaluates the current tree without Git. `--all` evaluates the complete selected tree; `--staged` compares the index with HEAD; `--ratchet --base <sha>` compares against a Git base. `--stdin --path <file>` checks proposed contents read from stdin; the input must be valid UTF-8, at most 16 MiB and reach EOF within five seconds after the engine starts reading.
+
+Pre-engine wrapper buffering is outside this deadline. These stdin limits do not limit the whole-project audit size. `--format` accepts `agent` or `sarif`.
+
+A SARIF report is always valid SARIF 2.1.0: a check that could not judge the project (invalid contract, stale lock, Git failure) has `executionSuccessful: false` and the reason as an error notification of the invocation, and notes and a loosening digest are notifications too. The exit code is the same in both formats. Evaluation modes are mutually exclusive.
+
+Bare `--ratchet` uses the default mode.
 
 A hook (pre-edit, pre-command, Stop) blocks on two things only: a rule the project set to `enforce`, and a control cause (`protected-path`, `request-invalid`, `shell-admin`, `hook-switch`, `approval`). Every other cause is one `PREGATE NOTE <cause>` line in a hook, and the call goes through. `check` stays strict and fails on those causes. See [what blocks locally](guarantees.md#what-blocks-locally).
 
@@ -211,13 +217,13 @@ Local Git commands have a five-second deadline per invocation, including batched
 
 `fitness fingerprint <glob...>` reads verifier files and returns their checksum; use it as the reviewed binding's verificationHash. `fitness status [--json]` reports current project verification without executing commands and returns 1 for failed or unverified requirements. `fitness run <verifier|--all>` executes only command arrays bound in the reviewed preset; `--all` selects adopted bindings of active rules, leaving unbound requirements unverified.
 
-It returns 0 when the selected assertions pass, and 1 for a missing selection or nonpassing selected evidence. Timeout is at most 120000 ms. At the configured timeout it forcibly terminates the immediate verifier process, including one that ignores SIGTERM, and rejects its evidence.
+With no adopted binding, `--all` runs nothing, says so and returns 0; a named verifier that is not bound returns 1. It returns 0 when the selected assertions pass, and 1 for a missing selection or nonpassing selected evidence. Timeout is at most 120000 ms.
 
-The engine also terminates the immediate verifier if either output channel exceeds 16 MiB, retaining at most the first 4096 bytes per channel in failure diagnostics. Exactly 16 MiB on each channel together remain valid. Input hashing and contract validation are outside this subprocess timeout; it is not a whole-command deadline or a subprocess-tree sandbox.
+At the configured timeout it forcibly terminates the immediate verifier process, including one that ignores SIGTERM, and rejects its evidence. The engine also terminates the immediate verifier if either output channel exceeds 16 MiB, retaining at most the first 4096 bytes per channel in failure diagnostics. Exactly 16 MiB on each channel together remain valid.
 
-Changed verifier inputs require a reviewed checksum change before execution. Identical commands/input sets/budgets run once for multiple requirements. Evidence is bound to the current contract and selected input tree; edits/additions/deletions invalidate it.
+Input hashing and contract validation are outside this subprocess timeout; it is not a whole-command deadline or a subprocess-tree sandbox. Changed verifier inputs require a reviewed checksum change before execution. Identical commands/input sets/budgets run once for multiple requirements.
 
-A passing reviewed verifier is bounded evidence, not a general semantic proof. See [project fitness](features/project-fitness.md).
+Evidence is bound to the current contract and selected input tree; edits/additions/deletions invalidate it. A passing reviewed verifier is bounded evidence, not a general semantic proof. See [project fitness](features/project-fitness.md).
 
 `report` and `feedback list/draft` default to a seven-day window. `--days` accepts a positive finite number up to 36500. Reports are observations; `check --all` or `audit` evaluates current code. `storage prune --older-than` uses the same positive day bound; preview/recover only draft a plan, and apply requires its digest.
 

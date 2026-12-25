@@ -7,6 +7,7 @@ import { compile } from "../src/compile.ts";
 import { canonical } from "../src/disk.ts";
 import { check, LOCK, PRESET, sourcesOf, VERSIONS } from "../src/gate.ts";
 import { sarifReport } from "../src/sarif.ts";
+import { sarifFindings } from "../scripts/session-trial-evidence.ts";
 import { removeTree } from "./remove-tree.ts";
 
 test("sarifReport, audit --sarif and check --format sarif emit valid SARIF 2.1.0 documents", async () => {
@@ -64,6 +65,44 @@ test("sarifReport, audit --sarif and check --format sarif emit valid SARIF 2.1.0
     const checkParsed = JSON.parse(checkOut.text);
     expect(checkParsed.version).toBe("2.1.0");
     expect(checkParsed.runs[0].results.some((r: { ruleId: string }) => r.ruleId === "clean-code/CC-FN-002")).toBe(true);
+
+    // Leaving fitness evidence out changes nothing for the other rules, and says nothing when none is adopted.
+    const separate = JSON.parse((await check(root, { kind: "tree", noFitness: true }, "sarif")).text);
+    expect(separate.runs[0].results).toEqual(checkParsed.runs[0].results);
+    expect(separate.runs[0].invocations).toEqual([{ executionSuccessful: true }]);
+
+    // Each way a check cannot judge the project is still a SARIF report, with the text report's reason.
+    const failure = async (mode: Parameters<typeof check>[1]) => {
+      const plain = await check(root, mode), report = await check(root, mode, "sarif");
+      expect([plain.code, report.code]).toEqual([1, 1]);
+      const parsed = JSON.parse(report.text);
+      expect(parsed.$schema).toBe("https://json.schemastore.org/sarif-2.1.0.json");
+      expect(parsed.version).toBe("2.1.0");
+      expect(parsed.runs[0].tool.driver).toMatchObject({ name: "PREGATE", version: VERSIONS.engine, rules: [] });
+      expect(parsed.runs[0].results).toEqual([]);
+      expect(parsed.runs[0].invocations).toEqual([{ executionSuccessful: false,
+        toolExecutionNotifications: [{ level: "error", message: { text: plain.text } }] }]);
+      expect(sarifFindings(report.text)).toBeNull();
+      return plain.text;
+    };
+    expect(await failure({ kind: "base", sha: "0".repeat(40), ratchet: true })).toContain("git-");
+    writeFileSync(join(root, LOCK), compiled.text.replace('"deny"', '"warn"'));
+    expect(await failure({ kind: "tree" })).toContain("does not match the preset");
+    writeFileSync(join(root, PRESET), "{");
+    expect(await failure({ kind: "tree" })).not.toBe("");
+    const brokenAudit = await audit(["--repo", root, "--sarif"]);
+    expect(brokenAudit.code).toBe(2);
+    expect(JSON.parse(brokenAudit.text).runs[0].invocations[0]).toMatchObject({ executionSuccessful: false, toolExecutionNotifications: [{ level: "error" }] });
+    writeFileSync(join(root, PRESET), presetText);
+    writeFileSync(join(root, LOCK), compiled.text);
+
+    // A cause on one file is a notification beside the findings of the others.
+    writeFileSync(join(root, "src/broken.ts"), "export function (\n");
+    const mixed = await check(root, { kind: "tree" }, "sarif"), mixedRun = JSON.parse(mixed.text).runs[0];
+    expect(mixed.code).toBe(1);
+    expect(mixedRun.results).toEqual(checkParsed.runs[0].results);
+    expect(mixedRun.invocations[0].executionSuccessful).toBe(false);
+    expect(mixedRun.invocations[0].toolExecutionNotifications[0].message.text).toContain("src/broken.ts");
 
     const direct = JSON.parse(sarifReport(compiled.lock, [], false));
     expect(direct.runs[0].invocations).toEqual([{ executionSuccessful: false }]);

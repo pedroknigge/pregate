@@ -110,7 +110,10 @@ test("authored fitness plan names precise claims and assumptions without executi
   writeFileSync(p.file, template.text);
   expect(p.run("fitness", "plan", "--json").code).toBe(0);
   expect(p.run("fitness", "bind", "--candidates", "pregate.fitness.json", "--preview").code).toBe(1);
-  expect(p.run("fitness", "run", "--all").code).toBe(1); p.untouched(); expect(p.contract()).toEqual(original);
+  // Nothing is adopted: `--all` has nothing to prove and says so. A named verifier that is not bound still fails.
+  const none = p.run("fitness", "run", "--all"); expect(none.code).toBe(0); expect(none.text).toContain("No adopted fitness assertions");
+  const named = p.run("fitness", "run", "FIT-STATE"); expect(named.code).toBe(1); expect(named.text).toContain("nothing executed");
+  p.untouched(); expect(p.contract()).toEqual(original);
 });
 
 test("one digest adopts different project assertions, runs shared commands once, and preserves unknown coverage", () => {
@@ -288,6 +291,61 @@ console.log(result.text); process.exit(result.code);
     { cwd: kind === "source" ? join(import.meta.dir, "..") : root, env, encoding: "utf8", timeout: 30000, killSignal: "SIGKILL" });
   return { run, marker, root };
 }
+
+// A fresh CI runner: the contract is committed and this machine's state holds no receipt.
+test("check --no-fitness leaves the evidence to another job and still holds a changed or removed binding", () => {
+  const { root, run, marker } = verifierProject("compiled", "separate-job", 'require("node:fs").writeFileSync("child-pid", "ran");', 5000);
+  const git = (...args: string[]) => {
+    const child = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8" });
+    if (child.status !== 0) throw new Error(child.stderr);
+    return child.stdout.trim();
+  };
+  git("init", "-q"); git("add", "-A"); git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD");
+  const strict = run("check", "--ratchet", "--base", base);
+  expect(strict.status).toBe(1); expect(strict.stdout).toContain("has_not_run_for_this_contract");
+  for (const mode of [["--ratchet", "--base", base], ["--all"], []]) {
+    const left = run("check", ...mode, "--no-fitness");
+    expect(left.status, left.stdout).toBe(0);
+    expect(left.stdout).toContain("1 adopted assertion not judged here (--no-fitness)");
+    expect(left.stdout).toContain("pregate fitness run --all");
+  }
+  const report = JSON.parse(run("check", "--all", "--no-fitness", "--format", "sarif").stdout).runs[0];
+  expect(report.invocations[0]).toMatchObject({ executionSuccessful: true, toolExecutionNotifications: [{ level: "note" }] });
+  expect(report.invocations[0].toolExecutionNotifications[0].message.text).toContain("1 adopted assertion not judged here");
+  for (const local of [["--staged"], ["--stdin", "--path", "src/value.txt"]]) {
+    const refused = run("check", ...local, "--no-fitness");
+    expect(refused.status).toBe(1); expect(refused.stdout).toContain("usage:");
+  }
+  expect(existsSync(marker)).toBe(false); // no check runs a verifier
+
+  const reviewed = readFileSync(join(root, PRESET), "utf8");
+  type Edit = (preset: Preset) => void;
+  const edits: [string, Edit][] = [
+    ["removed", (preset) => { delete preset.fitness; }],
+    ["changed", (preset) => { preset.fitness!["CORE-INV-001"]!.command = [process.execPath, "-e", "0"]; }],
+    ["rule off", (preset) => { delete preset.fitness; preset.overrides!["CORE-INV-001"] = "off"; }],
+  ];
+  for (const [name, edit] of edits) {
+    const preset = JSON.parse(reviewed) as Preset; edit(preset);
+    const compiled = compile(JSON.stringify(preset), () => readTree("catalog", false), VERSIONS);
+    if ("errors" in compiled) throw new Error(`${name}: ${compiled.errors.join("\n")}`);
+    writeFileSync(join(root, PRESET), JSON.stringify(preset)); writeFileSync(join(root, LOCK), compiled.text);
+    const held = run("check", "--ratchet", "--base", base, "--no-fitness");
+    expect(held.status, `${name}: ${held.stdout}`).toBe(1);
+    expect(held.stdout).toContain("Changes fitness");
+    const digest = /[0-9a-f]{64}/.exec(held.stdout)![0];
+    const sarif = run("check", "--ratchet", "--base", base, "--no-fitness", "--format", "sarif");
+    expect(sarif.status).toBe(1);
+    const refused = JSON.parse(sarif.stdout).runs[0].invocations[0].toolExecutionNotifications[0];
+    expect(refused.level).toBe("error"); expect(refused.message.text).toContain(digest);
+    // Without the ratchet the same loosening is a note, in both formats.
+    const noted = JSON.parse(run("check", "--no-fitness", "--format", "sarif").stdout).runs[0].invocations[0];
+    expect(noted.executionSuccessful).toBe(true);
+    expect(noted.toolExecutionNotifications[0]).toMatchObject({ level: "note" });
+    expect(noted.toolExecutionNotifications[0].message.text).toContain(digest);
+  }
+}, 60000);
 
 // How long the verifier lived at most: from its first line to the return of the command that ran
 // it, by which time the test has seen it dead. The bound on the mechanism is on this interval. The
