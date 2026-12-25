@@ -144,7 +144,7 @@
                         "field": "arguments",
                         "has": {
                           "kind": "identifier",
-                          "regex": "(?i)(opt|config|init|param|setting)"
+                          "regex": "(?i)(opts?|options|config|init|params|settings)$"
                         }
                       }
                     }
@@ -202,6 +202,45 @@
                           }
                         }
                       ]
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "regex": "^fetch$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "nthChild": 1,
+                          "any": [
+                            {
+                              "kind": "identifier",
+                              "regex": "^(req|\\w*[rR]equest)$"
+                            },
+                            {
+                              "any": [
+                                {
+                                  "kind": "string"
+                                },
+                                {
+                                  "kind": "template_string"
+                                }
+                              ],
+                              "regex": "^.(data|blob):"
+                            },
+                            {
+                              "kind": "new_expression",
+                              "regex": "^new URL\\((.|\\n)*import\\.meta\\.url\\s*\\)$"
+                            }
+                          ]
+                        }
+                      }
                     }
                   ]
                 }

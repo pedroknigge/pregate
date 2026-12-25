@@ -17,7 +17,7 @@
             "all": [
               {
                 "kind": "string_fragment",
-                "regex": "^(fs|path|os|crypto|events|stream|util|child_process|http|https|url|assert|buffer|querystring|zlib|readline|worker_threads|cluster|dgram|dns|net|tls|perf_hooks|async_hooks)(/.*)?$",
+                "regex": "^(fs|path|os|crypto|events|stream|util|child_process|http|https|url|assert|buffer|querystring|zlib|readline|worker_threads|cluster|dgram|dns|net|tls|perf_hooks|async_hooks)(/(promises|posix|win32|types|strict|web|consumers))?$",
                 "inside": {
                   "any": [
                     {

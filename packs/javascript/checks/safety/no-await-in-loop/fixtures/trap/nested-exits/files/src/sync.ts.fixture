@@ -1,0 +1,9 @@
+export async function sync(users) {
+  for (const user of users) {
+    for (const role of user.roles) {
+      if (role.active) break;
+    }
+    await save(user.items.map((item) => { return item.id; }));
+    await cache.read(user.id);
+  }
+}

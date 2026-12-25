@@ -25,7 +25,7 @@ Hono already forward async rejections; those packs own that idiom.
 | ID | Forbids | Why | Severity |
 |----|---------|-----|----------|
 | `node/io/no-sync-io` | Blocking `*Sync` calls inside a function of application or library code. Not in tests, benchmarks, scripts or a one-shot program | A sync call stops every request on that process | warn |
-| `node/process/no-process-exit` | Calling `process.exit()` in a file that exports something. Not in an entry point, a signal handler, tests, benchmarks or scripts | A library that exits kills its host without cleanup | warn |
+| `node/process/no-process-exit` | Calling `process.exit()` in a file that exports something. Not in an entry point, a command, a start or shutdown function, a signal handler, tests, benchmarks or scripts | A library that exits kills its host without cleanup | warn |
 | `node/process/no-env-assign` | Assigning `process.env.X` outside tests, benchmarks, scripts and programs | A write changes every module in the process | warn |
 | `node/modules/prefer-node-prefix` | Bare builtin imports without `node:` | The prefix shows a builtin, and newer builtins need it. A convention: Node.js resolves the bare name to the builtin too | warn |
 | `node/security/no-exec-sync` | Sync subprocess calls | Sync calls freeze the process; shell strings inject | deny |
@@ -60,7 +60,7 @@ proxy, or a helper whose name is not the one listed.
 | `NODE-SIGNAL-001` | A file that calls `createServer` or `.listen(` registers SIGTERM and SIGINT handlers that call `.close(`. | proxy, same-file | warn |
 | `NODE-TIMEOUT-001` | That server file sets `headersTimeout`, `requestTimeout`, `keepAliveTimeout`, and a `limit` / `maxBodySize` / `bodyLimit`. | proxy, same-file | warn |
 | `NODE-ROUTE-001` | A file that calls `.listen(` and imports no local module registers `"/health"` and `"/ready"`. Not in tests, benchmarks or scripts. | proxy, same-file | warn |
-| `NODE-ENVPARSE-001` | A raw `process.env` read, other than an optional flag, a name that the platform sets or a name that a bundler replaces, shares a file with a schema `parse` / `safeParse` / `cleanEnv` of `process.env`. | proxy, same-file | warn |
+| `NODE-ENVPARSE-001` | A raw `process.env` read, other than an optional flag, a checked value, a name that the platform sets or a name that a bundler replaces, shares a file with a schema `parse` / `safeParse` / `cleanEnv` of `process.env`. | proxy, same-file | warn |
 | `NODE-HEADERS-001` | That server file calls `helmet` or sets a common security header. Edge proof is `NODE-EDGE-001`. | proxy, same-file | warn |
 | `NODE-OBSERVE-001` | That server file imports or constructs pino or winston and names `requestId` or `x-request-id`. | proxy, same-file | warn |
 | `NODE-ASYNC-001` | An async `get`/`post`/`put`/`patch`/`delete`/`all` or `createServer` callback is wrapped (`asyncHandler`, `catchAsync`, `wrap`) or contains `try`. | proxy, call | warn |

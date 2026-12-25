@@ -35,7 +35,7 @@
       },
       "why": "A CommonJS export in an ES module file splits the public surface across two module systems, and importers read a different shape.",
       "fixHint": "Declare the value and export it with an export statement, or list it in one export block.",
-      "avoid": "Only a file with an import or export statement is reported. In a CommonJS file, module.exports is the public surface. A .cjs or .cts file is not reported, and an .mjs file with no import or export statement is not seen. Assigning into module.exports through a helper still publishes a CommonJS export. Adding one property at a time is still this export.",
+      "avoid": "Only a file with an import or export statement is reported. In a CommonJS file, module.exports is the public surface. A .cjs or .cts file is not reported, and an .mjs file with no import or export statement is not seen. Assigning into module.exports through a helper still publishes a CommonJS export. Adding one property at a time is still this export. Reading module.exports, or a property of a local value named exports, is not.",
       "examples": {
         "pass": "pass/named-export",
         "fail": "fail/assign-object"

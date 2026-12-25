@@ -73,7 +73,14 @@
             "**/gulpfile.*",
             "**/gruntfile.*",
             "**/seed.*",
-            "**/seeds/**"
+            "**/seeds/**",
+            "**/*.setup.*",
+            "**/setupTests.*",
+            "**/setup-tests.*",
+            "**/test-utils/**",
+            "**/test-utils.*",
+            "**/cypress/**",
+            "**/playwright/**"
           ]
         }
       ]

@@ -1,0 +1,14 @@
+export async function list(api: Api) {
+  const out = [];
+  let cursor = "";
+  while (cursor !== null) {
+    const page = await api.list({ cursor });
+    out.push(...page.items);
+    cursor = page.next;
+  }
+  let done = false;
+  while (!done) {
+    done = await api.poll();
+  }
+  return out;
+}

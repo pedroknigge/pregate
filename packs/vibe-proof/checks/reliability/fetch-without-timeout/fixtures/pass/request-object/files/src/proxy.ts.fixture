@@ -1,0 +1,3 @@
+export const forward = (request: Request) => fetch(request);
+export const wasm = () => fetch(new URL("./parser.wasm", import.meta.url));
+export const pixel = () => fetch("data:image/png;base64,AA==");

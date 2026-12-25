@@ -17,7 +17,7 @@
       },
       "why": "Anonymous type and linter suppressions hide defects behind unaccountable shortcuts. A requirement to bypass safety must have a clear named owner.",
       "fixHint": "Attribute the suppression to an owner or issue tracker (e.g. @ts-expect-error(owner) or eslint-disable -- owner: reason), or fix the underlying type/lint error.",
-      "avoid": "Bare @ts-ignore, @ts-nocheck, or eslint-disable without an attributed owner. The check accepts any word after a colon, an opening parenthesis or the -- separator; it cannot tell a name from a reason. @ts-expect-error inside a test callback is not reported: there it asserts that the compiler rejects the code, and the compiler reports it when the error is gone. A comment that only mentions a directive is not one.",
+      "avoid": "Bare @ts-ignore, @ts-nocheck, or eslint-disable without an attributed owner. The check accepts an issue number such as #12 or WEB-12, a link, and any word after a colon, an opening parenthesis or the -- separator; it cannot tell a name from a reason. @ts-expect-error inside a test callback is not reported: there it asserts that the compiler rejects the code, and the compiler reports it when the error is gone. A comment that only mentions a directive is not one.",
       "examples": {
         "pass": "pass/owned-ts-expect-error",
         "fail": "fail/bare-ts-ignore"
@@ -71,7 +71,7 @@
       },
       "why": "Synchronous blocking I/O calls stall the single-threaded event loop, serializing tasks and destroying cycle time and throughput.",
       "fixHint": "Use non-blocking asynchronous APIs (e.g., node:fs/promises) with await instead of synchronous calls.",
-      "avoid": "Using readFileSync, writeFileSync, or execSync in application runtime paths. Only a call inside a function is reported, because a call at the top of a module runs once at startup. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration and seed files are ignored, and so is a program: a file with a #! line, or a file that exports nothing, starts no server and imports a Node.js builtin or a command-line parser.",
+      "avoid": "Using readFileSync, writeFileSync, or execSync in application runtime paths. Only a call inside a function is reported, because a call at the top of a module runs once at startup. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored, and so is a program: a file with a #! line, a file that imports a command-line parser or prompt library, or a file that exports nothing and imports a Node.js builtin. A file that starts a server, a timer loop, a schedule, a queue worker or a message handler is a service and not a program.",
       "examples": {
         "pass": "pass/async-fs-promises",
         "fail": "fail/direct-read-file-sync"

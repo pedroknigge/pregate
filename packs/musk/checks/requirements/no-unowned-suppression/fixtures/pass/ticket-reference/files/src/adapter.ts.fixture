@@ -1,0 +1,6 @@
+// @ts-expect-error - the upstream type is wrong, see #1234
+export const first = adapter.first;
+// @ts-ignore WEB-88
+export const second = adapter.second;
+// eslint-disable-next-line no-console, https://example.com/issues/7
+export const third = adapter.third;

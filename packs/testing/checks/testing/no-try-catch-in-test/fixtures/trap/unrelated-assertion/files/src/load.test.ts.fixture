@@ -1,0 +1,14 @@
+describe("load", () => {
+  it("counts", () => {
+    expect.assertions(1);
+    expect(count()).toBe(1);
+  });
+  it("rejects", async () => {
+    try {
+      await load();
+    } catch (error) {
+      expect(error.code).toBe("ENOENT");
+    }
+    expect(count()).toBe(1);
+  });
+});

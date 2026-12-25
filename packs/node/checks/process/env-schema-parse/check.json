@@ -152,6 +152,89 @@
                       "kind": "hash_bang_line"
                     }
                   }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^(createEnv|cleanEnv|envsafe)$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "object",
+                    "inside": {
+                      "kind": "arguments",
+                      "inside": {
+                        "kind": "call_expression",
+                        "has": {
+                          "field": "function",
+                          "kind": "member_expression",
+                          "has": {
+                            "field": "property",
+                            "regex": "^(parse|safeParse|parseAsync|safeParseAsync)$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "arguments",
+                    "inside": {
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "^(Boolean|invariant|assert(\\.ok)?)$"
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "variable_declarator",
+                    "inside": {
+                      "any": [
+                        {
+                          "kind": "lexical_declaration"
+                        },
+                        {
+                          "kind": "variable_declaration"
+                        }
+                      ],
+                      "precedes": {
+                        "kind": "if_statement",
+                        "all": [
+                          {
+                            "has": {
+                              "field": "condition",
+                              "regex": "^\\(\\s*!\\w+\\s*\\)$"
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "consequence",
+                              "any": [
+                                {
+                                  "kind": "throw_statement"
+                                },
+                                {
+                                  "has": {
+                                    "kind": "throw_statement"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               ]
             }
@@ -184,7 +267,14 @@
             "**/gulpfile.*",
             "**/gruntfile.*",
             "**/seed.*",
-            "**/seeds/**"
+            "**/seeds/**",
+            "**/*.setup.*",
+            "**/setupTests.*",
+            "**/setup-tests.*",
+            "**/test-utils/**",
+            "**/test-utils.*",
+            "**/cypress/**",
+            "**/playwright/**"
           ]
         }
       ]

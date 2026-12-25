@@ -17,7 +17,7 @@
       },
       "why": "A sync call stops every request on that process while the disk or child answers.",
       "fixHint": "Use the promises variant and await it, or move the work off the request path.",
-      "avoid": "Only a call inside a function of application or library code is reported, because a call at the top of a module runs once at startup. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration and seed files are ignored, and so is a program: a file with a #! line, or a file that exports nothing, starts no server and imports a Node.js builtin or a command-line parser. The syntax does not show whether a request reaches the function, so the default is warn. Destructuring the function off its module still blocks.",
+      "avoid": "Only a call inside a function of application or library code is reported, because a call at the top of a module runs once at startup. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored, and so is a program: a file with a #! line, a file that imports a command-line parser or prompt library, or a file that exports nothing and imports a Node.js builtin. A file that starts a server, a timer loop, a schedule, a queue worker or a message handler is a service and not a program. The syntax does not show whether a request reaches the function, so the default is warn. Destructuring the function off its module still blocks.",
       "examples": {
         "pass": "pass/async-read",
         "fail": "fail/member-sync"
@@ -35,7 +35,7 @@
       },
       "why": "A library that exits kills the host CLI, test runner, or server without cleanup.",
       "fixHint": "Throw, return a failure, or set process.exitCode and return.",
-      "avoid": "Only a file that exports something is reported: a file with no export is an entry point, and it decides when the process ends. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration and seed files are ignored, and so are a file with a #! line, a call in a process.on handler, a call under require.main or import.meta.main, and a top-level call such as main().catch(...). Reading the exit code first does not excuse calling exit. A branch around the call is still a call.",
+      "avoid": "Only a file that exports something is reported: a file with no export is an entry point, and it decides when the process ends. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored, and so are a file with a #! line, a call in a process.on handler, a call under require.main or import.meta.main, and a top-level call such as main().catch(...). A file that imports a command-line parser or prompt library, and a function whose name says that it starts or stops the process (main, start, startServer, bootstrap, terminate or a name with shutdown), are ignored too. An exit in a route or event callback is still reported. Reading the exit code first does not excuse calling exit. A branch around the call is still a call.",
       "examples": {
         "pass": "pass/throw-error",
         "fail": "fail/direct-exit"
@@ -53,7 +53,7 @@
       },
       "why": "A write changes the environment of every module in the process, and a module that already read the value keeps the old one.",
       "fixHint": "Read the value into a local and pass it down. For a child process, pass an env object to spawn.",
-      "avoid": "Tests, benchmarks, repository scripts, bin/, cli/, tool configuration and seed files are ignored, and so is a file with a #! line: a test must write the variable that the code under test reads. Bracket access is the same write. A defaulting operator still assigns.",
+      "avoid": "Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored, and so is a file with a #! line: a test must write the variable that the code under test reads. Bracket access is the same write. A defaulting operator still assigns.",
       "examples": {
         "pass": "pass/env-read",
         "fail": "fail/env-write"
@@ -71,7 +71,7 @@
       },
       "why": "The prefix shows that the module is a builtin and not a package. Builtins such as node:test and node:sqlite load only with it, so one spelling for all builtins is the clear one.",
       "fixHint": "Write the specifier with the node: prefix, including subpaths.",
-      "avoid": "This is a naming convention, not a defect: Node.js resolves fs to the builtin even when a package has that name. A name that bundlers polyfill, such as events or path, is not reported in a file that imports a user interface library, because a browser build can reject the prefix. Ignore the notice when the project supports a Node.js version before 14.18. A dynamic import needs the prefix too. A similarly named package is not the builtin.",
+      "avoid": "This is a naming convention, not a defect: Node.js resolves fs to the builtin even when a package has that name. A name that bundlers polyfill, such as events or path, is not reported in a file that imports a user interface library, because a browser build can reject the prefix. Ignore the notice when the project supports a Node.js version before 14.18. A dynamic import needs the prefix too. A similarly named package, such as buffer/ with a slash, is not the builtin.",
       "examples": {
         "pass": "pass/node-prefix",
         "fail": "fail/bare-fs"

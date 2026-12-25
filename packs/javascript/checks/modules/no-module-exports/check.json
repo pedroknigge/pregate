@@ -16,8 +16,30 @@
           "rule": {
             "all": [
               {
-                "kind": "member_expression",
-                "regex": "^module\\.exports|^exports\\."
+                "any": [
+                  {
+                    "kind": "member_expression",
+                    "regex": "^(module\\.)?exports\\.|^module\\.exports",
+                    "inside": {
+                      "field": "left",
+                      "kind": "assignment_expression"
+                    }
+                  },
+                  {
+                    "kind": "member_expression",
+                    "regex": "^module\\.exports$",
+                    "inside": {
+                      "kind": "arguments",
+                      "inside": {
+                        "kind": "call_expression",
+                        "has": {
+                          "field": "function",
+                          "regex": "^Object\\.(assign|defineProperty|defineProperties)$|(^|\\.)(assign|extend|merge|__exportStar)$"
+                        }
+                      }
+                    }
+                  }
+                ]
               },
               {
                 "inside": {

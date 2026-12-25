@@ -24,7 +24,7 @@
                   "not": {
                     "has": {
                       "field": "function",
-                      "regex": "^Promise\\.(all|allSettled|any|race)$|\\.(read|write|next)$"
+                      "regex": "^Promise\\.(all|allSettled|any|race)$|^(tx|trx)\\.|\\.next$|([sS]tream|[rR]eader|[wW]riter|[hH]andle|[fF]ile|[rR]esponse|\\bres|[sS]ocket|stdout|[oO]utput|[sS]ink|\\bout)(\\(\\))?\\.(read|write)$"
                     }
                   }
                 }
@@ -64,7 +64,13 @@
                       }
                     },
                     {
-                      "kind": "while_statement"
+                      "kind": "while_statement",
+                      "not": {
+                        "has": {
+                          "field": "condition",
+                          "regex": "^\\(\\s*!?\\w+(\\s*!==?\\s*(null|undefined))?\\s*\\)$"
+                        }
+                      }
                     }
                   ],
                   "field": "body",

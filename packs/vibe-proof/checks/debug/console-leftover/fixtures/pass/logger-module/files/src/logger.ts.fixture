@@ -1,0 +1,4 @@
+export const logger = {
+  info: (...values: unknown[]) => console.log(...values),
+  debug: (text: string) => console.debug(`[debug] ${text}`),
+};

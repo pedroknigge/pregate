@@ -120,13 +120,50 @@
                 },
                 {
                   "inside": {
-                    "stopBy": "end",
+                    "stopBy": {
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "^(test|it)\\b"
+                      }
+                    },
                     "kind": "statement_block",
                     "has": {
                       "kind": "expression_statement",
                       "regex": "^(expect\\.(assertions|hasAssertions)|t\\.plan)\\("
                     }
                   }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "kind": "catch_clause",
+                        "has": {
+                          "field": "body",
+                          "has": {
+                            "kind": "expression_statement",
+                            "has": {
+                              "kind": "assignment_expression"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "precedes": {
+                        "kind": "expression_statement",
+                        "has": {
+                          "stopBy": "end",
+                          "kind": "call_expression",
+                          "has": {
+                            "field": "function",
+                            "regex": "^(expect|assert(\\.\\w+)?|t\\.\\w+)$"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               ]
             }

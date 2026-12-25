@@ -59,26 +59,117 @@
                 {
                   "inside": {
                     "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "import_statement",
+                          "has": {
+                            "field": "source",
+                            "regex": "^.(commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg|@clack/prompts|@inquirer/prompts|inquirer|enquirer|prompts|ora|listr2|@oclif/core).$"
+                          }
+                        },
+                        {
+                          "kind": "call_expression",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^require$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "arguments",
+                                "has": {
+                                  "kind": "string",
+                                  "regex": "^.(commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg|@clack/prompts|@inquirer/prompts|inquirer|enquirer|prompts|ora|listr2|@oclif/core).$"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "inside": {
                     "kind": "expression_statement",
+                    "inside": {
+                      "kind": "program"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
                     "all": [
                       {
                         "has": {
+                          "field": "function",
                           "any": [
                             {
-                              "kind": "call_expression"
+                              "kind": "parenthesized_expression"
                             },
                             {
-                              "kind": "await_expression"
+                              "kind": "member_expression",
+                              "has": {
+                                "field": "property",
+                                "regex": "^(then|catch|finally)$"
+                              }
                             }
                           ]
                         }
                       },
                       {
                         "inside": {
-                          "kind": "program"
+                          "any": [
+                            {
+                              "kind": "expression_statement",
+                              "inside": {
+                                "kind": "program"
+                              }
+                            },
+                            {
+                              "any": [
+                                {
+                                  "kind": "await_expression"
+                                },
+                                {
+                                  "kind": "unary_expression"
+                                }
+                              ],
+                              "inside": {
+                                "kind": "expression_statement",
+                                "inside": {
+                                  "kind": "program"
+                                }
+                              }
+                            }
+                          ]
                         }
                       }
                     ]
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "function_declaration"
+                      },
+                      {
+                        "kind": "variable_declarator"
+                      }
+                    ],
+                    "has": {
+                      "field": "name",
+                      "regex": "^(main|bootstrap|start|startServer|terminate|\\w*[sS]hutdown\\w*)$"
+                    }
                   }
                 },
                 {
@@ -132,7 +223,14 @@
             "**/gulpfile.*",
             "**/gruntfile.*",
             "**/seed.*",
-            "**/seeds/**"
+            "**/seeds/**",
+            "**/*.setup.*",
+            "**/setupTests.*",
+            "**/setup-tests.*",
+            "**/test-utils/**",
+            "**/test-utils.*",
+            "**/cypress/**",
+            "**/playwright/**"
           ]
         }
       ]

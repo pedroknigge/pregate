@@ -17,7 +17,7 @@
       },
       "why": "A network call with no deadline can hang the request until the process is killed.",
       "fixHint": "Pass an AbortSignal with a timeout, or the client's timeout option, and decide what the caller does when it fires.",
-      "avoid": "Putting signal: null in the options still contains the word signal and is a hole. A headers bag is not a deadline. Options that the caller supplies are not reported, because they can carry a signal: spread arguments, a spread in the options object, or an options variable. The body of axios.post is not the options. An http request with a setTimeout call or a timeout handler in the same block has a deadline. Tests and benchmarks are ignored.",
+      "avoid": "Putting signal: null in the options still contains the word signal and is a hole. A headers bag is not a deadline. Options that the caller supplies are not reported, because they can carry a signal: spread arguments, a spread in the options object, an options variable, or a request object given to fetch. A data:, blob: or import.meta.url address is a local file. The body of axios.post is not the options. An http request with a setTimeout call or a timeout handler in the same block has a deadline. Tests and benchmarks are ignored.",
       "examples": {
         "pass": "pass/fetch-signal",
         "fail": "fail/bare-fetch"

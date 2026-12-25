@@ -66,80 +66,208 @@
                     "kind": "program",
                     "all": [
                       {
+                        "any": [
+                          {
+                            "has": {
+                              "stopBy": "end",
+                              "any": [
+                                {
+                                  "kind": "import_statement",
+                                  "has": {
+                                    "field": "source",
+                                    "regex": "^.(commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg|@clack/prompts|@inquirer/prompts|inquirer|enquirer|prompts|ora|listr2|@oclif/core).$"
+                                  }
+                                },
+                                {
+                                  "kind": "call_expression",
+                                  "all": [
+                                    {
+                                      "has": {
+                                        "field": "function",
+                                        "regex": "^require$"
+                                      }
+                                    },
+                                    {
+                                      "has": {
+                                        "field": "arguments",
+                                        "has": {
+                                          "kind": "string",
+                                          "regex": "^.(commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg|@clack/prompts|@inquirer/prompts|inquirer|enquirer|prompts|ora|listr2|@oclif/core).$"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "all": [
+                              {
+                                "not": {
+                                  "has": {
+                                    "stopBy": "end",
+                                    "any": [
+                                      {
+                                        "kind": "export_statement"
+                                      },
+                                      {
+                                        "kind": "assignment_expression",
+                                        "has": {
+                                          "field": "left",
+                                          "regex": "^(module\\.)?exports\\b"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "has": {
+                                  "stopBy": "end",
+                                  "any": [
+                                    {
+                                      "kind": "import_statement",
+                                      "has": {
+                                        "field": "source",
+                                        "regex": "^.(node:.+|fs|fs/promises|path|os|child_process|readline|util|url|worker_threads|commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg).$"
+                                      }
+                                    },
+                                    {
+                                      "kind": "call_expression",
+                                      "all": [
+                                        {
+                                          "has": {
+                                            "field": "function",
+                                            "regex": "^require$"
+                                          }
+                                        },
+                                        {
+                                          "has": {
+                                            "field": "arguments",
+                                            "has": {
+                                              "kind": "string",
+                                              "regex": "^.(node:.+|fs|fs/promises|path|os|child_process|readline|util|url|worker_threads|commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg).$"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
                         "not": {
                           "has": {
                             "stopBy": "end",
                             "any": [
                               {
-                                "kind": "export_statement"
+                                "kind": "call_expression",
+                                "has": {
+                                  "field": "function",
+                                  "any": [
+                                    {
+                                      "kind": "identifier",
+                                      "regex": "^(createServer|serve)$"
+                                    },
+                                    {
+                                      "kind": "member_expression",
+                                      "has": {
+                                        "field": "property",
+                                        "regex": "^(listen|createServer|serve|schedule|subscribe|consume)$"
+                                      }
+                                    }
+                                  ]
+                                }
                               },
                               {
-                                "kind": "assignment_expression",
-                                "has": {
-                                  "field": "left",
-                                  "regex": "^(module\\.)?exports\\b"
-                                }
+                                "kind": "call_expression",
+                                "all": [
+                                  {
+                                    "has": {
+                                      "field": "function",
+                                      "kind": "member_expression",
+                                      "has": {
+                                        "field": "property",
+                                        "regex": "^(on|addEventListener)$"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "has": {
+                                      "field": "arguments",
+                                      "has": {
+                                        "kind": "string",
+                                        "regex": "^.(message|messageCreate|interactionCreate|connection|request|fetch).$"
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "kind": "new_expression",
+                                "all": [
+                                  {
+                                    "has": {
+                                      "field": "constructor",
+                                      "regex": "^Worker$"
+                                    }
+                                  },
+                                  {
+                                    "has": {
+                                      "field": "arguments",
+                                      "has": {
+                                        "nthChild": 2,
+                                        "any": [
+                                          {
+                                            "kind": "arrow_function"
+                                          },
+                                          {
+                                            "kind": "function_expression"
+                                          },
+                                          {
+                                            "kind": "identifier"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                ]
                               }
                             ]
                           }
                         }
                       },
                       {
-                        "has": {
-                          "stopBy": "end",
-                          "any": [
+                        "not": {
+                          "all": [
                             {
-                              "kind": "import_statement",
                               "has": {
-                                "field": "source",
-                                "regex": "^.(node:.+|fs|fs/promises|path|os|child_process|readline|util|url|worker_threads|commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg).$"
+                                "stopBy": "end",
+                                "kind": "call_expression",
+                                "has": {
+                                  "field": "function",
+                                  "regex": "^setInterval$"
+                                }
                               }
                             },
                             {
-                              "kind": "call_expression",
-                              "all": [
-                                {
+                              "not": {
+                                "has": {
+                                  "stopBy": "end",
+                                  "kind": "call_expression",
                                   "has": {
                                     "field": "function",
-                                    "regex": "^require$"
-                                  }
-                                },
-                                {
-                                  "has": {
-                                    "field": "arguments",
-                                    "has": {
-                                      "kind": "string",
-                                      "regex": "^.(node:.+|fs|fs/promises|path|os|child_process|readline|util|url|worker_threads|commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg).$"
-                                    }
+                                    "regex": "^clearInterval$"
                                   }
                                 }
-                              ]
+                              }
                             }
                           ]
-                        }
-                      },
-                      {
-                        "not": {
-                          "has": {
-                            "stopBy": "end",
-                            "kind": "call_expression",
-                            "has": {
-                              "field": "function",
-                              "any": [
-                                {
-                                  "kind": "identifier",
-                                  "regex": "^(createServer|serve)$"
-                                },
-                                {
-                                  "kind": "member_expression",
-                                  "has": {
-                                    "field": "property",
-                                    "regex": "^(listen|createServer|serve)$"
-                                  }
-                                }
-                              ]
-                            }
-                          }
                         }
                       }
                     ]
@@ -176,7 +304,14 @@
             "**/gulpfile.*",
             "**/gruntfile.*",
             "**/seed.*",
-            "**/seeds/**"
+            "**/seeds/**",
+            "**/*.setup.*",
+            "**/setupTests.*",
+            "**/setup-tests.*",
+            "**/test-utils/**",
+            "**/test-utils.*",
+            "**/cypress/**",
+            "**/playwright/**"
           ]
         }
       ]
