@@ -86,7 +86,9 @@ const PRESET_CASES: { name: string; text: string; closed: boolean }[] = [
 
 const isDenied = (code: number | null, stdout: string): boolean => code === 2 || stdout.includes('"decision":"deny"');
 
-test("POSIX wrappers parse preset JSON with the engine's top-level exact-string rule", () => {
+// /bin/sh does not exist on Windows. Its PowerShell wrappers are covered by the two tests below:
+// every one embeds the shared parser, and that parser runs on the same preset cases.
+test.skipIf(process.platform === "win32")("POSIX wrappers parse preset JSON with the engine's top-level exact-string rule", () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "pregate-uncertainty-wrappers-")));
   const project = join(root, "repo");
   const data = join(root, "data");
