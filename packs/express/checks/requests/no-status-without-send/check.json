@@ -165,7 +165,18 @@
               ]
             },
             "hands-over": {
-              "kind": "call_expression",
+              "all": [
+                {
+                  "any": [
+                    {
+                      "kind": "call_expression"
+                    },
+                    {
+                      "kind": "new_expression"
+                    }
+                  ]
+                }
+              ],
               "any": [
                 {
                   "has": {
@@ -191,7 +202,7 @@
                   "has": {
                     "field": "function",
                     "kind": "identifier",
-                    "regex": "^next$"
+                    "regex": "^(next|done|cb|callback)$"
                   }
                 },
                 {

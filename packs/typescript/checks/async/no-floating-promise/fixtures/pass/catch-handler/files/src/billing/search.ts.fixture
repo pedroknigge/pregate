@@ -8,3 +8,8 @@ export function search(db: Db, next: (error: unknown) => void): void {
 }
 
 interface Db { find(key: string): Promise<string> }
+
+export function warm(db: Db, pending: Record<string, boolean>): void {
+  db.find("e").catch(() => { delete pending.e; });
+  db.find("f").catch(/* reported, not fatal */ report);
+}

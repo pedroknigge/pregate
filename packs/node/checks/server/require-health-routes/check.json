@@ -28,6 +28,12 @@
                         "has": {
                           "field": "property",
                           "regex": "^listen$"
+                        },
+                        "not": {
+                          "has": {
+                            "field": "object",
+                            "regex": "[hH]istory$"
+                          }
                         }
                       }
                     },
@@ -45,7 +51,10 @@
                                 "kind": "function_expression"
                               },
                               {
-                                "kind": "string"
+                                "kind": "string",
+                                "not": {
+                                  "regex": "^.\\d+.$"
+                                }
                               },
                               {
                                 "kind": "template_string"

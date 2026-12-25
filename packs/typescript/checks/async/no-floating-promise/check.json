@@ -87,7 +87,12 @@
                         "field": "arguments",
                         "has": {
                           "nthChild": {
-                            "position": 2
+                            "position": 2,
+                            "ofRule": {
+                              "not": {
+                                "kind": "comment"
+                              }
+                            }
                           },
                           "any": [
                             {
@@ -127,7 +132,14 @@
                       "has": {
                         "field": "arguments",
                         "has": {
-                          "nthChild": 1,
+                          "nthChild": {
+                            "position": 1,
+                            "ofRule": {
+                              "not": {
+                                "kind": "comment"
+                              }
+                            }
+                          },
                           "any": [
                             {
                               "kind": "identifier",
@@ -166,6 +178,10 @@
                                       },
                                       {
                                         "kind": "update_expression"
+                                      },
+                                      {
+                                        "kind": "unary_expression",
+                                        "regex": "^delete\\b"
                                       }
                                     ]
                                   },
@@ -184,6 +200,10 @@
                                         },
                                         {
                                           "kind": "update_expression"
+                                        },
+                                        {
+                                          "kind": "unary_expression",
+                                          "regex": "^delete\\b"
                                         }
                                       ]
                                     }

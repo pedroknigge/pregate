@@ -7,6 +7,7 @@ import { analyze } from "../src/evaluate.ts";
 import { BUILTIN } from "../src/assets.ts";
 import { librarySource } from "../src/library.ts";
 import { VERSIONS } from "../src/gate.ts";
+import { typescriptFactNodes } from "../src/typescript-facts.ts";
 
 beforeAll(grammars);
 
@@ -137,4 +138,14 @@ test("component scripts keep their default export, and a let the template may as
   expect(rules("src/Counter.vue", `<template><b @click="count += 1">{{ count }}</b></template>\n<script lang="ts">\n${script}</script>\n`)).toEqual([]);
   expect(rules("src/Counter.svelte", `<script lang="ts">\n${script}</script>\n<b on:click={() => (count += 1)}>{count}</b>\n`)).toEqual([]);
   expect(rules("src/counter.ts", script)).toEqual(["typescript/TS-CONST-001", "typescript/TS-DEFAULT-001"]);
+});
+
+test("prefer-const does not resolve the assignments of a large file whose names no let declares", () => {
+  const line = (i: number): string => `var v${i} = 0; function f${i}(a) { a = 1; v${i} = a; }`;
+  const parsed = parse("src/bundle.ts", `${Array.from({ length: 2000 }, (_, i) => line(i)).join("\n")}\nlet kept = 1;\n`);
+  const started = performance.now();
+  expect(typescriptFactNodes("prefer-const", parsed).map((node) => node.text)).toEqual(["kept = 1"]);
+  // About 15 ms now; resolving every assignment took more than 8 s.
+  expect(performance.now() - started).toBeLessThan(2000);
+  parsed.root.tree.delete();
 });

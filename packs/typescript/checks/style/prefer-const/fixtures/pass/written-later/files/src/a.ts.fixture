@@ -27,3 +27,8 @@ export function kind(code: number): string {
       return "other";
   }
 }
+
+export function reset(value: unknown): void {
+  let total = value;
+  (<number>total) = 0;
+}
