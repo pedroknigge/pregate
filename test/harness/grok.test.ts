@@ -123,6 +123,14 @@ describe("decode: captured payloads", () => {
     expect(decode("pre", raw({ ...shapes.execute, toolInput: { code: "x", writes: true } }), PRE)).toMatchObject({ cause: BAD });
   });
 
+  test("the 2.0.25 Delete tool is a deletion, and an extra key makes it an unknown edit of the same path", () => {
+    const p = { ...json("pre-write.json"), toolName: "Delete", toolInput: { file_path: `${PROJECT}/a.ts` } };
+    expect(decode("pre", raw(p), PRE)).toMatchObject({ kind: "pre-edit", changes: [{ tool: "Delete", path: `${PROJECT}/a.ts`, edit: { form: "delete" } }] });
+    expect(decode("pre", raw({ ...p, toolInput: { ...p.toolInput, force: true } }), PRE))
+      .toMatchObject({ kind: "pre-edit", changes: [{ path: `${PROJECT}/a.ts`, edit: { form: "unknown", cause: "Delete" } }] });
+    expect(decode("pre", raw({ ...p, toolInput: { file_path: "a.ts" } }), PRE)).toMatchObject({ cause: BAD });
+  });
+
   test("a shutdown Stop is ignored whatever else it carries", () => {
     expect(decode("stop", raw({ ...json("stop-shutdown.json"), stopHookActive: "x" }), STOP)).toBeNull();
   });

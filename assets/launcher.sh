@@ -489,7 +489,11 @@ if [ "$event" = pre ] && [ -z "$bare" ]; then
     [ -n "$workspace" ] && printf '%s\n' "$workspace" >>"$tmp/candidates"
     grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$tmp/flat" 2>/dev/null \
       | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$tmp/candidates"
+    # An edit names a file, which may not exist yet: its nearest existing folder decides.
     while IFS= read -r candidate; do
+      while [ -n "$candidate" ] && [ ! -d "$candidate" ]; do
+        case $candidate in /?*/*) candidate=${candidate%/*} ;; *) candidate= ;; esac
+      done
       [ -n "$candidate" ] || continue
       consented "$candidate" && enforced=1 && break
     done <"$tmp/candidates"

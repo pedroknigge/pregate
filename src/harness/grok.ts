@@ -99,6 +99,11 @@ function tool(p: Payload, name: string, callId: string, session: Session, cwd: s
   // toolInput.cwd is not a working directory on this harness. `timeout` is the nested host.run
   // key and does not change the command. `description` does not either.
   if (name === COMMAND) return typeof input.command === "string" ? { kind: "pre-command", command: { ...base, command: input.command, cwd } } : null;
+  // Captured on 2.0.25: the file-deletion tool names its file and nothing else.
+  if (name === "Delete" && absolute(input.file_path)) {
+    const edit: Edit = keys(input, ["file_path"], []) ? { form: "delete" } : { form: "unknown", cause: name };
+    return { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit, from: null }] };
+  }
   if (!(name === "write" || name === "search_replace" || name === "hashline_edit") || typeof input.file_path !== "string") return null;
   if (!absolute(input.file_path)) return nowhere(name, session);
   return { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit: editOf(name, input), from: null }] };

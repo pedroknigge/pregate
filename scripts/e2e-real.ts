@@ -67,7 +67,7 @@ const IDS = Object.keys(HARNESSES) as HarnessId[];
 // The live survey covers the harnesses whose hook file it can inspect. OpenCode has no hook file:
 // its plugin shim and its headless tool loop need their own captures (docs/MULTI-HARNESS.md).
 const DEFAULT = IDS.filter((h) => h !== "opencode");
-const GROK_MODEL = ["--effort", "low", "-m", "grok-4.7-build-fast"];
+const GROK_MODEL = ["-m", "grok-4.7-low-fast"];
 const CLIS: Record<HarnessId, Cli> = {
   "claude-code": {
     bin: "claude", write: "the Write tool", edit: "the Edit tool",
