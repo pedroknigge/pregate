@@ -105,8 +105,8 @@ export function findingContent(finding: Finding, hash: string): string {
 
 // Placement (no parse) and, in scope, the ratcheted rules. An unchanged file introduces nothing.
 export function review(lock: Lock, phase: Phase, f: FileState, read: Read, beforeRead: Read = read, extra: Omit<JudgeContext, "beforeRead"> = {}): Review {
-  if (f.after !== null && f.before !== null && normalize(f.before) === f.after) return CLEAN;
-  const placed = f.after === null ? [] : placement(lock, phase, f.rel, f.base === null, f.base);
+  if (f.from === undefined && f.after !== null && f.before !== null && normalize(f.before) === f.after) return CLEAN;
+  const placed = f.after === null ? [] : placement(lock, phase, f.rel, f.base === null || f.from !== undefined, f.base);
   if (!inScope(lock, f.rel)) return { ...CLEAN, violations: placed };
   const j = judge(lock, phase, f, read, { beforeRead, ...extra });
   return { ...j, violations: [...placed, ...j.violations] };
@@ -136,10 +136,11 @@ function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context
   if (deferred && isCause(beforeText)) return { ...CLEAN, form: form(beforeText) };
   if (after === null) return { ...CLEAN, form: { cause: "syntax", line } };
   if ("cause" in after) return { ...CLEAN, form: after };
-  const baseline = beforeText === null ? null : grammarOf(f.rel) === null ? normalize(beforeText) : parse(f.rel, normalize(beforeText));
+  const was = f.from ?? f.rel;
+  const baseline = beforeText === null ? null : grammarOf(was) === null ? normalize(beforeText) : parse(was, normalize(beforeText));
   try {
     if (baseline !== null && typeof baseline !== "string") importsOf?.remember(baseline);
-    const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, f.rel, baseline, { read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
+    const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, was, baseline, { read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
     // A "before" that cannot be analyzed counts as absent: all of `after` is new (strict), which the
     // agent can still clear, unlike a deny over text it cannot change.
     const base: Analysis | null = before === null || "cause" in before ? null : before;
@@ -240,7 +241,7 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   // Non-stdin contract bytes were already compared with the compiler's complete output.
   // They are policy data, not source containing the suppression strings that policy defines.
   const wantsAdr = usesPrimitive(loaded.lock, "adr-touch");
-  const diff = !wantsAdr || m.kind === "tree" ? undefined : m.kind === "stdin" ? worktreePaths(root) : files.map((f) => f.rel);
+  const diff = !wantsAdr || m.kind === "tree" ? undefined : m.kind === "stdin" ? worktreePaths(root) : files.flatMap((f) => f.from === undefined ? [f.rel] : [f.rel, f.from]);
   const diffPaths = diff === undefined || diff === null ? undefined : [...new Set([...diff, ...files.map((f) => f.rel)])];
   const commits = usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(root) : undefined;
   const judged = m.kind === "tree" ? withNodePins(root, loaded.lock, withDependencyPins(root, loaded.lock, withForbidden(root, loaded.lock, files))) : files;
