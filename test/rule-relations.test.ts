@@ -79,16 +79,21 @@ test("methodologies that configure one singleton check differently declare a con
 });
 
 test("an active contradiction blocks compilation until the preset records a reviewed decision", () => {
-  const blocked = compileWith(["typescript/async-results", "trpc/client"]);
+  // TS-THROW-001 is off by default: a contradiction exists only in a project that enables it.
+  const enabled = { "typescript/TS-THROW-001": "warn" } as const;
+  const byDefault = compileWith(["typescript/async-results", "trpc/client"]);
+  expect("lock" in byDefault && byDefault.lock.relations).toBeUndefined();
+  const blocked = compileWith(["typescript/async-results", "trpc/client"], { overrides: enabled });
   expect("errors" in blocked && blocked.errors.join("\n")).toContain("trpc/TRPC-ERR-001 contradicts typescript/TS-THROW-001");
   const settled = compileWith(["typescript/async-results", "trpc/client"], {
+    overrides: enabled,
     settled: [{ rules: ["trpc/TRPC-ERR-001", "typescript/TS-THROW-001"], note: "Routers are excluded from TS-THROW-001." }],
   });
   if ("errors" in settled) throw new Error(settled.errors.join("\n"));
   expect(settled.lock.relations?.find((r) => r.kind === "contradicts")).toMatchObject({
     rules: ["trpc/TRPC-ERR-001", "typescript/TS-THROW-001"], note: "Routers are excluded from TS-THROW-001.",
   });
-  const off = compileWith(["typescript/async-results", "trpc/client"], { overrides: { "trpc/TRPC-ERR-001": "off" } });
+  const off = compileWith(["typescript/async-results", "trpc/client"], { overrides: { ...enabled, "trpc/TRPC-ERR-001": "off" } });
   expect("lock" in off && off.lock.relations).toBeUndefined();
 });
 
