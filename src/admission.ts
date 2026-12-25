@@ -35,6 +35,7 @@ export type Rooted = Call & { root: string; rel: string };   // a call on a file
 export interface Outcome {
   lock: Lock | null; lockHash: string | null; introduced: Violation[]; form: Form | null;
   protectedPath: boolean; astHash: string | null; after: string | null; before: string | null;
+  importsOnly?: true;              // an importer the call did not edit, judged by the import rules alone
 }
 
 export const NOTHING: Outcome = { lock: null, lockHash: null, introduced: [], form: null, protectedPath: false, astHash: null, after: null, before: null };

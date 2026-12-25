@@ -350,6 +350,8 @@ export interface CallEvent {       // event file content (for decide and for man
   ruleChecks?: Record<string, string>; // exact check versions at observation; no source or private params
   dispute?: { rules: LockRule[]; checks: Record<string, Check>; context: Fixture["context"] };
   beforeSha?: string | null;       // baseline retained for disputed diff/metric fixtures
+  told?: string[];                 // rules this pre-edit's answer named to the agent; absent in older events
+  importsOnly?: true;              // review of an unedited importer: it ran the import rules only
   root?: string | null; message?: string; // recorded context for human reports; older events use snapshots
   messages?: string[];             // feedback aligned with violations, including shadow observations
   warnings?: Violation[];          // informational findings, retained even when the harness drops them
@@ -364,9 +366,10 @@ export interface CallEvent {       // event file content (for decide and for man
   callId: string; turn: string; agentId: string | null; kind: HookEvent["kind"]; path: string | null;
   verdict: Decision["verdict"]; halted: boolean; form: Cause | null; shadowed: boolean;
   violations: Violation[];         // introduced deny/ask (counters, precision, one-attempt fix)
-  afterSha: string | null;         // with deny, ask or shadowed, `after` is copied to blobs/<afterSha>
+  afterSha: string | null;         // with deny, ask, shadowed or a told finding, `after` is copied to blobs/<afterSha>
   astHash: string | null;
 }
+export interface DisputeMark { event: string; rule: string; root: string; at: number }   // a human's dispute of one told finding
 // The filter keys live in the event file name, so counting needs a readdir and no reads (A11):
 //   <turnH>~<agentH>~<fileH>~<verdict>~<form:0|1>~<callIdH>.json   (H = sha256[:12]; agentH "-" = main agent;
 //   in Stop fileH = "stop" and callIdH = H(sid + at))

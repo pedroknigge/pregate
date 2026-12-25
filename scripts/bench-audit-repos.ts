@@ -6,10 +6,11 @@ import { compile } from "../src/compile.ts";
 import { sourcesOf, VERSIONS } from "../src/gate.ts";
 import { ENGINE_FILE } from "../src/platform.ts";
 import { compileBinary, hostTarget } from "./build.ts";
-import { measurePrecision, parsePrecisionArgs, writeReport } from "./pack-audit.ts";
+import { parsePrecisionArgs, runPrecision } from "./pack-audit.ts";
 
 // Two measurements. With --precision, audit every pack on the pinned corpus and
 // compute sample precision for labeled packs only (maintainer and agent labels are counted apart).
+// Add --baseline bench/precision-report.json to fail on a regression against the committed report.
 // Without it, time `pregate audit` on local checkouts. No project dependencies,
 // application code, verifiers or network calls are run in that timing mode.
 const ROOT = join(import.meta.dir, "..");
@@ -18,8 +19,7 @@ if (import.meta.main) main(process.argv.slice(2));
 
 function main(args: string[]): void {
   if (args.includes("--precision")) {
-    const options = parsePrecisionArgs(args, ROOT);
-    measurePrecision(options).then((report) => { if (report) writeReport(report, options); }).catch((error: unknown) => {
+    runPrecision(parsePrecisionArgs(args, ROOT)).then((code) => { process.exitCode = code; }).catch((error: unknown) => {
       console.error(error instanceof Error ? error.stack ?? error.message : String(error));
       process.exitCode = 1;
     });

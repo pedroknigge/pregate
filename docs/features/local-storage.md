@@ -29,11 +29,16 @@ It contains:
 
 | Data | Why it exists | Retention |
 | --- | --- | --- |
-| `sessions/<session>/blobs/<sha256>` | Source captured at session start and denied, asked or shadowed attempts; replayable before-images | Live snapshot references stay; eligible historical event copies may be pruned |
+| `sessions/<session>/blobs/<sha256>` | Source captured at session start, of denied, asked or shadowed attempts, and of calls that told a finding; replayable before-images | Live snapshot references stay; eligible historical event copies may be pruned |
 | `<rootHash>/snapshot.json` | Stable session baseline, root, revision and dirty-source references | Preserved, regardless of age |
 | `<rootHash>/head/*.json` | Cached source from the snapshot's Git revision | Preserved |
 | `events/<UTC-date>/*.json` and legacy flat events | Findings, warnings, metadata and denial/Stop counters | Preserved |
+| `disputes/*.json` | Event, rule and time of each finding a human disputed; no source | Preserved |
 | `<rootHash>/sources.json` | Verified rule-source cache | Preserved |
+
+A call that tells a finding keeps its source once, so `pregate dispute` can replay it. The
+agent hears about a rule once per file and session, and later edits that repeat the finding
+keep nothing. Identical content is one file.
 
 Hashes identify and verify content; they do not replace stored source or encrypt
 it. Existing issue drafts can contain source when explicitly included; approval

@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { audit, promote } from "../src/audit-command.ts";
 import { readProposal } from "../src/proposal.ts";
 import { compile } from "../src/compile.ts";
+import { markDisputed } from "../src/state.ts";
 import { canonical } from "../src/disk.ts";
 import { LOCK, PRESET, sourcesOf, VERSIONS } from "../src/gate.ts";
 import { engineAt } from "./compiled-engine.ts";
@@ -283,8 +284,8 @@ test("whole-tree audit retains findings after raw NUL tokens in source and produ
 }, 30000);
 
 test("promote prepares a digest review for clean advisor rules and refuses violating or broken trees", async () => {
-  const area = canonical(mkdtempSync(join(tmpdir(), "pregate-promote-"))), root = join(area, "repo"), oldData = process.env.XDG_DATA_HOME;
-  process.env.XDG_DATA_HOME = join(area, "data");
+  const area = canonical(mkdtempSync(join(tmpdir(), "pregate-promote-"))), root = join(area, "repo"), oldState = process.env.XDG_STATE_HOME, oldData = process.env.XDG_DATA_HOME;
+  process.env.XDG_DATA_HOME = join(area, "data"); process.env.XDG_STATE_HOME = join(area, "state");
   await inScratch(area, async () => {
     try {
       for (const dir of [".pregate", "src/domain", "src/application", "src/infra"]) mkdirSync(join(root, dir), { recursive: true });
@@ -337,6 +338,20 @@ test("promote prepares a digest review for clean advisor rules and refuses viola
       expect(allClean.text).not.toContain("CC-FN-002 (");
       expect(allClean.text).toContain("Not proposed:");
       expect(allClean.text).toContain("clean advisor rules match no files in scope");
+      expect(allClean.text).not.toContain("noisy, disputed or labeled");
+      // A disputed rule leaves the list, and a person who names it still gets the review.
+      markDisputed(join(area, "state/pregate/sessions/one"), { event: "e", rule: "clean-code/CC-ER-002", root, at: Date.now() });
+      markDisputed(join(area, "state/pregate/sessions/one"), { event: "f", rule: "architecture/CA-DEP-001", root: "/another/repo", at: Date.now() });
+      const held = JSON.parse((await audit(["--repo", root, "--json"])).text) as { enforceCandidates: string[]; heldCandidates: string[]; ratchetCandidates: string[] };
+      expect(held.heldCandidates).toEqual(["clean-code/CC-ER-002"]);
+      expect(held.enforceCandidates).not.toContain("clean-code/CC-ER-002");
+      expect(held.ratchetCandidates).toContain("architecture/CA-DEP-001");
+      const offered = await promote(["--repo", root, "--preview"]);
+      expect(offered.text).toContain("Not proposed: clean-code/CC-ER-002 (noisy, disputed or labeled a false positive; see pregate report).");
+      expect(offered.text).not.toContain("clean-code/CC-ER-002 (3 files)");
+      expect((await promote(["--repo", root, "--rule", "CC-ER-002", "--preview"])).text).toContain("clean-code/CC-ER-002 (3 files)");
+      rmSync(join(area, "state"), { recursive: true });
+      expect((await promote(["--repo", root, "--preview"])).text).toContain("clean-code/CC-ER-002 (3 files)");
       const proposed = JSON.parse(readProposal(root)!.writes[0]!.after!) as { overrides: Record<string, unknown> };
       expect(proposed.overrides["clean-code/CC-ER-002"]).toMatchObject({ enforcement: "enforce" });
       expect(proposed.overrides["testing/TDD-FOCUS-001"]).toBeUndefined();
@@ -352,6 +367,7 @@ test("promote prepares a digest review for clean advisor rules and refuses viola
       writeFileSync(join(root, "src/domain/syntax.ts"), "export const = ;\n");
       expect((await promote(["--repo", root, "--preview"])).code).toBe(1);
     } finally {
+      if (oldState === undefined) delete process.env.XDG_STATE_HOME; else process.env.XDG_STATE_HOME = oldState;
       if (oldData === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = oldData;
     }
   });

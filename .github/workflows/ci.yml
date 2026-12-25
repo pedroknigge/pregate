@@ -188,6 +188,29 @@ jobs:
         env:
           PREGATE_BUDGET_E2E: "1"
         run: bun test test/default-contract-budget.e2e.test.ts
+  # Measures the labeled sample again on the pinned corpus and compares it with the committed report.
+  # A resolved false positive that comes back, a lost true positive or a lower pack precision fails.
+  # The cache holds the pinned checkouts; every run verifies their commit and source hash.
+  precision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+        with:
+          path: .cache/precision
+          key: precision-corpus-${{ hashFiles('bench/corpus.json') }}
+      - run: bun install --frozen-lockfile
+      - name: Precision ratchet
+        run: bun scripts/bench-audit-repos.ts --precision --baseline bench/precision-report.json
   # The candidate builds every target: the cross checks below (windows-bootstrap and
   # native-release) verify the same archives on their native targets, so a pull request ships
   # them. The build (~10 min) stays below the unit suite, so it never extends the wall clock.
@@ -238,7 +261,7 @@ jobs:
           fi
           dist/pregate-*-linux-x64/pregate check --ratchet --base "$BASE"
   test:
-    needs: [unit, e2e, budget, candidate]
+    needs: [unit, e2e, budget, precision, candidate]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -250,6 +273,7 @@ jobs:
           test "${{ needs.unit.result }}" = "success"
           test "${{ needs.e2e.result }}" = "success"
           test "${{ needs.budget.result }}" = "success"
+          test "${{ needs.precision.result }}" = "success"
           test "${{ needs.candidate.result }}" = "success"
   # The Windows suite runs in six native shards. A hosted Windows runner starts a compiled engine
   # several times slower than Linux. scripts/windows-timings.json holds the per-file durations

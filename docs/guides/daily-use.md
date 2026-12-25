@@ -355,7 +355,9 @@ does not turn all files into a syntax gate.
 ## Capture a tool issue
 
 `dispute --last` prepares a local candidate fixture retaining the observed source
-and baseline. It does not change active rules. `issue draft --last --note "Expected behavior"`,
+and baseline of the last finding the agent was told about, blocked or not. Add
+`--rule <id>` to choose the rule. It does not change active rules. `report` shows
+[noisy rules](../features/human-feedback.md#rule-outcomes-without-labels) with the next step. `issue draft --last --note "Expected behavior"`,
 from a directory that has a preset, prepares an offline report to PREGATE's GitHub
 repository. `issue list` shows recorded events and local drafts. A draft line
 starts with `draft`. `issue show` prints the latest draft, and `issue show <digest>`

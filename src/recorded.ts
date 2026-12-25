@@ -35,7 +35,7 @@ import { validate } from "./schema.ts";
 import * as state from "./state.ts";
 import { eventFiles, sha256, stateDir } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
-import type { Analysis, BaselineRead, CallEvent, Cause, Decision, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
+import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
 import { accepted, changed, changes, contextFile, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
 
 export interface Finding { id: string; session: string; folder: string; event: CallEvent }
@@ -75,6 +75,14 @@ export function records(since = 0): Recorded[] {
       return { session: WINDOWS ? session.replaceAll("~", ":") : session, event };
     });
   });
+}
+
+// The findings a human disputed since `since`, one per call and rule.
+export function disputes(root: string, since = 0): DisputeMark[] {
+  const dir = join(stateDir(), "sessions");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((session) => state.disputeMarks(join(dir, session)))
+    .filter((mark) => mark.at >= since && (mark.root === root || samePlace(mark.root, root)));
 }
 
 export function findings(root: string): Finding[] {
@@ -504,7 +512,7 @@ async function preDependencies(root: string, planned: Planned[], overlay: Overla
       identity: rel => relative(root, canonical(join(root, rel))) }));
   return reviews.filter((r) => r.form !== null || r.violations.length > 0).map((r) => settle(
     { session: c.session, callId: c.callId, kind: "pre-edit", abs: join(root, r.rel), root, rel: r.rel, startedAt },
-    { ...NOTHING, lock: loaded.lock, lockHash: loaded.hash, introduced: r.violations, form: r.form, astHash: r.astHash, after: read(r.rel), before: r.form === null ? before(r.rel) : null },
+    { ...NOTHING, lock: loaded.lock, lockHash: loaded.hash, introduced: r.violations, form: r.form, astHash: r.astHash, after: read(r.rel), before: r.form === null ? before(r.rel) : null, importsOnly: true },
   ));
 }
 

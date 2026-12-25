@@ -171,6 +171,28 @@ export function labelCounts(sample: LabeledSample[], resolved: LabeledSample[]):
   return { maintainer: by("maintainer"), agent: by("agent"), resolved: resolved.length };
 }
 
+// What a new measurement lost against the committed one. A resolved false positive stays resolved, a
+// correct finding stays reported, and a pack with enough labels does not lose precision. Measuring
+// more is not a loss: new labels only count through the pack's precision, and the fix for a reviewed
+// change of a label is to commit the new report, where the diff shows it.
+export function precisionLosses(committed: PrecisionReport, fresh: PrecisionReport): string[] {
+  const verdicts = new Map(fresh.sample.map((label) => [siteKey(label), label.verdict]));
+  const resolved = new Set(fresh.resolved.map(siteKey));
+  const packs = new Map(fresh.packs.map((pack) => [pack.pack, pack]));
+  const at = (label: SampleLabel) => `${label.rule} at ${label.corpus} ${label.path}:${label.line} (${label.symbol})`;
+  return [
+    ...committed.resolved.filter((label) => !resolved.has(siteKey(label)))
+      .map((label) => `${verdicts.has(siteKey(label)) ? "A resolved false positive came back" : "The label of a resolved false positive is gone"}: ${at(label)}.`),
+    ...committed.sample.filter((label) => label.verdict === "true-positive" && verdicts.get(siteKey(label)) !== "true-positive")
+      .map((label) => `A true positive was lost: ${at(label)}.`),
+    ...committed.packs.flatMap((was) => {
+      const now = packs.get(was.pack)?.precision ?? null;
+      return was.precision === null || was.labeled < VALID_LABELS || (now !== null && now >= was.precision) ? []
+        : [`The precision of ${was.pack} fell: ${precisionText(was)} to ${packs.has(was.pack) ? precisionText(packs.get(was.pack)!) : "not measured"}.`];
+    }),
+  ];
+}
+
 export function assertUniqueLabels(labels: SampleLabel[]): void {
   const seen = new Set<string>();
   for (const label of labels) {

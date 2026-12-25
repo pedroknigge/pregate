@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { applyLabels, type FindingSite, type PackPrecision, type SampleLabel } from "../scripts/precision.ts";
+import { applyLabels, type FindingSite, type PackPrecision, type PrecisionReport, type SampleLabel } from "../scripts/precision.ts";
 import { removeTree } from "./remove-tree.ts";
 
 const repoRoot = join(import.meta.dir, "..");
@@ -81,6 +81,19 @@ test("precision audit runs every fixture pack and withholds precision for unlabe
     expect(markdown).toContain("| sample | 4 | 2 | 1 | 1 | 0 | 1/2 | not validated: fewer than 6 labels |");
     expect(markdown).toContain("unmeasured");
     expect(markdown).toContain(commit);
+    // The ratchet compares and writes nothing without --out.
+    const base = JSON.parse(readFileSync(join(area, "b.json"), "utf8")) as PrecisionReport, baseline = join(area, "baseline.json");
+    const ratchet = () => Bun.spawnSync([process.execPath, script, "--precision", "--packs", join(repoRoot, "test/false-positive-corpus/packs"), "--catalog", join(repoRoot, "catalog"),
+      "--corpus", corpus, "--labels", labels, "--cache", join(area, "cache"), "--baseline", baseline], { cwd: repoRoot, stdout: "pipe", stderr: "pipe", timeout: 120000 });
+    writeFileSync(baseline, JSON.stringify(base));
+    const held = ratchet();
+    expect(held.exitCode, held.stderr.toString()).toBe(0);
+    expect(held.stdout.toString()).toBe("");
+    const back = base.sample.filter((item) => item.verdict === "false-positive");
+    writeFileSync(baseline, JSON.stringify({ ...base, sample: base.sample.filter((item) => !back.includes(item)), resolved: back }));
+    const lost = ratchet();
+    expect(lost.exitCode).toBe(1);
+    expect(lost.stderr.toString()).toContain("A resolved false positive came back: sample/SAMPLE-EVAL-001 at pinned-tree src/member.js:2");
     writeFileSync(join(labels, "missing.json"), JSON.stringify({
       labeler: "maintainer", pack: "sample",
       items: [{ ...findings[0], line: 99, verdict: "true-positive", note: "This line has no finding." }],

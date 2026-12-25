@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { promotionReady, promotionText, reportText, summarize, type Recorded } from "../src/report.ts";
+import { feedbackItems, type FeedbackLabel } from "../src/feedback.ts";
+import { heldFromPromotion, promotionReady, promotionText, reportText, summarize, type Recorded } from "../src/report.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -227,8 +228,8 @@ test("the report says what the gate did to the agent: denials repaired and advis
   const edit = (at: number, path: string, warnings: typeof base.violations) => ({ session: "one",
     event: { ...base, at, kind: "pre-edit" as const, path, verdict: "none" as const, form: null, shadowed: false, violations: [], warnings, enforcement } });
   const result = summarize([edit(1, "/repo/a.ts", [finding]), edit(2, "/repo/b.ts", [finding]), edit(3, "/repo/a.ts", []), edit(4, "/repo/b.ts", [finding])], "/repo", 0);
-  expect([result.advised, result.advisedResolved]).toEqual([3, 1]);
-  expect(reportText(result, "start")).toContain("Agent loop: stopped before a write 0 times, repaired on the next attempt 0 times; 3 advisor findings shown, 1 gone on the same file's next edit.");
+  expect([result.advised, result.advisedResolved]).toEqual([2, 1]);
+  expect(reportText(result, "start")).toContain("Agent loop: stopped before a write 0 times, repaired on the next attempt 0 times; 2 advisor findings shown, 1 gone on the same file's next edit.");
   const fixture = summarize(records, "/repo", 10);
   expect(reportText(fixture, "start")).toContain(`Agent loop: stopped before a write ${fixture.denials} times, repaired on the next attempt 1 time;`);
 });
@@ -247,4 +248,105 @@ test("promotion is ready only for advisor rules that were advisor before the win
   expect(promotionReady(history.slice(1), "/repo", now).rules).toEqual([]);
   expect(promotionReady(history, "/other", now)).toEqual({ rules: [], edits: 0 });
   expect(promotionText({ rules: ["a/CLEAN"], edits: 21 })).toBe("Promotion ready: 1 advisor rule reported no finding in the last 7 days over 21 checked edits (a/CLEAN). Tell the user once in this session. The human reviews them with `pregate promote --preview`; do not run an approval.");
+});
+
+// One pre-edit of `file`: the findings it had, and the ones its answer told. `told: null` is an older event.
+type Step = { file: string; found?: string[]; told?: string[] | null; over?: Partial<Recorded["event"]>; session?: string };
+function timeline(steps: Step[]): Recorded[] {
+  const records = JSON.parse(readFileSync("test/fixtures/report-events.json", "utf8")) as Recorded[];
+  const base = records[0]!.event, finding = records[1]!.event.violations[0]!;
+  return steps.map(({ file, found = [], told = [], over = {}, session = "one" }, i) => {
+    const violations = found.map((name) => ({ ...finding, rule: name.split("@")[0]!, symbol: name.split("@")[1] ?? "f", path: file }));
+    const event = { ...base, root: "/repo", at: 100 + i, callId: `c${i}`, kind: "pre-edit" as const, path: `/repo/${file}`, verdict: "none" as const, form: null,
+      shadowed: false, violations, warnings: [], enforcement: { "a/X": "advisor", "a/Y": "advisor", "a/E": "enforce" } as const, ...(told === null ? {} : { told }), ...over };
+    return { session, event };
+  });
+}
+const outcome = (steps: Step[], rule = "a/X") => {
+  const found = summarize(timeline(steps), "/repo", 0).outcomes.find((o) => o.rule === rule);
+  return found === undefined ? null : [found.told, found.gone, found.goneLater, found.ignored, found.open];
+};
+const X = { found: ["a/X"], told: ["a/X"] }, stillX = { found: ["a/X"] };
+
+test("a told finding ends in exactly one outcome, however often later edits repeat it", () => {
+  expect(outcome([{ file: "a.ts", ...X }])).toEqual([1, 0, 0, 0, 1]);
+  expect(outcome([{ file: "a.ts", ...X }, { file: "a.ts" }])).toEqual([1, 1, 0, 0, 0]);
+  expect(outcome([{ file: "a.ts", ...X }, { file: "a.ts", ...stillX }, { file: "a.ts", ...stillX }])).toEqual([1, 0, 0, 1, 0]);
+  expect(outcome([{ file: "a.ts", ...X }, { file: "a.ts", ...stillX }, { file: "a.ts" }])).toEqual([1, 0, 1, 0, 0]);
+  // The edit of another file, or of the same file in another session, says nothing about it.
+  expect(outcome([{ file: "a.ts", ...X }, { file: "b.ts" }, { file: "a.ts", session: "two" }])).toEqual([1, 0, 0, 0, 1]);
+  // Moved lines keep the symbol; the same rule at a new symbol is not the finding that was told.
+  expect(outcome([{ file: "a.ts", ...X }, { file: "a.ts", found: ["a/X@other"] }])).toEqual([1, 1, 0, 0, 0]);
+  // A denial can tell the rule again after it was gone. While it is open, a repeat is the same finding.
+  const deny = { file: "a.ts", found: ["a/E"], told: ["a/E"], over: { verdict: "deny" as const } };
+  expect(outcome([deny, deny, { file: "a.ts" }, deny], "a/E")).toEqual([2, 0, 1, 0, 1]);
+});
+
+test("only an edit that was checked by the rule resolves a told finding", () => {
+  const unread = { over: { form: "syntax" as const } }, deleted = { over: { enforcement: {} } }, importer = { over: { importsOnly: true as const } };
+  const stop = { over: { kind: "stop" as const } }, removed = { over: { enforcement: { "a/Y": "advisor" as const } } };
+  for (const later of [unread, deleted, importer, stop, removed]) expect(outcome([{ file: "a.ts", ...X }, { file: "a.ts", ...later }])).toEqual([1, 0, 0, 0, 1]);
+  // Found but not told: muted by shadow, cut from the note, or beside a denial.
+  expect(outcome([{ file: "a.ts", ...stillX }, { file: "a.ts", ...stillX }])).toBeNull();
+});
+
+test("events recorded before the told list are read with the rule that hooks used", () => {
+  const old = (found: string[], over = {}) => ({ file: "a.ts", found, told: null, over });
+  expect(outcome([old(["a/X"]), old(["a/X"]), old(["a/X"])])).toEqual([1, 0, 0, 1, 0]);
+  expect(outcome([old(["a/X"]), old([]), old(["a/X"])])).toEqual([1, 1, 0, 0, 0]);
+  const denied = [old(["a/E", "a/X"], { verdict: "deny" })];
+  expect([outcome(denied, "a/E"), outcome(denied)]).toEqual([[1, 0, 0, 0, 1], null]);
+  expect(outcome([old(["a/X"], { enforcement: { "a/X": "shadow" } })])).toBeNull();
+});
+
+const ignoredIn = (files: number, rule = "a/X"): Step[] => Array.from({ length: files }, (_, i) => [
+  { file: `${rule}${i}.ts`, found: [rule], told: [rule] }, { file: `${rule}${i}.ts`, found: [rule] }]).flat();
+const goneIn = (files: number): Step[] => Array.from({ length: files }, (_, i) => [{ file: `gone${i}.ts`, ...X }, { file: `gone${i}.ts` }]).flat();
+
+test("a rule is noisy from five resolved outcomes with a majority ignored, and the report names the next step", () => {
+  const noisy = (steps: Step[]) => summarize(timeline(steps), "/repo", 0).noisyRules.map((n) => n.rule);
+  expect(noisy(ignoredIn(4))).toEqual([]);
+  expect(noisy(ignoredIn(5))).toEqual(["a/X"]);
+  expect(noisy([...ignoredIn(3), ...goneIn(3)])).toEqual([]);
+  expect(noisy([...ignoredIn(4), ...goneIn(3)])).toEqual(["a/X"]);
+  // Findings that no later edit checked are not a sample.
+  expect(noisy([...ignoredIn(4), ...Array.from({ length: 9 }, (_, i) => ({ file: `open${i}.ts`, ...X }))])).toEqual([]);
+  const steps = timeline(ignoredIn(5));
+  const text = reportText(summarize(steps, "/repo", 0), "start");
+  expect(text).toContain("  a/X: told 5 · gone at the next edit 0 · gone later 0 · ignored 5 · open 0 · disputed 0");
+  expect(text).toContain("Ignored is a signal, not proof of a false positive; none of these numbers is precision.");
+  expect(text).toContain("a/X: 5 of 5 resolved findings were ignored. Next: if it was wrong, run pregate dispute --last --rule a/X;");
+  expect(text).toContain('propose {"enforcement": "shadow"} for it in overrides with pregate preset apply <request.json> --preview');
+  const mark = (at: number) => ({ event: "e", rule: "a/X", root: "/repo", at });
+  const disputed = summarize(steps, "/repo", 50, [], [mark(60), mark(10)]);
+  expect(disputed.outcomes[0]!.disputed).toBe(1);
+  expect(disputed.noisyRules[0]!.next).toStartWith("fix the check with the disputed case");
+  expect(reportText(summarize([], "/repo", 0), "start")).not.toContain("Rule outcomes");
+});
+
+test("human labels below seventy percent make a rule noisy without any outcome sample", () => {
+  const records = timeline([{ file: "a.ts", ...X }, { file: "b.ts", ...X }, { file: "c.ts", ...X }]);
+  const label = (i: number, verdict: FeedbackLabel["verdict"]): FeedbackLabel => ({ item: feedbackItems(records, "/repo")[i]!, verdict, note: "", confirmedAt: 1 });
+  const noisy = (labels: FeedbackLabel[]) => summarize(records, "/repo", 0, labels).noisyRules;
+  expect(noisy([label(0, "false-positive"), label(1, "correct")])[0]!.reasons).toEqual(["human labels: 1 false positive of 2 judged"]);
+  expect(noisy([label(0, "correct"), label(1, "uncertain")])).toEqual([]);
+  expect(noisy([label(0, "uncertain")])).toEqual([]);
+});
+
+test("a rule that a human or the outcomes put in doubt is not offered for enforcement", () => {
+  const day = 86_400_000, now = 20 * day;
+  const at = (steps: Step[], start: number) => timeline(steps).map((r, i) => ({ ...r, event: { ...r.event, at: start + i } }));
+  const clean = Array.from({ length: 20 }, (_, i) => ({ file: `clean${i}.ts` }));
+  const old = at([{ file: "a.ts", ...X }], now - 9 * day), records = [...old, ...at(clean, now - day)];
+  const ready = (labels: FeedbackLabel[] = [], disputes: Parameters<typeof promotionReady>[4] = []) => promotionReady(records, "/repo", now, labels, disputes).rules;
+  expect(ready()).toEqual(["a/X", "a/Y"]);
+  const label = (verdict: FeedbackLabel["verdict"]): FeedbackLabel[] => [{ item: feedbackItems(old, "/repo")[0]!, verdict, note: "", confirmedAt: 1 }];
+  expect(ready(label("false-positive"))).toEqual(["a/Y"]);
+  expect(ready(label("correct"))).toEqual(["a/X", "a/Y"]);
+  const mark = (age: number) => [{ event: "e", rule: "a/X", root: "/repo", at: now - age * day }];
+  expect(ready([], mark(2))).toEqual(["a/Y"]);
+  expect(ready([], mark(8))).toEqual(["a/X", "a/Y"]);
+  const noisy = timeline(ignoredIn(5, "a/Y"));
+  expect(heldFromPromotion(noisy, "/repo", 0, label("false-positive"), [])).toEqual(["a/X", "a/Y"]);
+  expect(heldFromPromotion(noisy, "/other", 0, [], [])).toEqual([]);
 });

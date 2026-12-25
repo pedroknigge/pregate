@@ -32,7 +32,7 @@ export const USAGE = `usage:
   pregate feedback list [--days <n>] [--json]
   pregate feedback draft <finding-id> --as correct|false-positive|uncertain [--note <text>] [--days <n>]
   pregate feedback show | apply <digest> [--yes]
-  pregate dispute [--last | <event id>]
+  pregate dispute [--last | <event id>] [--rule <id>]
   pregate issue list
   pregate issue draft (--last | <event id>) [--include-code | --repro <dir|repro.json>] [--note <text>] [--title <text>]
   pregate issue draft --no-event --title <text> --note <text> [--repro <dir|repro.json>]
