@@ -159,12 +159,14 @@ export function adviseText(vs: Violation[], lock: Lock, ctx: DenyContext, beside
   return { compact, full: clip([compact, ...rest, tail].join("\n"), ctx.max ?? TEXT_MAX), fix: ruleFix(first, lock) };
 }
 
-// The same denial when the text comes from a shell command: the first line stays, for a UI that shows
-// only that one, and the next says what happened to the rest of the command.
-const SHELL_WRITE = "PREGATE checked the text this shell command writes. No part of the command ran. Correct that text and send the command again, or write the file with the edit tool.";
-export function shellWriteText(full: string): string {
+// The same denial when the change comes from a shell command: the first line stays, for a UI that shows
+// only that one, and the next says what happened to the rest of the command. A violation can be
+// corrected in the text or in the path; a control cause has no version the agent may send again.
+const SHELL_WRITE = "PREGATE checked the files this shell command writes. No part of the command ran. An edit tool gets the same answer.";
+export function shellWriteText(full: string, cause: Cause | null): string {
   const [first = "", ...rest] = full.split("\n");
-  return clip([first, SHELL_WRITE, ...rest].join("\n"), TEXT_MAX);
+  const note = cause === null ? `${SHELL_WRITE} After a correction, send the complete command again.` : SHELL_WRITE;
+  return clip([first, note, ...rest].join("\n"), TEXT_MAX);
 }
 
 export function warnText(vs: Violation[], lock: Lock): Text {

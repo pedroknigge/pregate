@@ -106,7 +106,7 @@ export async function onCommand(c: ProposedCommand): Promise<Decision> {
   const changes = guarded.verdict === "none" && guarded.cause === null ? literalChanges(c) : [];
   if (changes.length === 0) return guarded;
   const d = await onPreEdit(changes);
-  const judged = d.verdict === "deny" ? { ...d, full: shellWriteText(d.full) } : d;
+  const judged = d.verdict === "deny" ? { ...d, full: shellWriteText(d.full, d.cause) } : d;
   return blockAt(merge([judged, guarded]), findRoot(dirname(changes[0]!.path), enabled));
 }
 

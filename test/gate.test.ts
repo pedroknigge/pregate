@@ -2081,7 +2081,7 @@ describe("a shell command that spells out the file it writes", () => {
       const d = await run(root, heredoc("src/domain/b.ts", SETTER), s);
       expect(d, harness).toMatchObject({ verdict: "deny", cause: null, enforcedAt: root });
       expect(d.compact, harness).toStartWith("PREGATE DENY ddd/DDD-ENT-001 src/domain/b.ts:3");
-      expect(d.full.split("\n")[1], harness).toContain("No part of the command ran.");
+      expect(d.full.split("\n")[1], harness).toEndWith("No part of the command ran. An edit tool gets the same answer. After a correction, send the complete command again.");
       expect(events(s, join(root, "src/domain/b.ts")), harness).toHaveLength(1);
       expect(state.turnDenials(state.key(s), state.H("turn"), "-"), harness).toBe(1);
       const out = HARNESSES[harness].encode("pre-command", enabledWire(d), harness === "cursor");
@@ -2162,6 +2162,10 @@ describe("a shell command that spells out the file it writes", () => {
       await onPreEdit([{ ...change(root, rel, { form: "full", content: text }, s), callId: `edit-${++calls}` }]),
     ].map((d) => [d.verdict, d.cause]);
     expect(await both("scripts/off.sh", "pregate uninstall\n")).toEqual([["deny", "hook-switch"], ["deny", "hook-switch"]]);
+    // The agent may not send this one again in another form.
+    const { full } = await run(root, heredoc("scripts/off.sh", "pregate uninstall\n"), s);
+    expect(full).toContain("No part of the command ran.");
+    expect(full).not.toContain("send the complete command again");
     expect(await both("notes.md", "Run pregate uninstall to remove it.\n")).toEqual([["none", null], ["none", null]]);
   });
 

@@ -686,7 +686,6 @@ function pathWord(w: Word): boolean {
   return exact(w) && w.text !== "" && !w.text.startsWith("-") && !w.text.split("/").includes("..");
 }
 
-
 // `2>/dev/null` and `2>&1`: the commands accepted here print nothing there that reaches a file.
 function silencer(r: Redir): boolean {
   return r.fd === "2" && ((r.op === ">" && r.target.text === "/dev/null") || (r.op === ">&" && r.target.text === "1"));
