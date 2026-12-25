@@ -1,0 +1,3 @@
+test("city", () => {
+  expect(response.data.customer.city).toBe("Oslo");
+});

@@ -1,0 +1,10 @@
+// import { price } from "./price";
+export const first = "a";
+// if (retired) return first;
+export const second = "b";
+// function total(cents) {
+export const third = "c";
+// let { cents } = invoice
+export const fourth = "d";
+// return total(cents)
+export const fifth = "e";

@@ -1,0 +1,9 @@
+export const DAY_MS = 24 * 60 * 60 * 1000;
+export const NONE = -5;
+export const options = { limit: 1024, retry: { delay: -30 } };
+export class Pool { private size = 12; count(): number { return this.size; } }
+export function wait(ms = 5000): number { return ms; }
+export type Column = 3 | 4;
+export const Icon = () => <Svg size={16} />;
+export const parse = (text: string): number => parseInt(text, 10);
+export const hex = (value: number): string => value.toString(16);

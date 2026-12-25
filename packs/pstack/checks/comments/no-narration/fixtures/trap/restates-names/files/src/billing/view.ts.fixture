@@ -1,0 +1,8 @@
+export function render(view: { path: string; lookup(name: string): string }, name: string, err: { status: number }): string {
+  // lookup path
+  view.path = view.lookup(name);
+  if (err.status !== 404) throw err; // non-404 error
+  // freshness
+  const fresh = view.path;
+  return fresh;
+}

@@ -1,0 +1,10 @@
+// error handling middleware have an arity of 4
+// and the router reads the arity of the error handler
+// to tell the error middleware from the others.
+export function error(err: Error, req: unknown, res: unknown, next: () => void): void {
+  next();
+}
+
+// Totals
+
+export const totals: number[] = [];

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "senior/control/no-unreachable-statement",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "area": "control",
   "cardinality": "singleton",
   "dimension": "control.unreachable",
@@ -56,9 +56,6 @@
               },
               {
                 "kind": "debugger_statement"
-              },
-              {
-                "kind": "function_declaration"
               },
               {
                 "kind": "class_declaration"

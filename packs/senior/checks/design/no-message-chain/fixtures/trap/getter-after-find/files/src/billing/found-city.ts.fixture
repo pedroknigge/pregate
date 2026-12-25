@@ -1,0 +1,5 @@
+export function city(orders: Orders, id: string): string {
+  return orders.find(id).customer.address.city;
+}
+
+interface Orders { find(id: string): { customer: { address: { city: string } } } }

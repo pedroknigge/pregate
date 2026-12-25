@@ -1,0 +1,10 @@
+// if it were above it would not receive errors
+export const first = "a";
+// return the previous total when the ledger is closed
+export const second = "b";
+// let the adapter pick the region
+export const third = "c";
+// import order matters here: the reader loads first
+export const fourth = "d";
+// class names stay in the order the caller gave
+export const fifth = "e";

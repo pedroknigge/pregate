@@ -1,0 +1,6 @@
+export function ping(send: (done: () => void) => void, onDone: () => void = () => {}): void {
+  send(() => {});
+  send(onDone);
+}
+
+export const noop = (): void => {};

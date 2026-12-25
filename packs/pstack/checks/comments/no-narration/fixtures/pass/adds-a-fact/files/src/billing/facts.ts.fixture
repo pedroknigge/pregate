@@ -1,0 +1,10 @@
+// faux database
+const invoices: string[] = [];
+
+export function mount(fn: { handle?: unknown; set?: unknown } | null): boolean {
+  // non-express app
+  if (!fn || !fn.handle || !fn.set) return false;
+  // trust proxy inherit back-compat
+  Object.defineProperty(invoices, "trustProxyDefault", { value: true });
+  return true;
+}

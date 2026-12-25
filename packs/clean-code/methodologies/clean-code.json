@@ -39,7 +39,8 @@
       "defaults": {
         "max": 3,
         "exempt": [
-          "constructor"
+          "constructor",
+          "<callback>"
         ]
       },
       "severity": "warn",
@@ -50,7 +51,7 @@
       },
       "why": "Many parameters usually hide an unnamed concept. How many is too many is a project budget, so the default contract advises instead of denying.",
       "fixHint": "Group parameters that always travel together into a named domain type, or split the function by responsibility. Take the type name from the glossary or the file's domain.",
-      "avoid": "Untyped options bags, inline object types, destructured parameter objects and rest tuples that move the same inputs behind one name.",
+      "avoid": "Untyped options bags, inline object types, destructured parameter objects and rest tuples that move the same inputs behind one name. A function written as a call argument is exempt (`<callback>`), because the called function fixes its parameters; wrapping your own function in a call only to hide its parameters is the hole.",
       "examples": {
         "pass": "pass/grouped-domain-types",
         "fail": "fail/four-primitive-params"

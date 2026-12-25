@@ -53,7 +53,7 @@
       },
       "why": "The statement never runs. It misleads the next reader into thinking that charge or audit still happens.",
       "fixHint": "Delete the dead statement, or move it before the exit.",
-      "avoid": "A comment between the return and the statement does not make the statement reachable. A statement after an if that returns is reachable on the other branch and is not this rule.",
+      "avoid": "A comment between the return and the statement does not make the statement reachable. A statement after an if that returns is reachable on the other branch and is not this rule. A function declaration after a return is hoisted, so it is not dead and is not reported.",
       "examples": {
         "pass": "pass/early-return",
         "fail": "fail/after-return"
@@ -99,7 +99,7 @@
       "id": "SR-BRACE-001",
       "check": "senior/style/no-braceless-if",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Google TypeScript style and Airbnb JavaScript style",
         "locator": "braces",
@@ -107,7 +107,7 @@
       },
       "why": "A braceless branch makes the next line look like it belongs to the condition. Inserting a statement later changes which line runs.",
       "fixHint": "Wrap the branch in braces.",
-      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless.",
+      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless. A guard on one line is reported too. That is a style choice, so the default severity is warn.",
       "examples": {
         "pass": "pass/braced-if",
         "fail": "fail/bare-return"

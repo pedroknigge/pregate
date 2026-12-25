@@ -410,7 +410,7 @@ function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar): number {
   return list ? recMembers(list, info).reduce((sum, param) => sum + recWidth(param, info, g), 0) : 0;
 }
 
-function recFunctions(p: Parsed): { symbol: string; line: number; lines: number; params: number }[] {
+function recFunctions(p: Parsed): FunctionFact[] {
   const scan = recScan(p), { g, info, starts, statements, functions } = scan;
   const codeBefore = recCodeLinePrefix(p, scan);
   return functions.map((fn) => {
@@ -418,7 +418,7 @@ function recFunctions(p: Parsed): { symbol: string; line: number; lines: number;
     const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0);
     const body = recField(fn, "body", g);
     const count = body ? firstAtOrAfter(statements, body.end) - firstAtOrAfter(statements, body.start) : 0;
-    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g) };
+    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g), ...(fn.parent && recType(fn.parent, info) === "arguments" ? { callback: true } : {}) };
   });
 }
 // The "statement" supertype of the grammar, without blocks and empty statements.
@@ -435,8 +435,10 @@ const STATEMENT_KINDS = [
 
 // lines = max(non-blank non-comment lines, statements): packing statements onto one line does not
 // shrink a function. params counts each member of an inline object or tuple type and of a
-// destructured pattern, so `opts: {a; b; c; d}` weighs 4.
-export function functions(p: Parsed): { symbol: string; line: number; lines: number; params: number }[] {
+// destructured pattern, so `opts: {a; b; c; d}` weighs 4. callback: a TypeScript or JavaScript function
+// written as a call argument, whose parameters the called function fixes.
+interface FunctionFact { symbol: string; line: number; lines: number; params: number; callback?: boolean }
+export function functions(p: Parsed): FunctionFact[] {
   const g = grammarOf(p.rel)!;
   if (g === "rust") return rustFunctions(p, codeLinePrefix(p));
   if (g === "python" || g === "go") return languageFunctions(p, codeLinePrefix(p));

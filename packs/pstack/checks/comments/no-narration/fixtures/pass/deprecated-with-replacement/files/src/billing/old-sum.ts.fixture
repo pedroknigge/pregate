@@ -1,0 +1,4 @@
+/** @deprecated since 4.2, use `total` */
+export function oldSum(cents: number): number {
+  return cents;
+}
