@@ -341,7 +341,7 @@ function consentOf(dir: string, data: string): boolean {
 
 // Engines to keep: the new and previous launcher versions, the running one, and every engine pinned
 // by a consented root, its worktrees, or any worktree of a consented repository (enabled or not,
-// with or without a preset). Pruning a pin would fail closed there.
+// with or without a preset). Pruning a pin would leave that project launcher without its engine.
 // The project registry module; loaded only on the update path.
 type Registry = typeof import("./project-updates.ts");
 

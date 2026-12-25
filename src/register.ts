@@ -77,8 +77,8 @@ export function hookCommand(data: string, sub: Sub, h: HarnessId): string {
 
 // The command a project registration holds (`pregate project hooks`). It names the project launcher
 // through $CLAUDE_PROJECT_DIR, so it runs from any directory of the project and holds no machine
-// path. A missing launcher denies a write (exit 2) and lets Stop and SessionStart pass; a missing
-// engine is the launcher's own denial. Windows reaches project-launcher.ps1 from PowerShell, as the
+// path. A missing launcher lets every event pass, except that Pre exits 2 if uncertainty is "closed"; a
+// missing engine is the launcher's own answer. Windows reaches project-launcher.ps1 from PowerShell, as the
 // global registration reaches its launcher: pregate.cmd beside it only starts that same script.
 const PROJECT_BIN = ".pregate/bin";
 const PROJECT_MISSING = "PREGATE could not evaluate: the project launcher is missing; restore .pregate/bin or run pregate project launcher; report it to the user";
@@ -111,9 +111,9 @@ export function projectHookCommand(sub: Sub, windows: boolean, h: "claude-code" 
 // The command a project Codex registration holds. Codex sets no project variable, so the command
 // finds the launcher itself: it walks up from its working directory to the first directory that
 // holds .pregate/bin, and stops at the first .git entry. It then runs the launcher from that
-// directory, because the launcher's own fail-closed test looks for the lock in its working
+// directory, because the launcher looks up consent and the preset from its working
 // directory. The engine reads the session directory from the payload, not from the process.
-// Limits: a working directory outside the repository finds no launcher and denies a write; a
+// Limits: a working directory outside the repository finds no launcher, so nothing is checked; a
 // launcher above the first .git entry is never reached.
 function projectCodexCommand(sub: Sub, windows: boolean): string {
   const args = `hook ${sub} --harness codex`;

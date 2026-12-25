@@ -249,7 +249,7 @@ function strictCompact(cause: string, at: string, fixText: string, limit: number
   return clip(head + tail, limit);
 }
 
-// Advisor mode does not block a grammar failure. The file was not evaluated, so the text must not say it was clean.
+// A hook never blocks a grammar failure. The file was not evaluated, so the text must not say it was clean.
 export function syntaxAdvisory(f: Form, rel: string | null): Text {
   const at = rel === null ? "" : ` ${safe(rel)}${f.line === null ? "" : `:${f.line}`}`;
   const compact = clip(`PREGATE WARN syntax${at}: parse failure. This file does not parse, so its rules were not evaluated. Fix the syntax error and resend.`, LINE_MAX);
@@ -294,7 +294,7 @@ export function notedText(f: Form, rel: string | null): Text {
   return { compact, full: compact, fix: null };
 }
 
-// Advisor mode does not block an import it could not resolve when no enforced rule would have judged the file.
+// A hook never blocks an unresolved import. `check` fails on it when `blocking` keeps the cause.
 export function unresolvedAdvisory(f: Form, rel: string | null): Text {
   const at = rel === null ? "" : ` ${safe(rel)}${f.line === null ? "" : `:${f.line}`}`;
   const detail = f.detail ? clip(oneLine(f.detail), 2000) : null;

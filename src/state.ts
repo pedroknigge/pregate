@@ -338,7 +338,7 @@ function revision(root: string): { head: string | null; prefix: string } | Cause
     return { prefix: prefix!, head: head! };
   }
   // A repository with no commits still answers --show-prefix. Not a repository, a missing
-  // git binary, or any other failure does not: that is a deny, not an empty baseline.
+  // git binary, or any other failure does not: that is a git cause, not an empty baseline.
   const prefix = git(root, ["rev-parse", "--show-prefix"]);
   if (prefix === null) return gitFailure();
   return { prefix: prefix.replace(/\n$/, ""), head: null };

@@ -16,7 +16,7 @@ export const HARNESS_NAMES: Record<HarnessId, readonly string[]> = {
   opencode: ["opencode", "opencode-ai"],
 };
 
-// Recognized CLIs that PREGATE cannot register. Launching one stays denied, and the message says so
+// Recognized CLIs that PREGATE cannot register. Launching one is not denied. Their message says so
 // instead of inventing a `pregate setup` step that would not gate them.
 const UNGATED_HARNESSES: readonly string[] = [
   "gemini", "gemini-cli", "qwen", "qwen-code", "copilot", "kilo", "kilocode", "amp", "cline", "junie",
@@ -77,11 +77,11 @@ export interface GuardContext {
   // Whether a program found on PATH lies outside every project root the guard knows: an installed
   // tool, not project code. Without it every script found on PATH is read like a project script.
   outsideRoots?: (abs: string) => boolean;
-  // Set when a shell-admin denial should replace the generic sentence: an orca verb, an ungated
-  // harness, or a human-only pregate enable/disable. Absent in callers that only need the cause.
+  // Set when a shell-admin denial should replace the generic sentence: a skipped git hook or a
+  // human-only pregate enable/disable. Absent in callers that only need the cause.
   shellDetail?: { text: string | null };
   // The files a git command that moves history or the worktree would change (`args` from the
-  // subcommand on), or null when they cannot be known. Without it such a command may write anything.
+  // subcommand on), or null when they cannot be known. Without it such a command is not judged.
   // `worktree` paths are edits when they are in scope. `index` paths deny only when protected.
   // A clean checkout of an existing branch reports its files on `index` only.
   gitChanges?: (cwd: string, args: string[]) => GitChanges | null;
@@ -1363,7 +1363,7 @@ function issueDraftArgs(args: Word[]): boolean {
   return true;
 }
 
-// A git hook switch or another harness still lets a hook switch or a protected path behind it
+// A skipped git hook (shell-admin) still lets a hook switch or a protected path behind it
 // deny: those hold without a root, and shell-admin does not.
 function run(words: Word[], cwd: string | null, ctx: Ctx, stdin: Word | null): Cause | null {
   const at = words.findIndex((w) => !ASSIGNMENT.test(w.text));
@@ -1542,7 +1542,7 @@ function invoked(head: Word, args: Word[], cwd: string | null, ctx: Ctx, stdin: 
 }
 
 // A command name the shell builds (`${T}fia`, `$(echo pregate)`, `` `…` ``, `$'\x74…'`, a brace or
-// glob) may be any command, PREGATE's own approval included: shell-admin. When only its directory
+// glob) may be any command. It cannot be read, so it is not a cause. When only its directory
 // expands (`"$DIR"/tool`, `~/bin/tool`) the name is known and is judged like a literal one.
 // A PowerShell value names no command, but an assignment runs its right-hand side.
 function unnamed(head: Word, args: Word[], cwd: string | null, ctx: Ctx, stdin: Word | null): Cause | null {
@@ -1579,7 +1579,7 @@ function launchedHarness(command: string): string | null {
   return HARNESS.exec(command)?.[2] ?? null;
 }
 
-// What the denial tells the agent: the harness, and the command a human runs to gate it.
+// Names a harness and the command a human runs to gate it. The guard does not use this text.
 export function ungatedHarnessMessage(name: string): string {
   const id = harnessIdOf(name);
   if (id === null) return `${name} has no PREGATE registration. Do not launch it. The human runs \`pregate setup\` for claude-code, codex, cursor, grok, agy or opencode.`;
@@ -1627,8 +1627,8 @@ function harnessSwitchesHooks(args: Word[]): boolean {
 // runs a harness without the user's configuration, or a harness command that manages its hooks or
 // the pregate plugin, or a harness run with another HOME. A prompt is not a hook switch.
 // shell-admin: a git hook switch, such as --no-verify or `HUSKY=0 git …` (PowerShell's
-// `$env:HUSKY=0` sets it for the commands that follow), setting `core.hooksPath`, or an ungated
-// harness as the command. Reading that key with `git config` is not one.
+// `$env:HUSKY=0` sets it for the commands that follow) or setting `core.hooksPath`.
+// Launching a harness is not a cause. Reading that key with `git config` is not one.
 function administers({ words, assigned, head, args }: { words: Word[]; assigned: string[]; head: Word | undefined; args: Word[] }, ctx: Ctx, cwd: string | null): Cause | null {
   const psEnv = /^\$env:(\w+)/i.exec(head?.text ?? "")?.[1]!.toUpperCase() ?? "";
   const cmdEnv = head?.text.toLowerCase() === "set" ? /^(\w+)=/.exec(args[0]?.text ?? "")?.[1]?.toUpperCase() ?? "" : "";
@@ -1822,7 +1822,7 @@ function inHarnessApproval(args: Word[]): boolean {
 
 // Every direct `pregate approve` this command runs, in the form the shell guard allows.
 // Quote-concatenation (`pre''gate`) and a leading `!` are that command. A wrapper, a
-// substitution, a script and a brace group are not: the guard denies those, and this
+// substitution, a script and a brace group are not: those run without the prompt. This
 // list is only used to turn an already-allowed command into a prompt.
 export function directApprovalArgv(command: string): string[][] {
   if (!command.includes("approve")) return [];

@@ -353,7 +353,7 @@ function owned<T extends { symbol: string }>(fns: T[]): (T & { own: string | nul
 }
 
 // layer-edge and banned-import share one resolution per import, re-export chains included. In a
-// restricted layer (mayImport ≠ ["*"]) an import that cannot be resolved denies by form (§7.2 #12).
+// restricted layer (mayImport ≠ ["*"]) an import that cannot be resolved is `unresolvable-import` (§7.2 #12).
 function checkImports(lock: Lock, p: Parsed, rules: LockRule[], host: Host, report: Report): Form | null {
   const { read } = host;
   const rel = p.rel;

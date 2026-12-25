@@ -32,7 +32,7 @@ export function loadCompiledLock(root: string, presetText: string, lockText: str
   const normalized = lockText.replaceAll("\r\n", "\n");
   const entry = readRawEntry(root);
   // A digest-valid entry whose text still equals the lock file may reuse admission only when the
-  // cache key still binds preset, packs and build; otherwise the caller recompiles and denies stale.
+  // cache key still binds preset, packs and build; otherwise the caller recompiles from the preset.
   if (entry !== null && entry.text === normalized) {
     const key = compiledLockKey(root, presetText, normalized);
     if (key !== null && key === entry.key) {

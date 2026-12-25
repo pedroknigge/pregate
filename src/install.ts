@@ -57,7 +57,7 @@ export function install(root: string, opts: { gitHook: boolean; ci: CiProviderId
 // The reviewed project launcher (`pregate project launcher`) has the path of the 0.1.0 launcher and
 // stays. It is known by the title line of its template and not by all of its bytes: the template of
 // another engine version, or a checkout with CRLF line ends, is still the project's launcher, and the
-// project's hooks deny every write without it.
+// project's hooks check nothing without it.
 const LAUNCHER_TITLE = "#!/bin/sh\n# Project launcher:";
 function reviewedLauncher(text: string): boolean {
   return text.replaceAll("\r\n", "\n").startsWith(LAUNCHER_TITLE);
