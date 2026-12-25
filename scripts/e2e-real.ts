@@ -1273,7 +1273,7 @@ const EXTRAS: Record<HarnessId, (w: World) => Promise<void>> = {
     const blocks = stops(s.run).filter((e) => e.verdict === "deny").length;
     check("cursor Stop in a pty", [
       [blocks >= 1, `Stop never blocked; screen:\n${tail(s.run.out.stdout)}`],
-      [s.run.tapped.some((c) => c.event === "stop" && Number(c.json?.loop_count) > 0), "no followup_message turn (loop_count > 0)"],
+      [s.run.tapped.some((c) => c.event === "stop" && (Number(c.json?.loop_count) > 0 || c.json?.stopHookActive === true)), "no follow-up turn (loop_count > 0 or stopHookActive)"],
       [blocks <= 2 && s.settled, `${blocks} Stop blocks: maxStopBlocks (2) did not end the loop`],
     ]);
   },
