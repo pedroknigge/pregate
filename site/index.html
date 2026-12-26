@@ -385,6 +385,7 @@ pregate check --ratchet</code></pre>
             <span class="eyebrow">The boundary</span>
             <p>Protect <code>.pregate/</code> and <code>.github/workflows/</code> with CODEOWNERS and required reviews, or a pull request can rewrite the workflow that runs the check.</p>
             <p>Protect <code>vercel.json</code> and the build script the same way if you use the Vercel route.</p>
+            <p>The GitHub workflow has two jobs, <code>pregate</code> and <code>pregate-fitness</code>. Make both required checks.</p>
             <p>This is the line that holds for every path. A local hook can be bypassed; the required CI check is the contract.</p>
           </div>
         </div>
@@ -439,6 +440,7 @@ pregate check --ratchet</code></pre>
         </div>
 
         <p class="section-note">Pregate is a CLI plus harness hooks. A repository uses it when <code>.pregate/preset.json</code> exists. A contract committed by someone else does not activate hooks; a human runs <code>pregate enable</code> in the project.</p>
+        <p class="section-note">A shell command that writes literal text to a file, such as a heredoc or <code>echo … &gt; file</code>, is judged like an edit before it runs, except on Windows. Stop judges the files that other commands write.</p>
       </div>
     </section>
 
@@ -475,6 +477,8 @@ pregate pack disable &lt;pack/methodology&gt;</code></pre>
             <p class="card-note">Categories: invariants · language · library · pattern · practice · process.</p>
           </div>
         </div>
+
+        <p class="section-note">0.0.30 was measured against the release before it on 37 public repositories that no rule author had seen. Findings went from 73,279 to 24,896, and findings of a blocking rule from 35,159 to 5,611. Two models judged a sample: nearly half of the notices of the changed rules are still not judged correct, and some correct notices are gone. No person reviewed those verdicts. <a href="https://github.com/pedroknigge/pregate/blob/main/docs/releases/0.0.30.md">Read the numbers and their limits</a>.</p>
       </div>
     </section>
 
