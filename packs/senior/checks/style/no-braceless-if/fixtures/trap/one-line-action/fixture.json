@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/apply.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      },
+      {
+        "line": 4
+      },
+      {
+        "line": 8
+      }
+    ]
+  },
+  "trap": {
+    "family": "one-line-action",
+    "origin": "corpus",
+    "discovered": "2026-12-25",
+    "note": "The exemption of both guides is for a guard that leaves. A one-line branch that acts hides a side effect at the end of the condition."
+  }
+}

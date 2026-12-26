@@ -42,6 +42,8 @@ PS-COMMENTED-001 refuses a comment that starts with a statement keyword. "This c
 
 PS-WEAK-001 reports matchers that pass on presence or truthiness when nothing stronger follows for the same value. PS-EXPECT-001 reports an `it` or `test` with no assertion that the file shows. An assertion helper from another file with a neutral name is not visible, so both rules warn. Whether the assertion is the behavior a user sees, rather than a call count with the right name, is still judgment once the matcher is specific.
 
+PS-AAA-001 reports two branches that it can prove: an assertion that a wrong result skips, and an expected value that branches on the input of the tested call. Whether another branch in a test, such as a `switch`, a branch in an event callback or a computed expected value, copies the production rule needs both files and a reader.
+
 ### Type system discipline
 
 PS-AS-001 is the domain slice. Branded ids, making illegal states unrepresentable, and deriving types from a schema are design. `any`, enums, and exhaustive switches are the typescript pack.

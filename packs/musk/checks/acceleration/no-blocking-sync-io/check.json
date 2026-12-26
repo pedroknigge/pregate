@@ -311,7 +311,11 @@
             "**/test-utils/**",
             "**/test-utils.*",
             "**/cypress/**",
-            "**/playwright/**"
+            "**/playwright/**",
+            "**/.vitepress/**",
+            "**/.vuepress/**",
+            "**/.storybook/**",
+            "**/remix.init/**"
           ]
         }
       ]

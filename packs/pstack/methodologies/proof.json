@@ -51,9 +51,9 @@
         "locator": "SE-84",
         "paraphrase": "A test case reads as a linear arrange, act, assert story without selecting a result through its own branches."
       },
-      "why": "When a condition chooses what the test asserts, a wrong condition can skip the check, or mirror the bug of the production code instead of detecting it.",
-      "fixHint": "Write one case for each result, with a literal expected value. To narrow a type, assert the condition first: expect(result.success).toBe(false), then if (!result.success).",
-      "avoid": "Reported in a direct test/it call of a test file: an if or a switch that has an expect or assert call in a branch, and a ternary in an argument of a matcher. Not reported: a branch of a component, a mock or a callback that has no assertion, an if on a value that an earlier assertion of the same block already checked, a branch whose else throws or fails, and a condition on a module constant or on process, globalThis or import.meta. A property-based test can branch on purpose.",
+      "why": "When an assertion runs only if a result has the right shape, a wrong result skips the check and the test passes. An expected value that branches on the input of the call repeats the rule of the production code, with the same bug.",
+      "fixHint": "Assert the condition first: expect(result.success).toBe(false), then if (!result.success). For an expected value, write one case for each result with a literal.",
+      "avoid": "Two shapes are reported in a direct test/it call of a test file. One: an if with no else in the body of the test, with an expect or assert call in it, on a value that the test got from a call, when no other assertion of the body reads that value and no expect.assertions counts them. Two: a ternary in a matcher argument whose condition is a variable that the call under expect also receives, as in expect(price(vip)).toBe(vip ? 10 : 20). Other branches are not reported, because syntax cannot tell the data of a case, the order of events or an environment switch from a copy of the production rule. An if inside a loop or an event callback of the test, a switch, and an expected value computed by a helper are holes.",
       "examples": { "pass": "pass/separate-cases", "fail": "fail/if-case" }
     }
   ]

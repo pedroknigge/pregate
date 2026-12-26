@@ -1,0 +1,6 @@
+worker.on("completed", async (job: Job) => {
+  await archive(job);
+});
+worker.on("progress", async (job: Job) => notify(job));
+worker.on("error", async () => {});
+app.get("/total", async () => ({ total: 1 }));

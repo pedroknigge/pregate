@@ -1,0 +1,31 @@
+export function ship(order: Order): void {
+  try {
+    send(order);
+  } catch {
+    // TODO: handle the error of the carrier here
+  }
+  try {
+    send(order);
+  } catch {
+    // just ignore the error and continue
+  }
+  try {
+    send(order);
+  } catch (error) {
+    // logger.error("the order was not sent", error);
+  }
+  try {
+    send(order);
+  } catch (error) {
+    // Log the error for debugging purposes
+    console.error(error);
+  }
+  try {
+    send(order);
+  } catch {
+    // eslint-disable-next-line no-empty -- lint only
+  }
+  order.save().catch(() => {
+    /* do nothing on purpose */
+  });
+}

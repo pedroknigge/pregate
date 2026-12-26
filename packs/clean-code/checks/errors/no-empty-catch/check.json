@@ -284,7 +284,7 @@
                   "kind": "call_expression",
                   "has": {
                     "field": "function",
-                    "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$"
+                    "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|quit|unlock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$|(^|\\.)(client|conn|connection|session|pool|lock|mutex|semaphore|lease|reader|writer|\\w+(Client|Connection|Session|Lock|Mutex|Lease|Reader|Writer))\\??\\.release$|(^|\\.)\\w*([iI]terator|[gG]enerator)\\??\\.return$"
                   }
                 },
                 {
@@ -293,8 +293,48 @@
                     "kind": "call_expression",
                     "has": {
                       "field": "function",
-                      "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$"
+                      "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|quit|unlock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$|(^|\\.)(client|conn|connection|session|pool|lock|mutex|semaphore|lease|reader|writer|\\w+(Client|Connection|Session|Lock|Mutex|Lease|Reader|Writer))\\??\\.release$|(^|\\.)\\w*([iI]terator|[gG]enerator)\\??\\.return$"
                     }
+                  }
+                },
+                {
+                  "kind": "call_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "regex": "^Promise\\.resolve$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "matches": "cleanup"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "property",
+                          "regex": "^catch$"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "object",
+                          "matches": "cleanup"
+                        }
+                      }
+                    ]
                   }
                 }
               ]
@@ -537,6 +577,38 @@
                   }
                 }
               }
+            },
+            "explanation": {
+              "kind": "comment",
+              "regex": "\\w\\S*([\\s*;—–-]+[^\\w\\s]*\\w\\S*){3}",
+              "not": {
+                "any": [
+                  {
+                    "regex": "\\b(TODO|FIXME|XXX|HACK)\\b"
+                  },
+                  {
+                    "regex": "(?i)^/[/*]+\\s*(eslint|biome|oxlint|prettier|istanbul|c8|v8|@ts-|tslint|sonar|deno-lint)"
+                  },
+                  {
+                    "regex": "[;{}]\\s*(\\*/)?\\s*$|^/[/*]+\\s*((await|return|throw|new|void)\\s+)*[\\w$.]+\\("
+                  },
+                  {
+                    "regex": "(?i)^/[/*]+[\\s*]*((ignore[ds]?|ignoring|swallow(ed|ing|s)?|suppress(ed|ing)?|silently|silent|silence|catch|log|print|report|handle|do|does|nothing|noop|no-op|no|op|just|simply|here|now|and|or|move|on|continue|keep|going|empty|block|on|purpose|intentional|intentionally|left|deliberately|we|can|it|is|the|this|that|these|a|an|any|all|if|there|are|errors?|exceptions?|failures?|err|e|for|to|be|safely|fine|ok|okay|should|not|never|happen|happens|debugging|purposes|message|console)(\\W+|$))*$"
+                  }
+                ]
+              }
+            },
+            "explained": {
+              "has": {
+                "field": "body",
+                "any": [
+                  {
+                    "has": {
+                      "matches": "explanation"
+                    }
+                  }
+                ]
+              }
             }
           },
           "rule": {
@@ -548,7 +620,14 @@
                   "matches": "ignorable-block"
                 },
                 "not": {
-                  "matches": "defined-outcome"
+                  "any": [
+                    {
+                      "matches": "defined-outcome"
+                    },
+                    {
+                      "matches": "explained"
+                    }
+                  ]
                 }
               },
               {
@@ -579,11 +658,40 @@
                   ]
                 },
                 "not": {
-                  "all": [
+                  "any": [
                     {
-                      "matches": "settled-receiver"
+                      "all": [
+                        {
+                          "matches": "settled-receiver"
+                        },
+                        {
+                          "not": {
+                            "has": {
+                              "field": "body",
+                              "any": [
+                                {
+                                  "matches": "log-call"
+                                },
+                                {
+                                  "has": {
+                                    "stopBy": "end",
+                                    "matches": "log-call"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
                     },
                     {
+                      "matches": "explained"
+                    },
+                    {
+                      "has": {
+                        "field": "return_type",
+                        "regex": "\\|\\s*undefined\\b|\\bundefined\\s*\\|"
+                      },
                       "not": {
                         "has": {
                           "field": "body",
@@ -592,10 +700,7 @@
                               "matches": "log-call"
                             },
                             {
-                              "has": {
-                                "stopBy": "end",
-                                "matches": "log-call"
-                              }
+                              "matches": "discard"
                             }
                           ]
                         }
@@ -616,7 +721,7 @@
               }
             ]
           },
-          "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value. Not swallowed: a try whose last statement returns a value or breaks, with the fallback after it, unless that fallback is a made-up string, number or true, which looks like a real result; a try that only assigns, so the previous value stays (an awaited result into a variable that was never set has no previous value); a cleanup call such as close or unlink, or cancel, destroy and end on a stream or a connection; and promise.catch(() => {}) on a promise that another reference still owns. Tests and benchmarks cause errors on purpose.",
+          "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value. Not swallowed: a try whose last statement returns a value or breaks, with the fallback after it, unless that fallback is a made-up string, number or true, which looks like a real result; a try that only assigns, so the previous value stays (an awaited result into a variable that was never set has no previous value); a cleanup call such as close or unlink, or cancel, destroy and end on a stream or a connection; and promise.catch(() => {}) on a promise that another reference still owns. Tests and benchmarks cause errors on purpose. Also not swallowed: a handler with a comment of several words that explains the decision (words such as ignore, noop or TODO alone explain nothing, and commented-out code is not an explanation), and a callback whose declared return type says that undefined is a result.",
           "ignores": [
             "**/*.test.*",
             "**/*.spec.*",

@@ -1,0 +1,5 @@
+export function load(client: Client): void {
+  client.get("/user").then((response) => "a", (error) => "b").then((value: string) => {});
+  client.get("/user").catch((error) => 0).then((value) => { this.done = true; });
+  client.get("/user").catch(report).then(() => { ready = true; }).finally(() => {});
+}

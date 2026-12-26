@@ -1,0 +1,26 @@
+it("rejects a bad order", async () => {
+  try {
+    loadOrderAsync("bad");
+  } catch (error) {
+    expect(error).toBe("bad");
+  }
+  try {
+    load("bad").then((order) => expect(order).toBe(null));
+  } catch (error) {
+    expect(error).toBe("bad");
+  }
+  try {
+    load("bad").then(() => {});
+    other();
+  } catch (error) {
+    expect(error).toBe("bad");
+  }
+});
+
+export function save(): void {
+  try {
+    load("bad").then(() => {});
+  } catch (error) {
+    report(error);
+  }
+}

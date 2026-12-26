@@ -35,6 +35,33 @@
                   },
                   {
                     "regex": "^if\\s*\\([^\\n]*\\n[\\s\\S]*\\n\\s*\\)[ \\t]*(//[^\\n]*)?\\r?\\n\\s*[\\w$]"
+                  },
+                  {
+                    "has": {
+                      "field": "consequence",
+                      "not": {
+                        "any": [
+                          {
+                            "kind": "statement_block"
+                          },
+                          {
+                            "kind": "return_statement"
+                          },
+                          {
+                            "kind": "throw_statement"
+                          },
+                          {
+                            "kind": "continue_statement"
+                          },
+                          {
+                            "kind": "break_statement"
+                          },
+                          {
+                            "matches": "leaving-call"
+                          }
+                        ]
+                      }
+                    }
                   }
                 ]
               },
@@ -57,7 +84,44 @@
                 }
               }
             ]
-          }
+          },
+          "utils": {
+            "leaving-call": {
+              "kind": "expression_statement",
+              "any": [
+                {
+                  "has": {
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^(redirect|permanentRedirect|notFound|forbidden|unauthorized|process\\.exit)$"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^error$"
+                    }
+                  },
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "kind": "import_statement",
+                      "has": {
+                        "field": "source",
+                        "regex": "^.@sveltejs/kit.$"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "x-note": "A guard on one line is exempt only when its body leaves: return, throw, continue, break, or a call that never returns (process.exit, and the redirect and notFound helpers of Next.js and SvelteKit, which throw)."
         }
       ]
     }

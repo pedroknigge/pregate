@@ -230,6 +230,30 @@
                     }
                   }
                 }
+              },
+              {
+                "any": [
+                  {
+                    "kind": "arrow_function"
+                  },
+                  {
+                    "kind": "function_expression"
+                  }
+                ],
+                "inside": {
+                  "kind": "arguments",
+                  "inside": {
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "kind": "member_expression",
+                      "has": {
+                        "field": "property",
+                        "regex": "^(on|once|addListener|prependListener|prependOnceListener|addEventListener)$"
+                      }
+                    }
+                  }
+                }
               }
             ],
             "not": {
@@ -243,7 +267,7 @@
               ]
             }
           },
-          "x-note": "A function that a caller receives (an argument, a property, a typed variable) can owe a promise to that caller, so only a function declaration, an untyped variable and the callback of a test are read. Async also has an effect when the function throws, or returns a call that can be a promise; Math.max, Object.keys, join and similar built-in calls cannot be one."
+          "x-note": "A function that a caller receives (an argument, a property, a typed variable) can owe a promise to that caller, so only a function declaration, an untyped variable and the callback of a test are read. Async also has an effect when the function throws, or returns a call that can be a promise; Math.max, Object.keys, join and similar built-in calls cannot be one. An event registration (on, once, addListener, prependListener, addEventListener) is the exception: an emitter ignores what a listener returns, so an async listener owes no promise."
         }
       ]
     }

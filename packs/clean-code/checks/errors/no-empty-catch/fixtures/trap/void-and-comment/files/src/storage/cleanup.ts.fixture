@@ -13,7 +13,7 @@ export function removeAll(store: Store, keys: string[]): void {
     try {
       store.remove(key);
     } catch {
-      // best effort: the next run retries
+      // ignore
     }
   }
 }

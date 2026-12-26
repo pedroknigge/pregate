@@ -1,0 +1,4 @@
+export function wrap(message: string, cause: unknown): Error {
+  // @ts-ignore https://v8.dev/features/error-cause
+  return new Error(message, { cause });
+}

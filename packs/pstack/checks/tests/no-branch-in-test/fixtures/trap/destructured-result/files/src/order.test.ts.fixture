@@ -1,0 +1,7 @@
+test("reads the user", async () => {
+  const { user, total } = await load("a");
+  expect(total).toBe(1);
+  if (user) {
+    expect(user.name).toBe("Ada");
+  }
+});

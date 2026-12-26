@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/users.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      },
+      {
+        "line": 8
+      },
+      {
+        "line": 12
+      },
+      {
+        "line": 17
+      },
+      {
+        "line": 26
+      }
+    ]
+  },
+  "trap": {
+    "family": "not-a-shared-result",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A result that is only stored, a transaction on another connection or one that is already committed, a loop condition that does not read the result, and the pages of independent users do not make the work depend on its order."
+  }
+}

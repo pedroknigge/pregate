@@ -1,0 +1,18 @@
+t("sql().then throws not tagged error", async () => {
+  let error;
+  try {
+    sql("select 1").then(() => {});
+  } catch (e) {
+    error = e.code;
+  }
+  return ["NOT_TAGGED_CALL", error];
+});
+t("sql().finally throws not tagged error", async () => {
+  let error;
+  try {
+    sql("select 1").finally(() => {});
+  } catch (e) {
+    error = e.code;
+  }
+  return ["NOT_TAGGED_CALL", error];
+});

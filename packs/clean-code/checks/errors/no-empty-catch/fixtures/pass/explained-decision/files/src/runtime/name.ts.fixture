@@ -1,0 +1,18 @@
+export async function name(client: Client, label: string): Promise<void> {
+  try {
+    await client.setName(label);
+  } catch {
+    // Discovery is best-effort; leave the connection unnamed.
+  }
+  try {
+    await client.reconnect();
+  } catch {
+    // Ignored: the next wait retries the reconnect.
+  }
+  client.ping().catch(() => {
+    /*
+     * The health check reports a dead server,
+     * so this probe does not.
+     */
+  });
+}

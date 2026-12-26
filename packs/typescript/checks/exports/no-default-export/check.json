@@ -31,6 +31,31 @@
               "any": [
                 {
                   "has": {
+                    "field": "value",
+                    "any": [
+                      {
+                        "kind": "null"
+                      },
+                      {
+                        "kind": "undefined"
+                      },
+                      {
+                        "kind": "true"
+                      },
+                      {
+                        "kind": "false"
+                      },
+                      {
+                        "kind": "number"
+                      },
+                      {
+                        "kind": "string"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "has": {
                     "kind": "call_expression",
                     "has": {
                       "field": "function",
@@ -129,7 +154,8 @@
             "**/app/**/{sitemap,robots,manifest,icon,apple-icon,opengraph-image,twitter-image}.{js,jsx,ts,tsx}",
             "**/.*rc.*",
             "**/app/routes/**/*.{jsx,tsx}",
-            "**/app/root.{jsx,tsx}"
+            "**/app/root.{jsx,tsx}",
+            "**/app/entry.{client,server,worker}.{js,jsx,ts,tsx}"
           ]
         }
       ]
