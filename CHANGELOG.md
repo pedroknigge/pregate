@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.31] - 2026-12-26
+
+Patch release that adds two optional preview packs, `cyber-hardening` and `pqc-readiness`. No project needs a step, and no existing rule changed.
+
 ### Added
 
 - **`cyber-hardening` pack.** 20 static checks for cryptography, TLS versions, injection sinks, cookies, script policies, logs and secrets in TypeScript, Python, Go and Rust, and 7 evidence gates. It does not repeat the rules of `security-audit`, `node`, `express` and `vibe-proof`. All methodologies are `preview`.
