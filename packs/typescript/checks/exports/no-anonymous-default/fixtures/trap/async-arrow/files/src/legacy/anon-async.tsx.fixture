@@ -1,0 +1,4 @@
+export default async ({ id }: { id: string }) => {
+  const row = await load(id);
+  return row ? <p>{row.name}</p> : null;
+};

@@ -1,0 +1,6 @@
+// @ts-ignore TS6133
+import { expect } from "vitest";
+// @ts-ignore: React sets the status of the promise
+promise.status = "fulfilled";
+/** @ts-ignore Cast variance */
+export type Out = In;

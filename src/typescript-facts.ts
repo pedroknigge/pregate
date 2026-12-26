@@ -396,12 +396,27 @@ function parameterSorts(root: Node): Node[] {
 function mutableArrays(root: Node): Node[] {
   const hits: Node[] = [];
   for (const param of root.descendantsOfType(["required_parameter", "optional_parameter", "rest_parameter"])) {
-    if (exportedParameter(param) && mutableArray(param.childForFieldName("type"))) hits.push(param);
+    if (exportedParameter(param) && mutableArray(param.childForFieldName("type")) && !collects(param)) hits.push(param);
   }
   for (const prop of root.descendantsOfType("property_signature")) {
     if (exportedProperty(prop) && mutableArray(prop.childForFieldName("type"))) hits.push(prop);
   }
   return hits;
+}
+
+// A rest parameter is an array of its own, and an array that the function writes to is its output.
+// Not sort and reverse: they change the order of the caller's array, which is what readonly prevents.
+const ARRAY_WRITES = new Set(["push", "unshift", "pop", "shift", "splice", "fill", "copyWithin"]);
+function collects(param: Node): boolean {
+  const pattern = param.childForFieldName("pattern");
+  if (pattern?.type !== "identifier") return pattern?.type === "rest_pattern";
+  const fn = param.parent?.type === "formal_parameters" ? param.parent.parent : param.parent;
+  const body = fn?.childForFieldName("body");
+  return body?.descendantsOfType(["call_expression", "assignment_expression"]).some((node) => {
+    const target = node.childForFieldName(node.type === "call_expression" ? "function" : "left");
+    if (target?.childForFieldName("object")?.text !== pattern.text) return false;
+    return node.type === "assignment_expression" || ARRAY_WRITES.has(target.childForFieldName("property")?.text ?? "");
+  }) ?? false;
 }
 
 function mutableArray(typeNode: Node | null): boolean {
@@ -425,11 +440,13 @@ function exportedProperty(prop: Node): boolean {
   while (cur) {
     if (cur.type === "interface_declaration" || cur.type === "type_alias_declaration") return cur.parent?.type === "export_statement";
     if (cur.type === "required_parameter" || cur.type === "optional_parameter" || cur.type === "rest_parameter") return exportedParameter(cur);
-    if (cur.type === "statement_block" || cur.type === "class_body") return false;
+    if (NESTED_MEMBER.has(cur.type)) return false;
     cur = cur.parent;
   }
   return false;
 }
+// The array belongs to a nested object, a type argument or a function type, not to the exported shape.
+const NESTED_MEMBER = new Set(["statement_block", "class_body", "property_signature", "type_arguments", "function_type", "method_signature"]);
 
 function directlyExported(fn: Node): boolean {
   let cur: Node | null = fn.parent;

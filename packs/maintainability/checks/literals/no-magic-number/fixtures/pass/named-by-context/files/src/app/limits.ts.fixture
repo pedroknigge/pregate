@@ -1,0 +1,13 @@
+export const port = Number(process.env.PORT || 8080);
+export const depth = readDepth() ?? 5;
+export const retry = { delay: isSlow() ? 10_000 : 5000 };
+export const months = new Set([4, 6, 9, 11]);
+export const name = z.string().min(3).max(40);
+
+export function seconds(ms: number): string {
+  return (ms / 1000).toFixed(3);
+}
+
+export function flip(): boolean {
+  return Math.random() < 0.5;
+}

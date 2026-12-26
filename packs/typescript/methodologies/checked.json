@@ -89,7 +89,7 @@
       },
       "why": "The outermost array of a directly exported function or arrow parameter, and of a property on a directly exported interface or type alias, must be readonly T[] or ReadonlyArray<T>. The same applies to an array property inside the type of such a parameter. TS-READONLY-001 is a different, opt-in rule about every public property.",
       "fixHint": "Write readonly string[] or ReadonlyArray<string>. Copy before sorting. A readonly modifier on the property does not make the array readonly.",
-      "avoid": "Nested arrays inside an outer ReadonlyArray are not walked. Class methods are not included. A function that is only re-exported by export { load } is not seen. A local function is not included.",
+      "avoid": "Nested arrays inside an outer ReadonlyArray are not walked. A property of a nested object, and an array inside a type argument or a function type, are not included. A rest parameter, and a parameter that the function itself writes to (push, splice, an index), cannot be readonly and are not reported. A parameter that the function sorts or reverses is reported: copy it, or use toSorted or toReversed. Class methods are not included. A function that is only re-exported by export { load } is not seen. A local function is not included.",
       "examples": {
         "pass": "pass/readonly-param",
         "fail": "fail/param"

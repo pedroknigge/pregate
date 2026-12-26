@@ -1,0 +1,7 @@
+export async function pull(controller: ReadableStreamDefaultController): Promise<void> {
+  try {
+    controller.enqueue(await next());
+  } catch (error) {
+    controller.error(error);
+  }
+}

@@ -1,0 +1,15 @@
+export async function scan(urls: string[]): Promise<string | null> {
+  for (const url of urls) {
+    try {
+      const page = await load(url);
+      if (page.ok) return page.text;
+      if (page.missing) {
+        continue;
+      }
+      await store(page);
+    } catch {
+      await pause();
+    }
+  }
+  return null;
+}

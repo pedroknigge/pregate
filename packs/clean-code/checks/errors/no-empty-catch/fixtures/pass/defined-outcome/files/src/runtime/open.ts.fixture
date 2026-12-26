@@ -1,0 +1,42 @@
+export async function ready(url: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      if ((await ping(url)).ok) return true;
+    } catch {}
+    await pause();
+  }
+  return false;
+}
+
+export function find(name: string): string | undefined {
+  try {
+    return resolve(name);
+  } catch {
+    // not installed here: search the shared cache
+  }
+  return searchCache(name);
+}
+
+export function stats(path: string): Stats | undefined {
+  let found: Stats | undefined;
+  try {
+    found = statSync(path);
+  } catch {}
+  return found;
+}
+
+export function release(body: ReadableStream, file: string): void {
+  body.cancel().catch(() => {});
+  try {
+    unlinkSync(file);
+  } catch {
+    // already removed
+  }
+}
+
+export class Task {
+  promise = this.run();
+  clear(): void {
+    this.promise.catch(() => undefined);
+  }
+}

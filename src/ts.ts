@@ -301,6 +301,7 @@ function recGuard(node: Rec | null, info: GrammarInfo, g: Grammar): boolean {
   if (type !== "if_statement" && type !== "if_expression") return false;
   if (recField(node, "alternative", g)) return false;
   if (!recOnlyExit(recField(node, "consequence", g) ?? recField(node, "body", g), info)) return false;
+  if (exitsAhead(node, info)) return true;
   for (let parent = node.parent; parent; parent = parent.parent) {
     const pt = recType(parent, info);
     if (REC_FUNCTION_BOUNDARY.has(pt)) return true;
@@ -310,11 +311,25 @@ function recGuard(node: Rec | null, info: GrammarInfo, g: Grammar): boolean {
   return true;
 }
 
+const EXIT_BLOCKS = new Set(["statement_block", "switch_case", "switch_default"]);
+// Inside another branch, an exit is a guard when more code of its block or case follows it.
+// As the last step of the branch it is the innermost level of the nesting.
+function exitsAhead(node: Rec, info: GrammarInfo): boolean {
+  const block = node.parent;
+  if (block === null || !EXIT_BLOCKS.has(recType(block, info))) return false;
+  return block.children.findLast((c) => c.named && recType(c, info) !== "comment") !== node;
+}
+
+// `else if`: the head of the chain already reports the depth that every branch shares.
+function continuesChain(node: Rec, info: GrammarInfo): boolean {
+  return recType(node, info) === "if_statement" && node.parent !== null && recType(node.parent, info) === "else_clause";
+}
+
 function recNestings(p: Parsed): { symbol: string; line: number; measured: number; own: null }[] {
   const { g, info, starts, controls } = recScan(p);
   const out: { symbol: string; line: number; measured: number; own: null }[] = [];
   for (const node of controls) {
-    if (recGuard(node, info, g)) continue;
+    if (recGuard(node, info, g) || continuesChain(node, info)) continue;
     let depth = 1, child = node;
     for (let parent = node.parent; parent !== null && !FUNCTION_KINDS.includes(recType(parent, info)); parent = parent.parent) {
       const ct = recType(child, info), pt = recType(parent, info);
@@ -386,7 +401,9 @@ function recWidth(n: Rec | null, info: GrammarInfo, g: Grammar): number {
   switch (recType(n, info)) {
     case "required_parameter": case "optional_parameter": {
       const pattern = recField(n, "pattern", g) ?? recField(n, "name", g);
-      return pattern && recType(pattern, info) === "this" ? 0 : Math.max(recWidth(pattern, info, g), recWidth(recField(n, "type", g), info, g));
+      const type = recField(n, "type", g);
+      if (pattern && recType(pattern, info) === "this") return 0;
+      return Math.max(namedType(type, info) ? 1 : recWidth(pattern, info, g), recWidth(type, info, g));
     }
     case "type_annotation": return recWidth(recMembers(n, info)[0] ?? null, info, g);
     case "property_signature": return Math.max(1, recWidth(recField(n, "type", g), info, g));
@@ -414,22 +431,110 @@ function recNamedWidth(param: Rec, info: GrammarInfo, g: Grammar): number {
   return recWidth(param, info, g);
 }
 
-function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar, named = false): number {
+// `{ title, body }: MailProps` is one argument: the inputs already have a named type.
+function namedType(annotation: Rec | null, info: GrammarInfo): boolean {
+  const type = annotation && recMembers(annotation, info)[0];
+  return !!type && ["type_identifier", "nested_type_identifier", "generic_type"].includes(recType(type, info));
+}
+
+function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar, markupStarts: number[], named = false): number {
   if (recType(fn, info) === "arrow_function" && recField(fn, "parameter", g)) return 1;
   const list = recField(fn, "parameters", g);
-  return list ? recMembers(list, info).reduce((sum, param) => sum + (named ? recNamedWidth(param, info, g) : recWidth(param, info, g)), 0) : 0;
+  const params = list ? recMembers(list, info) : [];
+  // React calls a component with one props object, so destructuring it is not a choice of arity.
+  const props = params.length === 1 ? recField(params[0]!, "pattern", g) : null;
+  if (props && recType(props, info) === "object_pattern" && (markupStarts[firstAtOrAfter(markupStarts, fn.start)] ?? fn.end) < fn.end) return 1;
+  return params.reduce((sum, param) => sum + (named ? recNamedWidth(param, info, g) : recWidth(param, info, g)), 0);
+}
+
+// The parameters belong to a contract that the function cannot change: the called function, the
+// declared type of the variable or of the returned value, or the class that a method overrides.
+function fixedSignature(fn: Rec, info: GrammarInfo, g: Grammar): boolean {
+  let child = fn, parent = fn.parent;
+  if (parent && recType(fn, info) === "method_definition" && recType(parent, info) === "class_body") {
+    const own = fn.children.some((c) => ["private_property_identifier", "static"].includes(recType(c, info)) || (recType(c, info) === "accessibility_modifier" && recText(c) === "private"));
+    return !own && parent.parent !== null && parent.parent.children.some((c) => recType(c, info) === "class_heritage");
+  }
+  while (parent && TRANSPARENT_KINDS.has(recType(parent, info))) { child = parent; parent = parent.parent; }
+  if (!parent) return false;
+  const type = recType(parent, info);
+  if (type === "arguments" || type === "jsx_expression" || type === "satisfies_expression" || type === "as_expression") return true;
+  if (type === "variable_declarator" || type === "public_field_definition") return recField(parent, "type", g) !== null;
+  if (type === "return_statement" || (type === "arrow_function" && recField(parent, "body", g) === child)) {
+    let owner: Rec | null = parent;
+    while (owner && !FUNCTION_KINDS.includes(recType(owner, info))) owner = owner.parent;
+    return owner !== null && (recField(owner, "return_type", g) !== null || fixedSignature(owner, info, g));
+  }
+  return false;
+}
+// A function value keeps the type of the object, or of the parentheses, around it.
+const TRANSPARENT_KINDS = new Set(["pair", "object", "parenthesized_expression", "array"]);
+
+// `describe(…)`, `it.each(table)(…)`: a list of cases or one scenario, not a function that callers read.
+const TEST_CALL = /^(?:(?:Deno|QUnit|tap|t)\.test|(?:describe|it|test|specify)(?:\.\w+)*|(?:beforeEach|afterEach|beforeAll|afterAll))\s*(?:$|[(`<])/;
+// These names also belong to production code (after() of a web framework, a context() helper), so the path decides.
+const TEST_FILE_CALL = /^(?:context|suite|bench|before|after)(?:\.(?:only|skip|todo|concurrent|sequential|each))*\s*(?:$|[(`<])/;
+const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e|cypress|bench|benchmarks?)\/|(?:^|[./_-])(?:test|spec|cy|e2e|bench)\.[cm]?[jt]sx?$/;
+function testCallback(fn: Rec, info: GrammarInfo, g: Grammar, testFile: boolean): boolean {
+  const call = fn.parent && recType(fn.parent, info) === "arguments" ? fn.parent.parent : null;
+  const callee = call && recField(call, "function", g);
+  if (!callee) return false;
+  const name = callee.src.slice(callee.start, Math.min(callee.end, callee.start + 80));
+  return TEST_CALL.test(name) || (testFile && TEST_FILE_CALL.test(name));
+}
+
+const MARKUP_KINDS = ["jsx_element", "jsx_self_closing_element"];
+const TABLE_KINDS = ["object", "array"];
+// What a table can hold: anything else (a call, a function, an expression) is a step.
+const DATA_KINDS = new Set([...TABLE_KINDS, "pair", "property_identifier", "computed_property_name", "shorthand_property_identifier", "identifier", "member_expression", "string", "string_fragment", "escape_sequence", "template_string", "number", "unary_expression", "regex", "regex_pattern", "regex_flags", "true", "false", "null", "undefined", "comment", "as_expression"]);
+
+// Rows inside a data table or inside markup, which are declarations and not steps of the function.
+// The first and last row stay, and so do the statements inside markup (an event handler).
+function declarativeRows(scan: RecScan, markup: Rec[]): Uint8Array {
+  const { g, info, starts, root } = scan;
+  const rows = new Uint8Array(starts.length);
+  const tables = new Set<Rec>();
+  // Inner tables come after outer ones, so going backwards each node is read once.
+  for (const table of recNodesOfKinds(root, g, TABLE_KINDS).reverse()) if (onlyData(table, info, tables)) tables.add(table);
+  const blocks = markup.length ? recNodesOfKinds(root, g, ["statement_block"]) : [];
+  const open: { end: number; declared: boolean }[] = [];
+  for (const node of [...tables, ...markup, ...blocks].sort((a, b) => a.order - b.order)) {
+    while (open.length && open.at(-1)!.end <= node.start) open.pop();
+    const declared = recType(node, info) !== "statement_block";
+    if (declared === (open.at(-1)?.declared ?? false)) continue;
+    open.push({ end: node.end, declared });
+    const first = rowAt(starts, node.start), last = rowAt(starts, node.end);
+    if (declared) rows.fill(1, first + 1, Math.max(first + 1, last));
+    else rows.fill(0, first, last + 1);
+  }
+  return rows;
+}
+
+function onlyData(table: Rec, info: GrammarInfo, tables: Set<Rec>): boolean {
+  const stack = [...table.children];
+  while (stack.length) {
+    const node = stack.pop()!;
+    const type = recType(node, info);
+    if (!node.named || tables.has(node)) continue;
+    if (TABLE_KINDS.includes(type) || !DATA_KINDS.has(type)) return false;
+    if (type !== "as_expression") for (const child of node.children) stack.push(child);
+  }
+  return true;
 }
 
 function recFunctions(p: Parsed): FunctionFact[] {
   const scan = recScan(p), { g, info, starts, statements, functions } = scan;
-  const codeBefore = recCodeLinePrefix(p, scan);
+  const codeBefore = recCodeLinePrefix(p, scan), testFile = TEST_PATH.test(p.rel);
+  const markup = recNodesOfKinds(scan.root, g, MARKUP_KINDS), markupStarts = markup.map((node) => node.start);
+  const declared = declarativeRows(scan, markup), declaredBefore = [0];
+  for (let row = 0; row < declared.length; row++) declaredBefore.push(declaredBefore[row]! + (declared[row] ? (codeBefore[row + 1] ?? 0) - (codeBefore[row] ?? 0) : 0));
   return functions.map((fn) => {
     const startRow = rowAt(starts, fn.start), endRow = rowAt(starts, fn.end);
-    const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0);
+    const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0) - (declaredBefore[endRow + 1] ?? 0) + (declaredBefore[startRow] ?? 0);
     const body = recField(fn, "body", g);
     const count = body ? firstAtOrAfter(statements, body.end) - firstAtOrAfter(statements, body.start) : 0;
-    const params = recParamCount(fn, info, g), named = recParamCount(fn, info, g, true);
-    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params, ...(named === params ? {} : { named }), ...(fn.parent && recType(fn.parent, info) === "arguments" ? { callback: true } : {}) };
+    const params = recParamCount(fn, info, g, markupStarts), named = recParamCount(fn, info, g, markupStarts, true);
+    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params, ...(named === params ? {} : { named }), ...(fixedSignature(fn, info, g) ? { callback: true } : {}), ...(testCallback(fn, info, g, testFile) ? { test: true } : {}) };
   });
 }
 // The "statement" supertype of the grammar, without blocks and empty statements.
@@ -446,10 +551,11 @@ const STATEMENT_KINDS = [
 
 // lines = max(non-blank non-comment lines, statements): packing statements onto one line does not
 // shrink a function. params counts each member of an inline object or tuple type and of a
-// destructured pattern, so `opts: {a; b; c; d}` weighs 4. callback: a TypeScript or JavaScript function
-// written as a call argument, whose parameters the called function fixes. named: the parameters as a
-// caller writes them, where one object of named fields is one input (TypeScript and JavaScript only), present when it differs.
-interface FunctionFact { symbol: string; line: number; lines: number; params: number; named?: number; callback?: boolean }
+// destructured pattern, so `opts: {a; b; c; d}` weighs 4; a named type weighs 1. In TypeScript and
+// JavaScript, the rows of a data table or of markup are not lines, callback marks a function whose
+// parameters another contract fixes, and test marks the callback of a test or a suite. named: the
+// parameters as a caller writes them, where one object of named fields is one input, present when it differs.
+interface FunctionFact { symbol: string; line: number; lines: number; params: number; named?: number; callback?: boolean; test?: boolean }
 export function functions(p: Parsed): FunctionFact[] {
   const g = grammarOf(p.rel)!;
   if (g === "rust") return rustFunctions(p, codeLinePrefix(p));

@@ -1,0 +1,5 @@
+export function warm(redis: Redis, store: Store): void {
+  redis.setAsync("key", "value");
+  store.makeAsync({ id: 1 });
+  loader.setAsync(true);
+}

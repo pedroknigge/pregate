@@ -20,7 +20,7 @@ Ready-made preset: `packs/presets/human-maintainability.json`. It selects `maint
 
 | ID | Forbids | Why | Default severity |
 | --- | --- | --- | --- |
-| `MAINT-NEST-001` | Control-flow nesting depth exceeding two levels (e.g. 3 nested `if` blocks). | FH Rule 24 / SE Rule 40: Deeply nested decision blocks strain working memory and obscure intent. Deeper decisions should be extracted to named functions. | deny |
+| `MAINT-NEST-001` | Control-flow nesting depth exceeding two levels (e.g. 3 nested `if` blocks). | FH Rule 24 / SE Rule 40: Deeply nested decision blocks strain working memory and obscure intent. Deeper decisions should be extracted to named functions. An else-if chain is reported once. | warn |
 | `MAINT-BOOL-001` | Negated or ambiguous boolean names (`isNotActive`, `hasNoAccess`, `noError`, `isInvalid`). | FH Rule 15 / SE Rule 30: Boolean names must state the positive condition. Negated names lead callers into confusing double-negative predicates (e.g. `!isNotActive`). | deny |
 | `MAINT-NAME-001` | Placeholder or throwaway identifiers (`temp`, `tmp`, `foo`, `bar`, `baz`, `obj`, `flag`) in exported declarations. | FH Rule 11 & 22: Every exported symbol denotes a domain concept or operation, never an implementation accident. | deny |
 | `MAINT-EMPTY-001` | Empty `interface` declarations without members or heritage (`interface Foo {}`). | SE Rule 8 & 1: No abstraction or parameter exists for an unconfirmed requirement. Empty interfaces clutter contracts with speculative type scaffolding. | deny |
@@ -29,7 +29,7 @@ Ready-made preset: `packs/presets/human-maintainability.json`. It selects `maint
 | `MAINT-IMPL-001` | A class (or const bound to a class) whose name ends in `Impl` or `Implementation`. | FH-19: A name says what the class is or is built on, not that it implements something. | warn |
 | `MAINT-DEPR-001` | A JSDoc `@deprecated` tag with no text, inline link or following `@see`. | FH-73: A deprecated surface announces its replacement and removal condition where callers see it. | warn |
 | `MAINT-MIGR-001` | A TS/JS module under `migrations/` that defines `up` but no `down`. | FH-38: A migration is reversible, or its `down` throws and states the recovery path. | warn |
-| `MAINT-MAGIC-001` | A numeric literal outside 0, 1, -1, 2, 100, and HTTP 100-599, unless it is the direct value of a named binding, property, default parameter or JSX attribute, a radix, or sample data in a test. | A bare number hides its unit. Naming it is the repair. Warn. | warn |
+| `MAINT-MAGIC-001` | A numeric literal outside 0, 1, -1, 2, 100, and HTTP 100-599, unless it is the direct value of a named binding, property, default parameter or JSX attribute, a radix, an element of an array, a fallback after `??`, a unit factor, or sample data in a test or a benchmark. | A bare number hides its unit. Naming it is the repair. Warn. | warn |
 | `MAINT-TEST-001` | A file under `**/domain/**` with no sibling or mirrored test. | The next reader needs a test next to the domain file. New files only, under the no-new ratchet. | deny |
 | `MAINT-ADR-001` | An edit to a configured architecture file (`layers.json`, `boundaries.json`, `architecture.json`) whose diff has no change under `docs/adr/**`. | The decision record moves in the same diff as the map. | deny |
 | `MAINT-TODO-001` | A TODO or FIXME comment with no issue id (`#123`, `ABC-123`, or `issues/123`). | The owner check is separate and is not repeated here. Warn. | warn |

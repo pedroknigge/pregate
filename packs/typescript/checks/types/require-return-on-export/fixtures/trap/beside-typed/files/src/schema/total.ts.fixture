@@ -1,0 +1,5 @@
+export const limit: number = 3, total = (items: number[]) => items.length;
+export default (items: number[]) => items.length;
+export function pick(items: number[]) {
+  return items.map((item): number => item);
+}

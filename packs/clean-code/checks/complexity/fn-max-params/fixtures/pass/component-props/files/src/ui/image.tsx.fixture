@@ -1,0 +1,7 @@
+export function Themed({ light, dark, alt, className }: ThemedProps) {
+  return <img src={light} data-dark={dark} alt={alt} className={className} />;
+}
+
+export const Plain = ({ light, dark, alt, className }) => (
+  <img src={light} data-dark={dark} alt={alt} className={className} />
+);

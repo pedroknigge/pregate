@@ -1,0 +1,6 @@
+it("prints help", async () => {
+  try {
+    program.parse(["--help"]);
+  } catch {}
+  await queue.add(task).catch(() => {});
+});

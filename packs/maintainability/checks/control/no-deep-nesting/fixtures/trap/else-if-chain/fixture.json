@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 2
+  },
+  "target": "src/billing/format.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "else-if-chain",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A chain is one decision: reported once, at its head."
+  }
+}

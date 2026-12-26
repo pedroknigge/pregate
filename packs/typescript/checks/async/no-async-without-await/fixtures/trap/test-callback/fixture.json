@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/store.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "test-callback",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "An async test that never awaits often lost the await of its own assertion."
+  }
+}

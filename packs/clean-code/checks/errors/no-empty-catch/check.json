@@ -21,6 +21,12 @@
                   "has": {
                     "field": "property",
                     "regex": "^(log|warn|error|info|debug|trace)$"
+                  },
+                  "not": {
+                    "has": {
+                      "field": "object",
+                      "regex": "(?i)(controller|observer|subscriber|subject|toast|toaster|notification|notifications|notify|snackbar|message|spinner|res|response|reply|stream|deferred)$"
+                    }
                   }
                 },
                 {
@@ -95,6 +101,442 @@
                   }
                 }
               }
+            },
+            "function": {
+              "any": [
+                {
+                  "kind": "function_declaration"
+                },
+                {
+                  "kind": "generator_function_declaration"
+                },
+                {
+                  "kind": "function_expression"
+                },
+                {
+                  "kind": "generator_function"
+                },
+                {
+                  "kind": "arrow_function"
+                },
+                {
+                  "kind": "method_definition"
+                }
+              ]
+            },
+            "ends-with-outcome": {
+              "not": {
+                "precedes": {
+                  "stopBy": "end",
+                  "not": {
+                    "any": [
+                      {
+                        "regex": "^}$"
+                      },
+                      {
+                        "kind": "comment"
+                      }
+                    ]
+                  }
+                }
+              },
+              "any": [
+                {
+                  "kind": "return_statement",
+                  "not": {
+                    "regex": "^return\\s*;?$"
+                  }
+                },
+                {
+                  "kind": "break_statement"
+                },
+                {
+                  "has": {
+                    "stopBy": {
+                      "matches": "function"
+                    },
+                    "kind": "return_statement",
+                    "not": {
+                      "regex": "^return\\s*;?$"
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "any": [
+                      {
+                        "kind": "for_statement"
+                      },
+                      {
+                        "kind": "for_in_statement"
+                      },
+                      {
+                        "kind": "while_statement"
+                      },
+                      {
+                        "kind": "do_statement"
+                      },
+                      {
+                        "kind": "switch_statement"
+                      }
+                    ]
+                  },
+                  "has": {
+                    "stopBy": {
+                      "any": [
+                        {
+                          "matches": "function"
+                        },
+                        {
+                          "kind": "for_statement"
+                        },
+                        {
+                          "kind": "for_in_statement"
+                        },
+                        {
+                          "kind": "while_statement"
+                        },
+                        {
+                          "kind": "do_statement"
+                        },
+                        {
+                          "kind": "switch_statement"
+                        }
+                      ]
+                    },
+                    "kind": "break_statement"
+                  }
+                }
+              ]
+            },
+            "fallback-follows": {
+              "inside": {
+                "kind": "try_statement",
+                "has": {
+                  "field": "body",
+                  "has": {
+                    "matches": "ends-with-outcome"
+                  }
+                },
+                "any": [
+                  {
+                    "precedes": {
+                      "stopBy": "end",
+                      "not": {
+                        "any": [
+                          {
+                            "regex": "^[{}]$"
+                          },
+                          {
+                            "kind": "comment"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "inside": {
+                      "kind": "statement_block",
+                      "inside": {
+                        "any": [
+                          {
+                            "kind": "for_statement"
+                          },
+                          {
+                            "kind": "for_in_statement"
+                          },
+                          {
+                            "kind": "while_statement"
+                          },
+                          {
+                            "kind": "do_statement"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "not": {
+                  "precedes": {
+                    "stopBy": "end",
+                    "kind": "return_statement",
+                    "has": {
+                      "any": [
+                        {
+                          "kind": "string",
+                          "regex": "^.[\\s\\S]+.$"
+                        },
+                        {
+                          "kind": "number"
+                        },
+                        {
+                          "kind": "true"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "cleanup": {
+              "any": [
+                {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$"
+                  }
+                },
+                {
+                  "kind": "await_expression",
+                  "has": {
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$"
+                    }
+                  }
+                }
+              ]
+            },
+            "only-statement": {
+              "kind": "statement_block",
+              "not": {
+                "has": {
+                  "not": {
+                    "any": [
+                      {
+                        "regex": "^[{};]$"
+                      },
+                      {
+                        "kind": "comment"
+                      },
+                      {
+                        "kind": "expression_statement",
+                        "has": {
+                          "matches": "cleanup"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "has": {
+                "kind": "expression_statement"
+              }
+            },
+            "keeps-previous": {
+              "kind": "statement_block",
+              "has": {
+                "kind": "expression_statement",
+                "has": {
+                  "kind": "assignment_expression",
+                  "any": [
+                    {
+                      "has": {
+                        "field": "left",
+                        "kind": "identifier"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "right",
+                        "kind": "call_expression",
+                        "has": {
+                          "field": "function",
+                          "regex": "^(String|Number|BigInt|Boolean)$"
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "right",
+                        "kind": "new_expression",
+                        "has": {
+                          "field": "constructor",
+                          "regex": "^Date$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "not": {
+                "has": {
+                  "not": {
+                    "any": [
+                      {
+                        "regex": "^[{};]$"
+                      },
+                      {
+                        "kind": "comment"
+                      },
+                      {
+                        "kind": "expression_statement",
+                        "has": {
+                          "kind": "assignment_expression"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "unset-result": {
+              "kind": "try_statement",
+              "follows": {
+                "stopBy": {
+                  "not": {
+                    "any": [
+                      {
+                        "kind": "lexical_declaration"
+                      },
+                      {
+                        "kind": "comment"
+                      }
+                    ]
+                  }
+                },
+                "kind": "lexical_declaration",
+                "has": {
+                  "kind": "variable_declarator",
+                  "not": {
+                    "any": [
+                      {
+                        "has": {
+                          "field": "value",
+                          "regex": "."
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "type",
+                          "regex": "\\b(undefined|null)\\b"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "has": {
+                "field": "body",
+                "has": {
+                  "kind": "expression_statement",
+                  "has": {
+                    "kind": "assignment_expression",
+                    "has": {
+                      "field": "right",
+                      "any": [
+                        {
+                          "matches": "awaited"
+                        },
+                        {
+                          "has": {
+                            "stopBy": {
+                              "matches": "function"
+                            },
+                            "matches": "awaited"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "not": {
+                "precedes": {
+                  "stopBy": {
+                    "not": {
+                      "kind": "comment"
+                    }
+                  },
+                  "any": [
+                    {
+                      "kind": "if_statement"
+                    },
+                    {
+                      "regex": "\\?\\.|\\?\\?|\\b(undefined|null)\\b"
+                    }
+                  ]
+                }
+              }
+            },
+            "awaited": {
+              "kind": "await_expression",
+              "not": {
+                "regex": "^await\\s+import\\b"
+              }
+            },
+            "defined-outcome": {
+              "any": [
+                {
+                  "matches": "fallback-follows"
+                },
+                {
+                  "inside": {
+                    "kind": "try_statement",
+                    "has": {
+                      "field": "body",
+                      "any": [
+                        {
+                          "matches": "only-statement"
+                        },
+                        {
+                          "matches": "keeps-previous"
+                        }
+                      ]
+                    },
+                    "not": {
+                      "matches": "unset-result"
+                    }
+                  }
+                }
+              ]
+            },
+            "settled-receiver": {
+              "inside": {
+                "kind": "arguments",
+                "inside": {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "any": [
+                      {
+                        "has": {
+                          "field": "object",
+                          "matches": "cleanup"
+                        }
+                      },
+                      {
+                        "all": [
+                          {
+                            "inside": {
+                              "kind": "call_expression",
+                              "inside": {
+                                "kind": "expression_statement"
+                              }
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "object",
+                              "any": [
+                                {
+                                  "kind": "identifier"
+                                },
+                                {
+                                  "kind": "member_expression"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
             }
           },
           "rule": {
@@ -104,6 +546,9 @@
                 "has": {
                   "field": "body",
                   "matches": "ignorable-block"
+                },
+                "not": {
+                  "matches": "defined-outcome"
                 }
               },
               {
@@ -132,6 +577,31 @@
                       "kind": "undefined"
                     }
                   ]
+                },
+                "not": {
+                  "all": [
+                    {
+                      "matches": "settled-receiver"
+                    },
+                    {
+                      "not": {
+                        "has": {
+                          "field": "body",
+                          "any": [
+                            {
+                              "matches": "log-call"
+                            },
+                            {
+                              "has": {
+                                "stopBy": "end",
+                                "matches": "log-call"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               {
@@ -146,7 +616,20 @@
               }
             ]
           },
-          "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value."
+          "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value. Not swallowed: a try whose last statement returns a value or breaks, with the fallback after it, unless that fallback is a made-up string, number or true, which looks like a real result; a try that only assigns, so the previous value stays (an awaited result into a variable that was never set has no previous value); a cleanup call such as close or unlink, or cancel, destroy and end on a stream or a connection; and promise.catch(() => {}) on a promise that another reference still owns. Tests and benchmarks cause errors on purpose.",
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/bench/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*"
+          ]
         }
       ]
     }

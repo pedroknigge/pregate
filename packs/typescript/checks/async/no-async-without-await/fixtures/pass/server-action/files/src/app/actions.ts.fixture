@@ -1,0 +1,5 @@
+"use server";
+
+export async function currentPlan(): Promise<string> {
+  return "free";
+}

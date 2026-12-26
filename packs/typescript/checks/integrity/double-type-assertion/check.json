@@ -55,6 +55,31 @@
                 "nthChild": 1,
                 "kind": "type_arguments"
               }
+            },
+            "ambient": {
+              "any": [
+                {
+                  "kind": "as_expression",
+                  "has": {
+                    "nthChild": 1,
+                    "any": [
+                      {
+                        "kind": "this"
+                      },
+                      {
+                        "kind": "identifier",
+                        "regex": "^(globalThis|window|self|global|process)$"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind": "parenthesized_expression",
+                  "has": {
+                    "matches": "ambient"
+                  }
+                }
+              ]
             }
           },
           "rule": {
@@ -68,9 +93,23 @@
             ],
             "has": {
               "matches": "erased"
+            },
+            "not": {
+              "has": {
+                "matches": "ambient"
+              }
             }
           },
-          "x-note": "x as unknown as T, x as any as T, x as never as T and <T><unknown>x, also with parentheses around the inner assertion or through an array of them (rows as unknown[] as T[]). The angle-bracket form is matched as a node whose first named child is type_arguments because type_assertion does not exist in the TSX grammar."
+          "x-note": "x as unknown as T, x as any as T, x as never as T and <T><unknown>x, also with parentheses around the inner assertion or through an array of them (rows as unknown[] as T[]). The angle-bracket form is matched as a node whose first named child is type_arguments because type_assertion does not exist in the TSX grammar.",
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**"
+          ]
         }
       ]
     }

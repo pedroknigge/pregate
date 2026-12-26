@@ -9,7 +9,7 @@
       "id": "TS-RET-001",
       "check": "typescript/types/require-return-on-export",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Effective TypeScript (D. Vanderkam)",
         "locator": "type annotations on exported signatures",
@@ -17,7 +17,7 @@
       },
       "why": "An inferred return type leaks implementation detail into the boundary. Renaming an internal helper silently changes every importer's type.",
       "fixHint": "Annotate the return type on the exported function or arrow function.",
-      "avoid": "Marking the function async does not replace a return type. The promise still publishes an untyped boundary.",
+      "avoid": "Marking the function async does not replace a return type. The promise still publishes an untyped boundary. Only the exported function or arrow itself is read: a variable with a type annotation, a type predicate, an overload implementation, a body that ends in `as T`, a class member and a callback already have a written type or are not exported. A component that returns markup, and a framework entry such as GET or getServerSideProps, are not reported. Test files are ignored.",
       "examples": {
         "pass": "pass/typed-function",
         "fail": "fail/untyped-function"
@@ -30,12 +30,12 @@
           "with": "nextjs",
           "kind": "idiom",
           "why": "Next.js server actions must be async functions even when they do not await anything.",
-          "settle": "Exclude the files that declare server actions (for example **/actions.ts or app/**/actions/**) from TS-AWAIT-001."
+          "settle": "TS-AWAIT-001 does not report a function under a 'use server' directive. Exclude files that declare server actions in another way from TS-AWAIT-001."
         }
       ],
       "check": "typescript/async/no-async-without-await",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "TypeScript handbook, async functions",
         "locator": "async without await",
@@ -43,7 +43,7 @@
       },
       "why": "A needless async hides whether the function suspends. Callers await a value that was already there.",
       "fixHint": "Remove async when nothing suspends, or await the asynchronous work the function performs.",
-      "avoid": "Mentioning await in a comment does not suspend the function. Only an await expression counts.",
+      "avoid": "Mentioning await in a comment does not suspend the function. Only a function declaration, an untyped variable and the callback of it or test are read, because a function that a caller receives can owe a promise. A function that throws, or that returns a call which can be a promise, is not reported: async has an effect there. Math.max, Object.keys, reduce, join and similar built-in calls are not such a call. A stub inside a test and a 'use server' action are not reported.",
       "examples": {
         "pass": "pass/awaited",
         "fail": "fail/async-no-await"
@@ -53,7 +53,7 @@
       "id": "TS-STAR-001",
       "check": "typescript/exports/no-export-star",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "TypeScript handbook, modules",
         "locator": "barrel re-exports",
@@ -61,7 +61,7 @@
       },
       "why": "Adding an export to the source module silently widens every star barrel above it, including name collisions across barrels.",
       "fixHint": "List the re-exported bindings by name in the barrel file.",
-      "avoid": "Aliasing the star to a namespace still republishes every binding it does not name.",
+      "avoid": "Named exports beside the star do not limit it. export * as ns publishes one name and cannot collide, so it is not reported.",
       "examples": {
         "pass": "pass/named-reexport",
         "fail": "fail/star-barrel"

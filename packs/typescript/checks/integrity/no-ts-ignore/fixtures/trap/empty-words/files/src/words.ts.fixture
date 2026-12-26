@@ -1,0 +1,4 @@
+// @ts-ignore - ignore the type error
+const x: number = "hello";
+// @ts-ignore this line
+const y: number = "hello";

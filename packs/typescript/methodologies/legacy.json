@@ -45,15 +45,15 @@
       "id": "TS-LEGACY-003",
       "check": "typescript/exports/no-anonymous-default",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "TypeScript handbook",
         "locator": "default exports",
         "paraphrase": "A default export should carry a name. An anonymous default leaves stack traces and tooling with nothing to display."
       },
-      "why": "An anonymous default export shows up as unknown in stack traces and breaks fast refresh, which keys on the component name.",
+      "why": "React fast refresh and React DevTools identify a component by its name. An anonymous default export loses its state on each edit and shows as Anonymous.",
       "fixHint": "Name the function before default-exporting it, or export a named binding.",
-      "avoid": "Adding async does not name the function. Only a binding with a name counts.",
+      "avoid": "Adding async does not name the function. Only a binding with a name counts. Only a function that returns markup is read: the runtime calls any other anonymous default export `default`, and typescript/TS-DEFAULT-001 covers the export itself.",
       "examples": {
         "pass": "pass/named-default-fn",
         "fail": "fail/anon-arrow"

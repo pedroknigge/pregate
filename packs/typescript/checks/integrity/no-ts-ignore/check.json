@@ -15,7 +15,14 @@
           "id": "ts-ignore-comment",
           "rule": {
             "kind": "comment",
-            "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b"
+            "all": [
+              {
+                "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b"
+              },
+              {
+                "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b(?:[\\s:;,.*/-]|\\b(?:suppress|ignore|disable|silence|hide|skip)(?:e?s|e?d|ing)?\\b|\\b(?:the|this|type|types|typescript|ts|compiler|error|errors|next|line|here|todo|TODO|fixme|FIXME|hack|HACK|temp|temporary|fix|later|for|now|please)\\b)*$"
+              }
+            ]
           }
         }
       ]

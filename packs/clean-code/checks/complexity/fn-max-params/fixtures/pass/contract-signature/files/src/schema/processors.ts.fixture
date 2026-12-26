@@ -1,0 +1,11 @@
+import type { Processor, Parse } from "./contract";
+
+export const text: Processor = (schema, ctx, json, params) => json.set(schema, ctx, params);
+export const table = { row: (a, b, c, d) => [a, b, c, d] } satisfies Handlers;
+export const parseWith: (mode: string) => Parse = (mode) => (schema, value, ctx, params) => run(mode, schema, value, ctx, params);
+
+export class RightHelp extends Help {
+  formatItem(term: string, width: number, text: string, helper: Help): string {
+    return super.formatItem(term.padStart(width), width, text, helper);
+  }
+}

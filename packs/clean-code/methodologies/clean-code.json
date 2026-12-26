@@ -19,7 +19,7 @@
       },
       "why": "A long function mixes steps at different levels of abstraction. The line budget is a project choice, not a defect, so the default contract advises instead of denying.",
       "fixHint": "Extract each cohesive step into a function named after what it computes in this domain, and leave the original function as the sequence of those steps.",
-      "avoid": "Packing statements onto one line, moving the body into a nested arrow function, or cutting it into fragments that are called once and mean nothing on their own.",
+      "avoid": "Packing statements onto one line, moving the body into a nested arrow function, or cutting it into fragments that are called once and mean nothing on their own. In TypeScript and JavaScript the rows of a data table (a literal without calls or functions) and of markup are not counted, and the callback of describe, it, test or a test hook is not a function with this limit (names such as after, before and context count as test calls only in a test file). A function declared inside a test is.",
       "examples": {
         "pass": "pass/small-functions",
         "fail": "fail/long-function"
@@ -31,7 +31,7 @@
         {
           "with": "mattpocock/MP-PARAMS-001",
           "kind": "duplicates",
-          "why": "Both count parameters of TypeScript and JavaScript functions and share the fn.params dimension: CC-FN-002 denies above 3 and MP-PARAMS-001 warns above 4, so the warning only repeats a stricter denial.",
+          "why": "Both count parameters of TypeScript and JavaScript functions and share the fn.params dimension: CC-FN-002 reports above 3 and MP-PARAMS-001 above 4, so the second only repeats the first.",
           "settle": "Pick the adopted limit with \"resolve\": {\"fn.params\": {\"use\": \"clean-code/CC-FN-002\"}} or the mattpocock alias."
         }
       ],
@@ -51,7 +51,7 @@
       },
       "why": "Many parameters usually hide an unnamed concept. How many is too many is a project budget, so the default contract advises instead of denying.",
       "fixHint": "Group parameters that always travel together into a named domain type, or split the function by responsibility. Take the type name from the glossary or the file's domain.",
-      "avoid": "Untyped options bags, inline object types, destructured parameter objects and rest tuples that move the same inputs behind one name. A function written as a call argument is exempt (`<callback>`), because the called function fixes its parameters; wrapping your own function in a call only to hide its parameters is the hole.",
+      "avoid": "Untyped options bags, inline object types, destructured parameter objects and rest tuples that move the same inputs behind one name. A destructured parameter with a named type, and the props of a component, count as one. `<callback>` exempts a function whose parameters another contract fixes: a call argument, a value with a declared type, or a method, not private or static, of a class that extends or implements another; wrapping your own function in a call only to hide its parameters is the hole.",
       "examples": {
         "pass": "pass/grouped-domain-types",
         "fail": "fail/four-primitive-params"
@@ -69,7 +69,7 @@
       },
       "why": "A swallowed error turns a failure into wrong data or a silent stall far away from its cause.",
       "fixHint": "Handle the error with a defined fallback, a retry or a translation into a domain error, or rethrow it with context; if only the caller can decide, let it propagate.",
-      "avoid": "Replacing the empty block with a log line, a void expression, a comment or a nested empty block, returning undefined from the catch callback, or passing a logger as the catch handler.",
+      "avoid": "Replacing the empty block with a log line, a void expression, a comment or a nested empty block, returning undefined from the catch callback, or passing a logger as the catch handler. A fallback that the code defines is not reported: the statement after a try whose last statement returns a value or breaks (but not a returned text, number or true, which looks like a real result), the previous value when the try only assigns (an awaited result into a variable that was never set has none), a cleanup call such as close or unlink, or cancel, destroy and end on a stream or a connection, and an empty catch on a promise that a variable still holds. Tests and benchmarks are ignored, because they cause errors on purpose.",
       "examples": {
         "pass": "pass/rethrow-with-context",
         "fail": "fail/empty-handlers"

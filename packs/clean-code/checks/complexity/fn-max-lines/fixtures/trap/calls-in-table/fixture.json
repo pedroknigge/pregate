@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 8
+  },
+  "target": "src/setup.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "calls-in-table",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A literal with calls does work, so its rows count."
+  }
+}

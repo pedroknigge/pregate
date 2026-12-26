@@ -1,0 +1,9 @@
+export async function total(items: number[]): Promise<number> {
+  return items.reduce((sum, item) => sum + item, 0);
+}
+
+export const highest = async (items: number[]): Promise<number> => Math.max(...items);
+
+export async function chained(ids: string[]): Promise<void> {
+  return ids.reduce((last, id) => last.then(() => load(id)), Promise.resolve());
+}

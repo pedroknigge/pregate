@@ -1,0 +1,13 @@
+export function setUp(): unknown {
+  return {
+    k0: build(0),
+    k1: build(1),
+    k2: build(2),
+    k3: build(3),
+    k4: build(4),
+    k5: build(5),
+    k6: build(6),
+    k7: build(7),
+    k8: build(8),
+  };
+}

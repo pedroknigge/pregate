@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/serial.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "nested-call",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A throw and a call inside a nested callback do not make the result asynchronous."
+  }
+}

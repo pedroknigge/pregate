@@ -1,0 +1,9 @@
+export function pushAll(target: Issue[], issues: readonly Issue[]): void {
+  target.push(...issues);
+}
+export function stamp(rows: Row[]): void {
+  rows[0] = { id: "first" };
+}
+export function merge(...parts: Part[]): Part {
+  return Object.assign({}, ...parts);
+}

@@ -1,0 +1,25 @@
+import type { Factory } from "./factory";
+
+export const create: Factory = (inst, def) => init(inst, def);
+export const Node = /* @__PURE__ */ make("Node", (inst) => inst);
+export const handlers = { open: (id: string) => id };
+
+export class Tree {
+  root = () => this.nodes[0];
+  names(): string[] {
+    return this.nodes.map((node) => node.name);
+  }
+  nodes: { name: string }[] = [];
+}
+
+export function isTree(value: unknown): value is Tree {
+  return value instanceof Tree;
+}
+
+export function parse(text: string): Tree;
+export function parse(text: any) {
+  return read(text);
+}
+
+export const cast = (value: unknown) => value as Tree;
+export const curry = (id: string) => (name: string): string => id + name;

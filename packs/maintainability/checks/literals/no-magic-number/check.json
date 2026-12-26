@@ -19,7 +19,11 @@
             "**/*.test-d.*",
             "**/__tests__/**",
             "**/test.{js,jsx,mjs,cjs,ts,tsx}",
-            "**/*.d.ts"
+            "**/*.d.ts",
+            "**/bench/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*"
           ],
           "utils": {
             "named": {
@@ -132,6 +136,99 @@
                         "regex": "^[=!]==?$"
                       }
                     }
+                  }
+                },
+                {
+                  "any": [
+                    {
+                      "inside": {
+                        "kind": "array"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "kind": "unary_expression",
+                        "inside": {
+                          "kind": "array"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "inside": {
+                    "kind": "binary_expression",
+                    "has": {
+                      "field": "operator",
+                      "regex": "^(\\|\\||\\?\\?)$"
+                    }
+                  }
+                },
+                {
+                  "any": [
+                    {
+                      "inside": {
+                        "kind": "ternary_expression",
+                        "inside": {
+                          "matches": "named"
+                        }
+                      }
+                    },
+                    {
+                      "inside": {
+                        "kind": "unary_expression",
+                        "inside": {
+                          "kind": "ternary_expression",
+                          "inside": {
+                            "matches": "named"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "regex": "^(1_?000|1e3|1e6|1e9|60|24|1024|3_?600|60_?000|86_?400|3_?600_?000|86_?400_?000)$",
+                  "inside": {
+                    "kind": "binary_expression",
+                    "has": {
+                      "field": "operator",
+                      "regex": "^[*/%]$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "arguments",
+                    "inside": {
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "\\.(min|max|minLength|maxLength|minItems|maxItems|gt|gte|lt|lte|length|multipleOf|toFixed|toPrecision|padStart|padEnd|repeat|default)$",
+                        "not": {
+                          "regex": "^Math\\."
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "binary_expression",
+                    "any": [
+                      {
+                        "has": {
+                          "field": "operator",
+                          "regex": "^\\*\\*$"
+                        }
+                      },
+                      {
+                        "has": {
+                          "kind": "call_expression",
+                          "regex": "^Math\\.random\\(\\)$"
+                        }
+                      }
+                    ]
                   }
                 }
               ]
