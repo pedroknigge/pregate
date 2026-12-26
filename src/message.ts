@@ -324,7 +324,7 @@ export function contract(lock: Lock, launcher: string): string {
   const relations = (lock.relations ?? []).map(relationLine);
   return [
     `PREGATE is active: preset ${p.name} ${p.version} (${p.methodologies.join(" + ")}), ${lock.enforcement}, ratchet ${lock.ratchet}.`,
-    `Every file write and edit in scope (${scope}) is checked before it is written. Per-rule policy (enforce blocks deny/ask; advisor informs so the agent decides; shadow observes; warn never blocks):`,
+    `Every file write and edit in scope (${scope}) is checked before it is written. Per-rule policy (enforce blocks deny/ask; advisor informs so the agent decides; shadow observes; warn never blocks). A file outside the scope is not checked; it is not forbidden:`,
     ...rules,
     ...(layers.length === 0 ? [] : ["Layers:", ...layers]),
     ...(relations.length === 0 ? [] : ["Rule interactions declared by the packs:", ...relations]),
@@ -347,7 +347,7 @@ export function relationLine(r: LockRelation): string {
 // verifier have nothing to run, so they are one count line.
 export function briefing(lock: Lock, launcher: string, lead: string | null = null): string {
   const scope = clip(oneLine(lock.scope.include.join(", ") + (lock.scope.exclude.length ? ` except ${lock.scope.exclude.join(", ")}` : "")), 400);
-  const head = `${lead === null ? "" : `${lead}\n`}PREGATE is active: preset ${safe(lock.preset.name)} ${safe(lock.preset.version)}, ${lock.enforcement}, ratchet ${lock.ratchet}. Scope: ${scope}.`;
+  const head = `${lead === null ? "" : `${lead}\n`}PREGATE is active: preset ${safe(lock.preset.name)} ${safe(lock.preset.version)}, ${lock.enforcement}, ratchet ${lock.ratchet}. Scope: ${scope}. A file outside the scope is not checked; it is not forbidden: write it where the task needs it.`;
   const own = lock.rules.filter((r) => !lock.ownedByArkgate.includes(r.id));
   const owed = own.filter((r) => unbound(lock, r)).length;
   // Only a rule that can block is listed: the agent has to know it before it edits. A rule that

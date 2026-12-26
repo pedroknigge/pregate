@@ -68,6 +68,7 @@ export interface GuardContext {
   configurationRead?: (abs: string) => boolean;
   // Whether a path is the skill file that setup installed for the agent to read.
   skillRead?: (abs: string) => boolean;
+  home?: string;   // what `~` and `$HOME` spell in a command that only reads
   // Reads one literal script for pregate control commands. The shell layer supplies it; the core does not open files.
   readControlFile?: (path: string) => Cause | null;
   // Reads script bytes for sink and control scanning without the lexer importing the filesystem.
@@ -1093,13 +1094,10 @@ function simple(cmd: Command, cwd: string | null, ctx: Ctx, pipedIn: boolean): C
   const policyInput = (w: Word) => reading !== null && words.slice(1).includes(w) && ctx.policyRead?.(resolve(cwd, w.text) ?? "", reading) === true;
   const configurationInput = (w: Word) => ctx.configurationInspection && words.slice(1).includes(w)
     && ctx.configurationRead?.(resolve(cwd, w.text) ?? "") === true;
-  // An agent loads the skill in a sequence of commands (`pwd; rg --files; cat <skill>`), so this read
-  // is not bound to a single-command line. The call is still literal, with no option, no
-  // redirection and no pipe on either side.
-  const skillCall = !pipedIn && cmd.redirs.length === 0 && [";", "&&", "||"].includes(cmd.op) && words[0]?.text === "cat" && words.length > 1
-    && words.every(w => w.literal && w.subs.length === 0) && words.slice(1).every((w, i) => (i === 0 && w.text === "--") || !w.text.startsWith("-"));
-  const skillInput = (w: Word) => skillCall && words.slice(1).includes(w) && ctx.skillRead?.(resolve(cwd, w.text) ?? "") === true;
-  if (paths.some((w) => !exempt.has(w) && !((precheck || engineInspection) && w === head) && !(inspectedPython && w === words.at(-1)) && w !== contractInput && !guideInputs.includes(w) && !descriptions.includes(w) && mentionsProtected(w, cwd, ctx) && !policyInput(w) && !configurationInput(w) && !skillInput(w))) return "protected-path";
+  // Redirection targets are not in `words`, so a write through one is still judged.
+  const readable = onlyReads(words) ? words.slice(1).filter((w) => readsContract(w, words[0]!.text, cwd, ctx)) : [];
+  const reads = words.slice(1).every((w) => w.literal || readable.includes(w)) ? readable : [];
+  if (paths.some((w) => !exempt.has(w) && !((precheck || engineInspection) && w === head) && !(inspectedPython && w === words.at(-1)) && w !== contractInput && !guideInputs.includes(w) && !descriptions.includes(w) && mentionsProtected(w, cwd, ctx) && !policyInput(w) && !configurationInput(w) && !reads.includes(w))) return "protected-path";
   if (usedVar && (precheck || engineInspection)) ctx.pendingProtected.delete(usedVar);
   // A redirection from a literal file keeps the path: a shell or an interpreter that runs its stdin
   // reads that file for control commands. The text itself is not analyzed. null: the terminal.
@@ -1128,6 +1126,41 @@ function policyReadKind(words: Word[]): "admitted" | "inspect" | "inventory" | n
   if (head === "git" && GIT_READS.has(words[1]?.text ?? "") && !words.some(w => /^--(ou|ext|textc|filt)/.test(w.text))) return "inventory";
   if (READERS.has(head) && !words.some(w => /^(--pre|--pre-glob|--hostname-bin)(=|$)/.test(w.text))) return "inventory";
   return head === "ls" ? "inventory" : null;
+}
+
+// Readers beyond READERS, each with the options that write a file or run a program.
+const PLAIN_READERS: ReadonlySet<string> = new Set(["cat", "ls", "nl", "diff", "cmp", "test", "[", "readlink", "realpath"]);
+const FIND_ACTION = /^-(exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
+const SED_PRINT = /^(?:(?:\d+|\$)(?:,(?:\d+|\$))?p;?)+$/;
+
+// The command only reads, whatever file it names.
+function onlyReads(words: Word[]): boolean {
+  if (words[0]?.literal !== true || words.some((w) => w.subs.length > 0)) return false;
+  const [head, ...args] = words.map((w) => w.text) as [string, ...string[]];
+  if (PLAIN_READERS.has(head)) return true;
+  if (head === "find") return !args.some((a) => FIND_ACTION.test(a));
+  if (head === "tree") return !args.some((a) => /^-(?:[^-]*o|-output)/.test(a));
+  if (head === "sed") return args[0] === "-n" && SED_PRINT.test(args[1] ?? "") && !args.slice(2).some((a) => a.startsWith("-"));
+  return policyReadKind(words.map((w) => ({ ...w, literal: true }))) === "inventory" || (head === "git" && args[0] === "diff" && !args.some((a) => /^--(ou|ext|textc)/.test(a)));
+}
+
+// A word of a command that only reads, when it names the contract folder or the installed skill:
+// `.pregate*`, `HEAD:.pregate/preset.json`, `--glob=!.pregate/**`, `~/.agents/skills/pregate/SKILL.md`.
+// A glob is judged by the folder before it, and only when nothing after it climbs out.
+function readsContract(w: Word, head: string, cwd: string | null, ctx: Ctx): boolean {
+  let text = w.text.replace(/^--?[\w-]+=/, "");
+  // A pattern that leaves files out opens none.
+  if (head === "rg" && text.startsWith("!")) return w.literal;
+  if (head === "git" && /^:(?:[!^]|\(exclude\))/.test(text)) return w.literal;
+  if (head === "git") text = text.replace(/^(?![A-Za-z]:[\\/])[^:]*:/, "");
+  text = text.replace(VARIABLE, (all, lead: string, braced?: string, bare?: string) =>
+    Object.hasOwn(SPELLED, braced ?? bare ?? "") ? lead + SPELLED[(braced ?? bare)!] : all);
+  if (ctx.home !== undefined) text = text.replace(/^~(?=\/)/, () => ctx.home!);
+  const at = text.search(/[*?[{]/);
+  if (at >= 0 && text.slice(at).includes("..")) return false;
+  const path = resolve(cwd, at < 0 ? text : text.slice(0, at));
+  if (path === null || /[$`]/.test(text)) return false;
+  return ctx.policyRead?.(path, "inventory") === true || (at < 0 && ctx.skillRead?.(path) === true);
 }
 
 // Only this literal operand is input data. Redirections and other commands remain protected.

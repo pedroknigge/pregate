@@ -292,8 +292,14 @@ test("git add can stage the admitted policy pair but cannot stage a preset that 
   expect(command(`git diff --output=${LOCK} -- ${PRESET}`).cause).toBe("protected-path");
   expect(command(`cat ${PRESET} > ${LOCK}`).cause).toBe("protected-path");
   // A read-only command may name anything inside .pregate/; a write or a redirection into it may not.
-  for (const read of ["ls .pregate/private-state/", `head ${PRESET}`, `wc -l ${LOCK}`, "git log -- .pregate/"]) expect(command(read).verdict, read).toBe("none");
-  for (const write of ["ls .pregate/private-state/ > .pregate/listing", `sed -i s/a/b/ ${PRESET}`, "tee .pregate/x < /dev/null"]) expect(command(write).cause, write).toBe("protected-path");
+  for (const read of ["ls .pregate/private-state/", `head ${PRESET}`, `wc -l ${LOCK}`, "git log -- .pregate/",
+    // The first is the call a real session was refused. The others are the same read in other words.
+    `ls -a . src .pregate; grep -rn "x" .pregate* | head`, "git diff -- .pregate", `git show HEAD:${PRESET}`, `git show origin/main:${PRESET} | head -40`,
+    "find .pregate -type f | head", "find . -not -path './.pregate/*' -type f", `sed -n '1,80p' ${PRESET}`, `test -f ${PRESET} && echo yes`,
+    "rg --files -g '!.pregate'", "git diff HEAD -- . ':!.pregate'", "cat .pregate/private-state.json 2>/dev/null || true", `cat ${PRESET} > /tmp/contract-copy`]) expect(command(read).verdict, read).toBe("none");
+  for (const write of ["ls .pregate/private-state/ > .pregate/listing", `sed -i s/a/b/ ${PRESET}`, "tee .pregate/x < /dev/null",
+    "find .pregate -delete", "find .pregate -name x -exec rm {} +", "find . -fprint .pregate/x", "tree -o .pregate/x", `sed -n 'w ${PRESET}' src/a.ts`, `cat ${PRESET} | tee .pregate/y`,
+    "ls .pregate; rm -rf .pregate", `cat $(rm ${PRESET})`, `rg --pre=sh x .pregate`, "cat .pregate/*/../../.claude/settings.json", "head .claude/settings.json"]) expect(command(write).cause, write).toBe("protected-path");
   put(join(root, PRESET), text);
   // A lock file behind a valid preset does not stop the staging: the preset is what is judged.
   put(join(root, LOCK), "{}");
@@ -328,7 +334,7 @@ test("doctor inspection reads fixed global, configured and project settings whil
     `sh -c "cat '${global}'"`, `cat '${global}' | jq .`, `git add '${global}'`,
     `for f in '${global}'; do jq empty "$f"; done`, `python3 -c 'open("${global}").read()'`,
     `sed -i s/x/y/ '${global}'`, `rm '${configured}'`, `cat '${join(process.env.XDG_STATE_HOME!, "pregate/private.json")}'`,
-    "cat .pregate/private-state.json", "cat .git/config", "cat .claude/settings*.json", "cat $CLAUDE_CONFIG_DIR/settings.json",
+    "cat .git/config", "cat .claude/settings*.json", "cat $CLAUDE_CONFIG_DIR/settings.json",
   ]) expect(command(text).cause, text).toBe("protected-path");
   expect(command("claude --settings /tmp/settings.json").cause).toBe("hook-switch");
   expect(command("pregate approve --yes --digest " + "a".repeat(64)).verdict).toBe("none");
@@ -341,7 +347,7 @@ test("configuration symlinks cannot expose private state or rule sources and non
   const root = repo(), s = session();
   const settings = join(root, ".claude/settings.json");
   const targets = [join(process.env.XDG_STATE_HOME!, "pregate/private.json"),
-    join(root, ".pregate/private.json"), join(root, "team-rules/check.json"), join(process.env.HOME!, ".claude/skills/pregate/notes.md"), join(area, "worktree/.git")];
+    join(root, "team-rules/check.json"), join(process.env.HOME!, ".claude/skills/pregate/notes.md"), join(area, "worktree/.git")];
   const text = JSON.parse(readFileSync(join(root, PRESET), "utf8"));
   text.sources.push({ ns: "team", kind: "path", path: "team-rules" });
   put(join(root, PRESET), JSON.stringify(text));
@@ -365,7 +371,7 @@ test("configuration symlinks cannot expose private state or rule sources and non
   expect(onPreCommand({ session: s, callId: "sibling-source", tool: "Bash", cwd: root, command: `cat '${globalSettings}'` }).cause).toBe("protected-path");
 });
 
-test("a literal cat call reads the installed skill file, alone or in a sequence, and nothing else in its folder", () => {
+test("a command that only reads may read the installed skill file, and nothing else in its folder", () => {
   const root = repo(), home = process.env.HOME!;
   const skills = [join(home, ".agents/skills/pregate/SKILL.md"), join(home, ".claude/skills/pregate/SKILL.md"),
     join(process.env.CODEX_HOME!, "skills/pregate/SKILL.md"), join(home, ".cursor/skills/pregate/SKILL.md"),
@@ -378,15 +384,17 @@ test("a literal cat call reads the installed skill file, alone or in a sequence,
     expect(command(`cat -- '${file}'`, "claude-code").verdict, file).toBe("none");
   }
   // Codex 0.167.0 loads the skill at the end of a sequence, not as a command line of its own.
-  for (const text of [`pwd && rg --files -g AGENTS.md && cat ${skills[0]}`, `pwd; rg --files -g package.json; cat ${skills[0]}`, `cat ${skills[0]}; git status --short`])
+  for (const text of [`pwd && rg --files -g AGENTS.md && cat ${skills[0]}`, `pwd; rg --files -g package.json; cat ${skills[0]}`, `cat ${skills[0]}; git status --short`,
+    // Real sessions were refused these forms, the first with `~` and with the full path.
+    "cat ~/.agents/skills/pregate/SKILL.md | head -50; git status --short", "cat $HOME/.agents/skills/pregate/SKILL.md | head -45", `ls; grep -A28 'requests/' '${skills[0]}'`,
+    `sed -n 1,80p '${skills[0]}'`, `cat -n '${skills[0]}'`, `cat '${skills[0]}' 2>&1`, `cat '${skills[0]}' > /tmp/skill-copy`])
     expect(command(text).verdict, text).toBe("none");
   const skill = skills[0]!, other = join(dirname(skill), "notes.md"), secret = join(process.env.XDG_STATE_HOME!, "pregate/private.json");
   // Quoted, so that a Windows path reaches the guard as one literal word.
   put(other, "x\n"); put(secret, "{}\n");
   for (const text of [
-    `cat '${other}'`, `cat ${dirname(skill)}/*`, `cat '${skill}' > /tmp/skill-copy`, `cat '${skill}' | sh`, `sed -i s/x/y/ '${skill}'`,
-    `rm '${skill}'`, `echo x >> '${skill}'`, `cp '${secret}' '${skill}'`, `cat '${skill}' '${other}'`, `cat '${skill}' 2>&1`, `pwd | cat '${skill}'`,
-    `cat -n '${skill}'`, `sh -c "cat '${skill}'"`, `echo $(cat '${skill}')`, `cat '${skill}' && cat '${secret}'`, `pwd; cat '${skill}' > '${other}'`,
+    `cat '${other}'`, `cat ${dirname(skill)}/*`, `sed -i s/x/y/ '${skill}'`,
+    `rm '${skill}'`, `echo x >> '${skill}'`, `cp '${secret}' '${skill}'`, `cat '${skill}' '${other}'`, `head '${other}'`, `cat ~/.agents/skills/pregate/notes.md`, `cat x | tee '${skill}'`, `sh -c "cat '${skill}'"`, `echo $(cat '${skill}')`, `cat '${skill}' && cat '${secret}'`, `pwd; cat '${skill}' > '${other}'`,
   ]) expect(command(text).cause, text).toBe("protected-path");
   // The skill folder as a link into private state gives no read of that state.
   const linked = join(home, ".cursor/skills/pregate");
@@ -1027,7 +1035,8 @@ test("real filesystem shell checks do not canonicalize long Git or PR descriptio
   expect(onPreCommand(command(`unknown '.pregate/${"a".repeat(500)}'`)).cause).toBe("protected-path");
   expect(onPreCommand(command(`echo x > ${"a".repeat(500)}`)).verdict).toBe("none");
   expect(onPreCommand(command("unknown 'null\0text'" )).cause).toBe("protected-path");
-  expect(onPreCommand(command('cat ".pregate/message with spaces"')).verdict).toBe("deny");
+  expect(onPreCommand(command('cat ".pregate/message with spaces"')).verdict).toBe("none");
+  expect(onPreCommand(command('rm ".pregate/message with spaces"')).verdict).toBe("deny");
 });
 
 test("D28: a clone is inert until locally enabled; a worktree of a consenting repository is protected until disabled itself", async () => {

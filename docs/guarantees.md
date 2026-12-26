@@ -109,12 +109,13 @@ Reads are not hooked (MH-22): the Pre matcher stays a closed list of edit and co
 
 Reading the contract from the shell is allowed. These forms pass:
 
-- `git status`, `log`, `diff`, `show`, `ls-files`, `blame` and `ls-tree` with a path under `.pregate` (`git diff .pregate`, `git log -- .pregate`), without `--output` or `-o`. After `git diff --`, only the two contract files pass, not the folder.
-- `ls`, `head`, `tail`, `wc`, `stat`, `grep`, `rg`, `jq`, `du` and the checksum tools on any file inside `.pregate/`.
-- `cat` of `.pregate/preset.json` and `.pregate/pregate.lock.json`.
+- `git status`, `log`, `diff`, `show`, `ls-files`, `blame` and `ls-tree` with a path under `.pregate` (`git diff .pregate`, `git log -- .pregate`), and with a `<rev>:.pregate/…` operand (`git show HEAD:.pregate/preset.json`), without `--output` or `-o`.
+- `cat`, `ls`, `head`, `tail`, `nl`, `wc`, `stat`, `diff`, `cmp`, `test`, `grep`, `rg`, `jq`, `du` and the checksum tools on any file inside `.pregate/`, also through a glob such as `.pregate*`.
+- `find` without an action that runs, deletes or writes, `tree` without `-o`, and `sed -n` with line numbers and `p`.
+- The same readers on the installed `skills/pregate/SKILL.md`, in a pipe or not.
 - `git add` of those two files by name, `git add -A`, `git add .`, and `git commit` without a `.pregate` path.
 
-Other forms are `protected-path`, also when they only read: a `<rev>:.pregate/…` operand (`git show HEAD:.pregate/preset.json`, `git cat-file`, `git rev-parse`), `git grep`, `less`, `more`, `file`, `sed -n`, `cat` of another file there, and `git add .pregate`. Use a form of the list. A write there is `protected-path`.
+Other forms are `protected-path`, also when they only read: `git grep`, `less`, `more`, `file`, a loop variable, a `python3 -c` or `node -e` program that names the folder, and `git add .pregate`. Use a form of the list. A write there is `protected-path`.
 
 Benign commands stay allowed: `python3 -c "print(1 + 1)"`, `node -e "console.log(1)"`, `pregate status`, a shell script that only echoes, and `make` on a Makefile that does not name a control command.
 Inside an enabled project, registry reads (`npm view`, `npm info`, `pnpm view`), package installs (`pnpm install`, `npm ci`, `pnpm add`, `bun install`, `yarn`), `git init`, `docker` and `docker compose`, and build, test, and dev runners (`next build`, `tsc`, `vitest run`, `pnpm test`, `pnpm dev`) are allowed. The package.json script or Makefile recipe they run is scanned: a script that runs a pregate control command is denied.

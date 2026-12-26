@@ -304,7 +304,7 @@ function shellContext(sid: string, root: string | null, load: () => Loaded | Cau
     return escapedRoot(p, abs, enabled) === null ? abs : slash(resolve(p));
   };
   return {
-    launcher: launcher(), engines: engineHome(), touched: () => touched, failure: () => failure,
+    launcher: launcher(), home: homeDir(), engines: engineHome(), touched: () => touched, failure: () => failure,
     policyRead: (p, kind) => policyRead(sid, root, p, kind, load),
     configurationRead: (p) => configurationRead(sid, root, p, false), skillRead: (p) => configurationRead(sid, root, p, true),
     readControlFile: controlInFile, readScriptFile, commandPath: commandOnPath, gitChanges, pregateGitHook,

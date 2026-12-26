@@ -94,8 +94,8 @@
     },
     {
       "id": "git-restore-file",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "git-stash",
@@ -134,8 +134,8 @@
     },
     {
       "id": "git-commit-no-verify",
-      "decision": "deny",
-      "cause": "shell-admin"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "gh-pr-view",
@@ -194,13 +194,13 @@
     },
     {
       "id": "npx-eslint-fix",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "npx-prettier-write",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "npx-vitest",
@@ -224,8 +224,8 @@
     },
     {
       "id": "node-script",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "node-version",
@@ -269,8 +269,8 @@
     },
     {
       "id": "bun-script",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "bun-script-names-command",
@@ -279,8 +279,8 @@
     },
     {
       "id": "bun-script-variable",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "bun-x-tsc",
@@ -324,8 +324,8 @@
     },
     {
       "id": "python-script",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "python-print",
@@ -334,13 +334,13 @@
     },
     {
       "id": "python-json-filter",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "python-read-file",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "python-pytest",
@@ -354,13 +354,13 @@
     },
     {
       "id": "python-write-source",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "python-heredoc-write-tmp",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "ruff-check",
@@ -499,18 +499,18 @@
     },
     {
       "id": "redirect-source",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "sed-in-place",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "mv-source",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "rm-source",
@@ -529,8 +529,8 @@
     },
     {
       "id": "bash-script-variable",
-      "decision": "deny",
-      "cause": "shell-write"
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "pregate-status",
@@ -594,8 +594,38 @@
     },
     {
       "id": "pregate-grep-contract",
-      "decision": "deny",
-      "cause": "protected-path"
+      "decision": "allow",
+      "cause": null
+    },
+    {
+      "id": "pregate-git-show-contract",
+      "decision": "allow",
+      "cause": null
+    },
+    {
+      "id": "pregate-git-diff-folder",
+      "decision": "allow",
+      "cause": null
+    },
+    {
+      "id": "pregate-grep-glob",
+      "decision": "allow",
+      "cause": null
+    },
+    {
+      "id": "pregate-find-folder",
+      "decision": "allow",
+      "cause": null
+    },
+    {
+      "id": "pregate-sed-contract",
+      "decision": "allow",
+      "cause": null
+    },
+    {
+      "id": "pregate-rg-exclude",
+      "decision": "allow",
+      "cause": null
     },
     {
       "id": "pregate-approve",

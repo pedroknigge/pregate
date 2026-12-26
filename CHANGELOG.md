@@ -22,6 +22,8 @@ Patch release with far fewer false notices. On 37 public repositories that no ru
 ### Hooks and checks
 
 - **Shell writes are judged before they run** when the command writes literal text to a file, such as a heredoc or `echo ... > file`. Other shell writes are still judged at Stop. Windows does not have this check yet.
+- **Reading the contract is not refused.** A shell command that only reads may name `.pregate/` or the installed skill in any usual form: `cat ~/.agents/skills/pregate/SKILL.md | head -50`, `git show HEAD:.pregate/preset.json`, `find .pregate`, `grep x .pregate*`. Before the release, 24 real sessions of Claude Code and Codex had five such reads refused; those five forms now pass.
+- **A file outside the scope is not forbidden**, and the text that the agent receives now says so. In those sessions, one Codex session put its files in another folder because it read the scope as a limit.
 - **Claude Code `MultiEdit`** is rebuilt and judged as one edit. When an edit cannot be rebuilt, as with some notebook edits, there is a note only if a rule reads that file.
 - **An edit is judged by the project of its file.** In 0.0.29 and earlier, an edit from a session that was started outside the project was not judged at all.
 - **Grok Build 2.0.25 `Delete`** is recognized. Before, it could delete a protected contract file.

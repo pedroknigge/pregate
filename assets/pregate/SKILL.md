@@ -34,10 +34,14 @@ user's task.
 A shell command that spells out a complete file (`cat > file <<'EOF'`) is judged
 like an edit. Do not use one to get past a rule.
 
-To read the contract use `cat .pregate/preset.json`, `git diff .pregate`,
-`git log -- .pregate`, `grep` or `jq`. The guard refuses readers it does not know
-(`less`, `git show HEAD:.pregate/preset.json`). Always allowed: `pregate status`,
-`pregate explain <rule>`, `pregate check`.
+A file outside `scope.include` is not checked. It is not forbidden: create it
+where the task needs it, and do not ask for a wider scope to do so.
+
+To read the contract or this file use an ordinary reader: `cat`, `head`,
+`sed -n 1,40p`, `grep`, `jq`, `find`, `git diff`, `git show`, in a pipe or not.
+The guard refuses what it cannot tell from a write (`less`, a `python3 -c` or
+`node -e` program). Always allowed: `pregate status`, `pregate explain <rule>`,
+`pregate check`.
 
 Git is yours to run. Commit, merge, pull, push and switch branches yourself,
 as in any project. That includes `.pregate/` files the user changed or
