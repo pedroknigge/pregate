@@ -21,29 +21,99 @@
                 "field": "function",
                 "kind": "member_expression",
                 "all": [
-                  { "has": { "field": "property", "regex": "^get$" } },
+                  {
+                    "has": {
+                      "field": "property",
+                      "regex": "^get$"
+                    }
+                  },
                   {
                     "any": [
-                      { "has": { "field": "object", "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$" } },
+                      {
+                        "has": {
+                          "field": "object",
+                          "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$"
+                        }
+                      },
                       {
                         "all": [
-                          { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "(?i)redis|valkey|@vercel/kv", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } },
+                          {
+                            "inside": {
+                              "stopBy": "end",
+                              "kind": "program",
+                              "has": {
+                                "stopBy": "end",
+                                "kind": "string_fragment",
+                                "regex": "(?i)redis|valkey|@vercel/kv",
+                                "inside": {
+                                  "kind": "string",
+                                  "inside": {
+                                    "any": [
+                                      {
+                                        "kind": "import_statement"
+                                      },
+                                      {
+                                        "kind": "export_statement"
+                                      },
+                                      {
+                                        "kind": "import_require_clause"
+                                      },
+                                      {
+                                        "kind": "arguments",
+                                        "inside": {
+                                          "kind": "call_expression",
+                                          "has": {
+                                            "field": "function",
+                                            "regex": "^(require|import)$"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
                           {
                             "any": [
-                              { "has": { "field": "object", "regex": "^(this\\.)?(client|cache|db|kv|store|pub|sub|publisher|subscriber)$" } },
-                              { "has": { "field": "object", "regex": "^\\(?(await\\s+)?createC(lient|luster)(Pool)?\\(" } },
+                              {
+                                "has": {
+                                  "field": "object",
+                                  "regex": "^(this\\.)?(client|cache|db|kv|store|pub|sub|publisher|subscriber)$"
+                                }
+                              },
+                              {
+                                "has": {
+                                  "field": "object",
+                                  "regex": "^\\(?(await\\s+)?createC(lient|luster)(Pool)?\\("
+                                }
+                              },
                               {
                                 "all": [
-                                  { "has": { "field": "object", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                  {
+                                    "has": {
+                                      "field": "object",
+                                      "kind": "identifier",
+                                      "pattern": "$RECEIVER"
+                                    }
+                                  },
                                   {
                                     "inside": {
                                       "stopBy": "end",
                                       "kind": "program",
                                       "has": {
-                                        "stopBy": { "kind": "program" },
+                                        "stopBy": {
+                                          "kind": "program"
+                                        },
                                         "kind": "variable_declarator",
                                         "all": [
-                                          { "has": { "field": "name", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                          {
+                                            "has": {
+                                              "field": "name",
+                                              "kind": "identifier",
+                                              "pattern": "$RECEIVER"
+                                            }
+                                          },
                                           {
                                             "has": {
                                               "field": "value",
@@ -65,13 +135,36 @@
                 ]
               }
             },
-            "inside": { "stopBy": "end", "kind": "@loop" }
+            "inside": {
+              "stopBy": {
+                "any": [
+                  {
+                    "kind": "arrow_function"
+                  },
+                  {
+                    "kind": "function_expression"
+                  },
+                  {
+                    "kind": "function_declaration"
+                  },
+                  {
+                    "kind": "method_definition"
+                  }
+                ]
+              },
+              "kind": "@loop"
+            }
           }
         }
       ]
     }
   },
-  "phase": ["pre", "stop", "commit", "ci"],
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
   "feedback": {
     "message": "{symbol} awaits redis.get() inside a loop, paying one network round-trip per key. Batch reads with mget / mGet or a pipeline."
   }

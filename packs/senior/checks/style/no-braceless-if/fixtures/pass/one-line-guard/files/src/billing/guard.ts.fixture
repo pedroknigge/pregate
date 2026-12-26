@@ -1,8 +1,0 @@
-export function label(status: string): string {
-  if (status === "") throw new Error("no status");
-  if (status === "open") return "open";
-  if (status === "paid") return format({
-    status,
-  });
-  return "closed";
-}

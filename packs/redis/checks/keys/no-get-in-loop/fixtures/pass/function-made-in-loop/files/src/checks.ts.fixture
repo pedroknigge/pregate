@@ -1,0 +1,7 @@
+import Redis from "ioredis";
+
+const redis = new Redis();
+export const checks: (() => Promise<string | null>)[] = [];
+for (const key of ["a", "b"]) {
+  checks.push(async () => await redis.get(key));
+}

@@ -21,11 +21,57 @@
                   "field": "function",
                   "kind": "member_expression",
                   "all": [
-                    { "has": { "field": "property", "regex": "^(flush[Aa]ll|flush[Dd]b|config(Set|Rewrite|ResetStat))$" } },
+                    {
+                      "has": {
+                        "field": "property",
+                        "regex": "^(flush[Aa]ll|flush[Dd]b|config(Set|Rewrite|ResetStat))$"
+                      }
+                    },
                     {
                       "any": [
-                        { "has": { "field": "object", "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$" } },
-                        { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "(?i)redis|valkey|@vercel/kv", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                        {
+                          "has": {
+                            "field": "object",
+                            "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$"
+                          }
+                        },
+                        {
+                          "inside": {
+                            "stopBy": "end",
+                            "kind": "program",
+                            "has": {
+                              "stopBy": "end",
+                              "kind": "string_fragment",
+                              "regex": "(?i)redis|valkey|@vercel/kv",
+                              "inside": {
+                                "kind": "string",
+                                "inside": {
+                                  "any": [
+                                    {
+                                      "kind": "import_statement"
+                                    },
+                                    {
+                                      "kind": "export_statement"
+                                    },
+                                    {
+                                      "kind": "import_require_clause"
+                                    },
+                                    {
+                                      "kind": "arguments",
+                                      "inside": {
+                                        "kind": "call_expression",
+                                        "has": {
+                                          "field": "function",
+                                          "regex": "^(require|import)$"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
                       ]
                     }
                   ]
@@ -38,29 +84,99 @@
                       "field": "function",
                       "kind": "member_expression",
                       "all": [
-                        { "has": { "field": "property", "regex": "^(config|debug)$" } },
+                        {
+                          "has": {
+                            "field": "property",
+                            "regex": "^(config|debug)$"
+                          }
+                        },
                         {
                           "any": [
-                            { "has": { "field": "object", "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$" } },
+                            {
+                              "has": {
+                                "field": "object",
+                                "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$"
+                              }
+                            },
                             {
                               "all": [
-                                { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "(?i)redis|valkey|@vercel/kv", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": "end",
+                                      "kind": "string_fragment",
+                                      "regex": "(?i)redis|valkey|@vercel/kv",
+                                      "inside": {
+                                        "kind": "string",
+                                        "inside": {
+                                          "any": [
+                                            {
+                                              "kind": "import_statement"
+                                            },
+                                            {
+                                              "kind": "export_statement"
+                                            },
+                                            {
+                                              "kind": "import_require_clause"
+                                            },
+                                            {
+                                              "kind": "arguments",
+                                              "inside": {
+                                                "kind": "call_expression",
+                                                "has": {
+                                                  "field": "function",
+                                                  "regex": "^(require|import)$"
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
                                 {
                                   "any": [
-                                    { "has": { "field": "object", "regex": "^(this\\.)?(client|cache|db|kv|store|pub|sub|publisher|subscriber)$" } },
-                                    { "has": { "field": "object", "regex": "^\\(?(await\\s+)?createC(lient|luster)(Pool)?\\(" } },
+                                    {
+                                      "has": {
+                                        "field": "object",
+                                        "regex": "^(this\\.)?(client|cache|db|kv|store|pub|sub|publisher|subscriber)$"
+                                      }
+                                    },
+                                    {
+                                      "has": {
+                                        "field": "object",
+                                        "regex": "^\\(?(await\\s+)?createC(lient|luster)(Pool)?\\("
+                                      }
+                                    },
                                     {
                                       "all": [
-                                        { "has": { "field": "object", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                        {
+                                          "has": {
+                                            "field": "object",
+                                            "kind": "identifier",
+                                            "pattern": "$RECEIVER"
+                                          }
+                                        },
                                         {
                                           "inside": {
                                             "stopBy": "end",
                                             "kind": "program",
                                             "has": {
-                                              "stopBy": { "kind": "program" },
+                                              "stopBy": {
+                                                "kind": "program"
+                                              },
                                               "kind": "variable_declarator",
                                               "all": [
-                                                { "has": { "field": "name", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                                {
+                                                  "has": {
+                                                    "field": "name",
+                                                    "kind": "identifier",
+                                                    "pattern": "$RECEIVER"
+                                                  }
+                                                },
                                                 {
                                                   "has": {
                                                     "field": "value",
@@ -95,29 +211,56 @@
               "any": [
                 {
                   "all": [
-                    { "has": { "field": "function", "has": { "field": "property", "regex": "^flush[Aa]ll$" } } },
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "property",
+                          "regex": "^flush[Aa]ll$"
+                        }
+                      }
+                    },
                     {
                       "inside": {
                         "stopBy": {
                           "any": [
-                            { "kind": "function_declaration" },
-                            { "kind": "function_expression" },
-                            { "kind": "arrow_function" },
-                            { "kind": "generator_function" },
-                            { "kind": "generator_function_declaration" },
-                            { "kind": "method_definition" }
+                            {
+                              "kind": "function_declaration"
+                            },
+                            {
+                              "kind": "function_expression"
+                            },
+                            {
+                              "kind": "arrow_function"
+                            },
+                            {
+                              "kind": "generator_function"
+                            },
+                            {
+                              "kind": "generator_function_declaration"
+                            },
+                            {
+                              "kind": "method_definition"
+                            }
                           ]
                         },
                         "kind": "method_definition",
                         "all": [
-                          { "has": { "field": "name", "regex": "(?i)^flushall$" } },
+                          {
+                            "has": {
+                              "field": "name",
+                              "regex": "(?i)^flushall$"
+                            }
+                          },
                           {
                             "inside": {
                               "kind": "class_body",
                               "all": [
                                 {
                                   "has": {
-                                    "stopBy": { "kind": "statement_block" },
+                                    "stopBy": {
+                                      "kind": "statement_block"
+                                    },
                                     "kind": "method_definition",
                                     "has": {
                                       "field": "name",
@@ -125,7 +268,16 @@
                                     }
                                   }
                                 },
-                                { "not": { "has": { "stopBy": { "kind": "statement_block" }, "kind": "decorator" } } }
+                                {
+                                  "not": {
+                                    "has": {
+                                      "stopBy": {
+                                        "kind": "statement_block"
+                                      },
+                                      "kind": "decorator"
+                                    }
+                                  }
+                                }
                               ]
                             }
                           }
@@ -136,29 +288,56 @@
                 },
                 {
                   "all": [
-                    { "has": { "field": "function", "has": { "field": "property", "regex": "^flush[Dd]b$" } } },
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "property",
+                          "regex": "^flush[Dd]b$"
+                        }
+                      }
+                    },
                     {
                       "inside": {
                         "stopBy": {
                           "any": [
-                            { "kind": "function_declaration" },
-                            { "kind": "function_expression" },
-                            { "kind": "arrow_function" },
-                            { "kind": "generator_function" },
-                            { "kind": "generator_function_declaration" },
-                            { "kind": "method_definition" }
+                            {
+                              "kind": "function_declaration"
+                            },
+                            {
+                              "kind": "function_expression"
+                            },
+                            {
+                              "kind": "arrow_function"
+                            },
+                            {
+                              "kind": "generator_function"
+                            },
+                            {
+                              "kind": "generator_function_declaration"
+                            },
+                            {
+                              "kind": "method_definition"
+                            }
                           ]
                         },
                         "kind": "method_definition",
                         "all": [
-                          { "has": { "field": "name", "regex": "(?i)^flushdb$" } },
+                          {
+                            "has": {
+                              "field": "name",
+                              "regex": "(?i)^flushdb$"
+                            }
+                          },
                           {
                             "inside": {
                               "kind": "class_body",
                               "all": [
                                 {
                                   "has": {
-                                    "stopBy": { "kind": "statement_block" },
+                                    "stopBy": {
+                                      "kind": "statement_block"
+                                    },
                                     "kind": "method_definition",
                                     "has": {
                                       "field": "name",
@@ -166,7 +345,16 @@
                                     }
                                   }
                                 },
-                                { "not": { "has": { "stopBy": { "kind": "statement_block" }, "kind": "decorator" } } }
+                                {
+                                  "not": {
+                                    "has": {
+                                      "stopBy": {
+                                        "kind": "statement_block"
+                                      },
+                                      "kind": "decorator"
+                                    }
+                                  }
+                                }
                               ]
                             }
                           }
@@ -177,29 +365,56 @@
                 },
                 {
                   "all": [
-                    { "has": { "field": "function", "has": { "field": "property", "regex": "^config(Set|Rewrite|ResetStat)?$" } } },
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "property",
+                          "regex": "^config(Set|Rewrite|ResetStat)?$"
+                        }
+                      }
+                    },
                     {
                       "inside": {
                         "stopBy": {
                           "any": [
-                            { "kind": "function_declaration" },
-                            { "kind": "function_expression" },
-                            { "kind": "arrow_function" },
-                            { "kind": "generator_function" },
-                            { "kind": "generator_function_declaration" },
-                            { "kind": "method_definition" }
+                            {
+                              "kind": "function_declaration"
+                            },
+                            {
+                              "kind": "function_expression"
+                            },
+                            {
+                              "kind": "arrow_function"
+                            },
+                            {
+                              "kind": "generator_function"
+                            },
+                            {
+                              "kind": "generator_function_declaration"
+                            },
+                            {
+                              "kind": "method_definition"
+                            }
                           ]
                         },
                         "kind": "method_definition",
                         "all": [
-                          { "has": { "field": "name", "regex": "(?i)^config(set|rewrite|resetstat)?$" } },
+                          {
+                            "has": {
+                              "field": "name",
+                              "regex": "(?i)^config(set|rewrite|resetstat)?$"
+                            }
+                          },
                           {
                             "inside": {
                               "kind": "class_body",
                               "all": [
                                 {
                                   "has": {
-                                    "stopBy": { "kind": "statement_block" },
+                                    "stopBy": {
+                                      "kind": "statement_block"
+                                    },
                                     "kind": "method_definition",
                                     "has": {
                                       "field": "name",
@@ -207,7 +422,16 @@
                                     }
                                   }
                                 },
-                                { "not": { "has": { "stopBy": { "kind": "statement_block" }, "kind": "decorator" } } }
+                                {
+                                  "not": {
+                                    "has": {
+                                      "stopBy": {
+                                        "kind": "statement_block"
+                                      },
+                                      "kind": "decorator"
+                                    }
+                                  }
+                                }
                               ]
                             }
                           }
@@ -219,11 +443,25 @@
               ]
             }
           },
-          "ignores": ["**/*.{test,spec,e2e-spec,test-d}.*", "**/{test,tests,__tests__}/**"]
+          "ignores": [
+            "**/*.{test,spec,e2e-spec,test-d}.*",
+            "**/{test,tests,__tests__}/**",
+            "examples/**",
+            "example/**",
+            "packages/*/examples/**",
+            "packages/*/example/**"
+          ]
         }
       ]
     }
   },
-  "phase": ["pre", "stop", "commit", "ci"],
-  "feedback": { "message": "{symbol} runs a server-danger command from app code. Keep flush, config writes and debug in ops tooling." }
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} runs a server-danger command from app code. Keep flush, config writes and debug in ops tooling."
+  }
 }

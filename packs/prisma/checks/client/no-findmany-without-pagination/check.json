@@ -21,12 +21,31 @@
                   "field": "function",
                   "kind": "member_expression",
                   "all": [
-                    { "has": { "field": "property", "regex": "^findFirst(OrThrow)?$" } },
-                    { "not": { "has": { "field": "object", "regex": "\\bquery\\s*\\.\\s*\\w+$" } } }
+                    {
+                      "has": {
+                        "field": "property",
+                        "regex": "^findFirst(OrThrow)?$"
+                      }
+                    },
+                    {
+                      "not": {
+                        "has": {
+                          "field": "object",
+                          "regex": "\\bquery\\s*\\.\\s*\\w+$"
+                        }
+                      }
+                    }
                   ]
                 }
               },
-              { "not": { "has": { "field": "arguments", "regex": "\\borderBy\\b" } } },
+              {
+                "not": {
+                  "has": {
+                    "field": "arguments",
+                    "regex": "\\borderBy\\b"
+                  }
+                }
+              },
               {
                 "not": {
                   "has": {
@@ -36,7 +55,12 @@
                       "has": {
                         "kind": "pair",
                         "all": [
-                          { "has": { "field": "key", "regex": "^where$" } },
+                          {
+                            "has": {
+                              "field": "key",
+                              "regex": "^where$"
+                            }
+                          },
                           {
                             "has": {
                               "field": "value",
@@ -45,11 +69,26 @@
                                   {
                                     "kind": "pair",
                                     "all": [
-                                      { "has": { "field": "key", "regex": "^id$" } },
-                                      { "not": { "has": { "field": "value", "kind": "object" } } }
+                                      {
+                                        "has": {
+                                          "field": "key",
+                                          "regex": "^id$"
+                                        }
+                                      },
+                                      {
+                                        "not": {
+                                          "has": {
+                                            "field": "value",
+                                            "kind": "object"
+                                          }
+                                        }
+                                      }
                                     ]
                                   },
-                                  { "kind": "shorthand_property_identifier", "regex": "^id$" }
+                                  {
+                                    "kind": "shorthand_property_identifier",
+                                    "regex": "^id$"
+                                  }
                                 ]
                               }
                             }
@@ -60,14 +99,44 @@
                   }
                 }
               },
-              { "not": { "has": { "field": "arguments", "any": [{ "has": { "kind": "@fn" } }, { "has": { "nthChild": 2 } }] } } }
+              {
+                "not": {
+                  "has": {
+                    "field": "arguments",
+                    "any": [
+                      {
+                        "has": {
+                          "kind": "@fn"
+                        }
+                      },
+                      {
+                        "has": {
+                          "nthChild": 2
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
             ]
-          }
+          },
+          "ignores": [
+            "**/*.{test,spec,e2e-spec,test-d}.*",
+            "**/{test,tests,__tests__,e2e}/**",
+            "**/seed.*",
+            "**/seed-*.*",
+            "**/{seed,seeds}/**"
+          ]
         }
       ]
     }
   },
-  "phase": ["pre", "stop", "commit", "ci"],
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
   "feedback": {
     "message": "{symbol} picks one row with findFirst and no orderBy, so the winner is nondeterministic. Add an orderBy so the same row wins every time."
   }

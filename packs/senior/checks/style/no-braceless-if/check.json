@@ -22,48 +22,7 @@
                   "not": {
                     "kind": "statement_block"
                   }
-                },
-                "any": [
-                  {
-                    "has": {
-                      "field": "alternative",
-                      "kind": "else_clause"
-                    }
-                  },
-                  {
-                    "regex": "^if\\b[^\\n]*\\)[ \\t]*(//[^\\n]*)?\\r?\\n\\s*[\\w$('\"`\\[+-]"
-                  },
-                  {
-                    "regex": "^if\\s*\\([^\\n]*\\n[\\s\\S]*\\n\\s*\\)[ \\t]*(//[^\\n]*)?\\r?\\n\\s*[\\w$]"
-                  },
-                  {
-                    "has": {
-                      "field": "consequence",
-                      "not": {
-                        "any": [
-                          {
-                            "kind": "statement_block"
-                          },
-                          {
-                            "kind": "return_statement"
-                          },
-                          {
-                            "kind": "throw_statement"
-                          },
-                          {
-                            "kind": "continue_statement"
-                          },
-                          {
-                            "kind": "break_statement"
-                          },
-                          {
-                            "matches": "leaving-call"
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ]
+                }
               },
               {
                 "has": {
@@ -84,64 +43,7 @@
                 }
               }
             ]
-          },
-          "utils": {
-            "leaving-call": {
-              "kind": "expression_statement",
-              "any": [
-                {
-                  "has": {
-                    "kind": "call_expression",
-                    "has": {
-                      "field": "function",
-                      "regex": "^process\\.exit$"
-                    }
-                  }
-                },
-                {
-                  "has": {
-                    "kind": "call_expression",
-                    "has": {
-                      "field": "function",
-                      "regex": "^(redirect|permanentRedirect|notFound|forbidden|unauthorized)$"
-                    }
-                  },
-                  "inside": {
-                    "stopBy": "end",
-                    "kind": "program",
-                    "has": {
-                      "kind": "import_statement",
-                      "has": {
-                        "field": "source",
-                        "regex": "^.next/navigation.$"
-                      }
-                    }
-                  }
-                },
-                {
-                  "has": {
-                    "kind": "call_expression",
-                    "has": {
-                      "field": "function",
-                      "regex": "^(redirect|error)$"
-                    }
-                  },
-                  "inside": {
-                    "stopBy": "end",
-                    "kind": "program",
-                    "has": {
-                      "kind": "import_statement",
-                      "has": {
-                        "field": "source",
-                        "regex": "^.@sveltejs/kit.$"
-                      }
-                    }
-                  }
-                }
-              ]
-            }
-          },
-          "x-note": "A guard on one line is exempt only when its body leaves: return, throw, continue, break, or a call that never returns (process.exit, and the redirect, error and notFound helpers that the file imports from next/navigation or @sveltejs/kit, which throw). A redirect of another library can return a value and let the function continue."
+          }
         }
       ]
     }
@@ -153,6 +55,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} has a branch without braces that starts on its own line or has an else. Put the branch in a block."
+    "message": "{symbol} has a branch without braces. Put the branch in a block."
   }
 }

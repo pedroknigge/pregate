@@ -317,7 +317,9 @@
             "remix.init/**",
             "**/{child,worker}-{process,processor}.*",
             "**/{child,worker}{Process,Processor}.*",
-            "**/{Child,Worker}{Process,Processor}.*"
+            "**/{Child,Worker}{Process,Processor}.*",
+            "**/.agents/**",
+            "**/.claude/**"
           ]
         }
       ]

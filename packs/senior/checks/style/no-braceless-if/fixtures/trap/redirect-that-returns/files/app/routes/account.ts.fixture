@@ -1,6 +1,0 @@
-import { redirect } from "@remix-run/node";
-
-export function loader({ user }: Args): Response {
-  if (!user) redirect("/login");
-  return account(user);
-}

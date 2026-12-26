@@ -29,8 +29,8 @@
       "path": "dedupe.js",
       "line": 21,
       "symbol": "appendValue",
-      "verdict": "false-positive",
-      "note": "A one-line guard without else, which the guides that the rule cites accept."
+      "verdict": "true-positive",
+      "note": "if (!arg) return has no braces. The rule requires braces on an if."
     },
     {
       "corpus": "express",

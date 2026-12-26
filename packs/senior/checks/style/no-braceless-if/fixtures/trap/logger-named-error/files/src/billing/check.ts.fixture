@@ -1,5 +1,0 @@
-import { error } from "./logger";
-
-export function check(total: number): void {
-  if (total < 0) error("negative total");
-}

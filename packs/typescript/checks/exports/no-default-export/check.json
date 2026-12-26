@@ -155,7 +155,9 @@
             "**/.*rc.*",
             "**/app/routes/**/*.{jsx,tsx}",
             "**/app/root.{jsx,tsx}",
-            "**/app/entry.{client,server,worker}.{js,jsx,ts,tsx}"
+            "**/app/entry.{client,server,worker}.{js,jsx,ts,tsx}",
+            "**/.agents/**",
+            "**/.claude/**"
           ]
         }
       ]

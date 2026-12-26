@@ -484,7 +484,9 @@
             "**/.storybook/**",
             "{example,playground,sandbox,demo}.*",
             "{build,watch,copy,prebuild,postbuild,preinstall,install,postinstall}.{js,cjs,mjs,ts,cts,mts}",
-            "remix.init/**"
+            "remix.init/**",
+            "**/.agents/**",
+            "**/.claude/**"
           ]
         }
       ]
