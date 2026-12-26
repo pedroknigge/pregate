@@ -18,8 +18,8 @@ Parser support is not compiler equivalence.
 from source files and project metadata. Mixed initialization includes only detected
 Python/Go/Rust packs and adds JS/TS clean-code when applicable. Rust files and Cargo
 metadata inform discovery. Quality starts in shadow;
-all 68 core defaults remain active. The four integrity guards enforce attempted
-changes. The 64 project requirements, including the
+all 68 core defaults remain active. The four integrity guards judge attempted
+changes, and block only outside advisor mode. The 64 project requirements, including the
 original 48 software invariants, need reviewed
 [project verification](project-fitness.md) independently of language policy.
 Existing projects are not replaced or re-enabled by init.
@@ -77,7 +77,7 @@ implementations, duplicate languages and a Go class metric are rejected.
 scope and exclusions. Audit
 reports `fileCoverage` for each parsed source and separates unsupported files
 from parsed Python/Go/Rust files with no applicable language policy (`uncovered`).
-Those uncovered files make the audit incomplete (exit 2); installing a parser
+Those uncovered files are listed, and make `audit --strict` exit 2; installing a parser
 does not establish compliance with a pack that has no rules for that language.
 An intentionally scoped rule also does not cover files outside its paths or
 `within` restriction. Framework recommendations use owning package scopes;

@@ -147,7 +147,9 @@ See [layers with evidence](agent-proposed-contract.md#layers-with-evidence).
 
 ## Folders left out of analysis
 
-`pregate enable` reads the tree before it turns protection on. It proposes
+In a project that already has a contract, `pregate enable` reads the tree before it
+turns protection on. The first `enable`, which creates the contract, does not; run
+`pregate audit` after it. The scan proposes
 folders that usually produce false positives: `vendor/`, `third_party/`,
 `external/`, generated output (`dist/`, `build/`, `out/`, `.next/`,
 `coverage/`, `generated/`, a `*_pb` directory, and a codegen directory whose
@@ -172,8 +174,7 @@ a folder out of analysis is not permission to hide an edit in it.
 `pregate audit` runs the same scan. It prints only candidates that are not
 already excluded, and prepares a review the harness can accept with
 `pregate approve --yes --digest <sha>`. It does not write the preset or the
-lock. `pregate enable` and `pregate disable` stay on a separate terminal, so
-audit does not ask for `pregate enable`.
+lock.
 
 An informational `UNVERIFIED` Stop notice does not prevent editing. The engine
 records it once per session unless the coverage notice changes. A harness can

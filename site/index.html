@@ -325,10 +325,10 @@ Stay in AGENTS.md (2):
 
           <div class="card note-card" data-reveal style="--d:1">
             <span class="eyebrow">The human approves</span>
-            <p>A preview does not apply a contract. Approval is bound to a SHA-256 digest of the exact preview, and a human gives it in a terminal.</p>
+            <p>A preview does not apply a contract. Approval is bound to a SHA-256 digest of the exact preview, and a human gives it, in a terminal or on a harness <code>!</code> line.</p>
             <pre><code data-lang="text">pregate guide --preview
 pregate approve &lt;code&gt;</code></pre>
-            <p>The agent can prepare the review. Only a human can approve it.</p>
+            <p>The agent can prepare the review. The approval is the human's to give.</p>
           </div>
         </div>
       </div>
@@ -464,14 +464,14 @@ pregate check --ratchet</code></pre>
           <div class="card note-card" data-reveal>
             <span class="eyebrow">Counts, not a quality claim</span>
             <p>Some packs have labeled findings on real repositories. Many have none. Read the measured numbers in rule precision before you select a pack, and inspect it with <code>pregate pack list --library</code>.</p>
-            <p>A pack with no measured evidence is labeled <code>no evidence</code>. It remains available and can be removed with <code>pregate pack disable</code>.</p>
+            <p>A pack with no measured evidence is labeled <code>no evidence</code>. It remains available. Switch a methodology off with <code>pregate pack disable</code>.</p>
             <p>Fitness obligations stay unverified, and do not block, until a project binds a command.</p>
           </div>
           <div class="card code-card" data-reveal style="--d:1">
             <div class="card-bar"><span class="card-bar__dot"></span><span class="card-bar__title">Choose packs</span><span class="tag">preview only</span></div>
             <pre><code data-lang="text">pregate pack list --library
 pregate guide --preview --packs typescript,node
-pregate pack disable &lt;name&gt;</code></pre>
+pregate pack disable &lt;pack/methodology&gt;</code></pre>
             <p class="card-note">Categories: invariants · language · library · pattern · practice · process.</p>
           </div>
         </div>
@@ -573,9 +573,9 @@ Next: pregate setup.</code></pre>
             </ul>
           </div>
           <div class="card human-card human-card--human" data-reveal style="--d:1">
-            <span class="eyebrow">Only a human can apply</span>
+            <span class="eyebrow">Left to the human</span>
             <h3>Approve, enable, disable.</h3>
-            <p>Approval is bound to a digest and given in a terminal. The agent does not apply the contract.</p>
+            <p>Approval is bound to a digest. A hook denies the agent <code>enable</code> and <code>disable</code>. The agent is told not to run the other two, and the log records an approval given without a terminal.</p>
             <ul>
               <li>pregate approve</li>
               <li>pregate enable</li>
@@ -624,7 +624,7 @@ Next: pregate setup.</code></pre>
             </details>
             <details class="faq__item" name="faq">
               <summary><span>Are the packs equally validated?</span><span class="faq__sign" aria-hidden="true"></span></summary>
-              <p>No. Read rule precision before you select a pack. A pack with no measured evidence is labeled <code>no evidence</code>; it stays available and can be removed with <code>pregate pack disable</code>. Fitness obligations stay unverified until a project binds a command.</p>
+              <p>No. Read rule precision before you select a pack. A pack with no measured evidence is labeled <code>no evidence</code>; it stays available, and <code>pregate pack disable</code> switches a methodology off. Fitness obligations stay unverified until a project binds a command.</p>
             </details>
             <details class="faq__item" name="faq">
               <summary><span>Does it replace AGENTS.md?</span><span class="faq__sign" aria-hidden="true"></span></summary>
@@ -640,7 +640,7 @@ Next: pregate setup.</code></pre>
             </details>
             <details class="faq__item" name="faq">
               <summary><span>How does approval work?</span><span class="faq__sign" aria-hidden="true"></span></summary>
-              <p>A preview does not apply a contract. The approval is bound to a SHA-256 digest of the exact preview, and a human gives it in a terminal. The agent can prepare the review; it cannot approve it.</p>
+              <p>A preview does not apply a contract. The approval is bound to a SHA-256 digest of the exact preview, and a human gives it, in a terminal or on a harness <code>!</code> line. The agent can prepare the review and is told not to approve it. The approval log and the pull request show who did.</p>
             </details>
           </div>
         </div>

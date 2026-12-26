@@ -26,18 +26,15 @@ The preview identifies the rule, location, symbol, measurement, limit, session,
 observation time, proposed label and note. Inspect the originally reported case
 before judging it; the current file may have changed. A finding the agent was told
 about can also become a regression case through [`pregate dispute`](#turn-a-false-positive-into-a-regression-case). To save the reviewed label, run the printed
-command in a separate terminal:
+command, in a terminal or on a harness `!` line:
 
 ```text
 pregate feedback apply <digest> --yes
 ```
 
-Every harness denies this digest-bound command when the agent issues it and names
-the separate terminal; see [approval limits](approval-in-harness.md).
-Agents can list, draft and show feedback; an ordinary protected shell call cannot
-apply it. Actual human permission and self-approval
-prevention in all harness UIs remain release verification items.
-A human running the CLI directly can use its terminal prompt or `--yes`.
+The label is a human judgment, so the agent must not run this command. The shell
+guard does not deny it; see [approval limits](approval-in-harness.md). Agents can
+list, draft and show feedback. Without `--yes` the command asks for `y` on a terminal.
 
 Drafts expire after 24 hours. A changed observation, draft or existing label
 invalidates approval. To reclassify an observation, prepare and approve a new

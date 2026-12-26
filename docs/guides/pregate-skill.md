@@ -33,7 +33,7 @@ Grok has no supported SessionStart context channel; explicitly load `/pregate`.
 | “Why did this rule fire?” | Run `pregate explain <rule>` before it argues with the rule or changes code for it. |
 | “Change the rules” | Describe the change to you: switch a rule off, exclude a folder, make a rule block. The agent does not edit `.pregate/preset.json`. You edit the preset, or run `pregate guide --preview` and apply it with `pregate approve --yes`. A looser contract is reviewed in the pull request, where `pregate check --ratchet` in CI holds it. |
 | “Update it” or “Switch it off” | You run `pregate update`. Projects need nothing after it. You run `pregate disable` for one checkout, or `pregate disable --project` for every checkout. |
-| “This finding is wrong” | Say which rule, which file and why it does not apply. With your agreement, `pregate issue draft --last` prepares a report without source code. You read the latest draft with `pregate issue show` and send it with `pregate issue submit`. |
+| “This finding is wrong” | Say which rule, which file and why it does not apply. `pregate dispute --last --rule <id>` prepares a local regression case. With your agreement, `pregate issue draft --last` prepares a report without source code. You read the latest draft with `pregate issue show` and send it with `pregate issue submit`. |
 
 These are prompts, not slash subcommands. The agent gives you one next action
 and keeps its summary short.
@@ -42,10 +42,11 @@ and keeps its summary short.
 
 A hook blocks two things: an edit that breaks a rule the project set to enforce,
 and the agent acting on Pregate itself (`pregate enable` or `pregate disable`,
-approving for the human, changing a harness's hooks, writing inside `.pregate/`).
+setting a variable that answers an approval, changing a harness's hooks, writing inside `.pregate/`).
 Everything else is one line that starts with `PREGATE NOTE` or `PREGATE ADVISOR`,
-and the call goes through. A note is never a reason to stop your task. Reading
-the contract is always allowed. See
+and the call goes through. A note is never a reason to stop your task. The
+contract can be read with `cat .pregate/preset.json`, `git diff .pregate` and
+the other [forms the guard knows](../guarantees.md#consent-removed-during-a-session). See
 [what blocks locally](../guarantees.md#what-blocks-locally).
 
 The commands in the next section still exist. The skill no longer walks the
@@ -90,9 +91,10 @@ including a disabled project. A cloned contract still needs local consent.
 After an engine update, no project needs a step.
 
 For a current cloned/disabled contract, plain `guide --preview` makes no activation
-proposal. Choose activation in the interactive guide, or run `pregate enable` in a
-terminal after reviewing `status` and type `y`. `--yes` does not skip that question
-unless `PREGATE_UNATTENDED_APPROVAL=1` is already set. Updates preserve disabled consent.
+proposal. Choose activation in the interactive guide, or run `pregate enable`
+after reviewing `status` and type `y`. `--yes` skips that question, except when the
+review adds folders to leave out of analysis: that one needs a terminal or
+`PREGATE_UNATTENDED_APPROVAL=1` already set. Updates preserve disabled consent.
 
 ## Keep the guide current
 

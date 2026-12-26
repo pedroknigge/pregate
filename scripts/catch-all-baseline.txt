@@ -49,7 +49,7 @@ src/machine.ts	catch (e) { if (i.wrote) save(i.target, i.before); return fail(`C
 src/machine.ts	catch (e) { return (e as Error).message; }
 src/machine.ts	catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; } // EPERM: alive, owned by another user
 src/machine.ts	catch (e) { return fail(`Codex: ${(e as Error).message}.`); }
-src/machine.ts	catch { return false; // an unreadable .git pointer: its hooks fail closed on their own; nothing to review }
+src/machine.ts	catch { return false; // an unreadable .git pointer: its hooks note the git error themselves; nothing to review }
 src/main.ts	catch { return false; }
 src/pack-command.ts	catch (e) { return { code: 1, text: visible(`Cannot prepare project update: ${(e as Error).message}. Nothing applied; inspect pregate preset diagnose --json.`) }; }
 src/pack-command.ts	catch (e) { return { code: 1, text: visible(`Pack operation failed: ${(e as Error).message}. Inspect preset/status before retrying.`) }; }

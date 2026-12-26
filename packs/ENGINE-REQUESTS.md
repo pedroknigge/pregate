@@ -6,9 +6,9 @@ Evaluation of the gaps found while building this library, current as of the 0.0.
 ## 1. Per-rule shadow
 
 **Implemented.** `preset.enforcement` is the default; an override can set
-`enforcement: "enforce"` or `"shadow"` for an active alias or check. Severity stays
-independent (`deny`, `ask`, `warn`, `off`). Integrity always enforces and an
-integrity shadow override fails compilation. Example:
+`enforcement: "enforce"`, `"shadow"` or `"advisor"` for an active alias or check. Severity stays
+independent (`deny`, `ask`, `warn`, `off`). Integrity rules enforce unless
+the preset default is `advisor`, and an integrity shadow override fails compilation. Example:
 
 ```json
 "overrides": {
@@ -25,7 +25,7 @@ presets now use shadow instead of the earlier warn/off workarounds.
 ## 2. Same dimension, different checks
 
 **Implemented.** Checks and packs declare explicit rule interactions
-(`contradicts`, `complements`, `supersedes`). When a preset activates two checks
+(`contradicts`, `duplicates`, `idiom`). When a preset activates two checks
 that contradict each other on overlapping file globs, compilation fails until
 `resolve` selects a winner or an override (`paths` / `exclude`) separates their
 file scopes (as `packs/presets/framework-app.json` does for

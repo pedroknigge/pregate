@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `react/REACT-HOOK-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -30,7 +30,7 @@ Ready-made combinations live in `packs/presets/`.
 | `REACT-ROOT-001` | `render`, `hydrate`, `unmountComponentAtNode` or `findDOMNode` imported from `react-dom` or called on its default/namespace import. | React 19 removed them; mount with `createRoot`/`hydrateRoot` and use refs. | deny |
 | `REACT-JSURL-001` | A literal `javascript:` URL in `href` or `src`, any case, quoted, braced or templated. | React blocks these URLs; the link only throws. | deny |
 | `REACT-FIELD-001` | `<input>`/`<textarea>`/`<select>` with `value`, or `<input>` with `checked`, and no `onChange`, `onInput`, `readOnly`, `disabled` or prop spread. | React renders the field read-only and reverts every edit. | deny |
-| `REACT-CONSUMER-001` | Rendering a legacy `<Context.Consumer>` JSX element. | Read context with `useContext(Context)` or `use(Context)` instead of render-prop consumers. | warn |
+| `REACT-CONSUMER-001` | Rendering a legacy `<Context.Consumer>` JSX element. | Read context with `useContext(Context)` or `use(Context)` instead of render-prop consumers. | deny |
 | `REACT-LIFECYCLE-001` | Declaring removed legacy lifecycle methods (`componentWillMount`, `componentWillReceiveProps`, `componentWillUpdate` and `UNSAFE_` variants). | Legacy `componentWill*` lifecycles are unsafe under concurrent rendering; migrate to `componentDidMount`, `componentDidUpdate`, `getDerivedStateFromProps`, or hooks. | deny |
 
 ## File evidence

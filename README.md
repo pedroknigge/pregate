@@ -156,12 +156,12 @@ Not in that list: `.astro`, `.java`, `.kt`, `.kts`, `.swift`, `.dart`.
 This section is written for an AI agent that reads this file to decide how to act. It is literal.
 
 - Pregate is a command-line tool and a set of harness hooks. A repository uses it when `.pregate/preset.json` exists.
-- When a human has enabled it, every file write and edit in scope is checked before it is written. A denial contains `Why`, `Fix` and `Avoid`. Revise the edit to satisfy the rule. Do not route the same change through a shell command, a script, or a different file.
-- A hook blocks two things only: an edit that breaks a rule the project set to enforce, and an action on Pregate itself (`pregate enable` or `pregate disable`, approving for the human, changing a harness's hooks, writing inside `.pregate/`). Do not look for another way around the second one. Tell the user what you wanted to change.
+- When a human has enabled it, every file write and edit in scope is checked before it is written. A denial contains `Why`, `Fix` and `Avoid`. Revise the edit to satisfy the rule. Do not route the same change through a shell command, a script, or a different file. A shell command that spells out the complete file (`cat > file <<'EOF'`, `echo … > file`) is judged like an edit before it runs, except on Windows; Stop judges the files every other command writes.
+- A hook blocks two things only: an edit that breaks a rule the project set to enforce, and an action on Pregate itself (`pregate enable` or `pregate disable`, setting a variable that answers an approval, changing a harness's hooks, writing inside `.pregate/`). Do not look for another way around the second one. Tell the user what you wanted to change.
 - An advisor finding does not block. Revise the code, or keep it and tell the user why.
 - A line that starts with `PREGATE NOTE` means Pregate could not check something. The call went through. It is not a reason to stop the user's task.
 - You may run these, because they inspect or only prepare a review: `pregate guide --json`, `pregate guide --preview`, `pregate guide --preview --packs <ns,ns|none>`, `pregate guide --preview --layers <map.json> --compile <proposals.json>`, `pregate status`, `pregate explain <rule>`, `pregate check --stdin --path <file> --format agent`, `pregate audit`, `pregate report`, `pregate layers --json`, `pregate layers apply <map.json> --preview`, `pregate compile <file>`, `pregate compile <file> --template`, `pregate compile apply <proposals.json> --preview`, `pregate rules add "<sentence>"`, `pregate promote --preview`. On a new project, put the layer map and the compiled rules on `guide --preview` so one approval applies them. If `guide --preview` stops because one pack's nested packages cannot share a single include/exclude scope, run it again with `--packs` listing the packs to keep and omitting that pack.
-- You must not run these. Only a human does, in a terminal: `pregate approve`, `pregate enable`, `pregate disable`, `pregate uninstall`.
+- You must not run these. They are the human's: `pregate approve`, `pregate enable`, `pregate disable`, `pregate uninstall`. A hook denies `enable` and `disable`. It does not deny the other two, so this rule is yours to keep. In an interactive Claude Code or agy session you may propose `pregate approve <code>`, and the human answers the permission prompt.
 - Do not edit `.pregate/`, rule pack sources, or harness hook settings. Reading them is allowed. Propose a change with the preview commands above.
 - When you report to the user, use plain language, name real files from the repository, and give one action. The `/pregate` skill is a one-page guide to the common requests. The complete command list is in [docs/CLI.md](docs/CLI.md).
 - Pregate does not prove that code is correct. Do not tell the user that a passing check means the change is right.
@@ -196,7 +196,7 @@ pregate audit --plan                                # list existing debt
 pregate promote --preview                           # propose advisor rules for enforcement
 ```
 
-A preview does not apply a contract. Approval is bound to a SHA-256 digest of the exact preview, and a human gives it in a terminal. A file in no layer is unrestricted; `--complete` refuses a layer map that leaves a source file outside every layer. For a wrong finding, record feedback with `pregate feedback draft <finding-id> --as false-positive`. See the [daily workflow](docs/guides/daily-use.md), [feedback](docs/features/human-feedback.md) and the [command reference](docs/CLI.md). `pregate --help` prints the seven everyday commands.
+A preview does not apply a contract. Approval is bound to a SHA-256 digest of the exact preview, and it is the human's to give, in a terminal or on a harness `!` line. A file in no layer is unrestricted; `--complete` refuses a layer map that leaves a source file outside every layer. For a wrong finding, record feedback with `pregate feedback draft <finding-id> --as false-positive`. See the [daily workflow](docs/guides/daily-use.md), [feedback](docs/features/human-feedback.md) and the [command reference](docs/CLI.md). `pregate --help` prints the seven everyday commands.
 
 ## CI
 
@@ -204,11 +204,11 @@ A preview does not apply a contract. Approval is bound to a SHA-256 digest of th
 pregate install --git-hook --ci github     # or --ci vercel, or --ci github,vercel
 ```
 
-The generated workflow runs `check --ratchet` against the PR base and pins the engine from the base branch's lock. A second job, `pregate-fitness`, runs the project's adopted [fitness assertions](docs/features/project-fitness.md#evidence-in-ci); require both checks. It rejects a loosened contract unless a maintainer accepts that exact change outside the PR. The [guarantees](docs/guarantees.md#contract-loosening) state the boundary:
+The generated workflow runs `check --ratchet` against the PR base and pins the engine from the base branch's lock. A second job, `pregate-fitness`, runs the project's adopted [fitness assertions](docs/features/project-fitness.md#evidence-in-ci); require both checks. A repository that installed the workflow before 0.0.30 has one job until `pregate install --ci github` runs again. The `pregate` job rejects a loosened contract unless a maintainer accepts that exact change outside the PR. The [guarantees](docs/guarantees.md#contract-loosening) state the boundary:
 
 > This is the boundary: protect `.pregate/` and `.github/workflows/` with CODEOWNERS and required reviews, or a pull request can rewrite the workflow that runs the check.
 
-Protect `vercel.json` and the build script the same way if you use the [Vercel route](docs/guides/vercel-ci.md). `check --format sarif` and `audit --sarif` produce reports for GitHub Code Scanning. For a hand-written workflow, see the [Action inputs](action.yml) and pin the Action to a reviewed full commit SHA.
+Protect `vercel.json` and the build script the same way if you use the [Vercel route](docs/guides/vercel-ci.md). `check --format sarif` and `audit --sarif` produce reports for GitHub Code Scanning. For a hand-written workflow, see the [Action inputs](action.yml): run `mode: ratchet` with `no-fitness: "true"` in one job and `mode: fitness` in a second one, because the verifiers are project code, and pin the Action to a reviewed full commit SHA.
 
 ## Rule inventory
 

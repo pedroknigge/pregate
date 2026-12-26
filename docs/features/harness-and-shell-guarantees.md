@@ -22,9 +22,9 @@ hook configuration do not mean every project assertion has evidence.
 | --- | --- | --- | --- | --- | --- |
 | Claude Code | Deny JSON and stderr, exit 2 | Interactive parent: `permissionDecision: "ask"` for a literal `pregate approve` with a code or `--yes`. Other Claude sessions: that command in this shell, including a `!` line | Yes | Yes | `systemMessage` |
 | Codex | stderr, exit 2 | `pregate approve` with a code or `--yes` in this shell, including a `!` line | Yes | Yes | `systemMessage` |
-| Cursor | Deny JSON, exit 0 | Same command; Shell Mode has no trusted human-origin marker, and the command is allowed anyway | Yes | No | No supported channel |
-| Grok | Compact deny JSON and stderr, exit 2 | `pregate approve` with a code or `--yes` in this shell, including a `!` line | No | No | No supported channel |
-| agy | Deny JSON `{"decision":"deny","reason"}`, exit 0. Since 1.5.25 a non-zero exit fails open for user and workspace hooks | Same command; the hook cannot identify an interactive parent, and the command is allowed anyway | Yes | No | No supported channel |
+| Cursor | Deny JSON, exit 0 | Same command; Shell Mode has no trusted human-origin marker, and the command is allowed anyway | Yes | Yes, except on the native Cursor `preToolUse`, whose allow carries no text | No supported channel |
+| Grok | Compact deny JSON and stderr, exit 2 | `pregate approve` with a code or `--yes` in this shell, including a `!` line | No | Yes | No supported channel |
+| agy | Deny JSON `{"decision":"deny","reason"}`, exit 0. Since 1.5.25 a non-zero exit fails open for user and workspace hooks | Same command; the hook cannot identify an interactive parent, and the command is allowed anyway | Yes | Yes | No supported channel |
 | OpenCode | stderr, exit 2, thrown by the plugin | `pregate approve` with a code or `--yes` in this shell, including a `!` line | Yes | Yes | No supported channel |
 
 A nonblocking Claude Stop emits no
@@ -44,9 +44,9 @@ does not mean the engine found nothing. Informational warnings and incomplete
 Stop outcomes are retained in local events when recording succeeds. Review
 [in-harness approval](approval-in-harness.md) for exact human consent and digest
 requirements; a native permission packet is not proof of a successful UI prompt.
-A literal `pregate approve` with a code or `--yes` is allowed from the harness shell on every adapter above, including a `!` line. An agent could run it. The approval log records a non-terminal confirmation as `via: "yes"`. An interactive Claude Code parent turns that allowed command into `permissionDecision: "ask"` first. An interactive agy session turns it into `decision: "force_ask"`. The other adapters do not. A denial of any other approval attempt tells the agent to ask the human, and in that Claude parent or agy session it may propose the literal command. Other control commands stay on a separate terminal. Cursor's Shell Mode still reaches the same gated Pre as agent tools. See the native observations and limits.
+A literal `pregate approve` with a code or `--yes` is allowed from the harness shell on every adapter above, including a `!` line. An agent could run it. The approval log records a non-terminal confirmation as `via: "yes"`. An interactive Claude Code parent turns that allowed command into `permissionDecision: "ask"` first. An interactive agy session turns it into `decision: "force_ask"`. The other adapters do not. A denial of any other approval attempt tells the agent to ask the human, and in that Claude parent or agy session it may propose the literal command. Only `enable` and `disable` are denied. Cursor's Shell Mode still reaches the same gated Pre as agent tools. See the native observations and limits.
 
-Claude Code 2.1.339 is the version whose PreToolUse shapes this adapter decodes: `effort` on the envelope, Write `{file_path, content}`, Edit `{file_path, old_string, new_string, replace_all}`, Bash `{command, description}`, and Agent `{description, prompt, subagent_type, run_in_background}`. Agent and Code Mode's REPL tool do not write a file. A write inside a subagent or a REPL script arrives as its own PreToolUse under Write, Edit, or Bash. REPL is not on the matcher. Exit 0 with invalid JSON is not blocked by `onFailure: "block"`; the hook path exits 0 only with empty stdout or one JSON object.
+Claude Code 2.1.339 is the version whose PreToolUse shapes this adapter decodes: `effort` on the envelope, Write `{file_path, content}`, Edit `{file_path, old_string, new_string, replace_all}`, MultiEdit (its edits are applied in order and judged as one result), NotebookEdit (only path rules apply, because the resulting notebook is not rebuilt), Bash `{command, description}`, and Agent `{description, prompt, subagent_type, run_in_background}`. Agent and Code Mode's REPL tool do not write a file. A write inside a subagent or a REPL script arrives as its own PreToolUse under Write, Edit, or Bash. REPL is not on the matcher. Exit 0 with invalid JSON is not blocked by `onFailure: "block"`; the hook path exits 0 only with empty stdout or one JSON object.
 
 Hook inputs must be valid UTF-8, at most 16 MiB and reach EOF within five seconds
 after the engine starts reading. Rejected input cannot redirect to another engine
@@ -65,33 +65,21 @@ The shell guard examines the submitted command, not every instruction executed
 by a subprocess. It recognizes literal writes and redirections, known file
 mutation commands, literal inline shell scripts, protected paths and attempts to
 change hooks or the engine's administrative state. Substitutions and supported
-wrappers are inspected; a recognized writer with an uncertain target can be
-denied. Simple shell variable bindings (`bin="/path/to/pregate"`, `root=$(pwd)`)
-are tracked across compound read-only commands and `for` loops so
-read-only launcher loops are admitted while arbitrary dynamic interpolation and
-protected paths remain denied. Literal read-only PREGATE commands do not grant permission to apply drafts,
+wrappers are inspected. A target the guard cannot read is not a cause. Simple shell
+variable bindings (`bin="/path/to/pregate"`, `root=$(pwd)`) are tracked across compound
+commands and `for` loops, so a protected path reached through one is still denied.
+A command that spells out a complete source file is judged like an edit before it runs
+([literal shell writes](../guarantees.md#literal-shell-writes)). Literal read-only PREGATE commands do not grant permission to apply drafts,
 change policy, delete state or publish issues. Source-code fixtures are data,
 not executable extensions.
 
-The shell guard admits a closed subset of isolated Python stdin JSON inspection.
-For example, `pregate fitness plan --json | python3 -I -c 'import json,sys;
-print(json.dumps(json.load(sys.stdin), indent=2))'` can format a diagnostic.
-The subset supports standard `json`/`sys` imports, JSON-derived local values,
-indexing, `get`/`keys`/`values`/`items`, selected pure builtins and stdout prints.
-It does not admit arbitrary imports, aliases, dynamic calls, loops, file access
-or writes. The command must use literal `-I -c` arguments. Unrecognized programs
-retain ordinary heuristic inspection; this is not a general Python sandbox.
-Other commands, substitutions, protected paths and output redirections remain
-guarded. A literal output path outside project/protected scope is permitted;
-uncertain targets or an output into source do not acquire that permission.
+Inline interpreter code (`python3 -c`, `node -e`, `node -p`, `bun -e`, `ruby -e`) is allowed, reads and source writes included. It is denied when it contains a literal write into a protected path (`protected-path`) or runs a Pregate control command. For example, `pregate fitness plan --json | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin), indent=2))'` formats a diagnostic. This is heuristics over text, not a sandbox for those languages.
 
-`node -e`, `node -p` and `bun -e` allow one closed read-only grammar: locals, literals, member reads, `+`, blocks, a `for…of` over string literals, `console.log` / `console.error`, `JSON.stringify`, `Object.keys` / `values` / `entries`, and `require()` / `import()` of a JSON path. The path's first static piece must start with `./`, `../` or `/`, and its last static piece must end with `.json`. A hole is only a name bound to one string literal, or the `for…of` variable, between those pieces. A path of only literals is one string. `fs` writes, `child_process`, `eval`, `process.binding`, `Bun.write`, a computed `require` that is not that path, and any `#` or `\` stay denied. Anything the grammar does not accept keeps the ordinary inline-sink denial.
+`orca` (and `orca-dev` / `orca-ide`), `agent-browser` and `agent-desktop` are host-automation CLIs, including under `npx` and `bunx`. Their inspect and drive subcommands are allowed with consent on or off, and the launcher is read for control commands only. Read-only orca inventory (`ports`, `list`, `info`, `version`, `help`, `--help`, `--version`, `doctor`, `diagnostics`, `agent-context`) is allowed on both paths, including when the launcher is inside the project. The hook says nothing about a screenshot or output path, unless it is a protected path. `orca agent hooks off` is `hook-switch`. Every other orca verb is allowed, including the ones that launch an agent.
 
-`orca` (and `orca-dev` / `orca-ide`), `agent-browser` and `agent-desktop` are host-automation CLIs, including under `npx` and `bunx`. Their inspect and drive subcommands are allowed with consent on or off, and the launcher is read for control commands only. Read-only orca inventory (`ports`, `list`, `info`, `version`, `help`, `--help`, `--version`, `doctor`, `diagnostics`, `agent-context`) is allowed on both paths, including when the launcher is inside the project. A screenshot or output path still uses the ordinary write check. `orca agent launch` and the other agent-launch forms are `shell-admin`. `orca agent hooks off` is `hook-switch`. An orca verb that is none of those is `shell-admin` when the launcher is inside the project, and the message names the tool and the verb. An installed launcher outside the project stays allowed for that verb.
+An agent may launch another harness. Pregate judges that session's edits only when the harness is gated. The gate is the installed registration, global (`pregate setup`) or project (`pregate project hooks --harness <id>` for claude-code, codex, cursor and agy), matched by executable name: aliases, `.exe`/`.cmd`, an absolute path, and `npx`/`bunx`/`pnpm dlx`. Cursor counts as gated when the shared Claude settings are, because Cursor imports them. Non-interactive forms (`-p`, `exec`, `run`) and prompt text are allowed, including a prompt that mentions pregate. Free-form text is not a hook switch. A real flag or subcommand that skips permissions or manages hooks, plugins or config still is. An ungated launch passes with no note; Stop, pre-commit and CI judge what it wrote. gemini, qwen, copilot, kilo, amp, droid, auggie, junie, kiro-cli, cline and aider have no adapter.
 
-A gated harness may launch another gated harness. The gate is the installed registration, global (`pregate setup`) or project (`pregate project hooks --harness <id>` for claude-code, codex, cursor and agy), matched by executable name: aliases, `.exe`/`.cmd`, an absolute path, and `npx`/`bunx`/`pnpm dlx`. Cursor counts as gated when the shared Claude settings are, because Cursor imports them. Non-interactive forms (`-p`, `exec`, `run`) and prompt text are allowed, including a prompt that mentions pregate. Free-form text is not a hook switch. A real flag or subcommand that skips permissions or manages hooks, plugins or config still is. An ungated launch is `shell-admin` and names the harness plus `pregate setup` or `pregate project hooks --harness <id>`. CLIs with no registration (gemini, qwen, copilot, kilo, amp, droid, auggie, junie, kiro-cli, cline, aider) say so.
-
-After `pregate disable`, pre-command and pre-edit exit 0 and block nothing in the disabled scope: no shell-admin, hook-switch, protected-path, or approval deny. That includes `pregate approve --yes`, `pregate enable`, and writes to harness settings. The hook may print one informational line. `pregate disable` is the current worktree (the branch checked out there). `pregate disable --project` is the whole repository. `pregate status` says which one applies. A project that was never enabled still guards project writes while a review is pending.
+After `pregate disable`, pre-command and pre-edit exit 0 and block nothing in the disabled scope: no shell-admin, hook-switch, protected-path, or approval deny. That includes `pregate approve --yes`, `pregate enable`, and writes to harness settings. The hook may print one informational line. `pregate disable` is the current worktree (the branch checked out there). `pregate disable --project` is the whole repository. `pregate status` says which one applies. A project that was never enabled is not enforced, also while a review is pending.
 
 Pre-command loads the full contract when the guard queries project scope.
 Inspection still checks protected paths, administrative commands and harness
@@ -125,8 +113,9 @@ reports missing/invalid metadata. Reading it does not reset or reconstruct a
 baseline. CLI check uses HEAD/index/merge-base, so a clean check against another
 baseline does not clear a Stop finding. Git pre-commit and
 CI add checks at their own boundaries when configured. They do not undo a write
-or prevent every side effect. Standalone directories have filesystem snapshots
-and `check --all`, but no Git commit hook. Consult `status` for actual consent,
+or prevent every side effect. In a directory outside
+Git, hooks and Stop judge nothing and print a `git-not-repository` note;
+`pregate check` and `pregate audit` still evaluate its files. Consult `status` for actual consent,
 hook configuration and backstops rather than assuming installation means active
 protection. Shell behavior and administrative protection regressions are in
 [shell.test.ts](../../test/shell.test.ts) and
@@ -134,11 +123,13 @@ protection. Shell behavior and administrative protection regressions are in
 
 The root's exact preset and lock are contract data, not source code. Stop and
 non-stdin checks first compare the complete compilation; only then do they omit
-those two files from source suppression/placement rules. Altered locks still
-fail admission. There is no folder-wide exemption: code added under `.pregate/`
-still has placement checks. Use `pregate preset show` to inspect policy. Literal
-reads/diffs of this root's preset/lock and inventory listing are supported recovery
-exceptions; arbitrary state reads remain protected.
+those two files from source suppression/placement rules. An altered lock never
+judges a call: a hook rebuilds it from the preset in memory, and `check` fails when
+this engine version wrote it. There is no folder-wide exemption: code added under `.pregate/`
+still has placement checks. Use `pregate preset show` to inspect policy. The shell
+reads that pass are listed in the
+[guarantees](../guarantees.md#consent-removed-during-a-session); arbitrary state reads
+remain protected.
 
 ## Review a turn that finished with unresolved work
 
@@ -177,8 +168,8 @@ restarts blocking. Trees over 128 MiB retain ordinary per-turn behavior rather
 than an unproven shortcut. After the cap, a compact incomplete notice replaces
 the repeated policy explanation. Findings stay recorded and Pre guards stay active.
 
-Stop blocks up to the preset's `loop.maxStopBlocks`. A cause requiring human
-repair blocks once and releases on reentry. This avoids an endless agent loop;
+Stop blocks up to the preset's `loop.maxStopBlocks` (2 by default), then releases
+the turn. This avoids an endless agent loop;
 releasing the turn is **not a successful compliance check**.
 
 Stop judges a session's roots one at a time: roots this turn edited, then the
@@ -187,7 +178,7 @@ a 30 s budget (below the 45 s supervisor limit) the remaining roots are named in
 an incomplete Stop (`budget`); pre-commit and CI still judge them, and the next
 Stop judges them before the rest, so no root is skipped forever.
 
-New events record `stopIncomplete.reason` (`limit`, `human-cause` or `budget`), its cause,
+New events record `stopIncomplete.reason` (`limit` or `budget`; `human-cause` appears only in events of older engines), its cause,
 the notice, the session/turn and the selected root's observed violations.
 `pregate report` highlights these historical completions even if the harness
 suppressed the notice. JSON includes all recorded incomplete Stops and all
@@ -228,7 +219,7 @@ cannot promise a durable record. The recorded report is an independent review
 surface, not a newly verified notification channel in the other four UIs.
 
 After building, reproduce the production-binary path with
-`bun run scripts/smoke-stop.ts`. It uses an isolated, Git-free temporary project:
+`bun run scripts/smoke-stop.ts`. It uses an isolated temporary Git project:
 it asserts init's shadow default, explicitly approves an enforcing contract,
 real rule growth blocks two Stops, the third records an incomplete completion,
 the current-tree check still fails, and a verified repair passes without erasing

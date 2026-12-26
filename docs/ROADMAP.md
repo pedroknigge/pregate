@@ -114,7 +114,7 @@ approval. Resolve those before expanding enforcement or making release claims.
 | Effective status and capability matrix | A user knows whether protection is ready, active, degraded or missing | Text/JSON tests; exact rule policies and backstop state |
 | Explicit incomplete Stop outcomes | Finishing a turn cannot be mistaken for passing compliance | Durable reason/cause/findings, actionable text/JSON reports, unchanged loop cap and verified repair; exact per-harness channels disclosed |
 | Exact contract review | Approvals describe the code and coverage the user is accepting | Source diffs, visible invisible characters, stale-change rejection |
-| Approval in a separate terminal | The human approves outside the agent | No harness `!` line approves. On agy 1.5.6, `! pregate approve <code>` was refused because stdin is not a terminal; the earlier agy note was only 1.2.17. Claude Code, Codex, Grok, OpenCode and Cursor `!` lines have no terminal either. No self-approval |
+| Approval bound to a digest | The human approves the reviewed bytes, in a terminal or on a harness `!` line | `pregate approve <code>` and `--yes` need no terminal. An agent could run them; the approval log records such a confirmation, and Claude Code and agy ask the human first in an interactive session |
 | Optional native GitHub issue reporting | Real findings feed back into fixes and trap fixtures | Reviewed draft, human consent, minimal reproduction, deduplication and offline/auth recovery |
 | Accurate coverage and quality evidence | Users can trust rule names and release notes | General nesting traps; no unsupported scores or universal guarantees |
 | Whole-project compliance audit | Brownfield users can inventory existing debt and begin repairing it | Static totals, all locations, shadow/warn inclusion, unsupported/error coverage, text/JSON and Git-free workflow |
@@ -127,8 +127,8 @@ approval. Resolve those before expanding enforcement or making release claims.
 | Source-backed dcouplr enforcement | Agents cannot bypass selected construction/effect boundaries silently | Current preview has 26 syntax checks plus 56 project-evidence gates in fourteen methodologies. The pinned probe verifies 764 runtime scenarios and 78 public-type controls. Compiled application assertions reject bounded adapter/caller regressions after reviewed binding. Complete coverage and independent consumer calibration are not claimed; source probes do not certify consumer compliance |
 | All 48 user invariants in the core | The requested invariant contract is part of this release, with all core policy active by default | All original 48 identities are included within 64 evidence obligations and four general guards. Missing project evidence remains UNVERIFIED; human-reviewed disable is possible |
 
-Use conservative defaults for new rules until precision is measured. Integrity
-stays enforced. Explicit user-selected rules can enforce immediately; observing
+Use conservative defaults for new rules until precision is measured. The builtin core
+enforces outside advisor mode. Explicit user-selected rules can enforce immediately; observing
 by default must not be presented as active blocking.
 
 [Local retention](features/local-storage.md) now provides session inspection and

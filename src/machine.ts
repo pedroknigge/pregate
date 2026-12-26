@@ -335,7 +335,7 @@ function consentOf(dir: string, data: string): boolean {
   try {
     return enabled(dir, data);
   } catch {
-    return false;   // an unreadable .git pointer: its hooks fail closed on their own; nothing to review
+    return false;   // an unreadable .git pointer: its hooks note the git error themselves; nothing to review
   }
 }
 

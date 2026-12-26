@@ -9,7 +9,7 @@ usage:
   pregate guide [--json|--preview [--full]] [--packs <ns,ns|none>] [--custom-pack <path>] [--custom-from-docs] [--layers <layers.json>] [--compile <proposals.json>] [--enforcement shadow|advisor|enforce] [--preset <name>]
   pregate guide [--json|--preview [--full]] --projects <path...>
   pregate check [--all] [--no-fitness] [--format agent|sarif]
-  pregate audit [--repo <path>] [--json|--jsonl|--sarif|--full] [--plan] [--incremental] [--fresh]
+  pregate audit [--repo <path>] [--json|--jsonl|--sarif|--full] [--plan] [--incremental] [--fresh] [--strict]
   pregate promote [--rule <id,id>] [--repo <path>] [--preview|--yes]
   pregate fitness status [--json] | plan [--candidates <path>] [--json|--template [--auto]] | run <verifier|--all>
   pregate fitness fingerprint <glob...>
@@ -85,7 +85,7 @@ The candidate manifest joins the reviewed fingerprint. Existing comma-ID `fitnes
 
 See [project fitness](features/project-fitness.md).
 
-`session rebase <harness:session-id> --preview` reviews the retained-baseline-to-HEAD diff in a clean committed Git worktree, leaving out files that arrived from a base that existed at session start. Only the human applies its exact digest; original snapshots and events remain. It adopts existing debt, does not prove authorship or fix violations and expires after ten minutes. It counts those arrived files and names committed changes no text diff shows (file mode, symlink, binary bytes). Above 8 MiB of diff it lists each file (status, +/- lines, size), deletions and test changes first and never cut by the 200-file cap, with the `git diff` command to inspect, and the digest binds both sides of every file; above 128 MiB of content it refuses. Changed contract, tree or baseline invalidates it. See [Stop guarantees](features/harness-and-shell-guarantees.md).
+`session rebase <harness:session-id> --preview` reviews the retained-baseline-to-HEAD diff in a clean committed Git worktree, leaving out files that arrived from a base that existed at session start. Only the human applies its exact digest; original snapshots and events remain. It adopts existing debt, does not prove authorship or fix violations and expires after 24 hours. It counts those arrived files and names committed changes no text diff shows (file mode, symlink, binary bytes). Above 8 MiB of diff it lists each file (status, +/- lines, size), deletions and test changes first and never cut by the 200-file cap, with the `git diff` command to inspect, and the digest binds both sides of every file; above 128 MiB of content it refuses. Changed contract, tree or baseline invalidates it. See [Stop guarantees](features/harness-and-shell-guarantees.md).
 
 The guided coordinator is included in 0.0.20. Bare `pregate` opens it only when stdin and stdout are terminals and CI is unset; redirected no-argument input retains hook auto. `guide --json` inspects project state and recommendations without proposals or consent changes.
 
@@ -101,11 +101,11 @@ The agent must not run the approval command in any other session. Successful con
 
 `ci detect` lists the CI providers configured in the repository. `ci status` reads GitHub commit statuses and check runs for HEAD or `--sha` and fails closed when a required provider is missing, still running, or failing. `ci wait` polls until every required provider has passed or the timeout ends. GitHub Actions is the Pregate workflow check. Vercel is the `Vercel` and `Vercel – <project>` deployment status (Ready passes; Error, Canceled, and a missing status do not). A repository can require either provider or both. See [Vercel CI](guides/vercel-ci.md).
 
-In a project with no contract, `pregate enable` sets it up in one step: it prepares the advisor contract that `guide --preview` proposes, shows a short summary (scope, packs, rules, mode) and applies it on the human's `y` or `--yes`. In advisor mode every rule informs and none blocks. `pregate enable` proposes folders that should stay out of analysis: vendored code, generated output, dependency directories, fixtures and snapshots, minified bundles, git submodules, and directories named by `.gitignore`.
+In a project with no contract, `pregate enable` sets it up in one step: it prepares the advisor contract that `guide --preview` proposes, shows a short summary (scope, packs, rules, mode) and applies it on the human's `y` or `--yes`. In advisor mode every rule informs and none blocks. That first setup does not scan for folders to leave out.
 
-Each candidate names a reason and the evidence. Accepting that first review appends those globs to `scope.exclude`. `CI` alone does not accept them.
+`pregate enable` in a project that already has a contract does: it proposes folders that should stay out of analysis: vendored code, generated output, dependency directories, fixtures and snapshots, minified bundles, git submodules, and directories named by `.gitignore`. Each candidate names a reason and the evidence. Accepting that review appends those globs to `scope.exclude`.
 
-`pregate enable` and `pregate disable` run in a separate terminal. `pregate audit` repeats the scan and prints new folders with `pregate approve --yes --digest <sha>`, which runs from the harness shell. Audit does not write the contract.
+`--yes` accepts them only with `PREGATE_UNATTENDED_APPROVAL=1` (`CI` alone does not); otherwise the human answers on a terminal. `pregate audit` repeats the scan and prints new folders with `pregate approve --yes --digest <sha>`, which runs from the harness shell. Audit does not write the contract.
 
 `check`, the pre-write gate and audit skip an excluded path through the same scope predicate. Placement still denies creating or editing a file in an excluded folder. See [folders left out of analysis](features/onboarding-scope.md#folders-left-out-of-analysis).
 
@@ -135,7 +135,7 @@ It revalidates every project first and applies none if any changed then; each is
 
 See [multi-project updates](features/project-update.md#update-several-projects-from-one-directory).
 
-`audit --jsonl` streams `start` and per-file finding/error records, then an `end` with exit code and aggregate report without a findings array. No `end` means interrupted/failed; an end with code 2 still means incomplete compliance. Final content/contract and fitness checks remain mandatory. JSONL supports cache flags but rejects `--json` and `--plan`; plans require a complete buffered report. It avoids retaining every finding, not all inventory/cache memory. See [streaming results](features/whole-project-audit.md#streaming-results).
+`audit --jsonl` streams `start` and per-file finding/error records, then an `end` with exit code and aggregate report without a findings array. No `end` means interrupted/failed; an end with code 2 still means incomplete compliance. Final content/contract and fitness checks remain mandatory. JSONL supports cache flags but rejects `--json` and `--plan`; plans require a complete buffered report. It avoids retaining every finding, not all inventory/cache memory. `audit --sarif` writes the findings as SARIF 2.1.0 with the same exit code; it cannot be combined with `--json`, `--jsonl`, `--full` or `--plan`. See [streaming results](features/whole-project-audit.md#streaming-results).
 
 `init --preview`, `preset apply <request.json> --preview` and pack operations with `--preview` prepare a reviewed pending candidate without changing the active contract or consent. Request preview validates the patch and full candidate, displays the diff and binds approval to its digest. Invalid requests preserve any existing pending candidate. Codex 0.166 reports the command working directory. A relative request path resolves there; name a file outside that directory with an absolute path. Pack fetching may populate a local cache. Draft commands and `pack init` write local drafts/scaffolds.
 
@@ -159,15 +159,17 @@ When the project also has Claude hooks, that project Claude hook stands aside in
 
 `pregate --help` prints seven everyday commands: `enable`, `status`, `check`, `explain <rule>`, `update`, `disable` and `doctor`. `pregate --help --all` prints the full usage. Neither needs a preset, request file, stdin or approval. Each known public command path accepts a trailing `--help` or `-h` and prints the full usage, including `preset apply --help`, `check --help`, `update --help`, `pack update --help` and `fitness bind --help`. Output writes remain subject to the shell guard.
 
-`enable` and `disable` are human commands. A hook denies them when an agent runs them. In a project that already has a contract they ask for `y` on a terminal: stdin must be interactive and the human types `y` on `/dev/tty` (`CONIN$` on Windows).
+`enable` and `disable` are human commands. A hook denies them when an agent runs them. Without `--yes` they ask for `y` on a terminal: stdin must be interactive and the human types `y` on `/dev/tty` (`CONIN$` on Windows).
 
-A pipe, including one that contains `y`, does not qualify. `--yes` on them skips that question only when `PREGATE_UNATTENDED_APPROVAL=1` is already set in the environment (an unattended CI job; `CI` alone does not count). `enable` in a project with no contract applies the advisor contract it proposes on `y` or `--yes`.
+A pipe, including one that contains `y`, does not qualify. `enable --yes` applies without a terminal, so a Claude Code `!` line can run it. `disable --yes`, and an `enable --yes` that would add excluded folders, skip the question only when `PREGATE_UNATTENDED_APPROVAL=1` is already set in the environment (an unattended CI job; `CI` alone does not count).
 
-`uninstall`, plain `preset apply`, a `preset compile` that writes a looser lock, pack activation, `feedback apply`, `storage apply` and `issue submit` ask for `y` on a terminal or take `--yes`. `--yes` is not agent authorization. A looser contract needs no approval record on the machine.
+`enable` in a project with no contract applies the advisor contract it proposes on `y` or `--yes`. `uninstall`, plain `preset apply`, a `preset compile` that writes a looser lock, pack activation, `feedback apply`, `storage apply` and `issue submit` ask for `y` on a terminal or take `--yes`. `--yes` is not agent authorization.
 
-Stop does not compare contracts, `check --staged` prints a `PREGATE NOTE contract-loosened` and does not refuse the commit, and `check --ratchet --base <sha>` in CI fails until `PREGATE_ACCEPT_CONTRACT` lists that loosening's digest. The pull request review is the approval. A repository without that CI check has nothing that holds a loosened contract.
+A looser contract needs no approval record on the machine. Stop does not compare contracts, `check --staged` prints a `PREGATE NOTE contract-loosened` and does not refuse the commit, and `check --ratchet --base <sha>` in CI fails until `PREGATE_ACCEPT_CONTRACT` lists that loosening's digest. The pull request review is the approval.
 
-`pregate approve` with a code or `--yes` applies in the harness shell with no terminal. A bare `pregate approve` still asks for `y`. `setup/update/uninstall` change the global installation; `install` adds selected Git and CI backstops (`--ci github`, `--ci vercel`, or `--ci github,vercel`).
+A repository without that CI check has nothing that holds a loosened contract. `pregate approve` with a code or `--yes` applies in the harness shell with no terminal. A bare `pregate approve` still asks for `y`.
+
+`setup/update/uninstall` change the global installation; `install` adds selected Git and CI backstops (`--ci github`, `--ci vercel`, or `--ci github,vercel`). The GitHub template has two jobs, `pregate` and `pregate-fitness`; make both required checks. A workflow installed before 0.0.30 keeps its one job until `pregate install --ci github` runs again.
 
 Issue submission publishes to PREGATE's native GitHub repository.
 
@@ -177,7 +179,7 @@ Digest-bound approval: review `pregate approve --preview` (the approval command,
 
 Pregate records a non-terminal approval in the approval log as via yes instead of making it impossible. In an interactive Claude Code parent session, or an interactive agy session, the agent may propose that command so the human gets the permission prompt. The agent must not run it in any other session.
 
-Approval commits exactly the contract files it wrote (`--no-commit` keeps them uncommitted) and removes the applied and stale requests. With `PREGATE_UNATTENDED_APPROVAL=1`, `--yes` on the other control commands prints the complete review without a terminal question. See [approval routes](features/approval-in-harness.md).
+Approval commits exactly the contract files it wrote (`--no-commit` keeps them uncommitted) and removes the applied and stale requests. `--yes` on the other commands that ask, except `disable`, also needs no terminal and prints the review. See [approval routes](features/approval-in-harness.md).
 
 The tested Cursor Shell Mode reaches gated Pre without a trusted human-origin marker. The exact `pregate approve` form is allowed there anyway. An agent could run it; the approval log records that. The agent must not run the approval command.
 
@@ -189,13 +191,13 @@ Pre-engine wrapper buffering is outside this deadline. These stdin limits do not
 
 A SARIF report is always valid SARIF 2.1.0: a check that could not judge the project (invalid contract, stale lock, Git failure) has `executionSuccessful: false` and the reason as an error notification of the invocation, and notes and a loosening digest are notifications too. The exit code is the same in both formats. Evaluation modes are mutually exclusive.
 
-Bare `--ratchet` uses the default mode.
+`--no-fitness` leaves the adopted fitness assertions to a separate job that runs `pregate fitness run --all`, and prints a note with their number; `--stdin` and `--staged` refuse it. A file Git reports as renamed is compared with its old path in `--staged` and `--base`, so its old findings are not new. Bare `--ratchet` uses the default mode.
 
-A hook (pre-edit, pre-command, Stop) blocks on two things only: a rule the project set to `enforce`, and a control cause (`protected-path`, `request-invalid`, `shell-admin`, `hook-switch`, `approval`). Every other cause is one `PREGATE NOTE <cause>` line in a hook, and the call goes through. `check` stays strict and fails on those causes. See [what blocks locally](guarantees.md#what-blocks-locally).
+A hook (pre-edit, pre-command, Stop) blocks on two things only: a rule the project set to `enforce`, and a control cause (`protected-path`, `request-invalid`, `shell-admin`, `hook-switch`, `approval`). Every other cause is one `PREGATE NOTE <cause>` line in a hook, and the call goes through. A shell command that spells out a complete file (`cat > file <<'EOF'`, `echo … > file`) is judged like an edit before it runs, except on Windows and in the PowerShell tool; Stop judges what other commands write. See [literal shell writes](guarantees.md#literal-shell-writes). `check` stays strict and fails on those causes. See [what blocks locally](guarantees.md#what-blocks-locally).
 
 `check` returns 0 when no selected finding blocks and 1 when it denies or cannot evaluate. Warnings and ordinary shadow findings do not make it fail. Unbound fitness requirements never block work and are not repeated on every check or Stop; `audit` and `fitness status` list them, and a passing check does not certify them.
 
-For adopted bindings, missing/stale/incomplete or failed evidence blocks check and Stop independently of the ratchet. `audit` returns 0 when nothing blocks, 1 for findings that block under live policy (enforce mode, ignoring the ratchet) or failed/unproven adopted assertions, and 2 for invalid arguments or incomplete analysis. `audit --strict` restores the complete-compliance codes: 2 also for unsupported/uncovered files and unverified requirements, and 1 for any finding, including shadow, advisor and warnings.
+For adopted bindings of an enforcing rule with severity `deny`, missing/stale/incomplete or failed evidence blocks check and Stop independently of the ratchet; in advisor mode it is reported and check returns 0. `audit` returns 0 when nothing blocks, 1 for findings that block under live policy (enforce mode, ignoring the ratchet) or failed/unproven adopted assertions, and 2 for invalid arguments or incomplete analysis. `audit --strict` restores the complete-compliance codes: 2 also for unsupported/uncovered files and unverified requirements, and 1 for any finding, including shadow, advisor and warnings.
 
 Incomplete evaluation takes priority over findings; inspect JSON fitness, coverage and analysis errors. Other public commands generally use 0 for success and 1 for failure. Hook exit codes are harness-specific.
 

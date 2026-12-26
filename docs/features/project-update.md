@@ -8,17 +8,14 @@ It installs the selected published engine and refreshes its registrations, then
 prepares one review of every registered project that pins an older engine (see
 [the machine's project registry](#the-machines-project-registry)). Installation
 and project approval are separate: the existing preset, lock and consent remain
-unchanged during preparation. Cursor's existing separate-terminal limit remains.
-An unchanged contract can be degraded after an engine change; inspect `status`
-instead of assuming that the former contract remains effective.
+unchanged during preparation. The new engine judges the project from its preset at
+once, so no project needs the review to keep working.
 
 An isolated literal recovery preview (`update --project
 --preview`, `pack update --all --preview`), preset diagnosis/schema inspection
-and command help are guarded by the invoking installed engine, even when the
-lock pins an older engine. This prevents an older guard from rejecting a recovery
-command that it does not know. Application edits, checks, Stop and approval retain
-locked-engine routing. Redirections, substitutions, wrappers and combined commands
-do not receive this routing exception.
+command help, edits, checks, Stop and approval are all answered by the installed
+engine, even when the lock names an older one. No call is handed to the engine a
+lock pins. Only the project launcher at `.pregate/bin/` runs that engine.
 
 Literal `<command> --help` and supported `<command> <subcommand> --help` forms
 exit before project or installation work. Extra flags and unknown command
@@ -49,8 +46,9 @@ fields must be corrected explicitly; arbitrary schema errors are not repaired.
 The preview includes one digest and the exact human approval command. Wrong
 digests, changed contracts or changed source definitions reject approval.
 Preparation never deletes the old lock, resets Git changes or disables protection.
-After approval, audit and commit the preset and lock. `--yes` is human automation;
-an agent cannot approve or perform the global update through a tool call.
+After approval, audit and commit the preset and lock. `--yes` is human automation.
+The shell guard does not deny `pregate update` or `pregate approve`; the agent must
+leave the approval to the human.
 
 ## Guided updates
 
@@ -107,11 +105,11 @@ each changed project is named. Each project is then applied and committed on
 its own, as a single approval would commit it, and consent is never changed; a
 project that changes while the human reviews fails alone and is named. The
 per-project codes stay valid; after one of them is approved on its own, the
-batch code applies nothing and names that project. Run the batch command in a
-separate terminal. No harness `!` line can approve it.
+batch code applies nothing and names that project. The batch command needs no
+terminal: a harness `!` line can run it.
 
 For one human execution that updates the listed projects without a batch code,
-rerun the same path list with `--yes` in a separate terminal:
+rerun the same path list with `--yes`:
 
 ```text
 pregate update --projects "/path/project-a" "/path/project-b" --yes
@@ -157,9 +155,9 @@ other registered projects with older pins and prints the exact
 After the review, update removes installed engines that are not kept. It keeps
 the new engine, the previous launcher engine, the running engine and every
 engine pinned by a registered project (enabled or disabled) or its worktrees.
-A clone that was never enabled on this machine is not in the registry; if its
-pinned engine was removed, its launcher fails closed with
-`pregate update --engine <v>` as the recovery.
+A clone that was never enabled on this machine is not in the registry; its
+hooks still work, because the installed engine judges any project. Only a project
+launcher needs the pinned engine; `pregate prepare` caches it again.
 
 When a session starts in a project whose lock pins an older engine and a newer
 one is installed, the pinned engine's SessionStart briefing begins with
@@ -171,7 +169,7 @@ SessionStart without it.
 worktrees of the same Git repository whose lock pins another engine and prints the
 ready `update --projects <paths> --preview` command for them. It only names them;
 each worktree still changes through its own reviewed update. An agent may prepare the explicit `--preview` form but
-must leave `--yes` to the human in a separate terminal.
+must leave `--yes` to the human.
 
 ## Diagnosis without a valid lock
 
@@ -191,16 +189,17 @@ errors list allowed severity strings and the enforcement object form.
 An older pinned hook cannot retroactively recognize new inspection commands.
 Use the human `! pregate update` route once to install the new release and prepare
 the review; do not loop on blocked helpers. Current guards allow the recovery
-preview and inspection through the launcher or a known versioned engine path,
-while activation, protected outputs and unknown executables remain denied.
+preview and inspection, while activation (`enable`, `disable`) and protected
+outputs are denied.
 
 Literal `cat .pregate/preset.json`, `git diff -- .pregate/preset.json` and
 `ls .pregate/` can inspect the current root without admitting an invalid contract.
 These bounded read exceptions do not authorize writes or arbitrary state reads.
 After human approval, literal `git add -- .pregate/preset.json
 .pregate/pregate.lock.json` can stage the exact admitted pair. Compilation and
-source integrity must still validate; staging is not approval. Unknown
-executables, pathspec-file options and protected output redirections are denied.
+source integrity must still validate; staging is not approval. Pathspec-file
+options and protected output redirections are denied. The other reads that pass are
+in the [guarantees](../guarantees.md#consent-removed-during-a-session).
 With Codex, establish a literal `cd` to the project when shell cwd is unknown.
 
 ## Import-rule cost

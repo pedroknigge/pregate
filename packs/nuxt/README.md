@@ -14,7 +14,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `nuxt/NUXT-SERVER-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 ## Rules
 
@@ -34,6 +34,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `NUXT-PIN-001` | `nuxt` in `package.json` or a lockfile can install >=3.0.0 and <4.7.0. | GHSA-jxc9-w3j6-pwp2, GHSA-vrh2-cfcx-c3fg, and GHSA-h5xj-x893-p5f7 are fixed only in 4.7.0. Nuxt 3 has no patched line. | warn |
 | `NUXT-RULES-001` | `routeRules` in `nuxt.config` that cache `'/**'` beside a page rule whose path does not end in `/**`, when `nuxt` is below 4.7.0. | That page's `/_payload.json` skips redirect, proxy, headers, cors, `ssr: false`, and cache exclusions (GHSA-jxc9-w3j6-pwp2). | warn |
 | `NUXT-BUILDER-001` | `builder: 'rspack'` in `nuxt.config` when `nuxt` is >= 4.7.0. | Deprecated in 4.7.0 in favour of `builder: 'rsbuild'`. | warn |
+| `NUXT-ERR-001` | `return createError(...)` in a server route or middleware. | Returning createError() from a Nitro handler serializes the error object as a normal response instead of halting middleware execution and sending the HTTP error status. | deny |
 
 ## File evidence
 
@@ -41,7 +42,7 @@ Nuxt files use auto-imports, so a file often has no import that names the framew
 
 ## Methodologies
 
-- `nuxt/server` — NUXT-SERVER-001, NUXT-VALID-001, NUXT-URL-001, NUXT-CTX-001
+- `nuxt/server` — NUXT-SERVER-001, NUXT-VALID-001, NUXT-URL-001, NUXT-CTX-001, NUXT-ERR-001
 - `nuxt/data` — NUXT-FETCH-001, NUXT-ENV-001, NUXT-STATE-001, NUXT-HYDR-001, NUXT-NAV-001, NUXT-ASYNC-001, NUXT-META-001
 - `nuxt/security` — NUXT-PIN-001, NUXT-RULES-001, NUXT-BUILDER-001. Not part of any bundled preset. Select it with `pregate pack enable nuxt/security`.
 

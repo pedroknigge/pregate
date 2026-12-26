@@ -179,8 +179,8 @@ agent's claim is not a trusted human marker.
 
 For a current cloned/disabled contract, a plain `guide --preview` is a no-op,
 not an activation proposal. Choose activation in the interactive guide, or let
-the human run `pregate enable` in a terminal after reviewing `status` and type `y`.
-`enable` is not the in-harness approve path: `--yes` does not skip the question unless `PREGATE_UNATTENDED_APPROVAL=1` is already set. Updates and
+the human run `pregate enable` after reviewing `status` and type `y`, or pass `--yes`.
+A hook denies the command when an agent runs it. When the review adds folders to leave out of analysis, `--yes` needs `PREGATE_UNATTENDED_APPROVAL=1` already set. Updates and
 pack adoption preserve disabled consent; the agent must not run the activation command.
 
 ## Audit and recovery

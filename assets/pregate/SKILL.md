@@ -20,9 +20,9 @@ In a project, a hook blocks two things and nothing else:
 1. An edit that breaks a rule the project set to **enforce**. The message names
    the rule, the line and the fix. Fix the code and resend the edit.
 2. The agent acting on Pregate itself: `pregate enable` or `pregate disable`,
-   approving for the human, changing a harness's hooks, or writing inside
-   `.pregate/`. Do not look for another way. Tell the user what you wanted to
-   change and why.
+   setting a variable that answers an approval, changing a harness's hooks, or
+   writing inside `.pregate/`. Do not look for another way. Tell the user what
+   you wanted to change and why.
 
 Everything else is one line that starts with `PREGATE NOTE` or `PREGATE
 ADVISOR`, and the call goes through. A project starts in **advisor** mode: every
@@ -31,14 +31,20 @@ read it, revise the code or keep it, and tell the user which you chose. A note
 means Pregate could not check something. It is never a reason to stop the
 user's task.
 
-Reading is always allowed: `git status -- .pregate`, `cat .pregate/preset.json`,
-`pregate status`, `pregate explain <rule>`, `pregate check`.
+A shell command that spells out a complete file (`cat > file <<'EOF'`) is judged
+like an edit. Do not use one to get past a rule.
+
+To read the contract use `cat .pregate/preset.json`, `git diff .pregate`,
+`git log -- .pregate`, `grep` or `jq`. The guard refuses readers it does not know
+(`less`, `git show HEAD:.pregate/preset.json`). Always allowed: `pregate status`,
+`pregate explain <rule>`, `pregate check`.
 
 Git is yours to run. Commit, merge, pull, push and switch branches yourself,
-as in any project. That includes `git add` and `git commit` of `.pregate/`
-files the user changed or approved: staging and committing them is not editing
-them. Do not hand a command to the user because it only names `.pregate/`.
-Hand it over when a hook denied it, and say which hook message you got.
+as in any project. That includes `.pregate/` files the user changed or
+approved: stage them with `git add -A`, or name `.pregate/preset.json` and
+`.pregate/pregate.lock.json`. `git add .pregate` is refused.
+Do not hand a command to the user because it only names `.pregate/`. Hand it
+over when a hook denied it, and say which hook message you got.
 
 ## The six things people ask for
 
@@ -65,7 +71,9 @@ the project. The agent does not edit it. Describe the change to the user
 (switch a rule off, exclude a folder, make a rule block), or write it as a
 request in `.pregate/requests/<name>.json` (`pregate preset request-schema`
 prints the format) and run `pregate preset apply <request.json> --preview`.
-The user applies the review with `pregate approve --yes`. A change that makes the contract looser is reviewed like any other
+The user applies the review with `pregate approve --yes`. No hook stops you from
+running it, so do not: only propose it where the harness asks the user first
+(Claude Code, agy). A change that makes the contract looser is reviewed like any other
 code: it goes in the pull request, and `pregate check --ratchet` in CI holds
 it until a maintainer accepts it.
 
@@ -87,6 +95,8 @@ with another engine version is judged from the same preset.
 
 Tell the user which rule, which file and why it does not apply. With their
 agreement, `pregate issue draft --last` prepares a report without source code.
+`pregate dispute --last --rule <id>` prepares a local regression case for one
+advisory or denial.
 The user reads the latest draft with `pregate issue show` and sends it with
 `pregate issue submit`. To silence a rule in this
 project, the user changes the preset as described above.

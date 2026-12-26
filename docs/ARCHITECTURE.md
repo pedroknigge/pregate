@@ -19,7 +19,7 @@ the pre-public scope and
 [language-analysis limits](features/language-analysis.md).
 [roadmap](ROADMAP.md) records pending requirements and evidence;
 [ROADMAP.md](ROADMAP.md) replaces the historical phases of SPEC §18.
-[MULTI-HARNESS.md](MULTI-HARNESS.md) describes the five adapters. Entries
+[MULTI-HARNESS.md](MULTI-HARNESS.md) describes the first five adapters; OpenCode is the sixth. Entries
 O1–O73 and the original measurements in this document are a historical record;
 they do not by themselves demonstrate current guarantees, performance, or compatibility.
 The [command reference](CLI.md), the [pack inventory](packs.md), and the
@@ -30,7 +30,7 @@ The [command reference](CLI.md), the [pack inventory](packs.md), and the
 The incremental audit is opt-in: `audit-command.ts` keeps full validation of the contract, coverage, and fitness; `audit-cache.ts` stores static results per file and atomic checkpoints. The evaluator fingerprint is fixed at compile time, with sources, schemas, executable parsers, and the Bun version. Reuse checks content and dependency/configuration inputs, including absent files. Hooks and `check` do not read that cache. See
 [budgets, invalidation, and recovery](features/whole-project-audit.md#incremental-audits-and-checkpoint-resume).
 
-On reaching the Stop limit or reentering with a cause that requires human repair, the turn can end without approving compliance. The event keeps `stopIncomplete`, the cause, the notice, and findings for the selected root. `pregate report` highlights those terminations; its JSON keeps every recorded location even if the harness discards the notice. They are historical observations: after repairing, run `pregate check --all` and consult `audit` coverage. See the
+On reaching the Stop limit, the turn can end without approving compliance. The event keeps `stopIncomplete`, the cause, the notice, and findings for the selected root. `pregate report` highlights those terminations; its JSON keeps every recorded location even if the harness discards the notice. They are historical observations: after repairing, run `pregate check --all` and consult `audit` coverage. See the
 [channel matrix and shell limits](features/harness-and-shell-guarantees.md).
 
 Local human feedback labels individual observations and requires review with a digest. The report distinguishes judged, uncertain, and unlabeled cases; its reviewed precision describes only that selected sample, not general quality, recall, or executed repairs. See [human feedback](features/human-feedback.md).
@@ -47,7 +47,7 @@ automatic session expiration.
   - A hung engine is cut off at 2.03 s.
   - SIGKILL and exit 1 become deny with exit 2.
   - W0 applies the §4.0 changes (deadline with `trap … USR1`, stdout to a file, `$# = 0`); e2e measures it again.
-- An uncaught error in a Bun binary exits with code 1 (checked with `throw`, a rejected promise, and an async error). The launcher turns it into a deny (A6).
+- An uncaught error in a Bun binary exits with code 1 (checked with `throw`, a rejected promise, and an async error). The launcher turned it into a deny (A6); since 0.0.14 only with `"uncertainty": "closed"`.
 
 ---
 
@@ -61,7 +61,7 @@ automatic session expiration.
 | A4 | **Rules in the ast-grep dialect over tree-sitter *kinds*** | A dialect over `ts.SyntaxKind`; no patterns | The `amarilla/` pack runs as data without porting it, the rules survive the migration to `ast-grep-core` (§13.3), and §18.1 requires patterns in `path` sources |
 | A5 | **Hard watchdog in the launcher** (parent process: when the deadline expires, `kill -9` the engine and emit the event's fail-closed output, even if the engine has not died) | A worker with `terminate()`; a cooperative watchdog (`expired()`, `progressCallback`); fuel per rule | Cooperative checks do not cut off a catastrophic regex or a synchronous loop, and Claude Code fails open when its timeout is reached. The parent responds to anything (CPU, a blocked syscall, a filesystem hung in state D), costs ~1 ms (measured), and removes `expired()` and fuel from every core signature. The Worker required a second entrypoint and reinitializing the WASM |
 | A6 | **The launcher supervises without `exec`**: if the engine is missing or exits with an `rc ∉ {0,2}`, the launcher emits the event's fail-closed output. It is the **only** implementation of fail-closed for unforeseen failures: the engine does not catch exceptions and exits with 1 | `exec` of the engine; also `uncaughtException` → `failClosed` in TS | It closes the residual risk in §13.6 (abort, OOM, SIGKILL, crash), which with `exec` ended in fail-open. A second fail-closed text in TS would be a duplicated contract that can diverge |
-| A9 | **A stale or altered hook lock denies and halts. Admission recompiles policy in memory and compares the complete lock bytes after CRLF normalization.** | Trusting only the lock's metadata hashes; silently replacing the disk lock | `gate.lockOf` uses the same compiler as CLI/commit/CI, without running fixtures or writing a replacement. Hashes alone do not bind effective rules, scope, enforcement or failure policies. Explicit contract activation still requires human approval. This supersedes the earlier hash-only hot-path design; its compilation cost is part of the hook latency budget. |
+| A9 | **(Superseded in part: a hook now judges with the lock it compiles in memory; only `check` fails on an altered lock.) A stale or altered hook lock denies and halts. Admission recompiles policy in memory and compares the complete lock bytes after CRLF normalization.** | Trusting only the lock's metadata hashes; silently replacing the disk lock | `gate.lockOf` uses the same compiler as CLI/commit/CI, without running fixtures or writing a replacement. Hashes alone do not bind effective rules, scope, enforcement or failure policies. Explicit contract activation still requires human approval. This supersedes the earlier hash-only hot-path design; its compilation cost is part of the hook latency budget. |
 | A10 | **Pre-commit and CI recompile from scratch and compare the lock byte for byte** | Trusting the lock's hashes | Detects a lock edited by hand or corrupted, not only an old one |
 | A11 | **Append-only state: one immutable file per call, with the filter keys in the name** | A counters file (read-modify-write); reading every event | PreToolUse calls run in parallel (§11.3). The per-turn cap comes from a `readdir`, without reading contents, and only events for the same (agent, file) are read |
 | A12 | **The "before" analysis is recomputed on every call; only its text is stored** (once per session and file, with `link`) | An analysis cache keyed by `sha(rel, sha(text), lockHash)` | `analyze` reads other files (barrels, tsconfig) that are not part of that key: a barrel that changes leaves the "before" stale and the count can offset a new violation (false allow, and an order-dependent verdict). Recomputing costs ~4 ms at 300 lines and ~25 ms at 2,000, inside the p95. The expensive part is the git spawn (~20 ms), and storing the text avoids that. It is reevaluated only if `bench.ts` measures a p95 > 150 ms on the reference machine (O31) |
@@ -79,7 +79,7 @@ automatic session expiration.
 | A24 | **A single `git cat-file --batch`** for every blob in pre-commit, Stop, and CI | One `git show` per file | A spawn of 17–24 ms per file does not scale |
 | A25 | **vendor/ = artifacts taken unmodified (except `grammar.patch`, O18), with LICENSE, ORIGIN (package@version, URL, sha256), and THIRD_PARTY_NOTICES**; `vendor.test.ts` verifies all of it | An npm dependency in `dependencies` | D17: it does not couple to the package and attribution is preserved. It is the closest thing to a cherry-pick that a WASM runtime allows |
 | A26 | **Case-insensitive path comparison everywhere**: protected paths, scope, layers, and rule `paths`/`exclude`, in the hook, pre-commit, and CI, with a single function (`paths.matches`) | Case-fold only for protected paths and only on volumes that do not distinguish case (volume probe) | It is a superset of "where it applies" (SPEC §6.7), removes the probe and the `caseFold` parameter, and gives the same verdict on macOS and on Linux CI. `Bun.Glob` is case-sensitive (verified), so the glob and the path are passed in lowercase |
-| A27 | **Git is required**: without git on PATH, without a repository, or when git itself errors, deny + halt `git-missing`, `git-not-repository` or `git-error` **[Δ §9]** | "First contact" without git, with a notice | Pre-commit and CI require git anyway; a second path without git would be code for a case the guarantee (U10) does not cover |
+| A27 | **Hooks need Git**: without git on PATH, without a repository, or when git itself errors, the call is not checked and gets a note (the original decision was deny + halt) `git-missing`, `git-not-repository` or `git-error` **[Δ §9]** | "First contact" without git, with a notice | Pre-commit and CI require git anyway; a second path without git would be code for a case the guarantee (U10) does not cover |
 
 A7 (fuel per rule) and A8 (one child process per check in `rules test`) were removed: they repeated what the watchdog already does (A5), added false denies, and their "determinism" did not exist (the hook deadline still depends on the machine). The numbers are not reused.
 
@@ -88,10 +88,10 @@ A7 (fuel per rule) and A8 (one child process per check in `rules test`) were rem
 ## 1. Principles
 
 1. **The verdict is a pure function:** `(lock, before, after) → introduced violations`. Hook, pre-check, pre-commit, CI, and `rules test` call the same `analyze` + `introduced`. Only the source of the "before" changes: the session snapshot, HEAD, or the base.
-2. **What cannot be established is denied, and the guarantee lives outside the code that can fail.**
+2. **What cannot be established is never reported as checked.** In a hook it is a note and the call goes through, unless the cause is in `CONTROL`; in `pregate check` it is a failure. (The original principle denied it in the hook too.)
    - Inside the engine, every known cause is a `Cause` that goes through `decide → encode`. There is no last-resort `try/catch`: the unforeseen exits with exit 1.
-   - Outside the engine, the parent launcher turns any death, hang, or exit ∉ {0,2} into the event deny (A6).
-3. **The lock is the only contract at evaluation time.** It verifies hashes and versions, and evaluates. Compiling and testing sources is a human act through the CLI (U4, U10).
+   - Outside the engine, the parent launcher turns any death, hang, or exit ∉ {0,2} into a note, or into the event deny when the preset sets `"uncertainty": "closed"` (A6, §4.0).
+3. **The compiled lock is the only contract at evaluation time.** A hook compiles it in memory from the preset; `check --staged` and CI also compare it with the committed file. Compiling and testing sources is a human act through the CLI (U4, U10).
 4. **Rules are data over a closed vocabulary:** five primitives and a pattern language (the ast-grep subset over tree-sitter *kinds*). An unknown key, `kind`, `field`, or regex is a compilation error, never "does not match".
 5. **One parser, one tree.** tree-sitter serves the file, the patterns, the imports, and error detection. There is no second oracle that can disagree at runtime.
 6. **Functional core, imperative shell.**
@@ -143,373 +143,42 @@ pregate/
 │  └─ ci-github.yml             timeout-minutes; installs the base branch's engine (sha256 + cosign);
 │                               pregate rules test (path sources) + pregate check --ratchet --base <sha>
 │                               --no-fitness; a second job runs pregate fitness run --all (project code)
-├─ src/                        135 TypeScript modules, 28,874 lines, plus wasm.d.ts (5). Counts are `wc -l`.
-│  The longest are shell.ts (2116), machine.ts (1333), match.ts (851), guided.ts (609), and compile.ts (597).
-│  ├─ admission.ts                     185
-│  ├─ approval-command.ts              287
-│  ├─ approval.ts                      441
-│  ├─ arkgate-command.ts               73
-│  ├─ arkgate-import.ts                252
-│  ├─ assets.ts                        43
-│  ├─ audit-cache.ts                   149
-│  ├─ audit-command.ts                 444
-│  ├─ audit.ts                         76
-│  ├─ capabilities.ts                  18
-│  ├─ catalog-discovery.ts             57
-│  ├─ ci/command.ts                    128
-│  ├─ ci/detect.ts                     97
-│  ├─ ci/github.ts                     155
-│  ├─ ci/provider.ts                   219
-│  ├─ cli.ts                           474
-│  ├─ compile.ts                       597
-│  ├─ consent.ts                       210
-│  ├─ contract-diagnostic.ts           441
-│  ├─ contract.ts                      290
-│  ├─ control-file.ts                  99
-│  ├─ control.ts                       102
-│  ├─ credential-literal.ts            32
-│  ├─ decide.ts                        223
-│  ├─ demo-command.ts                  169
-│  ├─ demo-run.ts                      153
-│  ├─ demo-samples.ts                  18
-│  ├─ dependencies.ts                  200
-│  ├─ dependency-cache.ts              189
-│  ├─ dependency-since.ts              122
-│  ├─ disk.ts                          286
-│  ├─ dispute-command.ts               61
-│  ├─ dispute.ts                       30
-│  ├─ drizzle-query.ts                 316
-│  ├─ embedded.ts                      23
-│  ├─ enforcement.ts                   19
-│  ├─ evaluate.ts                      305
-│  ├─ feedback-command.ts              142
-│  ├─ feedback.ts                      73
-│  ├─ fitness-candidates.ts            76
-│  ├─ fitness-command.ts               265
-│  ├─ fitness-plan.ts                  103
-│  ├─ fitness.ts                       40
-│  ├─ fixture-replay.ts                24
-│  ├─ fixtures.ts                      246
-│  ├─ gate.ts                          426
-│  ├─ git-changes.ts                   260
-│  ├─ git.ts                           164
-│  ├─ guided-review.ts                 85
-│  ├─ guided-terminal.ts               72
-│  ├─ guided-update.ts                 78
-│  ├─ guided.ts                        609
-│  ├─ harness/agy.ts                   181
-│  ├─ harness/claude.ts                116
-│  ├─ harness/codex.ts                 189
-│  ├─ harness/cursor.ts                124
-│  ├─ harness/grok.ts                  97
-│  ├─ harness/opencode.ts              207
-│  ├─ harness/profile.ts               35
-│  ├─ harness/wire.ts                  43
-│  ├─ init-presets.ts                  11
-│  ├─ init.ts                          214
-│  ├─ inline-sinks.ts                  170
-│  ├─ install.ts                       330
-│  ├─ interval-cleanup.ts              115
-│  ├─ issue-command.ts                 244
-│  ├─ issue-submission.ts              65
-│  ├─ issue.ts                         62
-│  ├─ language-facts.ts                159
-│  ├─ languages.ts                     53
-│  ├─ library-assets.ts                16
-│  ├─ library.ts                       41
-│  ├─ lock-cache.ts                    171
-│  ├─ loosening.ts                     77
-│  ├─ machine.ts                       1333
-│  ├─ main.ts                          181
-│  ├─ markers.ts                       68
-│  ├─ match.ts                         851
-│  ├─ message.ts                       529
-│  ├─ module-resolve.ts                129
-│  ├─ next-config.ts                   100
-│  ├─ node-target.ts                   129
-│  ├─ onboard.ts                       440
-│  ├─ pack-command.ts                  490
-│  ├─ pack-compose.ts                  107
-│  ├─ pack-template.ts                 264
-│  ├─ package-version.ts               219
-│  ├─ packs.ts                         90
-│  ├─ paths.ts                         214
-│  ├─ pending-review.ts                217
-│  ├─ platform.ts                      18
-│  ├─ product.ts                       26
-│  ├─ progress.ts                      95
-│  ├─ project-claude.ts                183
-│  ├─ project-discovery.ts             100
-│  ├─ project-updates.ts               177
-│  ├─ proposal.ts                      108
-│  ├─ python-inspection.ts             409
-│  ├─ python-legacy.ts                 469
-│  ├─ ratchet.ts                       109
-│  ├─ react-index-key.ts               91
-│  ├─ reconstruct.ts                   124
-│  ├─ recorded.ts                      459
-│  ├─ refactor-plan.ts                 86
-│  ├─ register.ts                      543
-│  ├─ release-download.ts              93
-│  ├─ release-install.ts               103
-│  ├─ release-verify.ts                97
-│  ├─ report-command.ts                67
-│  ├─ report.ts                        176
-│  ├─ resolve.ts                       313
-│  ├─ rules-add-command.ts             557
-│  ├─ rules-draft-command.ts           280
-│  ├─ rust-facts.ts                    133
-│  ├─ rust-resolve.ts                  182
-│  ├─ sarif.ts                         63
-│  ├─ scan-command.ts                  557
-│  ├─ schema.ts                        121
-│  ├─ session-command.ts               404
-│  ├─ shell.ts                         2116
-│  ├─ skill.ts                         41
-│  ├─ state-lease.ts                   52
-│  ├─ state.ts                         527
-│  ├─ status.ts                        381
-│  ├─ storage-command.ts               127
-│  ├─ storage-recovery.ts              87
-│  ├─ storage.ts                       102
-│  ├─ supervisor.ts                    160
-│  ├─ ts.ts                            549
-│  ├─ types.ts                         323
-│  ├─ typescript-facts.ts              482
-│  ├─ typescript-version.ts            80
-│  ├─ versions.ts                      4
-│  ├─ wasm.d.ts                        5
-│  ├─ windows-command.ts               80
-│  ├─ workspace.ts                     413
-│  └─ write-all.ts                     24
+└─ src/                        the engine. `ls src src/harness src/ci` is the inventory; the main parts are:
+   ├─ main.ts, cli.ts           entry point and command dispatch
+   ├─ gate.ts, admission.ts     hook path: which root a call reaches, and its evaluation
+   ├─ contract*.ts, lock-cache.ts  reading the contract, rebuilding the lock in memory, diagnostics
+   ├─ shell.ts, control.ts, inline-sinks.ts, git-changes.ts   the shell guard and literal writes
+   ├─ compile.ts, evaluate.ts, match.ts, ratchet.ts, decide.ts, message.ts   rules, verdicts and texts
+   ├─ session-command.ts, state.ts, recorded.ts, workspace.ts  Stop, session state, `check`
+   ├─ harness/                  six adapters, `profile.ts` and `wire.ts`
+   ├─ ci/                       GitHub and Vercel templates and status
+   └─ types.ts                  shared vocabulary (§3)
 ```
 
 ---
 
 ## 3. Central types (`src/types.ts`)
 
-```ts
-export type Severity = "deny" | "ask" | "warn";
-export type Phase = "pre" | "stop" | "commit" | "ci";
-export type Grammar = "typescript" | "tsx";       // .ts .mts .cts → typescript; .tsx .js .mjs .cjs .jsx → tsx [Δ]
-export type Read = (rel: string) => string | null;              // relative to the root; null = does not exist
-export type Files = Record<string, string>;                     // in-memory sources and fixtures
-export type Reconstruction = "exact" | "tool-will-fail" | "unknown";
-export type Clock = () => number;                               // monotonic ms; injected by the shell (O27)
-export interface Host { read: Read; now: Clock }                // what analyze consults besides the file it judges (O29)
+The definitions, with their comments, are in [src/types.ts](../src/types.ts). They are not copied here. This is the map:
 
-// ── Causes of a deny that is not a rule violation (closed list) ─────────
-export type Cause =
-  // the agent can fix it ⇒ form deny: does not consume the (file, rule) counter
-  | "protected-path" | "request-invalid" | "tool-will-fail" | "cannot-reconstruct"
-  | "syntax" | "unresolvable-import" | "shell-write" | "shell-admin" | "hook-switch" | "approval"   // hook-switch: MH-17; approval: the agent cannot grant itself approval
-  // only a human can fix it ⇒ deny + halt + notice
-  | "payload-unrecognized" | "lock-stale" | "version-mismatch"
-  | "snapshot-missing" | "state-io" | "git-missing" | "git-not-repository" | "git-error"
-  | "regex-limit" | "contract-loosened";
-export const FIXABLE_BY = {
-  "protected-path": "agent", "request-invalid": "agent", "tool-will-fail": "agent",
-  "cannot-reconstruct": "agent", "syntax": "agent", "unresolvable-import": "agent",
-  "shell-write": "agent", "shell-admin": "agent", "hook-switch": "agent", "approval": "agent",
-  "payload-unrecognized": "human", "lock-stale": "human", "version-mismatch": "human",
-  "snapshot-missing": "human", "state-io": "human", "git-missing": "human", "git-not-repository": "human",
-  "git-error": "human", "regex-limit": "human",
-  "contract-loosened": "human",
-} as const satisfies Record<Cause, "agent" | "human">;
-// "lock-stale" covers a missing, invalid, or old lock, sources that do not verify, and a disappeared preset: same remedy.
-// "regex-limit": a rule's regex may have given up on this file; its "does not match" is not an answer (O27).
-// "contract-loosened": Stop or pre-commit found a looser lock than the session or HEAD started with, and no human approval record for it.
-// "timeout" and "engine-crash" are not Cause: the launcher emits them (literal text in launcher.sh, A6).
+| Type | What it is |
+|---|---|
+| `Severity`, `Enforcement`, `Phase` | `deny`/`ask`/`warn`; `enforce`/`shadow`/`advisor`; `pre`/`stop`/`commit`/`ci`. A rule runs only in the phases its check declares |
+| `RuleLanguage`, `Grammar` | TypeScript, Python, Go and Rust; JS, JSX and TSX files use the `tsx` grammar and the TypeScript rules |
+| `Cause` | The closed list of reasons other than a rule violation. A hook blocks only on the five in `CONTROL` (`src/decide.ts`): `protected-path`, `request-invalid`, `shell-admin`, `hook-switch`, `approval`. Any other cause is a note in a hook and a failure in `pregate check` |
+| `FIXABLE_BY` | Whether the agent or the human can repair a cause. It selects the text; it does not make a hook block |
+| `HarnessId`, `HookKind`, `HookEvent` | Six harnesses (`claude-code`, `codex`, `cursor`, `grok`, `agy`, `opencode`); `pre`, `stop`, `session-start` and `post-invocation`; the normalized event an adapter produces |
+| `ProposedChange`, `Edit` | One file of a call and its edit form: `full`, `append`, `oldnew`, `sequence` (the steps of a `MultiEdit` or an agy `Edits[]`, applied in order), `hunks`, `delete`, `unknown` (the result cannot be rebuilt: only path rules apply, for example `NotebookEdit`) |
+| `Violation`, `Decision`, `Emission` | Findings as data; the verdict `none`, `deny` or `ask`; the bytes and exit code 0 or 2. There is no `allow` verdict |
+| `MatchRule`, `PatternConfig`, `Impl` | The pattern language and the closed list of rule primitives |
+| `Check`, `Alias`, `Manifest`, `Fixture` | Pack files, validated by `schema/*.json` |
+| `Preset`, `Lock`, `LockRule` | The contract and its compiled form |
+| `FitnessBinding`, `FitnessReceipt` | An adopted project assertion and its evidence |
+| `Snapshot`, `CallEvent`, `DisputeMark` | Session state on disk |
 
-// ── Normalized input (harness-agnostic) ─────────────────────────────────
-// [MULTI-HARNESS MH-W0] A16 extended by MH-07: several changes per call, Move, agy and Codex forms.
-export type HarnessId = "claude-code" | "codex" | "cursor" | "grok" | "agy";
-export type HookKind = "pre" | "stop" | "session-start";       // what a registration names: hook <kind> --harness <id>
-export interface HookEnv { grokEvent: string | null; projectDir: string | null; remote: boolean }
-export interface Session {
-  id: string;                      // the harness's own id; state indexes it together with `harness` (MH-05)
-  harness: HarnessId;
-  agentId: string | null;
-  turnId: string | null;           // if missing, the turn is derived from the last recorded Stop
-  interactive: boolean;            // Claude Code only: mode ∈ {default, acceptEdits, auto, plan}
-}                                  //   ∧ no agentId ∧ CLAUDE_CODE_REMOTE ≠ "true"; if unknown ⇒ false
-export interface ProposedChange {  // produced by an adapter and consumed by gate.onPreEdit (A16, MH-07)
-  session: Session; callId: string; tool: string;
-  path: string;                    // absolute, with no . .. segments or // (otherwise the adapter rejects the call)
-  edit: Edit;
-  from: string | null;             // origin of a Move, which carries its own change { form: "delete" }
-}
-export interface ProposedCommand { session: Session; callId: string; tool: string; command: string; cwd: string }
-export type HookEvent =
-  | { kind: "session-start"; session: Session; cwd: string }
-  | { kind: "pre-edit"; changes: ProposedChange[] }           // ≥ 1, from a single call
-  | { kind: "pre-command"; command: ProposedCommand }
-  | { kind: "stop"; session: Session; cwd: string; reentry: boolean };
-export interface Rejected { cause: Cause; kind: HookEvent["kind"]; reentry: boolean; session: Session | null; dirs: string[] }   // MH-06
-export type Edit =
-  | { form: "full"; content: string }
-  | { form: "append"; text: string }
-  | { form: "oldnew"; old: string; neu: string; all: boolean; lines: [number, number] | null }   // lines: 1-based, inclusive
-  | { form: "hunks"; hunks: Hunk[] }
-  | { form: "delete" }
-  | { form: "unknown"; cause: string };
-export interface Hunk { anchor: string | null; old: string[]; neu: string[]; eof: boolean }
+"timeout" and "engine-crash" are not causes: the launcher emits those texts (A6).
 
-// ── Output ───────────────────────────────────────────────────────────────────────
-export interface Violation {       // data only: message.ts builds the text from lock.rules[].text
-  rule: string;                    // FQN of the winning alias, e.g. "core/CC-FN-001"
-  path: string; line: number;      // relative to the root; 1-based
-  symbol: string;                  // "Invoice.calculateTotals" | "<module>" (not sanitized; message.ts sanitizes it)
-  measured: number | null; limit: number | null; atSessionStart: number | null;
-  severity: Severity;
-}
-export interface Decision {
-  verdict: "none" | "deny" | "ask"; // "none" = no objection; "allow" does not exist
-  halt: boolean;
-  cause: Cause | null;             // null ⇔ the deny/ask is due to violations
-  violations: Violation[];         // introduced and causing the verdict
-  warnings: Violation[];           // introduced warns → additionalContext
-  attempt: number;                 // attempt n on (agent, file, rule)
-  compact: string; full: string;   // ≤ 256 / ≤ 4,000
-  notice: string | null;           // to the human: systemMessage / stopReason
-  lockHash: string | null;
-}
-export interface Emission { stdout: string; stderr: string; exit: 0 | 2 }   // exit 1 unrepresentable
-export interface DecideInput {
-  lock: Lock | null;               // null only with a human cause
-  session: Session; event: HookEvent["kind"]; path: string | null;
-  introduced: Violation[]; form: Form | null; protectedPath: boolean;
-  history: CallEvent[];            // for the same (agent, file), ordered by `at`
-  turnDenials: number;             // for the same agent in the turn, including form denies
-  astHash: string | null;
-  stop: { blocks: number; reentry: boolean; approved: Violation[] } | null;   // approved: asks already approved (§4.3)
-}
-
-// ── Pattern language: closed subset of ast-grep rules ─────────────────
-export interface MatchRule {
-  pattern?: string; kind?: string; regex?: string; matches?: string;
-  nthChild?: number | { position: number; reverse?: boolean; ofRule?: MatchRule };
-  has?: Relation; inside?: Relation; follows?: Relation; precedes?: Relation;
-  all?: MatchRule[]; any?: MatchRule[]; not?: MatchRule;
-}
-export interface Relation extends MatchRule { field?: string; stopBy?: "neighbor" | "end" | MatchRule }
-export interface PatternConfig {   // "x-*" keys are ignored (notes); any other unknown key ⇒ error
-  id: string; rule: MatchRule;
-  constraints?: Record<string, MatchRule>; utils?: Record<string, MatchRule>;
-  files?: string[]; ignores?: string[];  // accepted in the format; compile copies them into params.paths/exclude
-  since?: { dependencies: string[]; version: string };
-  when?: { cacheComponents: "on" | "off" }; // literal cacheComponents on the first existing root next.config.js, .mjs, or .ts
-}
-
-export type Placement = "new-in-exclude" | "edit-generated-or-excluded" | "no-language-pack-in-layer";
-export type Impl =
-  | { kind: "pattern"; patterns: { typescript: PatternConfig[] } }
-  | { kind: "primitive"; primitive: "metric"; metric: "fn.lines" | "fn.params" | "class.publicMethods" | "control.nesting" | "file.lines" | "file.publicExports" | "heritage.depth"; ratchet?: "no-increase" }
-  | { kind: "primitive"; primitive: "banned-import" }                       // params.packages
-  | { kind: "primitive"; primitive: "layer-edge" }                          // lock.layers
-  | { kind: "primitive"; primitive: "diff"; op: "no-decrease" | "no-increase";
-      count: "markers" | "import-cycles" | { pattern: PatternConfig } }     // substring, cyclic import component, or AST count
-  | { kind: "primitive"; primitive: "forbidden-path" }                     // params.globs; the reviewed path is present
-  | { kind: "primitive"; primitive: "placement"; cases: Placement[] };
-
-// ── On-disk formats (validated by schema/*.json; the engine reads these fields) ─────────
-export interface Check {
-  id: string; version: string; area: string;
-  cardinality: "singleton" | "multi"; dimension: string; minSeverity: Severity | null;
-  params: Record<string, unknown>;             // parameter JSON Schema
-  impl: Impl; phase: Phase[]; feedback: { message: string };
-}                                               // v1 keys (ir, measures, fingerprint…) accepted and ignored
-export interface Alias {
-  id: string; check: string; defaults: Record<string, unknown>; severity: Severity | "off";
-  source: { work: string; locator: string; paraphrase: string };
-  why: string; fixHint: string; avoid: string; examples?: { pass: string; fail: string };
-}
-export interface Manifest {
-  id: string; version: string; status: "complete" | "preview";
-  conflicts: { with: string; dimension: string; suggest: { use: string }; why: string }[];
-  invariants: Alias[];
-}
-export interface Fixture {
-  language: "typescript"; params: Record<string, unknown>;
-  context?: { layers?: Record<string, Layer>; scope?: { include?: string[]; exclude?: string[] };
-              generatedMarkers?: string[] };
-  target: string; before: string | null;       // "before/" for diff and ratchet
-  expect: { verdict: "pass" | "fail"; violations?: { line: number; measured?: number }[] };
-  trap?: { family: string; origin: "real" | "corpus" | "forge"; discovered: string; note: string };
-}
-
-// ── Preset (MVP subset of §8.3) and lock ────────────────────────────────────────
-export interface Layer { paths: string[]; mayImport: string[]; kind: "core" | "port" | "adapter" | "main" }
-export interface Loop {
-  maxDenialsPerFileRule: number; maxDenialsPerTurn: number; noProgressLimit: number;
-  maxStopBlocks: number; allowAsk: boolean; maxDetailedViolations: number;
-}
-export interface Preset {
-  name: string; version: string; engine: string;
-  sources: ({ ns: "core"; kind: "builtin"; version: string } | { ns: string; kind: "path"; path: string })[];
-  methodologies: string[];
-  scope?: { include?: string[]; exclude?: string[] }; generatedMarkers?: string[];
-  enforcement?: "enforce" | "shadow";
-  layers?: Record<string, Layer>;
-  resolve?: Record<string, { use: string; params?: Record<string, unknown>; severity?: Severity; note?: string }>;
-  overrides?: Record<string, Severity | "off" | { severity?: Severity | "off"; params?: Record<string, unknown>; note?: string }>;
-  ratchet?: { mode: "strict" | "no-new" };
-  loop?: Partial<Loop> & { escalate?: "stop" };   // D15.5: stop only
-  failMode?: "closed";                            // D15.6: closed only (accepted for compatibility)
-  coexist?: { arkgate?: { ownedByArkgate: string[]; config?: string; note?: string } };
-}
-export interface LockRule {
-  id: string;                      // FQN of the winning alias
-  aliases: string[];               // every alias that shares the effective rule
-  check: string;                   // "core/complexity/fn-max-lines@1.0.0"
-  impl: Impl;
-  params: Record<string, unknown>; // resolved; `paths`/`exclude` with @layers expanded and files/ignores copied in
-  severity: Severity; phases: Phase[];
-  integrity: boolean;              // immune to shadow; does not admit off
-  origin: Record<string, string>;  // "params.max" → "resolve.fn.size" | "overrides.CC-FN-001" | "alias"
-  text: { message: string; why: string; fix: string; avoid: string | null; source: string };
-}
-export interface Lock {            // lockHash = sha256 of the file bytes (the text is already canonical JSON)
-  lockVersion: 1; engine: string; core: string;
-  coreHash: string;                // Δ O41: sourcesHash of the builtin catalog it was compiled with
-  presetHash: string; sourcesHash: string;
-  preset: { name: string; version: string; methodologies: string[] };
-  enforcement: "enforce" | "shadow";
-  scope: { include: string[]; exclude: string[] }; generatedMarkers: string[];
-  layers: Record<string, Layer>;
-  sourceDirs: string[];            // path-source folders (protected in addition to the fixed ones, §4.1 step 5)
-  ratchet: "strict" | "no-new"; loop: Loop;
-  ownedByArkgate: string[];        // listed, never evaluated
-  rules: LockRule[];               // canonical order by id
-}
-
-// ── Analysis and state ───────────────────────────────────────────────────────────
-export interface Analysis {        // one file in one state
-  symbols: string[]; violations: Violation[];
-  counts: Record<string, number>;  // diff rules: rule → count
-  astHash: string | null;          // normalized tree without comments or trivia (no progress)
-}
-export type Form = { cause: Cause; line: number | null };   // analysis impossible ⇒ deny
-export interface Snapshot {        // sessions/<sid>/<rootHash>/snapshot.json
-  root: string;                    // absolute root path (Stop needs it)
-  head: string | null;             // null = repo with no commits ⇒ every file is new
-  start: boolean;                  // created by SessionStart (accepts the root, A20)
-  dirty: Record<string, string | null>;      // only if start: rel → blob sha256 | null (did not exist);
-}                                            //   if !start, {} ⇒ every "before" = HEAD (never blanks it)
-export interface CallEvent {       // contents of the event file (for decide and for manual labeling)
-  at: number;                      // ms, set by the shell; history() sorts by at
-  callId: string; turn: string; agentId: string | null; kind: HookEvent["kind"]; path: string | null;
-  verdict: Decision["verdict"]; halted: boolean; form: Cause | null; shadowed: boolean;
-  violations: Violation[];         // introduced deny/ask (counters, precision, correction in one attempt)
-  afterSha: string | null;         // on deny, ask, shadowed, or a told finding, `after` is copied to blobs/<afterSha>
-  astHash: string | null;
-}
-// Name: <turnH>~<agentH>~<fileH>~<verdict>~<form:0|1>~<callIdH>.json   (H = sha256[:12]; agentH "-" = principal;
-//         on Stop fileH = "stop" and callIdH = H(sid + at))
-//   · per-turn cap: readdir and count of <turnH>~<agentH>~*~deny~* (includes form denies)
-//   · counters, no progress, and consecutive form: only *~<agentH>~<fileH>~* are read
-//   · Stop blocks for the turn: <turnH>~-~stop~deny~*
-```
+An event file is named `<turnH>~<agentH>~<fileH>~<verdict>~<form:0|1>~<callIdH>.json` (H = sha256[:12]; agentH `-` is the main agent; on Stop fileH is `stop`). The per-turn cap needs only a `readdir`, and the counters read only the files of that agent and file (A11).
 
 **Cuts relative to §13.2:** no `batchId`, `fromPath`, `change.kind: delete|move`, `tool.form`, or `before`/`after`/`reconstruction` on the type (A16), and no `Violation.why/fix/text` (they live in the lock and `message.ts` renders them).
 
@@ -535,47 +204,48 @@ Installation: `<DATA> = ${XDG_DATA_HOME:-$HOME/.local/share}/pregate` at setup. 
 
 ### 4.0 The launcher (parent process)
 
-`pregate setup` writes it from `assets/launcher.sh` as `<DATA>/bin/pregate`, with its engine's version, and every global registration `exec`s it through the frozen MULTI-HARNESS MH-22 command (an inline guard that, when the launcher is missing or empty, denies Pre only if there is a preset).
+`pregate setup` writes it from `assets/launcher.sh` as `<DATA>/bin/pregate`, with its engine's version, and every global registration `exec`s it through the frozen MULTI-HARNESS MH-22 command (an inline guard for a launcher that is missing or empty; it follows the same `uncertainty` rule as step 4).
 
 1. It resolves the engine beside itself: `<DATA>/<version>/pregate`, with `<DATA>` = two levels above `$0` (because of the `~/.local/bin/pregate` symlink, one `readlink`). Never from the environment of the moment (MH-18). Its own commands run with `PATH=/usr/bin:/bin`; the engine receives the original PATH (MH-15).
 2. If there are arguments and the first is not `hook` (`check`, `explain`, `setup`, …), it `exec`s the engine, without supervision: `check` can last more than 5 s in pre-commit and its exit 1 is legitimate. A missing or empty engine exits with 1 (empty, it would run as an empty script: exit 0).
 3. If it is `hook <event>`, or if there are no arguments (`$# = 0` ⇒ `hook auto`, §13.7), it supervises:
-   - Explicit Pre reads stdin directly. Only if the engine returns exit 3 is the replay that comes after the version line extracted. Stop, SessionStart, and auto keep the initial copy: Stop reads `stop_hook_active` and auto reads `hook_event_name`. stdout and stderr always go to files (not to `$(...)`).
-   - Hard deadline without depending on `wait`: `trap … USR1`, and a background timer does `kill -USR1 $$` when it expires; the trap kills the engine with `kill -9` and emits the fail-closed output. The trapped signal interrupts the parent's `wait`, so the output arrives even if the engine does not die (filesystem hung in state D). Deadlines: Pre 5 s (O30), Stop 45 s, SessionStart 10 s. `TERM`/`HUP` (the harness cancelled) also deny.
-4. Protocol (MULTI-HARNESS §10.1): `rc ∈ {0,2}` forwards stdout and stderr and exits with `rc`, except an exit 2 with blank stderr, which Codex would let through. Exit 3 with first line `ENGINE_VERSION` on stdout runs `<DATA>/<v>/pregate` **once**, with the same stdin and within the same deadline (MH-19). Pre returns its original stdin after that line; a missing replay or one that does not start with a JSON object is rejected. An invalid version, a missing engine, or a second exit 3 are fail-closed. Anything else (own engine missing or empty, crash, SIGKILL/OOM, deadline expired, exit 1) emits the **event's fail-closed output**, literal text in the script:
-   - **Pre**, the same on all six harnesses: exit 2, empty stdout, and a stderr line of ≤ 256 characters, "PREGATE could not evaluate: …; report it to the user" (MH-15).
-   - **Stop**, only on Claude Code (`--harness claude-code` without `GROK_HOOK_EVENT` or `CURSOR_VERSION`): `decision:"block"` + stderr, exit 2, if `stop_hook_active` is not `true`; if it is, `systemMessage` and exit 0. On the others, neutral.
-   - **SessionStart**, only on Claude Code: `systemMessage`, exit 0. On the others, neutral.
+   - Explicit Pre reads stdin directly. Stop, SessionStart, and auto keep the initial copy: Stop reads `stop_hook_active` and auto reads `hook_event_name`. stdout and stderr always go to files (not to `$(...)`).
+   - Hard deadline without depending on `wait`: `trap … USR1`, and a background timer does `kill -USR1 $$` when it expires; the trap kills the engine with `kill -9` and handles it as an engine failure (step 4). The trapped signal interrupts the parent's `wait`, so the output arrives even if the engine does not die (filesystem hung in state D). Deadlines: Pre 5 s (O30), Stop 45 s, SessionStart 10 s. `TERM`/`HUP` (the harness cancelled) are handled the same way.
+4. Protocol: `rc ∈ {0,2}` forwards stdout and stderr and exits with `rc`, except an exit 2 with blank stderr, which Codex would let through. Anything else (own engine missing or empty, crash, SIGKILL/OOM, deadline expired, exit 1) is an engine failure, and the preset decides:
+   - **Default:** the call goes through. The launcher exits 0 and writes one line on stderr, `PREGATE NOTE engine-failure: … This call was not checked. Not blocked.` The native Cursor `preToolUse` also prints `{"permission":"allow"}`.
+   - **`"uncertainty": "closed"` in the preset:** the launcher emits the event's fail-closed output. **Pre** is exit 2, empty stdout, and a stderr line of ≤ 256 characters, "PREGATE could not evaluate: …; report it to the user"; on agy it is exit 0 with `{"decision":"deny","reason"}`. **Stop**, only on Claude Code, is `decision:"block"`, or `systemMessage` and exit 0 if `stop_hook_active` is `true`. **SessionStart**, only on Claude Code, is `systemMessage` and exit 0. On the other harnesses Stop and SessionStart stay neutral.
+   - In a directory without local consent it exits 0 with no text in both cases.
+   - The launcher still understands exit 3 with a version line (MH-19), which older engines used to hand a call to the pinned engine. The current engine never answers it: any engine reads any project's contract.
 
-**Verified in this synthesis** with the prototype (bash 3.2 and dash): a 400 KB stdin passes intact, exits 0 and 2 are forwarded, SIGKILL and exit 1 give deny with exit 2, and an infinite loop is cut off at 2.03 s. It adds between 0.8 and 1.3 ms. The `trap … USR1` and stdout-to-file are verified on day 1 (§9.3 f).
+**Verified in this synthesis** with the prototype (bash 3.2 and dash): a 400 KB stdin passes intact, exits 0 and 2 are forwarded, SIGKILL and exit 1 gave deny with exit 2 (now only with `"uncertainty": "closed"`), and an infinite loop is cut off at 2.03 s. It adds between 0.8 and 1.3 ms. The `trap … USR1` and stdout-to-file are verified on day 1 (§9.3 f).
 
 **Residual risk that remains.** That `sh` itself dies, or that the machine has no `/bin/sh`. Stop, pre-commit, and CI cover it (U10).
 
 ### 4.1 PreToolUse `Write | Edit`
 
-Every known cause goes through `decide → encode`. The unforeseen exits with exit 1 and the launcher answers (A6).
+The edit tools go through the same steps: for Claude Code `Write`, `Edit`, `MultiEdit` and `NotebookEdit`. Every known cause goes through `decide → encode`. A cause outside `CONTROL` (§3) is a **note**: one `PREGATE NOTE` line, once per file and session, and the call goes through. The unforeseen exits with exit 1 and the launcher answers (A6).
 
 | # | Step | Budget | If it fails |
 |---|---|---|---|
-| 0 | Launcher (§4.0) | ~1 ms (measured) | Event fail-closed output |
+| 0 | Launcher (§4.0) | ~1 ms (measured) | Note and allow, or the fail-closed output with `"uncertainty": "closed"` |
 | 1 | Engine startup (Bun + bytecode, no WASM) | 14–16 ms (measured) | Crash ⇒ step 0 |
-| 2 | `profile(flag, raw, env)` → adapter `decode` → `HookEvent`, `Rejected` or `null`; edit keys are closed per adapter | < 1 ms | `Rejected` with no directories denies; otherwise neutral only when no directory or recorded session root reaches a preset (MH-06). `null` ignores Grok shutdown. Unknown reconstruction denies inside scope |
+| 2 | `profile(flag, raw, env)` → adapter `decode` → `HookEvent`, `Rejected` or `null`; edit keys are closed per adapter | < 1 ms | `Rejected` is a `payload-unrecognized` note when a directory of the call reaches an enabled root, otherwise neutral (MH-06). `null` ignores Grok shutdown |
 | 3 | Adapter tool dispatch constructs all `ProposedChange`s; unsupported edits become `unknown`. Empty old text creates a missing file (MH-13) | 0 | — |
-| 4 | Canonicalize paths and locate the first accepted preset (A20/MH-33), including a move's origin | < 1 ms (+ git on first contact) | No root: machine protections only, no git, WASM or state. A recorded root whose preset disappeared gives `lock-stale`; an unaccepted nested root is skipped |
+| 4 | Canonicalize paths and locate the first accepted preset (A20/MH-33), including a move's origin | < 1 ms (+ git on first contact) | No root: machine protections only, no git, WASM or state. A recorded root whose preset disappeared gives a `lock-stale` note; an unaccepted nested root is skipped |
 | 5 | `paths.protects`: machine configs, installation/state and `**/.pregate/**` always; `.git/**`, project harness configs and `path` rule sources inside a rooted session. Realpaths and case-insensitive matching (A26/MH-17/30). Valid `.pregate/requests/*.json` is the only rooted exception | < 0.5 ms | `protected-path` / `request-invalid` |
-| 6 | Parse lock and check engine/core. Recompile the current preset with current builtin/path/library/cached Git sources and compare the complete compiler output with normalized disk lock bytes. No fixture execution or replacement write. Within a Pre edit call, each root's admitted lock is reused for its overlay and dependency reviews; the next hook admits it again. `state.sourcesOk` additionally checks source identity per lock/session. | Compilation and source reads are measured as part of the total hook budget; the earlier 1–2 ms hash-only estimate does not describe this implementation. | `lock-stale` or `version-mismatch` ⇒ deny + halt and request explicit `pregate preset compile` (A9). |
+| 6 | Read the lock and compile the current preset with the current builtin, path, library and cached Git sources, in memory. The compiled lock judges the call, also when the lock on disk is missing, altered, behind the preset or written by another engine. No fixture runs and nothing is written to the project. Within a Pre edit call each root's lock is reused for its overlay and dependency reviews | Compilation is part of the hook budget; see the compiled-lock cache below | `lock-stale` or `version-mismatch` note, only when the preset itself is missing or does not compile on this engine |
 | 7 | `evaluate.placement(lock, phase, …)` without parsing (only rules with that phase): EVA-SCOPE-001 (new file in `exclude`; language without a pack inside a layer) and EVA-GEN-002 (editing an existing file with a substring marker or in `exclude`). Out of scope and with no placement ⇒ `none` | < 0.5 ms | Violation ⇒ deny by rule |
-| 8 | `reconstruct.apply(current, edit)` | < 1 ms | `tool-will-fail` (form deny "re-read and resend"); `unknown` ⇒ `cannot-reconstruct`, only when a rule reads the text of that path (`evaluate.readsText`) or an import rule resolves through it; otherwise the path rules still run |
-| 9 | Snapshot (session, root): existing, or created on first contact (`start: false`, `dirty: {}` ⇒ every "before" = HEAD). `before_session` = blob from `dirty`, or `head/<H(rel)>.json` (the first time, `git cat-file` of `snapshot.head`, stored with `link`), or `null` if the file is new in the session | 0 after the first touch; ~20 ms on the first | `<rootHash>/` without `snapshot.json` ⇒ `snapshot-missing` (deny + halt). Git missing, not a repository, or a git error ⇒ `git-missing`, `git-not-repository` or `git-error` |
-| 10 | Lazy WASM init (only the file's grammar) + `ts.parse(after)` + `ts.errorIn(parsed, window)`. **[Δ wave 3]** That `Parsed` is what `analyze(after)` receives: a single parse of the "after". The window is computed from the common prefix and suffix with `current`. An ERROR or MISSING node that **intersects** the window ⇒ error | 7 ms + ~11 µs/line | `syntax` with its line (form deny) |
-| 11 | `analyze(after)`: rules with `phase ∋ pre`, filtered by `paths`/`exclude`/language and without `ownedByArkgate`. Patterns, metrics, imports + re-exports (≤ 3 hops, ≤ 32 files read) | 1–10 ms | In a layer with `mayImport ≠ ["*"]`: `unresolved` import, `too-deep` re-exports, or invalid tsconfig ⇒ `unresolvable-import` (form deny) **[Δ §4.4]** |
-| 12 | `analyze(before_session)`, recomputed (A12), **[Δ wave 3]** under `comparedLock(lock, after)`: diff rules, those the "after" violates, and import rules; the rest cannot change `introduced()` (`ratchet.test.ts` proves it on the catalog fixtures) | ~4 ms (300 lines) / ~25 ms (2,000); less with `comparedLock` | **[Δ wave 2]** A form cause in the "before" counts as an absent `before`: all of `after` is new (strict), which the agent can correct; a deny on text that cannot change does not |
+| 8 | `reconstruct.apply(current, edit)` | < 1 ms | `tool-will-fail` note; `unknown` ⇒ `cannot-reconstruct` note, only when a rule reads the text of that path (`evaluate.readsText`) or an import rule resolves through it; otherwise the path rules still run |
+| 9 | Snapshot (session, root): existing, or created on first contact (`start: false`, `dirty: {}` ⇒ every "before" = HEAD). `before_session` = blob from `dirty`, or `head/<H(rel)>.json` (the first time, `git cat-file` of `snapshot.head`, stored with `link`), or `null` if the file is new in the session | 0 after the first touch; ~20 ms on the first | `<rootHash>/` without `snapshot.json` ⇒ `snapshot-missing` note. Git missing, not a repository, or a git error ⇒ a `git-missing`, `git-not-repository` or `git-error` note |
+| 10 | Lazy WASM init (only the file's grammar) + `ts.parse(after)` + `ts.errorIn(parsed, window)`. **[Δ wave 3]** That `Parsed` is what `analyze(after)` receives: a single parse of the "after". The window is computed from the common prefix and suffix with `current`. An ERROR or MISSING node that **intersects** the window ⇒ error | 7 ms + ~11 µs/line | `syntax` warning with its line; the file is not evaluated |
+| 11 | `analyze(after)`: rules with `phase ∋ pre`, filtered by `paths`/`exclude`/language and without `ownedByArkgate`. Patterns, metrics, imports + re-exports (≤ 3 hops, ≤ 32 files read) | 1–10 ms | In a layer with `mayImport ≠ ["*"]`: `unresolved` import, `too-deep` re-exports, or invalid tsconfig ⇒ `unresolvable-import` warning **[Δ §4.4]** |
+| 12 | `analyze(before_session)`, recomputed (A12), **[Δ wave 3]** under `comparedLock(lock, after)`: diff rules, those the "after" violates, and import rules; the rest cannot change `introduced()` (`ratchet.test.ts` proves it on the catalog fixtures) | ~4 ms (300 lines) / ~25 ms (2,000); less with `comparedLock` | **[Δ wave 2]** A form cause in the "before" counts as an absent `before`: all of `after` is new (strict) |
 | 13 | `ratchet.introduced(lock, rel, before, after)` | < 1 ms | — |
-| 14 | `decide()`: `readdir` of `events/` (the agent's per-turn cap, including form denies), read of events for the same (agent, file) ordered by `at` for counters, no progress (repeated `astHash` or a count that does not fall), and **3 form denies in a row on the file ⇒ halt** **[Δ]**. `ask` only if `session.interactive ∧ loop.allowAsk ∧ path not protected`. In `shadow`, `shadowed` is set (`blocking`, §7.2 #3) | 1–3 ms | — |
-| 15 | Write the `CallEvent` (tmp + rename; name with keys) and, on deny, ask, `shadowed`, or a told finding, `after` in `blobs/<afterSha>` | < 1 ms | `state-io` (deny + halt): without state there are no counters |
-| 16 | Selected adapter `encode`, one `writeSync` per channel. Five dialects: MULTI-HARNESS MH-14; no adapter emits `allow` | < 1 ms | — |
+| 14 | `decide()`: `readdir` of `events/` (the agent's per-turn cap, including control denials), read of events for the same (agent, file) ordered by `at` for counters, no progress (repeated `astHash` or a count that does not fall), and **3 control denials in a row on the file ⇒ halt** **[Δ]**. `ask` only if `session.interactive ∧ loop.allowAsk ∧ path not protected`. In `shadow`, `shadowed` is set (`blocking`, §7.2 #3) | 1–3 ms | — |
+| 15 | Write the `CallEvent` (tmp + rename; name with keys) and, on deny, ask, `shadowed`, or a told finding, `after` in `blobs/<afterSha>` | < 1 ms | `state-io` note: without state there are no counters |
+| 16 | Selected adapter `encode`, one `writeSync` per channel. Six dialects; only the native Cursor hook prints an explicit `{"permission":"allow"}` | < 1 ms | — |
 
-**Why an ERROR outside the window cannot hide anything new (A19).** What is outside the window is byte for byte equal to `current`. `current` is either the state left by a call already evaluated in this session, or the base (snapshot or HEAD), or the result of a shell escape, which Stop evaluates with the window against `before_session`. That text contributes no introduced violations, and the ratchet discounts it. If the new text falls inside an ERROR node that starts outside, that node intersects the window and denies.
+**Why an ERROR outside the window cannot hide anything new (A19).** What is outside the window is byte for byte equal to `current`. `current` is either the state left by a call already evaluated in this session, or the base (snapshot or HEAD), or the result of a shell escape, which Stop evaluates with the window against `before_session`. That text contributes no introduced violations, and the ratchet discounts it. If the new text falls inside an ERROR node that starts outside, that node intersects the window and the file gets the `syntax` warning.
 
 **Measured totals [Δ wave 3]** with `bun run bench` (30 runs per path, release binary behind the launcher via `sh -c`, new session per sample; macOS arm64, load ~2.2). Budgets: p95 ≤ 150 ms on every path, p50 ≤ 25 ms on shell (§7.2 #5):
 
@@ -602,13 +272,13 @@ Measured with the real `hook pre` binary on a `backend-clean-ddd` fixture plus o
 | Cold (the cache is deleted; recompiles) | 60.6 ms | 64.4 ms |
 | Warm (reuses the compiled lock) | 41.1 ms | 43.5 ms |
 
-The cold and the warm decision are identical. Changing the lock or that rule invalidates the entry and denies `lock-stale`; a corrupt entry is recompiled and leaves the same decision.
+The cold and the warm decision are identical. Changing the lock or that rule invalidates the entry; the hook compiles again and judges with the result. A corrupt entry is recompiled and leaves the same decision.
 
 **Output in Claude Code:**
 
 | Verdict | stdout / stderr / exit |
 |---|---|
-| `none` | empty / — / 0 |
+| `none` | empty / — / 0. A note, an advisory or a warning is `additionalContext` |
 | `none` with `warnings` | `hookSpecificOutput.additionalContext` ("informational; no action required for this task") / — / 0 |
 | `deny` | `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":full}}` **[Δ wave 2: the whole `full`; its first line is the compact ≤ 256]**, plus `"continue":false,"stopReason":notice` if there is `halt` / `full` / **2** |
 | `ask` | `permissionDecision:"ask"`, `permissionDecisionReason` = notice (to the human), `additionalContext` = `full` / — / 0 |
@@ -641,34 +311,34 @@ Deletions (`rm`, …) of source are not denied: the truth is the tree (SPEC §10
 
 The launcher watchdog is 45 s and the hook `timeout` is 60 s.
 
-1. For each session root (`state.roots(sid)`: `snapshot.root` of each `<rootHash>/`), the candidates are `git diff --name-only <snapshot.head>`, plus the untracked, plus `snapshot.dirty`. A Stop with no snapshot still denies when `cwd` is an enabled project Git cannot read (`git-missing`, `git-not-repository`, or `git-error`). A readable repository the session never reached stays silent. Roots are judged one at a time: first those touched by this turn's events, then the `cwd`'s, then the rest. The first one that blocks decides and stops. With a 30 s budget (`STOP_BUDGET_MS`, under the watchdog), unjudged roots are named in an incomplete Stop (`stopIncomplete.reason = "budget"`, `stopSkipped`); pre-commit and CI keep judging them, and the next Stop judges them before the rest, so no root goes unjudged forever. `stopFingerprint` also stays within the budget: if it runs out, that Stop follows the per-turn rule. Each root emits `PREGATE-STOP-ROOT i/n <root>`, so a timeout names the root in progress.
+1. For each session root (`state.roots(sid)`: `snapshot.root` of each `<rootHash>/`), the candidates are `git diff --name-only <snapshot.head>`, plus the untracked, plus `snapshot.dirty`. A Stop with no snapshot prints a note when `cwd` is an enabled project Git cannot read (`git-missing`, `git-not-repository`, or `git-error`); the files are not judged. A readable repository the session never reached stays silent. Roots are judged one at a time: first those touched by this turn's events, then the `cwd`'s, then the rest. The first one that blocks decides and stops. With a 30 s budget (`STOP_BUDGET_MS`, under the watchdog), unjudged roots are named in an incomplete Stop (`stopIncomplete.reason = "budget"`, `stopSkipped`); pre-commit and CI keep judging them, and the next Stop judges them before the rest, so no root goes unjudged forever. `stopFingerprint` also stays within the budget: if it runs out, that Stop follows the per-turn rule. Each root emits `PREGATE-STOP-ROOT i/n <root>`, so a timeout names the root in progress.
 2. The "befores" are read with **a single** `git cat-file --batch` (or the snapshot blobs). Then `analyze` (phase `stop`) and `introduced` run, with the error window against `before_session`.
 3. **`ask` already approved.** If the on-disk file sha equals the `afterSha` of a `CallEvent` with verdict `ask`, those `ask` violations move to `stop.approved`: they are reported to the human via `systemMessage` and do not block. Otherwise Stop would push the agent to revert what the human accepted.
 4. If introduced denies or asks remain and `state.stopBlocks(sid, turnH)` is less than `maxStopBlocks`: exit 2 + `{"decision":"block","reason":…}`. The reason includes "Do not remove functionality or tests to comply; if the fix exceeds the task, stop and report it to the user".
-5. If the cap was reached, or if `reentry` and something fails: `systemMessage` to the human with what is pending and the open requests in `.pregate/requests/`.
-6. Warns go out through `additionalContext`.
+5. If the cap was reached: `systemMessage` to the human with what is pending and the open requests in `.pregate/requests/`.
+6. A nonblocking Stop adds no agent context, because that would continue the turn. Warnings and shadow findings stay in the recorded event for `pregate report`; a note goes to the human as `systemMessage`.
 7. Each Stop records its `CallEvent` with `fileH = "stop"`.
 
 ### 4.4 SessionStart
 
-- **Outside git:** Pre calls deny with `git-not-repository` (or `git-missing` / `git-error` when that is the failure) (A27).
+- **Outside git:** the session start tells the human. Each Pre call and Stop is not checked and prints a `git-not-repository` note (or `git-missing` / `git-error` when that is the failure). `pregate check` and `pregate audit` still evaluate the directory (A27).
 - **No preset:** silent, with no session state (MH-17).
-- **Invalid, old, or other-version lock:** notice; Pre calls will apply step 6.
+- **Invalid preset:** notice; Pre calls print the note of step 6. A missing, old or other-version lock is rebuilt in memory and needs no step.
 - **Checks and snapshot:** the complete `sourcesHash` is verified (hash of the evaluable JSON of the `path` sources) and `<rootHash>/sources.json` is written. The snapshot (`start: true`) is built with `git rev-parse HEAD` + `git status -z --untracked-files=all`, copies dirty in-scope files to `blobs/`, and is created by renaming the temporary directory.
-- **Context for the agent:** Claude `additionalContext` includes the lock summary and `<DATA>/bin/pregate check --stdin --path <file> --format agent`. Other adapters have no verified SessionStart channel; agy registers none.
-- **Without SessionStart:** first Pre snapshots HEAD; root acceptance also permits an uncommitted preset that predates first contact (MH-33). That first contact allows two seconds of file-clock skew. Later contacts do not. An enabled preset the session has not accepted is `lock-stale`, not a silent allow.
+- **Context for the agent:** Claude `additionalContext` includes the lock summary and `<DATA>/bin/pregate check --stdin --path <file> --format agent`. Every adapter except Grok can carry this context (`src/capabilities.ts`).
+- **Without SessionStart:** first Pre snapshots HEAD; root acceptance also permits an uncommitted preset that predates first contact (MH-33). That first contact allows two seconds of file-clock skew. Later contacts do not. An enabled preset the session has not accepted is a `lock-stale` note, not a silent allow.
 
 ### 4.5 `pregate check` (pre-check, pre-commit, and CI)
 
 | Mode | "Before" | "After" | Preset, sources, and lock |
 |---|---|---|---|
-| `--stdin --path P --format agent` | HEAD **[Δ]** | stdin | Lock on disk. Read only, no state |
+| `--stdin --path P --format agent` | HEAD **[Δ]** | stdin | Lock rebuilt from the preset on disk. Read only, no state |
 | `--staged --ratchet` | HEAD | Index | **From the index** (`cat-file --batch`, a single spawn for everything). Recompiled without running fixtures and compared byte for byte with the index's lock (A10) **[Δ §6.5]** |
 | `--ratchet --base <sha>` (CI) | `merge-base` | Tree | From the tree. The CI template first runs `pregate rules test` on every `path` source (U2), then recompiles and compares |
 
-- **Enforcement:** `check` and `decide` share `blocking(lock, violations, cause)`. The preset selects a default; an active alias/check override can select `enforce` or `shadow` independently (O53). Integrity always enforces. Form causes still use the preset default, with human causes and protected-path guards always blocking.
+- **Enforcement:** `check` and `decide` share `blocking(lock, violations, cause)`. The preset selects a default; an active alias/check override can select `enforce` or `shadow` independently (O53), or `advisor`. The builtin core enforces in a `shadow` or `enforce` contract and informs in an `advisor` one. A cause that stops evaluation fails `check` in any mode, except a syntax or import gap that hides no enforcing rule.
 - **Output:** exit 1 if anything blocking remains (`deny` or `ask`), the lock does not match, or the version differs. `warn` ⇒ exit 0 with the text. In pre-commit and CI there is no state and no counters: every introduced blocking violation fails.
-- MH-19/20/28: pre-commit invokes global `pregate` on PATH. `check`, `explain` and `preset show` delegate to the lock's engine; `preset compile` uses the current engine. Pins below `FLOOR = "0.0.1"` deny as `lock-stale`; missing pinned engines request `pregate update --engine <v>`. `check --staged` reports registration/trust drift without changing its verdict.
+- MH-19/20/28: pre-commit invokes global `pregate` on PATH. The engine that runs judges every project; no command is handed to the engine a lock names. `check --staged` reports registration/trust drift without changing its verdict.
 
 ---
 
