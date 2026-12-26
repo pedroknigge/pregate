@@ -1,0 +1,3 @@
+import { generateKeyPairSync } from "node:crypto";
+export const pair = generateKeyPairSync("slh-dsa-sha2-128s");
+export const label = "ed25519";

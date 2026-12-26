@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/assurance/history-secret-scan",
+  "version": "1.0.0",
+  "area": "assurance",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.assurance.history-secret-scan",
+  "minSeverity": "deny",
+  "params": {
+    "verifier": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "impl": {
+    "kind": "primitive",
+    "primitive": "fitness",
+    "requirement": "CH-FIT-004"
+  },
+  "phase": [
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "CH-FIT-004 requires current passing project verification: {symbol}."
+  }
+}

@@ -1,0 +1,5 @@
+package box
+
+import "github.com/cloudflare/circl/sign/mldsa/mldsa65"
+
+var scheme = mldsa65.Scheme()

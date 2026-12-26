@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "short-rsa-key",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "WebCrypto reads the same field, also with a quoted key."
+  }
+}

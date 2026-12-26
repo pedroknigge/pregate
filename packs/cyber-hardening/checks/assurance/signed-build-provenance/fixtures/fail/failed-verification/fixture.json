@@ -1,0 +1,37 @@
+{
+  "language": "typescript",
+  "params": {
+    "verifier": "CH-FIT-007"
+  },
+  "context": {
+    "fitness": {
+      "contractHash": "reviewed-contract-v1",
+      "inputHash": "current-code-tree",
+      "command": [
+        "fixture-verifier"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "contractHash": "reviewed-contract-v1",
+        "inputHash": "current-code-tree",
+        "verifier": "CH-FIT-007",
+        "command": [
+          "fixture-verifier"
+        ],
+        "exitCode": 1,
+        "completed": true,
+        "recordedAt": "2026-12-26T00:00:00Z"
+      }
+    }
+  },
+  "target": ".pregate/preset.json",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  }
+}

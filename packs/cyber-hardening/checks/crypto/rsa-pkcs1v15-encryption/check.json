@@ -1,0 +1,203 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/crypto/rsa-pkcs1v15-encryption",
+  "version": "1.0.0",
+  "area": "crypto",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.crypto.rsa-pkcs1v15-encryption",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go",
+    "rust"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "public-encrypt",
+          "rule": {
+            "kind": "member_expression",
+            "regex": "RSA_PKCS1_PADDING$",
+            "inside": {
+              "stopBy": "end",
+              "kind": "call_expression",
+              "all": [
+                {
+                  "has": {
+                    "field": "function",
+                    "regex": "(?:^|\\.)(?:publicEncrypt|privateDecrypt)$"
+                  }
+                }
+              ]
+            }
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "encrypt-pkcs1v15",
+          "rule": {
+            "kind": "call",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "\\.(?:encrypt|decrypt)$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "kind": "call",
+                    "regex": "^(?:padding\\.)?PKCS1v15\\(\\)$"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "encrypt-pkcs1v15",
+          "rule": {
+            "kind": "call_expression",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "^rsa\\.(?:EncryptPKCS1v15|DecryptPKCS1v15(?:SessionKey)?)$"
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "rust": [
+        {
+          "id": "encrypt-pkcs1v15",
+          "rule": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "kind": "identifier"
+                  },
+                  {
+                    "kind": "scoped_identifier"
+                  }
+                ],
+                "regex": "^(?:rsa::)?Pkcs1v15Encrypt$",
+                "inside": {
+                  "kind": "arguments"
+                }
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} encrypts with RSA PKCS#1 v1.5 padding. Use OAEP with SHA-256."
+  }
+}

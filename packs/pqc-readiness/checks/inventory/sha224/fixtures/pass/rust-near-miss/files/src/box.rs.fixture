@@ -1,0 +1,5 @@
+use sha2::{Digest, Sha384};
+
+fn f() {
+    let _ = Sha384::new();
+}

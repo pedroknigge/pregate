@@ -1,0 +1,5 @@
+package sig
+
+import "github.com/cloudflare/circl/sign/dilithium/dilithium3"
+
+var scheme = dilithium3.Scheme()

@@ -1,0 +1,1 @@
+fn f(k: &k256::ecdsa::SigningKey) {}

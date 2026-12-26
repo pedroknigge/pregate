@@ -1,0 +1,7 @@
+package box
+
+import "crypto/cipher"
+
+func seal(a cipher.AEAD, nonce, p []byte) []byte {
+	return a.Seal(nonce, nonce, p, nil)
+}

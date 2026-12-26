@@ -1,0 +1,7 @@
+use jsonwebtoken::Validation;
+
+fn rules() -> Validation {
+    let mut v = Validation::default();
+    v.insecure_disable_signature_validation();
+    v
+}

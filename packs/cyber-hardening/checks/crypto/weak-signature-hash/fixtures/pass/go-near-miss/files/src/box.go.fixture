@@ -1,0 +1,5 @@
+package box
+
+import "crypto/sha1"
+
+func etag(b []byte) [20]byte { return sha1.Sum(b) }

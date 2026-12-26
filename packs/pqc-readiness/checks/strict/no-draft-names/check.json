@@ -1,0 +1,185 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "pqc-readiness/strict/no-draft-names",
+  "version": "1.0.0",
+  "area": "strict",
+  "cardinality": "singleton",
+  "dimension": "pqc-readiness.strict.no-draft-names",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go",
+    "rust"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "name",
+          "rule": {
+            "any": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "identifier"
+              },
+              {
+                "kind": "property_identifier"
+              }
+            ],
+            "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?(?:x25519_?|p256_|p384_|p521_)?(?:kyber_?-?(?:512|768|1024)(?:_?draft00)?|dilithium_?-?[235]|sphincs(?:\\+|plus)?[-_\\w]*)[\"'`]?$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "name",
+          "rule": {
+            "any": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "identifier"
+              }
+            ],
+            "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?(?:x25519_?|p256_|p384_|p521_)?(?:kyber_?-?(?:512|768|1024)(?:_?draft00)?|dilithium_?-?[235]|sphincs(?:\\+|plus)?[-_\\w]*)[\"'`]?$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "name",
+          "rule": {
+            "kind": "interpreted_string_literal",
+            "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?(?:x25519_?|p256_|p384_|p521_)?(?:kyber_?-?(?:512|768|1024)(?:_?draft00)?|dilithium_?-?[235]|sphincs(?:\\+|plus)?[-_\\w]*)[\"'`]?$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "rust": [
+        {
+          "id": "name",
+          "rule": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "kind": "string_literal"
+                  },
+                  {
+                    "kind": "identifier"
+                  },
+                  {
+                    "kind": "type_identifier"
+                  }
+                ],
+                "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?(?:x25519_?|p256_|p384_|p521_)?(?:kyber_?-?(?:512|768|1024)(?:_?draft00)?|dilithium_?-?[235]|sphincs(?:\\+|plus)?[-_\\w]*)[\"'`]?$"
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} names a draft algorithm. Use the final ML-KEM, ML-DSA or SLH-DSA."
+  }
+}

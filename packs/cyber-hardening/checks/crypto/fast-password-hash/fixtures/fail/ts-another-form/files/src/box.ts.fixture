@@ -1,0 +1,2 @@
+import { createHash } from "node:crypto";
+export const f = (u: { passwd: string }) => createHash("md5").update(u.passwd).digest("hex");

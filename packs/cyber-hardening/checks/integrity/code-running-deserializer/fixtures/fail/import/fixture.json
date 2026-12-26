@@ -1,0 +1,18 @@
+{
+  "language": "typescript",
+  "params": {
+    "packages": [
+      "node-serialize"
+    ]
+  },
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  }
+}

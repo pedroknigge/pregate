@@ -1,0 +1,3 @@
+fn public(s: &[u8; 32]) {
+    let _ = x25519_dalek::StaticSecret::from(*s);
+}

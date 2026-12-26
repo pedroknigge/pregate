@@ -254,7 +254,7 @@ certify the corresponding product:
    Next.js rules. Version, runtime, plan and deployment conditions remain relevant;
    deployed evidence is required where source checks cannot establish compliance.
 
-The shipped inventory has 48 optional packs and 68 default core rules. The
+The shipped inventory has 50 optional packs and 68 default core rules. The
 original 48 identities are retained. Missing project evidence is UNVERIFIED;
 adding an obligation does not create proof that a consuming project satisfies it.
 

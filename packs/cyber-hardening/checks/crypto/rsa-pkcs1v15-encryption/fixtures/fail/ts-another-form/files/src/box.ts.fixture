@@ -1,0 +1,2 @@
+import * as c from "node:crypto";
+export const f = (key: string, d: Buffer) => c.privateDecrypt({ key, padding: c.constants.RSA_PKCS1_PADDING }, d);

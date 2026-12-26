@@ -1,0 +1,9 @@
+package keys
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+)
+
+var key, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

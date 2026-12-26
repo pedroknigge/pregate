@@ -1,0 +1,5 @@
+use sha2::{Digest, Sha256};
+
+fn sum(body: &[u8]) -> Vec<u8> {
+    Sha256::digest(body).to_vec()
+}

@@ -1,0 +1,12 @@
+package auth
+
+import (
+	"crypto/sha256"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+func store(password string) ([]byte, error) {
+	s := sha256.Sum256([]byte(password))
+	return bcrypt.GenerateFromPassword(s[:], 12)
+}

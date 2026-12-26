@@ -1,0 +1,5 @@
+use rsa::RsaPublicKey;
+
+fn f(k: &RsaPublicKey) -> usize {
+    k.size()
+}

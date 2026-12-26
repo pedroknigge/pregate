@@ -1,0 +1,9 @@
+{
+  "language": "go",
+  "params": {},
+  "target": "src/box.go",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

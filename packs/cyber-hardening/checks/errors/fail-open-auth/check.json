@@ -1,0 +1,171 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/errors/fail-open-auth",
+  "version": "1.0.0",
+  "area": "errors",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.errors.fail-open-auth",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "catch-returns-true",
+          "rule": {
+            "kind": "return_statement",
+            "regex": "^return true;?$",
+            "all": [
+              {
+                "inside": {
+                  "stopBy": {
+                    "any": [
+                      {
+                        "kind": "function_declaration"
+                      },
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "method_definition"
+                      },
+                      {
+                        "kind": "function_expression"
+                      }
+                    ]
+                  },
+                  "kind": "catch_clause"
+                }
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "any": [
+                    {
+                      "kind": "function_declaration",
+                      "has": {
+                        "field": "name",
+                        "regex": "(?i)^(?:is|has|can|check|verify|validate|ensure)\\w*(?:auth|permi|allow|access|signature|token|session|credential|admin)\\w*$|^authori[sz]e\\w*$|^authenticate\\w*$",
+                        "not": {
+                          "regex": "(?i)expired|revoked|invalid|denied|blocked|required|missing"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "method_definition",
+                      "has": {
+                        "field": "name",
+                        "regex": "(?i)^(?:is|has|can|check|verify|validate|ensure)\\w*(?:auth|permi|allow|access|signature|token|session|credential|admin)\\w*$|^authori[sz]e\\w*$|^authenticate\\w*$",
+                        "not": {
+                          "regex": "(?i)expired|revoked|invalid|denied|blocked|required|missing"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "variable_declarator",
+                      "has": {
+                        "field": "name",
+                        "regex": "(?i)^(?:is|has|can|check|verify|validate|ensure)\\w*(?:auth|permi|allow|access|signature|token|session|credential|admin)\\w*$|^authori[sz]e\\w*$|^authenticate\\w*$",
+                        "not": {
+                          "regex": "(?i)expired|revoked|invalid|denied|blocked|required|missing"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "except-returns-true",
+          "rule": {
+            "kind": "return_statement",
+            "regex": "^return True$",
+            "all": [
+              {
+                "inside": {
+                  "stopBy": {
+                    "kind": "function_definition"
+                  },
+                  "kind": "except_clause"
+                }
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "any": [
+                    {
+                      "kind": "function_definition",
+                      "has": {
+                        "field": "name",
+                        "regex": "(?i)^(?:is|has|can|check|verify|validate|ensure)\\w*(?:auth|permi|allow|access|signature|token|session|credential|admin)\\w*$|^authori[sz]e\\w*$|^authenticate\\w*$",
+                        "not": {
+                          "regex": "(?i)expired|revoked|invalid|denied|blocked|required|missing"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} grants access when the check throws. Return false, or rethrow the error."
+  }
+}

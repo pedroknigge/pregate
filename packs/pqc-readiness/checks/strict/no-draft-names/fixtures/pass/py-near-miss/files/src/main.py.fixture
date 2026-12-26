@@ -1,0 +1,3 @@
+from pqcrypto.kem import ml_kem_768
+
+TEXT = "crystal of dilithium"

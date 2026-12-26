@@ -1,0 +1,5 @@
+use ml_dsa::MlDsa65;
+
+fn f() -> &'static str {
+    "migrated from kyber768 in 2026"
+}

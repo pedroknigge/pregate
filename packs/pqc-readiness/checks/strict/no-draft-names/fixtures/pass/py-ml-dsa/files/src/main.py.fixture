@@ -1,0 +1,3 @@
+import oqs
+
+SIGNER = oqs.Signature("ML-DSA-65")

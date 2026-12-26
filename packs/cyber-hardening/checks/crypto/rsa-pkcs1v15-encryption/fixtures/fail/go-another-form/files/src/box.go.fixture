@@ -1,0 +1,5 @@
+package box
+
+import "crypto/rsa"
+
+func f(k *rsa.PrivateKey, c, s []byte) error { return rsa.DecryptPKCS1v15SessionKey(nil, k, c, s) }

@@ -1,0 +1,5 @@
+package box
+
+import "crypto/cipher"
+
+func f(b cipher.Block) cipher.Stream { return cipher.NewCTR(b, make([]byte, 16)) }

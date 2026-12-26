@@ -1,0 +1,2 @@
+export const options = { algorithm: "argon2id", alg: "dir" };
+export const label = "RS256";

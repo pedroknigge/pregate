@@ -1,0 +1,2 @@
+import { parseXml } from "libxmljs2";
+export const parse = (s: string) => parseXml(s, { noent: false });

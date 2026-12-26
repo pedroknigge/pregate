@@ -1,0 +1,4 @@
+import hashlib
+
+def f(user):
+    return hashlib.md5(user.password.encode("utf-8")).hexdigest()

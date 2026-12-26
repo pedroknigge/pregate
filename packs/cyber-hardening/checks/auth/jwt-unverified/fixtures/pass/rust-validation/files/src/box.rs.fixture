@@ -1,0 +1,5 @@
+use jsonwebtoken::{Algorithm, Validation};
+
+fn rules() -> Validation {
+    Validation::new(Algorithm::ES256)
+}

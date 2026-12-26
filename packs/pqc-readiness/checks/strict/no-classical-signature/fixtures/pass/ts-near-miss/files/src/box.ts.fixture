@@ -1,0 +1,2 @@
+export const accepted = ["ed25519"];
+export const user = { name: "ed" };

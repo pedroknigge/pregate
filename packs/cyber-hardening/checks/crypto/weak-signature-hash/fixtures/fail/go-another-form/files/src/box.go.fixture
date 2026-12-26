@@ -1,0 +1,7 @@
+package box
+
+import "crypto/x509"
+
+var tpl = x509.CertificateRequest{
+	SignatureAlgorithm: x509.ECDSAWithSHA1,
+}

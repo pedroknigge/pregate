@@ -1,0 +1,8 @@
+package box
+
+import (
+	"crypto/ecdsa"
+	"math/big"
+)
+
+func f(k *ecdsa.PrivateKey, d []byte) (*big.Int, *big.Int, error) { return ecdsa.Sign(nil, k, d) }

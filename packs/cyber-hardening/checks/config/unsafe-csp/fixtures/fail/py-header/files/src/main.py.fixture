@@ -1,0 +1,2 @@
+def headers(resp):
+    resp["Content-Security-Policy"] = "script-src * ; object-src 'none'"

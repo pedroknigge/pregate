@@ -1,0 +1,2 @@
+def login(resp, jwt):
+    resp.set_cookie("auth_jwt", jwt, secure=False)

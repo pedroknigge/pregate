@@ -1,0 +1,3 @@
+package box
+
+const group = "X25519Kyber768Draft00"

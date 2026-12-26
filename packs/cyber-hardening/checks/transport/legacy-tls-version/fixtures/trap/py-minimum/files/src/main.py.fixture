@@ -1,0 +1,4 @@
+import ssl
+
+CTX = ssl.create_default_context()
+CTX.minimum_version = ssl.TLSVersion.TLSv1_1

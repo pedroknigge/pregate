@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+def f(key, nonce, data):
+    return AESGCM(key).encrypt(nonce, data, b"header")

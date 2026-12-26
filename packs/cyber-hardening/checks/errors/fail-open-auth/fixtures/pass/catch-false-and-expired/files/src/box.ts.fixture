@@ -1,0 +1,6 @@
+export function verifyToken(t: string) {
+  try { return t.length > 3; } catch { return false; }
+}
+export function isTokenExpired(t: string) {
+  try { return JSON.parse(t).exp < 1; } catch { return true; }
+}

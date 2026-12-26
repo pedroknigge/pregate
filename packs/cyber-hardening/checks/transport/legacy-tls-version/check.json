@@ -1,0 +1,288 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/transport/legacy-tls-version",
+  "version": "1.0.0",
+  "area": "transport",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.transport.legacy-tls-version",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go",
+    "rust"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "min-version",
+          "rule": {
+            "kind": "pair",
+            "all": [
+              {
+                "has": {
+                  "field": "key",
+                  "regex": "^[\\\"']?(?:minVersion|maxVersion)[\\\"']?$"
+                }
+              },
+              {
+                "has": {
+                  "field": "value",
+                  "any": [
+                    {
+                      "kind": "string"
+                    },
+                    {
+                      "kind": "template_string"
+                    }
+                  ],
+                  "regex": "(?i)^[\"'`](?:tlsv1(?:\\.1)?)[\"'`]$"
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "secure-protocol",
+          "rule": {
+            "kind": "pair",
+            "all": [
+              {
+                "has": {
+                  "field": "key",
+                  "regex": "^[\\\"']?secureProtocol[\\\"']?$"
+                }
+              },
+              {
+                "has": {
+                  "field": "value",
+                  "any": [
+                    {
+                      "kind": "string"
+                    },
+                    {
+                      "kind": "template_string"
+                    }
+                  ],
+                  "regex": "(?i)^[\"'`](?:(?:tlsv1|tlsv1_1|sslv3)(?:_client|_server)?_method)[\"'`]$"
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "protocol-constant",
+          "rule": {
+            "kind": "attribute",
+            "regex": "^ssl\\.PROTOCOL_(?:TLSv1|TLSv1_1|SSLv2|SSLv3)$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "min-version",
+          "rule": {
+            "kind": "assignment",
+            "all": [
+              {
+                "has": {
+                  "field": "left",
+                  "regex": "\\.(?:minimum|maximum)_version$"
+                }
+              },
+              {
+                "has": {
+                  "field": "right",
+                  "regex": "TLSVersion\\.(?:SSLv3|TLSv1|TLSv1_1)$"
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "min-version",
+          "rule": {
+            "any": [
+              {
+                "kind": "keyed_element",
+                "regex": "^(?:Min|Max)Version\\s*:\\s*tls\\.Version(?:SSL30|TLS10|TLS11)$"
+              },
+              {
+                "kind": "assignment_statement",
+                "regex": "\\.(?:Min|Max)Version\\s*=\\s*tls\\.Version(?:SSL30|TLS10|TLS11)$"
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "rust": [
+        {
+          "id": "min-version",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "\\.(?:min_tls_version|max_tls_version|min_protocol_version)$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "has": {
+                        "regex": "TLS_1_[01]\\)?$|Tlsv1[01]\\)?$|Sslv3\\)?$"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} permits TLS 1.1 or older. Set the minimum version to TLS 1.2 or 1.3."
+  }
+}

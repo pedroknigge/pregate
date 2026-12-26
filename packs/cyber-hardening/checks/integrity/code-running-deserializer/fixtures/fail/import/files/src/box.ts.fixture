@@ -1,0 +1,2 @@
+import serialize from "node-serialize";
+export const read = (s: string) => serialize.unserialize(s);

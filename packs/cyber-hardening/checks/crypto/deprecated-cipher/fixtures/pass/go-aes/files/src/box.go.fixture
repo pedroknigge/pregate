@@ -1,0 +1,10 @@
+package box
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+)
+
+func open(k []byte) (cipher.Block, error) {
+	return aes.NewCipher(k)
+}

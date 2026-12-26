@@ -1,0 +1,2 @@
+"""AES.MODE_ECB is not allowed here."""
+ECB_RATES = "ecb"

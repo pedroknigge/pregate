@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/assurance/signed-build-provenance",
+  "version": "1.0.0",
+  "area": "assurance",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.assurance.signed-build-provenance",
+  "minSeverity": "deny",
+  "params": {
+    "verifier": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "impl": {
+    "kind": "primitive",
+    "primitive": "fitness",
+    "requirement": "CH-FIT-007"
+  },
+  "phase": [
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "CH-FIT-007 requires current passing project verification: {symbol}."
+  }
+}

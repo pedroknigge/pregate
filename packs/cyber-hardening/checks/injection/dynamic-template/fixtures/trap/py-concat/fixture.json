@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "dynamic-template",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A concatenation is the same as an f-string."
+  }
+}

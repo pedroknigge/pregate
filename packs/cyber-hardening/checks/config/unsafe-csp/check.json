@@ -1,0 +1,167 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/config/unsafe-csp",
+  "version": "1.0.0",
+  "area": "config",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.config.unsafe-csp",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "csp-string",
+          "rule": {
+            "any": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "template_string"
+              }
+            ],
+            "matches": "unsafe"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ],
+          "utils": {
+            "unsafe": {
+              "any": [
+                {
+                  "regex": "(?i)(?:script-src|default-src)[^;]*'unsafe-eval'"
+                },
+                {
+                  "regex": "(?i)(?:script-src|default-src)(?:[^;]*'unsafe-inline'|[^;]*\\s\\*(?:[\\s;\\\"'`]|$))",
+                  "not": {
+                    "regex": "(?i)nonce-|strict-dynamic|sha(?:256|384|512)-"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "csp-array",
+          "rule": {
+            "kind": "pair",
+            "all": [
+              {
+                "has": {
+                  "field": "key",
+                  "regex": "^[\\\"']?(?:scriptSrc|defaultSrc|script-src|default-src)[\\\"']?$"
+                }
+              },
+              {
+                "has": {
+                  "field": "value",
+                  "kind": "array",
+                  "has": {
+                    "kind": "string",
+                    "regex": "unsafe-inline|'unsafe-eval'|^.\\*.$"
+                  },
+                  "not": {
+                    "regex": "nonce-|strict-dynamic|sha(?:256|384|512)-"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "csp-string",
+          "rule": {
+            "kind": "string",
+            "matches": "unsafe"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ],
+          "utils": {
+            "unsafe": {
+              "any": [
+                {
+                  "regex": "(?i)(?:script-src|default-src)[^;]*'unsafe-eval'"
+                },
+                {
+                  "regex": "(?i)(?:script-src|default-src)(?:[^;]*'unsafe-inline'|[^;]*\\s\\*(?:[\\s;\\\"'`]|$))",
+                  "not": {
+                    "regex": "(?i)nonce-|strict-dynamic|sha(?:256|384|512)-"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} permits inline, evaluated or any-origin scripts. Use a nonce or a hash."
+  }
+}

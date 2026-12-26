@@ -1,0 +1,4 @@
+import hashlib
+
+def f(password_file):
+    return hashlib.sha256(password_file.read_bytes()).hexdigest()

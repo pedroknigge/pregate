@@ -21,7 +21,7 @@ const PACKS = [
   "postgres", "prisma", "pstack", "react-native", "react", "redis", "senior",
   "solana", "supabase", "svelte", "sveltekit", "tailwind", "tanstack-query", "trpc", "typescript",
   "vibe-proof", "vue", "python", "go", "testing", "enterprise-ready", "consumer-saas", "next-website", "vercel",
-  "design-invariants", "security-audit",
+  "design-invariants", "security-audit", "cyber-hardening", "pqc-readiness",
 ];
 const PRESETS = [
   "framework-app", "hexagonal-backend", "observe-only", "pstack-way",

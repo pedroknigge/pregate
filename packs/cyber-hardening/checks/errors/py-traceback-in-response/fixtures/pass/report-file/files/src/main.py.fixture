@@ -1,0 +1,4 @@
+import traceback
+
+def save(path):
+    path.write_text(traceback.format_exc())

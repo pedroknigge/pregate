@@ -1,0 +1,3 @@
+fn rules() {
+    let _ = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::PS512);
+}

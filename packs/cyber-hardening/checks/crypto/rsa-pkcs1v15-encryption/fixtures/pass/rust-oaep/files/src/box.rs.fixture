@@ -1,0 +1,5 @@
+use rsa::{Oaep, RsaPublicKey};
+
+fn wrap(k: &RsaPublicKey, m: &[u8]) -> Vec<u8> {
+    k.encrypt(&mut rand::thread_rng(), Oaep::new::<sha2::Sha256>(), m).unwrap()
+}

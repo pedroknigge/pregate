@@ -1,0 +1,12 @@
+package keys
+
+import (
+	"crypto/ed25519"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+)
+
+func sign(k ed25519.PrivateKey, m []byte) []byte {
+	_ = mldsa65.Scheme()
+	return ed25519.Sign(k, m)
+}

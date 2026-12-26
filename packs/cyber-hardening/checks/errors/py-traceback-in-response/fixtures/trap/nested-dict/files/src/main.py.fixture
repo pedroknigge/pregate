@@ -1,0 +1,5 @@
+from traceback import format_exc
+from django.http import JsonResponse
+
+def handle(request):
+    return JsonResponse({"debug": {"trace": format_exc()}}, status=500)

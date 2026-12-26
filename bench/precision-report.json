@@ -289,6 +289,16 @@
       "falsePositives": 0,
       "findings": 0,
       "labeled": 0,
+      "pack": "cyber-hardening",
+      "precision": null,
+      "status": "unmeasured",
+      "truePositives": 0,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 0,
+      "labeled": 0,
       "pack": "dcouplr",
       "precision": null,
       "status": "unmeasured",
@@ -410,6 +420,16 @@
       "findings": 0,
       "labeled": 0,
       "pack": "postgres",
+      "precision": null,
+      "status": "unmeasured",
+      "truePositives": 0,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 0,
+      "labeled": 0,
+      "pack": "pqc-readiness",
       "precision": null,
       "status": "unmeasured",
       "truePositives": 0,

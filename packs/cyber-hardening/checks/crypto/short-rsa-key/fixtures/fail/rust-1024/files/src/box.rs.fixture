@@ -1,0 +1,5 @@
+use rsa::RsaPrivateKey;
+
+fn key() -> RsaPrivateKey {
+    RsaPrivateKey::new(&mut rand::thread_rng(), 1024).unwrap()
+}

@@ -1,0 +1,5 @@
+import crypto from "node:crypto";
+export const wrap = (key: string, data: Buffer) =>
+  crypto.publicEncrypt({ key, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, data);
+export const sign = (key: string, data: Buffer) =>
+  crypto.sign("sha256", data, { key, padding: crypto.constants.RSA_PKCS1_PADDING });

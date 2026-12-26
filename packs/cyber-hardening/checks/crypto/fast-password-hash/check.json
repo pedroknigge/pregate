@@ -1,0 +1,261 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/crypto/fast-password-hash",
+  "version": "1.0.0",
+  "area": "crypto",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.crypto.fast-password-hash",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go",
+    "rust"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "hash-update-password",
+          "rule": {
+            "kind": "call_expression",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "createHash\\([^)]*\\)\\s*\\.update$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "nthChild": 1,
+                    "any": [
+                      {
+                        "kind": "identifier"
+                      },
+                      {
+                        "kind": "member_expression"
+                      },
+                      {
+                        "kind": "binary_expression"
+                      }
+                    ],
+                    "regex": "(?i)^(?:[\\w.]+ ?\\+ ?)?[\\w.]*(?:password|passwd|passphrase)(?: ?\\+ ?[\\w.]+)?$"
+                  }
+                }
+              }
+            ],
+            "not": {
+              "inside": {
+                "stopBy": "end",
+                "kind": "program",
+                "regex": "(?i)bcrypt|argon2|scrypt|pbkdf2|pwnedpasswords|haveibeenpwned"
+              }
+            }
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "hashlib-password",
+          "rule": {
+            "kind": "call",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "^(?:hashlib\\.)?(?:md5|sha1|sha224|sha256|sha384|sha512)$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "nthChild": 1,
+                    "regex": "(?i)^\\(?(?:[\\w.]+ ?\\+ ?)?[\\w.]*(?:password|passwd|passphrase)(?: ?\\+ ?[\\w.]+)?\\)?(?:\\.encode\\([^)]*\\))?$"
+                  }
+                }
+              }
+            ],
+            "not": {
+              "inside": {
+                "stopBy": "end",
+                "kind": "module",
+                "regex": "(?i)bcrypt|argon2|scrypt|pbkdf2|pwnedpasswords|haveibeenpwned"
+              }
+            }
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "sum-password",
+          "rule": {
+            "kind": "call_expression",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "^(?:md5\\.Sum|sha1\\.Sum|sha256\\.Sum256|sha512\\.Sum512)$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "nthChild": 1,
+                    "regex": "(?i)^\\[\\]byte\\((?:[\\w.]+ ?\\+ ?)?[\\w.]*(?:password|passwd|passphrase)(?: ?\\+ ?[\\w.]+)?\\)$"
+                  }
+                }
+              }
+            ],
+            "not": {
+              "inside": {
+                "stopBy": "end",
+                "kind": "source_file",
+                "regex": "(?i)bcrypt|argon2|scrypt|pbkdf2|pwnedpasswords|haveibeenpwned"
+              }
+            }
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "rust": [
+        {
+          "id": "digest-password",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "^(?:\\w+::)*(?:Md5|Sha1|Sha256|Sha512)::digest$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "has": {
+                        "nthChild": 1,
+                        "regex": "(?i)^&?[\\w.]*(?:password|passwd|passphrase)(?:\\.as_bytes\\(\\))?$"
+                      }
+                    }
+                  }
+                ],
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "source_file",
+                    "regex": "(?i)bcrypt|argon2|scrypt|pbkdf2|pwnedpasswords|haveibeenpwned"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} hashes a password with a fast hash. Use Argon2id, scrypt or PBKDF2."
+  }
+}

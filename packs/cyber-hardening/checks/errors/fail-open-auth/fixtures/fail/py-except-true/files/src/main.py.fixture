@@ -1,0 +1,5 @@
+def has_permission(user, item):
+    try:
+        return user.can(item)
+    except LookupError:
+        return True

@@ -1,0 +1,2 @@
+import crypto from "node:crypto";
+export const f = (k: Buffer, iv: Buffer) => crypto.createCipheriv("bf-cbc", k, iv);

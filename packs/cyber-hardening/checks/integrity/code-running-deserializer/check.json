@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/integrity/code-running-deserializer",
+  "version": "1.0.0",
+  "area": "integrity",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.integrity.code-running-deserializer",
+  "minSeverity": null,
+  "params": {
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "impl": {
+    "kind": "primitive",
+    "primitive": "banned-import"
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} imports node-serialize, which can run code from its input. Use JSON and a schema."
+  }
+}

@@ -1,0 +1,2 @@
+import CryptoJS from "crypto-js";
+export const h = CryptoJS.SHA256("x");

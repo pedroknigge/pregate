@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "secret-in-log",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "An f-string field is the same disclosure."
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "language": "go",
+  "params": {},
+  "target": "src/box.go",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "ml-kem-default-parameter",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "An import alias does not change the package."
+  }
+}

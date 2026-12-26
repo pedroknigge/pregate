@@ -1,0 +1,7 @@
+package kx
+
+import (
+	"github.com/cloudflare/circl/kem/kyber/kyber768"
+)
+
+var scheme = kyber768.Scheme()

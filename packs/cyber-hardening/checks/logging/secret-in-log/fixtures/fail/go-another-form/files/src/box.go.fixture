@@ -1,0 +1,3 @@
+package box
+
+func f(s Server, refreshToken string) { s.logger.Info("refresh", refreshToken) }

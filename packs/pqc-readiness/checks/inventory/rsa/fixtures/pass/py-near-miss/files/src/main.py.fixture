@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+def f(key):
+    return isinstance(key, rsa.RSAPublicKey)

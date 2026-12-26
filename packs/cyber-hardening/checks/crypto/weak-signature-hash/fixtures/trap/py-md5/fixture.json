@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "weak-signature-hash",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A direct import of the hash class is the same weak signature."
+  }
+}

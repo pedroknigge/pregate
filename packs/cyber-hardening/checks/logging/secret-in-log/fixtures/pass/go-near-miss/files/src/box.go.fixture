@@ -1,0 +1,5 @@
+package box
+
+import "log"
+
+func f(secretName string) { log.Println("loaded", secretName) }

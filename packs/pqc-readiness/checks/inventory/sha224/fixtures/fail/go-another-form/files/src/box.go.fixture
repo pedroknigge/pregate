@@ -1,0 +1,5 @@
+package box
+
+import "crypto/sha256"
+
+var h = sha256.New224()

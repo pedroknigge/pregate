@@ -1,0 +1,2 @@
+export const login = (ctx: any, id: string) =>
+  ctx.cookies.set("sid", id, { "sameSite": "None" });

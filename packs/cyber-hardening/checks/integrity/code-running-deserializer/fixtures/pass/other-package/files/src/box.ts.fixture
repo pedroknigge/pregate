@@ -1,0 +1,2 @@
+import serialize from "serialize-javascript";
+export const write = (v: unknown) => serialize(v);

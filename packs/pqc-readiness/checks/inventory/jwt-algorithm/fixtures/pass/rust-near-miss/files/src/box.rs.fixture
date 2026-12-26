@@ -1,0 +1,5 @@
+use jsonwebtoken::{Algorithm, Validation};
+
+fn f(a: Algorithm) -> Validation {
+    Validation::new(a)
+}

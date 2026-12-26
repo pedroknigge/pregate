@@ -1,0 +1,3 @@
+import { createCipheriv } from "node:crypto";
+export const enc = (k: Buffer, iv: Buffer) =>
+  createCipheriv("des-ede3-cbc", k, iv);

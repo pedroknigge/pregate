@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "no-classical-kem",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The key arrives from another module."
+  }
+}

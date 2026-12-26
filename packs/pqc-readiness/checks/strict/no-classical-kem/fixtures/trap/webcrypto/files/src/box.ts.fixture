@@ -1,0 +1,1 @@
+export const key = crypto.subtle.generateKey({ name: "X25519" }, false, ["deriveKey"]);

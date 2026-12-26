@@ -1,0 +1,3 @@
+export const groups = [
+  "X25519Kyber768Draft00",
+];

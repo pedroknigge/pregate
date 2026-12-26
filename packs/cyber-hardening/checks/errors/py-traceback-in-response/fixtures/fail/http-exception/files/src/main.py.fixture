@@ -1,0 +1,5 @@
+import traceback
+from fastapi import HTTPException
+
+def handle():
+    raise HTTPException(500, detail=traceback.format_exc())

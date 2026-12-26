@@ -1,0 +1,1 @@
+export const options = { modulusLength: 4096, saltLength: 512 };

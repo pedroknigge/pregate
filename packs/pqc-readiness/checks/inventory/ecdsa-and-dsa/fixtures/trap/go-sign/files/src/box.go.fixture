@@ -1,0 +1,10 @@
+package keys
+
+import (
+	"crypto/ecdsa"
+	"crypto/rand"
+)
+
+func sign(k *ecdsa.PrivateKey, d []byte) ([]byte, error) {
+	return ecdsa.SignASN1(rand.Reader, k, d)
+}

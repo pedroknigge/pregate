@@ -216,11 +216,11 @@ Counts and pack names below are generated from this tree. They are an implementa
 
 <!-- BEGIN readme catalog -->
 
-Static checks: **555** (4 in core, 551 in optional packs). These can run from syntax or a diff.
-Fitness obligations: **645** (64 in core, 581 in optional packs). A fitness obligation stays unverified, and does not block, until a project binds a command.
-Pattern checks by language: typescript 454, python 18, go 8, rust 6. A check with two languages is counted in each. These are pattern checks only, not a claim that every grammar has the same coverage.
+Static checks: **586** (4 in core, 582 in optional packs). These can run from syntax or a diff.
+Fitness obligations: **657** (64 in core, 593 in optional packs). A fitness obligation stays unverified, and does not block, until a project binds a command.
+Pattern checks by language: typescript 476, python 44, go 28, rust 22. A check with two languages is counted in each. These are pattern checks only, not a claim that every grammar has the same coverage.
 
-48 optional packs, grouped by the category in each `source.json`. Names that are not in this table are not packs in this tree.
+50 optional packs, grouped by the category in each `source.json`. Names that are not in this table are not packs in this tree.
 
 | Category | Packs |
 | --- | --- |
@@ -228,7 +228,7 @@ Pattern checks by language: typescript 454, python 18, go 8, rust 6. A check wit
 | **language** | `go`, `javascript`, `python`, `rust`, `typescript` |
 | **library** | `angular`, `astro`, `authjs`, `dcouplr`, `drizzle`, `express`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `node`, `nuxt`, `postgres`, `prisma`, `react`, `react-native`, `redis`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `trpc`, `vercel`, `vue` |
 | **pattern** | `architecture`, `ddd` |
-| **practice** | `agent-practices`, `clean-code`, `maintainability`, `mattpocock`, `security-audit`, `senior`, `testing`, `vibe-proof` |
+| **practice** | `agent-practices`, `clean-code`, `cyber-hardening`, `maintainability`, `mattpocock`, `pqc-readiness`, `security-audit`, `senior`, `testing`, `vibe-proof` |
 | **process** | `musk`, `pstack` |
 
 <!-- END readme catalog -->

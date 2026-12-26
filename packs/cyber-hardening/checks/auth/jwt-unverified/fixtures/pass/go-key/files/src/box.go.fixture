@@ -1,0 +1,7 @@
+package auth
+
+import "github.com/golang-jwt/jwt/v5"
+
+var secret []byte
+
+func key(t *jwt.Token) (any, error) { return secret, nil }

@@ -1,0 +1,5 @@
+use sha2::{Digest, Sha224};
+
+fn sum(b: &[u8]) -> Vec<u8> {
+    Sha224::digest(b).to_vec()
+}

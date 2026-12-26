@@ -1,0 +1,3 @@
+import ssl
+
+CTX = ssl.SSLContext(ssl.PROTOCOL_SSLv3)

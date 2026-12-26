@@ -1,0 +1,25 @@
+{
+  "language": "typescript",
+  "params": {
+    "packages": [
+      "elliptic",
+      "node-rsa"
+    ]
+  },
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "no-classical-package",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A literal require loads the same package."
+  }
+}

@@ -1,0 +1,2 @@
+export const kem = "ML-KEM-768";
+export const note = "kyber768 was replaced by ML-KEM-768";

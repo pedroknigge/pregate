@@ -1,0 +1,5 @@
+use sha2::Sha256;
+
+fn f() -> &'static str {
+    "p256::ecdsa"
+}

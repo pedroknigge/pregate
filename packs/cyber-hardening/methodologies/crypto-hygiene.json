@@ -1,0 +1,175 @@
+{
+  "$schema": "../../../schema/methodology.v1.json",
+  "id": "cyber-hardening/crypto-hygiene",
+  "version": "1.0.0",
+  "status": "preview",
+  "conflicts": [],
+  "invariants": [
+    {
+      "id": "CH-CRYPTO-001",
+      "check": "cyber-hardening/crypto/weak-signature-hash",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-131A Rev. 2; OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final — hash functions for digital signature generation; https://top10.owasp.org/2025 — A04:2025 Cryptographic Failures; CWE-328",
+        "paraphrase": "SHA-1 and MD5 do not give the collision resistance that a new digital signature needs."
+      },
+      "why": "An attacker who can build two inputs with the same digest can move a signature from one to the other. Practical collisions exist for both functions.",
+      "fixHint": "Use SHA-256, SHA-384 or SHA-512 for the signature and rotate material that was signed with the old hash.",
+      "avoid": "Detects createSign and crypto.sign with an MD5 or SHA-1 name, a Python .sign call that receives hashes.MD5() or hashes.SHA1(), and Go SignPKCS1v15 or an x509 SignatureAlgorithm that names them. Verification of old signatures, HMAC and checksums (ETag, cache key, git object id) are not reported. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/sha256-and-checksum",
+        "fail": "fail/create-sign-sha1"
+      }
+    },
+    {
+      "id": "CH-CRYPTO-002",
+      "check": "cyber-hardening/crypto/fast-password-hash",
+      "defaults": {},
+      "severity": "warn",
+      "source": {
+        "work": "NIST SP 800-63B-4; OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/63/b/4/final — password verifiers; https://top10.owasp.org/2025 — A04:2025 Cryptographic Failures; CWE-916",
+        "paraphrase": "Store a password with a salted password hashing scheme that has a cost factor."
+      },
+      "why": "A general hash runs billions of times per second on a GPU, so a leaked table of these digests is quickly reversed.",
+      "fixHint": "Use argon2, scrypt, bcrypt or PBKDF2 with a salt for each password and a cost that you tuned.",
+      "avoid": "Name-based: the hashed value must be a name that ends in password, passwd or passphrase. A file that names bcrypt, argon2, scrypt, pbkdf2 or the Pwned Passwords service is not reported, because there the fast hash is a prehash or a range lookup. A password held under another name is not detected. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/file-digest",
+        "fail": "fail/sha256-password"
+      }
+    },
+    {
+      "id": "CH-CRYPTO-003",
+      "check": "cyber-hardening/crypto/deprecated-cipher",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-131A Rev. 2; OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final — encryption and decryption using block cipher algorithms; https://top10.owasp.org/2025 — A04:2025 Cryptographic Failures; CWE-327",
+        "paraphrase": "DES is broken, and three-key TDEA encryption is disallowed after 2023. RC4 and Blowfish are not approved algorithms."
+      },
+      "why": "These ciphers have a short key, a 64-bit block or a biased key stream, so an attacker can recover data in practice.",
+      "fixHint": "Encrypt with aes-256-gcm or ChaCha20-Poly1305. To read old data, isolate a decrypt-only migration path.",
+      "avoid": "Detects encryption constructors with a literal algorithm name. An algorithm held in a variable is not detected. Decryption with createDecipheriv is not reported, because a migration needs it; the Python and Go constructors serve both directions and are reported. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/aes-and-migration",
+        "fail": "fail/des-ede3"
+      }
+    },
+    {
+      "id": "CH-CRYPTO-004",
+      "check": "cyber-hardening/crypto/py-ecb-mode",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-131A Rev. 3 (initial public draft); OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/131/a/r3/ipd — retirement of ECB as a confidentiality mode; https://top10.owasp.org/2025 — A04:2025 Cryptographic Failures; CWE-327",
+        "paraphrase": "ECB shows which plaintext blocks are equal. The draft revision proposes to retire it as a confidentiality mode."
+      },
+      "why": "Equal plaintext blocks give equal ciphertext blocks, so the structure of the data stays visible and blocks can be moved.",
+      "fixHint": "Use AES-GCM or ChaCha20-Poly1305 with a new nonce for each message.",
+      "avoid": "Python only. The TypeScript form is security-audit/SA-ECB-001 and is not repeated here. ECB over one block as a building block (key wrap, header protection) is the same syntax; record that as a dispute or an exclusion. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/gcm",
+        "fail": "fail/modes-ecb"
+      }
+    },
+    {
+      "id": "CH-CRYPTO-005",
+      "check": "cyber-hardening/crypto/static-iv",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-38D; OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/38/d/final — uniqueness requirement on IVs and keys; https://top10.owasp.org/2025 — A04:2025 Cryptographic Failures; CWE-329",
+        "paraphrase": "An initialization vector must not repeat for the same key."
+      },
+      "why": "With GCM, one repeated nonce shows the XOR of two messages and lets an attacker forge tags. With CBC, equal prefixes become visible.",
+      "fixHint": "Generate the value with randomBytes(12), os.urandom(12) or crypto/rand for each message and store it next to the ciphertext.",
+      "avoid": "Detects a literal, a zero-filled buffer or a literal buffer written directly in the encryption call. An empty IV, which ECB and some stream modes take, passes. A constant IV that reaches the call through a variable is not detected. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/random-iv",
+        "fail": "fail/buffer-alloc"
+      }
+    },
+    {
+      "id": "CH-CRYPTO-006",
+      "check": "cyber-hardening/crypto/short-rsa-key",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-131A Rev. 2; OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final — RSA key lengths; https://top10.owasp.org/2025 — A04:2025 Cryptographic Failures; CWE-326",
+        "paraphrase": "An RSA modulus shorter than 2048 bits gives less than 112 bits of security and is disallowed."
+      },
+      "why": "A 1024-bit modulus is within reach of a well-funded attacker, and a 512-bit modulus is factored at low cost.",
+      "fixHint": "Generate the key with 3072 bits, or with 2048 where a peer limits it.",
+      "avoid": "Detects a literal size. A size from a constant or from configuration is not detected. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/modulus-3072",
+        "fail": "fail/modulus-1024"
+      }
+    },
+    {
+      "id": "CH-CRYPTO-007",
+      "check": "cyber-hardening/crypto/rsa-pkcs1v15-encryption",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-131A Rev. 2; OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/131/a/r2/final — key transport with PKCS1-v1_5 padding, disallowed after 2023; https://top10.owasp.org/2025 — A04:2025 Cryptographic Failures; CWE-780",
+        "paraphrase": "RSA key transport with PKCS#1 v1.5 padding is disallowed after 2023."
+      },
+      "why": "A decryption that shows whether the padding was valid lets an attacker decrypt messages one query at a time (Bleichenbacher).",
+      "fixHint": "Use RSA-OAEP with SHA-256, or a key encapsulation mechanism such as ML-KEM.",
+      "avoid": "Detects encryption and decryption only. PKCS#1 v1.5 signatures are a different scheme and pass, as does privateEncrypt. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/oaep-and-signature",
+        "fail": "fail/public-encrypt"
+      }
+    },
+    {
+      "id": "CH-CRYPTO-008",
+      "check": "cyber-hardening/crypto/discontinued-library",
+      "defaults": {
+        "packages": [
+          "crypto-js"
+        ]
+      },
+      "severity": "warn",
+      "source": {
+        "work": "OWASP Top 10:2025, crypto-js project notice",
+        "locator": "https://top10.owasp.org/2025 — A03:2025 Software Supply Chain Failures",
+        "paraphrase": "The crypto-js maintainers state that the library is discontinued and point to the native Crypto module."
+      },
+      "why": "A discontinued cryptography library gets no security fixes. Its default key derivation from a passphrase is also weak.",
+      "fixHint": "Use node:crypto on the server and crypto.subtle in a browser. Plan the format change for data that crypto-js encrypted.",
+      "avoid": "JavaScript and TypeScript imports only. The packages parameter holds the list, so a project can extend it.",
+      "examples": {
+        "pass": "pass/node-crypto",
+        "fail": "fail/default-import"
+      }
+    },
+    {
+      "id": "CH-TLS-001",
+      "check": "cyber-hardening/transport/legacy-tls-version",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-52 Rev. 2; RFC 8996",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/52/r2/final — protocol versions; https://www.rfc-editor.org/rfc/rfc8996 — TLS 1.0 and 1.1 are deprecated; CWE-327",
+        "paraphrase": "TLS 1.0 and TLS 1.1 are deprecated and must not be negotiated."
+      },
+      "why": "The old versions depend on MD5 and SHA-1 and have known attacks, and a peer can force the connection down to the oldest version that you accept.",
+      "fixHint": "Set the minimum version to TLS 1.2, and support TLS 1.3. In most runtimes you can delete the option, because the default is already safe.",
+      "avoid": "Detects literal versions in client and server options. ssl.PROTOCOL_SSLv23 passes: it is the old name of the negotiating protocol. A version from configuration is not detected. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/tls12",
+        "fail": "fail/min-version"
+      }
+    }
+  ]
+}

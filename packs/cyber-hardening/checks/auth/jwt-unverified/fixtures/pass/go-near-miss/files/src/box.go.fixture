@@ -1,0 +1,5 @@
+package box
+
+import "github.com/golang-jwt/jwt/v5"
+
+var p = jwt.NewParser(jwt.WithValidMethods([]string{"ES256"}))

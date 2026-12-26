@@ -54,6 +54,12 @@ hardening checks for Python, Go, Rust and TypeScript from a pinned review of the
 Cloudflare security-audit skill. It is not affiliated with Cloudflare, and a
 passing check is not a security proof.
 
+The [cyber-hardening pack](cyber-hardening/README.md) adds static checks for
+cryptography, transport, injection and secrets, with evidence gates for scans and
+tests that a static check cannot do. The [pqc-readiness pack](pqc-readiness/README.md)
+lists quantum-vulnerable algorithms and holds migrated modules to the NIST
+post-quantum standards. Neither one is a penetration test or a certification.
+
 ## Control adoption
 
 Use `guide --preview --packs <ns,ns>` or an edited `scan --plan` with

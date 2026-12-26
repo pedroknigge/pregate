@@ -1,0 +1,20 @@
+{
+  "language": "rust",
+  "params": {},
+  "target": "src/box.rs",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "legacy-tls-version",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "Another crate wraps the version in Some."
+  }
+}

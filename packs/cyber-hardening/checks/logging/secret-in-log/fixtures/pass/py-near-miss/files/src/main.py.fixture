@@ -1,0 +1,6 @@
+import logging
+
+log = logging.getLogger()
+
+def f(c):
+    log.info(f"token count {c.token_count}, secret set: {bool(c.secret)}")

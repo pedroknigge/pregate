@@ -1,0 +1,5 @@
+package box
+
+import "crypto/rsa"
+
+func size(k *rsa.PublicKey) int { return k.Size() }

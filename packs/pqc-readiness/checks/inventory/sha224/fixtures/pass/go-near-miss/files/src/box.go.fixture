@@ -1,0 +1,5 @@
+package box
+
+import "crypto/sha512"
+
+var h = sha512.New384()

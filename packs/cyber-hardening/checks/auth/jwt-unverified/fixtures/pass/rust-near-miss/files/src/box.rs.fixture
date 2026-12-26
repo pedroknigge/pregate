@@ -1,0 +1,3 @@
+fn f(t: &str, k: &K, v: &V) {
+    let _ = jsonwebtoken::decode::<Claims>(t, k, v);
+}

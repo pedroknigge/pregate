@@ -1,0 +1,2 @@
+export const key = crypto.subtle.importKey("spki", raw, { name: "RSA-PSS", hash: "SHA-256" }, false, ["verify"]);
+declare const raw: ArrayBuffer;

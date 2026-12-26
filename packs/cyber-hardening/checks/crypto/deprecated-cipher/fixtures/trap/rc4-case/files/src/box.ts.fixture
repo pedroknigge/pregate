@@ -1,0 +1,2 @@
+import crypto from "node:crypto";
+export const enc = (k: Buffer) => crypto.createCipheriv("RC4", k, null);

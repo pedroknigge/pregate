@@ -1,0 +1,2 @@
+export const s = "ml-dsa-65";
+export const dilithiumMine = 3;

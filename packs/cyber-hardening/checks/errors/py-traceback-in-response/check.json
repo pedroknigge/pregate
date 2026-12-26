@@ -1,0 +1,77 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/errors/py-traceback-in-response",
+  "version": "1.0.0",
+  "area": "errors",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.errors.py-traceback-in-response",
+  "minSeverity": null,
+  "languages": [
+    "python"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "python": [
+        {
+          "id": "traceback-response",
+          "rule": {
+            "kind": "call",
+            "regex": "^(?:traceback\\.)?format_exc\\(\\)$",
+            "not": {
+              "inside": {
+                "stopBy": "end",
+                "any": [
+                  {
+                    "kind": "conditional_expression"
+                  },
+                  {
+                    "kind": "if_statement"
+                  }
+                ],
+                "regex": "(?i)debug"
+              }
+            },
+            "inside": {
+              "stopBy": "end",
+              "kind": "call",
+              "has": {
+                "field": "function",
+                "regex": "^(?:\\w+\\.)?(?:jsonify|JSONResponse|JsonResponse|PlainTextResponse|HTMLResponse|HttpResponse\\w*|Response|make_response|HTTPException)$"
+              }
+            }
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} puts a traceback in the response. Log it and return a generic message."
+  }
+}

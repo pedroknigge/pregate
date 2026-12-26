@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.hashes import MD5
+
+def issue(builder, key):
+    return builder.sign(key, MD5())

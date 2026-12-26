@@ -1,0 +1,5 @@
+package box
+
+import "crypto/tls"
+
+var c = tls.Config{MaxVersion: tls.VersionTLS11}

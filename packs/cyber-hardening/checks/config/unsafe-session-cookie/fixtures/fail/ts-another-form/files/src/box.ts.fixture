@@ -1,0 +1,1 @@
+export const f = (reply: any) => reply.setCookie("sid", "1", { sameSite: "none", path: "/" });

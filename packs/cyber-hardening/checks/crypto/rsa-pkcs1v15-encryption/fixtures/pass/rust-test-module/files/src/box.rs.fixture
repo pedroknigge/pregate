@@ -1,0 +1,6 @@
+#[cfg(test)]
+mod tests {
+    fn f(k: &rsa::RsaPrivateKey, c: &[u8]) {
+        k.decrypt(rsa::Pkcs1v15Encrypt, c).unwrap();
+    }
+}

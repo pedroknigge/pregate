@@ -1,0 +1,7 @@
+import logging
+import traceback
+from flask import jsonify
+
+def handle(error):
+    logging.error(traceback.format_exc())
+    return jsonify(error="internal"), 500

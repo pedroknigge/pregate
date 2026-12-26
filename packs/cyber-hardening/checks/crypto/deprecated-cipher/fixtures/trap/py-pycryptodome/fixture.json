@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "deprecated-cipher",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "Another library exposes the same cipher."
+  }
+}

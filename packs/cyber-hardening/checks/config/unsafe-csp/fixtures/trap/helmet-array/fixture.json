@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "unsafe-csp",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "helmet builds the same policy from an array."
+  }
+}

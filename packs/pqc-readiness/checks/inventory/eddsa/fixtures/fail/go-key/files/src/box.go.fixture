@@ -1,0 +1,5 @@
+package keys
+
+import "crypto/ed25519"
+
+var pub, priv, err = ed25519.GenerateKey(nil)

@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/crypto/py-ecb-mode",
+  "version": "1.0.0",
+  "area": "crypto",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.crypto.py-ecb-mode",
+  "minSeverity": null,
+  "languages": [
+    "python"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "python": [
+        {
+          "id": "ecb-mode",
+          "rule": {
+            "any": [
+              {
+                "kind": "call",
+                "regex": "^(?:modes\\.)?ECB\\(\\)$"
+              },
+              {
+                "kind": "attribute",
+                "regex": "^(?:AES|DES3?|Blowfish)\\.MODE_ECB$"
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} selects ECB mode, which shows repeated plaintext blocks. Use an authenticated mode such as GCM."
+  }
+}

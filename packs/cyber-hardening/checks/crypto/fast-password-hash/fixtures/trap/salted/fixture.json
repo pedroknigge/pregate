@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "fast-password-hash",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A salt does not add a cost factor."
+  }
+}

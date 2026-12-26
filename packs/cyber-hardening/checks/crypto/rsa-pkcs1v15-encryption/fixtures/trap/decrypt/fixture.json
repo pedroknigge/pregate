@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "rsa-pkcs1v15-encryption",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The decryption side is where the oracle is."
+  }
+}

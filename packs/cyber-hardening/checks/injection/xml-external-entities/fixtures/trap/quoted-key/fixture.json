@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "xml-external-entities",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A quoted key in a shared options object is the same option."
+  }
+}

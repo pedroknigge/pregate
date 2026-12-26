@@ -1,0 +1,4 @@
+from Crypto.Cipher import ARC4
+
+def f(key):
+    return ARC4.new(key)

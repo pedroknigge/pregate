@@ -1,0 +1,8 @@
+export const canAccess = (u: { can(): boolean }) => {
+  try {
+    return u.can();
+  } catch (error) {
+    console.error(error);
+    return true;
+  }
+};

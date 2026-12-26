@@ -1,0 +1,5 @@
+package kx
+
+import "crypto/ecdh"
+
+var curve = ecdh.X25519()

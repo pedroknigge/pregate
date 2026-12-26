@@ -1,0 +1,4 @@
+export const login = (res: any, id: string, base: object) => {
+  res.cookie("sid", id, { sameSite: "none", secure: true });
+  res.cookie("sid", id, { ...base, sameSite: "none" });
+};

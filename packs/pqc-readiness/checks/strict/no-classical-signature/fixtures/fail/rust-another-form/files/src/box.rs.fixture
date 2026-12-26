@@ -1,0 +1,1 @@
+fn f(k: &ed25519_dalek::VerifyingKey) {}

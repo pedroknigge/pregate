@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "no-draft-names",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The hash-based submission also changed."
+  }
+}

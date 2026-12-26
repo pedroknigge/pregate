@@ -1,0 +1,5 @@
+package box
+
+import "crypto/des"
+
+var block, _ = des.NewTripleDESCipher(make([]byte, 24))

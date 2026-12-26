@@ -1,0 +1,3 @@
+use ml_kem::MlKem1024;
+
+type Kem = MlKem1024;

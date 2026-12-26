@@ -1,0 +1,5 @@
+import traceback
+from flask import jsonify
+
+def handle(error):
+    return jsonify(error=traceback.format_exc()), 500

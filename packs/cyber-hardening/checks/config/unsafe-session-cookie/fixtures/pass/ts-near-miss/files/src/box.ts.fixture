@@ -1,0 +1,2 @@
+export const f = (res: any) => res.cookie("sid", "1", { sameSite: "lax" });
+export const options = { sameSite: "none" };

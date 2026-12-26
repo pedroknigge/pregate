@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "rsa-pkcs1v15-encryption",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A direct import keeps the same padding."
+  }
+}

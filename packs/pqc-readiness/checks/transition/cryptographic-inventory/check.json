@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "pqc-readiness/transition/cryptographic-inventory",
+  "version": "1.0.0",
+  "area": "transition",
+  "cardinality": "singleton",
+  "dimension": "pqc-readiness.transition.cryptographic-inventory",
+  "minSeverity": "deny",
+  "params": {
+    "verifier": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "impl": {
+    "kind": "primitive",
+    "primitive": "fitness",
+    "requirement": "PQC-FIT-001"
+  },
+  "phase": [
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "PQC-FIT-001 requires current passing project verification: {symbol}."
+  }
+}

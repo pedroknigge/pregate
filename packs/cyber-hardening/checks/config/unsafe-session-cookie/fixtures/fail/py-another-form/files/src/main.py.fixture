@@ -1,0 +1,2 @@
+def f(r, token):
+    r.set_cookie("access_token", token, httponly=False)

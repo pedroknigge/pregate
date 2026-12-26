@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "rsa",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A longer key and another library are equally vulnerable."
+  }
+}

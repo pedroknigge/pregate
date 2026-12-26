@@ -1,0 +1,2 @@
+import tls from "node:tls";
+export const c = tls.createSecureContext({ maxVersion: "TLSv1.1" });

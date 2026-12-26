@@ -1,0 +1,3 @@
+fn alg() {
+    let _ = &ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING;
+}

@@ -1,0 +1,2 @@
+import { createECDH } from "node:crypto";
+export const dh = createECDH("prime256v1");

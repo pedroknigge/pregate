@@ -1,0 +1,11 @@
+def has_permission(user, item):
+    try:
+        return user.can(item)
+    except LookupError:
+        return False
+
+def is_ready(path):
+    try:
+        return path.exists()
+    except OSError:
+        return True

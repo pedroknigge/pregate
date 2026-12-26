@@ -1,0 +1,5 @@
+use rsa::{Pkcs1v15Sign, RsaPrivateKey};
+
+fn f(k: &RsaPrivateKey, d: &[u8]) -> Vec<u8> {
+    k.sign(Pkcs1v15Sign::new::<sha2::Sha256>(), d).unwrap()
+}

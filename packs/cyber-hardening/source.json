@@ -1,0 +1,6 @@
+{
+  "$schema": "../../schema/source.v1.json",
+  "ns": "cyber-hardening",
+  "category": "practice",
+  "version": "1.0.0"
+}
