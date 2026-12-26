@@ -1,0 +1,12 @@
+import { Component } from "@angular/core";
+import { CartService } from "./cart.service";
+
+@Component({ selector: "app-cart", template: "" })
+export class CartComponent {
+  constructor(private readonly cart: CartService) {}
+  load(): void {
+    this.cart.current().subscribe((cart) => {
+      this.cart.items(cart).subscribe((items) => console.info(items));
+    });
+  }
+}

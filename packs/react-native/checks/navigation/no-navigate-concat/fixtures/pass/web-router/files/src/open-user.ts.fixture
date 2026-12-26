@@ -1,0 +1,7 @@
+import { inject } from "@angular/core";
+import { Router } from "@angular/router";
+
+export function openUser(id: string) {
+  const router = inject(Router);
+  return router.navigate(["/users/" + id]);
+}

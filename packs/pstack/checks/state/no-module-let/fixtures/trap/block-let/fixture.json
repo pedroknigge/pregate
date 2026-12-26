@@ -8,14 +8,11 @@
     "verdict": "fail",
     "violations": [
       {
+        "line": 1
+      },
+      {
         "line": 3
       }
     ]
-  },
-  "trap": {
-    "family": "block-scoped-module-let",
-    "origin": "forge",
-    "discovered": "2026-10-02",
-    "note": "A bare block is not a function. The let is still module state that every reader of the file has to track."
   }
 }

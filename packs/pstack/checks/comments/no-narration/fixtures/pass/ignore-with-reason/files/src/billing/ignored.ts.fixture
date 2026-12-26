@@ -1,0 +1,2 @@
+// @ts-ignore the SDK types have no charge id
+export const chargeId = sdk.chargeId;

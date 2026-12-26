@@ -51,6 +51,150 @@
                 "stopBy": "end",
                 "kind": "export_statement"
               }
+            },
+            "has": {
+              "any": [
+                {
+                  "kind": "call_expression"
+                },
+                {
+                  "kind": "new_expression",
+                  "not": {
+                    "has": {
+                      "field": "constructor",
+                      "regex": "^(TypeError|RangeError|ReferenceError|SyntaxError|EvalError|URIError|AssertionError|assert\\.AssertionError)$"
+                    }
+                  }
+                }
+              ]
+            },
+            "not": {
+              "any": [
+                {
+                  "follows": {
+                    "stopBy": "end",
+                    "regex": "\\bsatisfies\\s+never\\b|:\\s*never\\s*="
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": {
+                      "any": [
+                        {
+                          "kind": "function_declaration"
+                        },
+                        {
+                          "kind": "generator_function_declaration"
+                        },
+                        {
+                          "kind": "function_expression"
+                        },
+                        {
+                          "kind": "generator_function"
+                        },
+                        {
+                          "kind": "arrow_function"
+                        },
+                        {
+                          "kind": "method_definition"
+                        }
+                      ]
+                    },
+                    "any": [
+                      {
+                        "kind": "function_declaration"
+                      },
+                      {
+                        "kind": "generator_function_declaration"
+                      },
+                      {
+                        "kind": "function_expression"
+                      },
+                      {
+                        "kind": "generator_function"
+                      },
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "method_definition"
+                      }
+                    ],
+                    "has": {
+                      "field": "return_type",
+                      "regex": "^:\\s*never$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": {
+                      "any": [
+                        {
+                          "kind": "function_declaration"
+                        },
+                        {
+                          "kind": "generator_function_declaration"
+                        },
+                        {
+                          "kind": "function_expression"
+                        },
+                        {
+                          "kind": "generator_function"
+                        },
+                        {
+                          "kind": "arrow_function"
+                        },
+                        {
+                          "kind": "method_definition"
+                        }
+                      ]
+                    },
+                    "field": "body",
+                    "kind": "try_statement",
+                    "has": {
+                      "field": "handler",
+                      "kind": "catch_clause"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": {
+                      "any": [
+                        {
+                          "kind": "function_declaration"
+                        },
+                        {
+                          "kind": "generator_function_declaration"
+                        },
+                        {
+                          "kind": "function_expression"
+                        },
+                        {
+                          "kind": "generator_function"
+                        },
+                        {
+                          "kind": "arrow_function"
+                        },
+                        {
+                          "kind": "method_definition"
+                        }
+                      ]
+                    },
+                    "field": "consequence",
+                    "kind": "if_statement",
+                    "has": {
+                      "field": "condition",
+                      "has": {
+                        "stopBy": "end",
+                        "kind": "unary_expression",
+                        "regex": "^typeof\\b"
+                      }
+                    }
+                  }
+                }
+              ]
             }
           }
         }
@@ -64,6 +208,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} throws from an exported function. Return a result the caller can branch on."
+    "message": "{symbol} throws from an exported function. If callers are expected to handle this failure, return a result they can branch on."
   }
 }

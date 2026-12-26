@@ -37,8 +37,9 @@ Categories are `invariants`, `language`, `pattern`, `library`, `practice` and
 `process`. They describe sources and filter discovery; they do not select rules.
 The builtin core contains 64 project fitness requirements, retaining the original
 48 identities, and four general change guards. All 68 are active by default;
-eleven heuristic requirements start in advisory `warn` mode and the rest
-enforce by default.
+eleven heuristic requirements have severity `warn` and the rest `deny`. A `shadow` or
+`enforce` contract enforces them; the advisor contract that `pregate enable` proposes
+only informs.
 Language and practice policies live in optional packs.
 A category can
 exist without a bundled source. TypeScript, JavaScript, Python, Go and Rust are parsed directly by the engine.
@@ -60,7 +61,8 @@ Use `guide --preview --packs <ns,ns>` or an edited `scan --plan` with
 and scope in one review. Individual `pack add` and `pack enable` operations remain
 available. Select individual invariants with `--only`, or propose parameter, severity and
 enforcement overrides. Ordinary rules can enforce, observe in shadow, warn or
-remain off. Core enforces by default and permits reviewed explicit disable.
+remain off. In a new contract the advisor mode makes every rule inform, core included;
+in enforce mode core blocks by default. A reviewed change can disable a core rule.
 Explicit resolutions settle
 conflicting checks; different implementations are not automatically proven compatible.
 See [composition and update semantics](../docs/features/pack-composition.md).

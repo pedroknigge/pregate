@@ -1,0 +1,5 @@
+import { ImageResponse } from "next/og";
+
+export function GET() {
+  return new ImageResponse(<div tw="flex text-lg" className="flex-col" style={{ height: "100%" }}>hi</div>);
+}

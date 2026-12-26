@@ -1,0 +1,1 @@
+export const row = { session: { id: "s1", refreshToken: "hashed" } };

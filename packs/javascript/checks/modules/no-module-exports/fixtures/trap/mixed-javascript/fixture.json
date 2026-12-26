@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/setup.js",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "mixed-javascript",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A file with an import statement is an ES module, so module.exports is a second module system."
+  }
+}

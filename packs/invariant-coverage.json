@@ -2700,7 +2700,7 @@
     },
     {
       "id": "SE-48",
-      "text": "No method navigates more than one level of indirection over objects it did not create, receive, or own. *(Enforced: `senior/SR-CHAIN-001`)*",
+      "text": "No method navigates more than one level of indirection over objects it did not create, receive, or own. *(AST slice, off by default: `senior/SR-CHAIN-001`)*",
       "source": {
         "path": "packs/maintainability/INVARIANTS.md",
         "line": 191,

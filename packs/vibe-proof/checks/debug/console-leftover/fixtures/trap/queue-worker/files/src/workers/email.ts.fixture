@@ -1,0 +1,6 @@
+import { join } from "node:path";
+import { Worker } from "bullmq";
+
+const worker = new Worker("email", async (job) => {
+  console.log(job.data);
+});

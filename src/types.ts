@@ -22,12 +22,12 @@ export interface Host {
   commits?: (rel: string) => number | null;
 } // baselines need findings, not a whole-tree hash
 
-// ── Causes of a deny that is not a rule violation (closed list) ─────────────────
+// ── Causes other than a rule violation (closed list). A hook blocks only on CONTROL (decide.ts) ──
 export type Cause =
-  // the agent can fix it ⇒ form deny: does not consume the (file, rule) counter
+  // the agent can fix it; a form deny does not consume the (file, rule) counter
   | "protected-path" | "request-invalid" | "tool-will-fail" | "cannot-reconstruct"
   | "syntax" | "unresolvable-import" | "shell-write" | "shell-admin" | "shell-uncertain" | "hook-switch" | "approval"
-  // only the human can fix it ⇒ deny + halt + notice
+  // only the human can fix it ⇒ a note in a hook, a failure in `check`
   | "payload-unrecognized" | "lock-stale" | "version-mismatch"
   | "snapshot-missing" | "state-io" | "git-missing" | "git-not-repository" | "git-error"
   | "regex-limit" | "contract-loosened";
@@ -42,7 +42,7 @@ export const FIXABLE_BY = Object.freeze({
 } as const satisfies Record<Cause, "agent" | "human">);
 // "lock-stale" covers a missing, invalid or old lock, sources that fail verification and a vanished
 // preset: same remedy. "git-missing", "git-not-repository" and "git-error" replace one git failure:
-// the edit is still denied. "timeout" and "engine-crash" are not causes: launcher.sh emits them (A6).
+// a hook notes that the call was not checked. "timeout" and "engine-crash" are not causes: launcher.sh emits them (A6).
 // "shell-uncertain": the shell lexer cannot finish a token, so the command was not classified.
 // "regex-limit": a rule's regex may have given up on this file, so its "no match" is not an answer
 // (O27); the rule's author fixes it. "contract-loosened": the contract now enforces less than the
@@ -190,7 +190,7 @@ export type Impl =
   | { kind: "primitive"; primitive: "credential-literal" }                // fixture-aware exact URL placeholders
   | { kind: "primitive"; primitive: "python-legacy" }                    // removed and pending Python stdlib APIs, gated on the declared version
   | { kind: "primitive"; primitive: "dependency-pin" }                 // params.package plus introduced/fixed, or ranges of those windows; a manifest or lockfile pin in any [introduced, fixed)
-  | { kind: "primitive"; primitive: "typescript-fact"; fact: "tsconfig" | "prefer-const" | "type-only-import" | "boundary-parse" | "parameter-sort" | "readonly-array" | "rethrow-cause" | "interface-prefix" | "boolean-mode" }
+  | { kind: "primitive"; primitive: "typescript-fact"; fact: "tsconfig" | "prefer-const" | "type-only-import" | "boundary-parse" | "parameter-sort" | "readonly-array" | "rethrow-cause" | "interface-prefix" | "boolean-mode" | "comment-narration" }
   | { kind: "primitive"; primitive: "layer-edge" }                          // lock.layers
   | { kind: "primitive"; primitive: "fitness"; requirement: string }       // approved project verification, independent of source grammar
   | { kind: "primitive"; primitive: "node-pin"; requirement: string; releases: NodeReleases } // exact pin below the patched release for its line; also a fitness requirement
@@ -350,6 +350,8 @@ export interface CallEvent {       // event file content (for decide and for man
   ruleChecks?: Record<string, string>; // exact check versions at observation; no source or private params
   dispute?: { rules: LockRule[]; checks: Record<string, Check>; context: Fixture["context"] };
   beforeSha?: string | null;       // baseline retained for disputed diff/metric fixtures
+  told?: string[];                 // rules this pre-edit's answer named to the agent; absent in older events
+  importsOnly?: true;              // review of an unedited importer: it ran the import rules only
   root?: string | null; message?: string; // recorded context for human reports; older events use snapshots
   messages?: string[];             // feedback aligned with violations, including shadow observations
   warnings?: Violation[];          // informational findings, retained even when the harness drops them
@@ -364,9 +366,10 @@ export interface CallEvent {       // event file content (for decide and for man
   callId: string; turn: string; agentId: string | null; kind: HookEvent["kind"]; path: string | null;
   verdict: Decision["verdict"]; halted: boolean; form: Cause | null; shadowed: boolean;
   violations: Violation[];         // introduced deny/ask (counters, precision, one-attempt fix)
-  afterSha: string | null;         // with deny, ask or shadowed, `after` is copied to blobs/<afterSha>
+  afterSha: string | null;         // with deny, ask, shadowed or a told finding, `after` is copied to blobs/<afterSha>
   astHash: string | null;
 }
+export interface DisputeMark { event: string; rule: string; root: string; at: number }   // a human's dispute of one told finding
 // The filter keys live in the event file name, so counting needs a readdir and no reads (A11):
 //   <turnH>~<agentH>~<fileH>~<verdict>~<form:0|1>~<callIdH>.json   (H = sha256[:12]; agentH "-" = main agent;
 //   in Stop fileH = "stop" and callIdH = H(sid + at))

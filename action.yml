@@ -9,9 +9,9 @@ inputs:
   version:
     description: "Pregate release version (e.g. 0.0.20). scripts/build.ts requires this to match package.json."
     required: false
-    default: "0.0.29"
+    default: "0.0.30"
   mode:
-    description: "Command mode: check (whole tree) | audit | ratchet (requires base)"
+    description: "Command mode: check (whole tree) | audit | ratchet (requires base) | fitness (runs the adopted fitness verifiers; use it in its own job, because they run project code)"
     required: false
     default: "check"
   base:
@@ -22,6 +22,10 @@ inputs:
     description: "Extra arguments for check and audit. Empty uses the mode default: check passes --all, audit passes none. Ratchet ignores this and always runs check --ratchet --base."
     required: false
     default: ""
+  no-fitness:
+    description: "Set to true in check or ratchet mode when a separate job runs mode fitness: the check then says how many adopted fitness assertions it left to that job and does not judge them. Needs an engine with check --no-fitness."
+    required: false
+    default: "false"
   sarif:
     description: "Optional path to write SARIF 2.1.0 report for GitHub Code Scanning"
     required: false
@@ -64,6 +68,7 @@ runs:
         PREGATE_MODE: ${{ inputs.mode }}
         PREGATE_BASE: ${{ inputs.base }}
         PREGATE_ARGS: ${{ inputs.args }}
+        PREGATE_NO_FITNESS: ${{ inputs.no-fitness }}
         PREGATE_SARIF: ${{ inputs.sarif || inputs.sarif-file }}
         PREGATE_ACCEPT_CONTRACT: ${{ inputs.accept-contract }}
       run: bash "$GITHUB_ACTION_PATH/scripts/action-run.sh"

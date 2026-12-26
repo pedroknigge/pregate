@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `tanstack-query/TQ-KEY-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 

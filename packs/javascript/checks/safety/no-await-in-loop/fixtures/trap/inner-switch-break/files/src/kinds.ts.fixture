@@ -1,0 +1,11 @@
+async function load(items) {
+  for (const item of items) {
+    switch (item.kind) {
+      case "a":
+        await fetchUser(item);
+        break;
+    }
+  }
+}
+
+export const runner = load;

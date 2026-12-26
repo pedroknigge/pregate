@@ -67,7 +67,7 @@ const IDS = Object.keys(HARNESSES) as HarnessId[];
 // The live survey covers the harnesses whose hook file it can inspect. OpenCode has no hook file:
 // its plugin shim and its headless tool loop need their own captures (docs/MULTI-HARNESS.md).
 const DEFAULT = IDS.filter((h) => h !== "opencode");
-const GROK_MODEL = ["--effort", "low", "-m", "grok-4.7-build-fast"];
+const GROK_MODEL = ["-m", "grok-4.7-low-fast"];
 const CLIS: Record<HarnessId, Cli> = {
   "claude-code": {
     bin: "claude", write: "the Write tool", edit: "the Edit tool",
@@ -1273,7 +1273,7 @@ const EXTRAS: Record<HarnessId, (w: World) => Promise<void>> = {
     const blocks = stops(s.run).filter((e) => e.verdict === "deny").length;
     check("cursor Stop in a pty", [
       [blocks >= 1, `Stop never blocked; screen:\n${tail(s.run.out.stdout)}`],
-      [s.run.tapped.some((c) => c.event === "stop" && Number(c.json?.loop_count) > 0), "no followup_message turn (loop_count > 0)"],
+      [s.run.tapped.some((c) => c.event === "stop" && (Number(c.json?.loop_count) > 0 || c.json?.stopHookActive === true)), "no follow-up turn (loop_count > 0 or stopHookActive)"],
       [blocks <= 2 && s.settled, `${blocks} Stop blocks: maxStopBlocks (2) did not end the loop`],
     ]);
   },

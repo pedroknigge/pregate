@@ -1,0 +1,3 @@
+export const InvoiceDialog = () => (
+  <Dialog onOpenChange={(open: boolean) => { if (!open) reset(); }} />
+);

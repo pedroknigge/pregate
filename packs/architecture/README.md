@@ -14,7 +14,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `architecture/HEX-EDGE-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -40,12 +40,16 @@ Ready-made combinations live in `packs/presets/`.
 | `LAYER-TX-001` | Calling $transaction, beginTransaction, commit, or rollback directly from presentation code. | Transaction demarcation belongs in the application or service layer, not in HTTP controllers or UI presentation. | deny |
 | `ARCH-EFF-002` | Calling `crypto.randomUUID()`, `crypto.getRandomValues()`, or `performance.now()` (including `globalThis.*` / `window.*`) inside `domain/`, `entities/`, or `use-cases/`. | Direct Web Crypto randomness and high-resolution timer reads make domain and use-case logic non-deterministic; inject an ID generator or clock port instead. | deny |
 | `ARCH-CYCLE-001` | An edit that creates or enlarges an import cycle among TypeScript or JavaScript modules. | A cycle makes the modules load and change as one. `import type`, a type-only specifier list, and dynamic `import()` are not edges. An existing cycle may stay. | deny |
-| `ARCH-FILE-001` | A file whose code lines, or whose statement count when statements are packed onto fewer lines, exceed the ceiling (default 400). | The file is standing in for several modules. Comments and blank lines do not count. A file already over the ceiling may be edited if the count does not grow. | deny |
+| `ARCH-FILE-001` | A file whose code lines, or whose statement count when statements are packed onto fewer lines, exceed the ceiling (default 400). | The file is standing in for several modules. Comments and blank lines do not count. A file already over the ceiling may be edited if the count does not grow. A count does not prove two jobs, so this is a warning. | warn |
 | `ARCH-EXPORT-001` | A file that publishes more names than the ceiling (default 20), including types and each name in one `export { ... }` clause. | The public surface is too large to be one contract. A surface already over the ceiling may stay if this edit adds no name. | deny |
 | `ARCH-HERIT-001` | A class whose `extends` chain is deeper than the ceiling (default 3). | Each hop hides behavior in another class. This is a warning. `interface extends`, a framework base such as `React.Component`, and `implements` do not deepen the chain. | warn |
+| `CA-DEP-001` | An import that crosses the declared layers against `mayImport`. | An inner layer that imports an outer one cannot be tested, reused or kept stable without dragging the details along. | deny |
+| `CA-DEP-002` | An import of a listed package in the core layer. | A framework or ORM type in the core ties business rules to a vendor's lifecycle and to infrastructure every test must then start. | deny |
+| `CA-UC-001` | A use-case class with more than one public method. | Several entry points in one use case mix scenarios that change for different reasons. | deny |
 
 ## Methodologies
 
+- `architecture/clean-architecture` — CA-DEP-001, CA-DEP-002, CA-UC-001
 - `architecture/hexagonal` — HEX-EDGE-001, HEX-PORT-001, HEX-ADAPT-001, ARCH-EFF-002
 - `architecture/cqrs` — CQRS-QRY-001, CQRS-CMD-001, CQRS-QRY-002
 - `architecture/vertical-slice` — SLICE-EDGE-001

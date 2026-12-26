@@ -51,7 +51,7 @@ function describeAction(): void {
   chmodSync(join(bin, "pregate"), 0o755);
   const action = readFileSync(join(import.meta.dir, "../action.yml"), "utf8");
 
-  interface Row { mode: "check" | "audit" | "ratchet"; sarif: boolean; base: boolean; args?: string; argv: string | null }
+  interface Row { mode: "check" | "audit" | "ratchet" | "fitness"; sarif: boolean; base: boolean; args?: string; noFitness?: string; argv: string | null }
   const matrix: Row[] = [];
   for (const mode of ["check", "audit", "ratchet"] as const) {
     for (const sarif of [false, true]) {
@@ -68,6 +68,15 @@ function describeAction(): void {
   matrix.push({ mode: "check", sarif: false, base: false, args: "--staged", argv: "check --staged" });
   matrix.push({ mode: "audit", sarif: true, base: false, args: "--strict", argv: "audit --strict --sarif" });
 
+  matrix.push({ mode: "check", sarif: false, base: false, noFitness: "true", argv: "check --all --no-fitness" });
+  matrix.push({ mode: "check", sarif: false, base: false, noFitness: "false", argv: "check --all" });
+  matrix.push({ mode: "ratchet", sarif: true, base: true, noFitness: "true", argv: `check --ratchet --base ${base} --no-fitness --format sarif` });
+  matrix.push({ mode: "fitness", sarif: false, base: false, argv: "fitness run --all" });
+  // Combinations that would hide a gap stop before anything runs.
+  matrix.push({ mode: "audit", sarif: false, base: false, noFitness: "true", argv: null });
+  matrix.push({ mode: "fitness", sarif: true, base: false, argv: null });
+  matrix.push({ mode: "check", sarif: false, base: false, noFitness: "yes", argv: null });
+
   test("action.yml runs the mode script and does not default every mode to --all", () => {
     expect(action).toContain('bash "$GITHUB_ACTION_PATH/scripts/action-run.sh"');
     expect(action).toContain('default: ""');
@@ -77,7 +86,7 @@ function describeAction(): void {
   test("mode, sarif and base", async () => {
     const failures: string[] = [];
     for (const row of matrix) {
-      const id = `${row.mode}/sarif=${row.sarif}/base=${row.base}/args=${row.args ?? ""}`;
+      const id = `${row.mode}/sarif=${row.sarif}/base=${row.base}/args=${row.args ?? ""}/no-fitness=${row.noFitness ?? ""}`;
       const log = join(area, `argv-${id.replaceAll("/", "_")}`);
       const sarif = join(area, `out-${id.replaceAll("/", "_")}.sarif`);
       const homeRun = join(area, `home-${id.replaceAll("/", "_")}`);
@@ -96,6 +105,7 @@ function describeAction(): void {
           PREGATE_MODE: row.mode,
           PREGATE_BASE: row.base ? base : "",
           PREGATE_ARGS: row.args ?? "",
+          PREGATE_NO_FITNESS: row.noFitness ?? "",
           PREGATE_SARIF: row.sarif ? sarif : "",
           CI: "1",
         },
@@ -112,6 +122,10 @@ function describeAction(): void {
       if (row.argv === null && row.mode === "ratchet") {
         if (code !== 1 || !text.includes("base") || argv !== "") failures.push(`${id}: expected fail-fast, got ${code} argv=${JSON.stringify(argv)} ${text}`);
         if (row.sarif && existsSync(sarif)) failures.push(`${id}: ratchet without base wrote SARIF`);
+        continue;
+      }
+      if (row.argv === null) {
+        if (code !== 2 || !text.includes("action-run:") || argv !== "" || (row.sarif && existsSync(sarif))) failures.push(`${id}: expected a refusal, got ${code} argv=${JSON.stringify(argv)} ${text}`);
         continue;
       }
       if (row.args === "--strict") {

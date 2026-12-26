@@ -6,16 +6,6 @@
       "corpus": "express",
       "pack": "vibe-proof",
       "rule": "vibe-proof/VP-CONSOLE-001",
-      "path": "examples/auth/index.js",
-      "line": 61,
-      "symbol": "authenticate",
-      "verdict": "true-positive",
-      "note": "console.log('authenticating %s:%s', name, pass) prints the user name and the password."
-    },
-    {
-      "corpus": "express",
-      "pack": "vibe-proof",
-      "rule": "vibe-proof/VP-CONSOLE-001",
       "path": "examples/ejs/index.js",
       "line": 56,
       "symbol": "<module>",

@@ -1,0 +1,4 @@
+import { run } from "./run.ts";
+
+export const result = run();
+console.log(result);

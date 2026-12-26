@@ -1,0 +1,16 @@
+export function Card({ title, body, footer }: CardProps) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <header>
+        <h2 id={id}>{title}</h2>
+      </header>
+      <main>
+        <p>{body}</p>
+      </main>
+      <footer>
+        <p>{footer}</p>
+      </footer>
+    </section>
+  );
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/client.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "socket-error",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Only a process.on handler decides about the process. A library must report a socket error to its caller."
+  }
+}

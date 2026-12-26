@@ -1,0 +1,12 @@
+it("reports the reason", () => {
+  const error = pay(invoice);
+  expect(error).toBeDefined();
+  expect(error?.reason).toBe("no funds");
+
+  expect(log).toHaveBeenCalled();
+  expect(log).toHaveBeenCalledWith("no funds");
+
+  expect(invoice.lines).toBeDefined();
+  const [line] = invoice.lines!;
+  expect(line).toEqual({ total: 1200 });
+});

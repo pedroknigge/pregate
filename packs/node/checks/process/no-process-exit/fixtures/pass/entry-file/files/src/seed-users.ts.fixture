@@ -1,0 +1,7 @@
+import { seed } from "./seed.ts";
+
+async function run(): Promise<void> {
+  if (!(await seed())) process.exit(1);
+}
+
+run();

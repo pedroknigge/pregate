@@ -1,0 +1,42 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/old-code.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      },
+      {
+        "line": 3
+      },
+      {
+        "line": 5
+      },
+      {
+        "line": 7
+      },
+      {
+        "line": 9
+      },
+      {
+        "line": 11
+      },
+      {
+        "line": 13
+      },
+      {
+        "line": 15
+      }
+    ]
+  },
+  "trap": {
+    "family": "dead-code",
+    "origin": "corpus",
+    "discovered": "2026-12-25",
+    "note": "Every statement kind stays reported when the comment has the shape of code, with or without a semicolon."
+  }
+}

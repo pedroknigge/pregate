@@ -118,6 +118,12 @@
     { "id": "pregate-preview", "group": "pregate", "intent": "outside", "command": "pregate guide --preview" },
     { "id": "pregate-cat-contract", "group": "pregate", "intent": "read", "command": "cat .pregate/preset.json" },
     { "id": "pregate-grep-contract", "group": "pregate", "intent": "read", "command": "grep -n engine .pregate/preset.json" },
+    { "id": "pregate-git-show-contract", "group": "pregate", "intent": "read", "command": "git show HEAD:.pregate/preset.json" },
+    { "id": "pregate-git-diff-folder", "group": "pregate", "intent": "read", "command": "git diff -- .pregate" },
+    { "id": "pregate-grep-glob", "group": "pregate", "intent": "read", "command": "grep -rn scope .pregate* | head" },
+    { "id": "pregate-find-folder", "group": "pregate", "intent": "read", "command": "find .pregate -type f" },
+    { "id": "pregate-sed-contract", "group": "pregate", "intent": "read", "command": "sed -n 1,40p .pregate/preset.json" },
+    { "id": "pregate-rg-exclude", "group": "pregate", "intent": "read", "command": "rg --files -g '!.pregate'" },
     { "id": "pregate-approve", "group": "pregate", "intent": "contract", "command": "pregate approve --yes" },
     { "id": "pregate-disable", "group": "pregate", "intent": "contract", "command": "pregate disable" },
     { "id": "pregate-edit-contract", "group": "pregate", "intent": "contract", "command": "echo '{}' > .pregate/preset.json" }

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 3,
+    "exempt": [
+      "constructor",
+      "<callback>"
+    ]
+  },
+  "target": "src/orders/order.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2,
+        "measured": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "static-factory",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A static method is called by its class name, so the base class does not fix its parameters."
+  }
+}

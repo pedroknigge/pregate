@@ -2,7 +2,7 @@
 
 Vue TypeScript syntax checks for composables, services, and router helpers. [Vue documents both Options API and Composition API as fully capable](https://vuejs.org/guide/introduction.html#api-styles), so the blanket Options-API ban is off. Everything that needs a `.vue` template grammar or a running app is in `BACKLOG.md`.
 
-Fixtures are `.ts` files with realistic Composition-API code. There is no `.vue` grammar; template-only shapes are out of scope.
+Fixtures are `.ts` files with realistic Composition-API code. The engine also checks the `<script>` blocks of `.vue` files. There is no template grammar; template-only shapes are out of scope.
 
 `pregate scan` recommends this pack when a primary package declares exact `vue` in `dependencies`, `devDependencies`, or `peerDependencies`, or when a `.vue` file is present. The declaration is confined to the package that names `vue`. A `.vue` file does not add a package owner. A similarly named package, such as `vue-router`, does not count. Evidence that exists only under a docs site, examples tree, fixtures tree, website, CI workflow, or tiny `scripts/` folder does not count.
 
@@ -20,6 +20,10 @@ Fixtures are `.ts` files with realistic Composition-API code. There is no `.vue`
 | `VUE-THIS-001` | `this` in `**/composables/**`: `this.x`, `this["x"]`, or bare `this`. | Composables run with no instance; `this` breaks the moment the function is reused. | deny |
 | `VUE-COMPUTED-001` | An async getter in `computed(...)`: async arrow, async function, or async `get` in the options form. | The computed value becomes a Promise and each dependency change fires another request. | deny |
 | `VUE-V2-001` | `new Vue(...)` and `Vue.config/component/directive/mixin/use/prototype/extend/filter`. | Vue 3 has no constructor; these moved to the `createApp` instance or were removed. Vue 2.7 projects can turn it off. | warn |
+
+## File evidence
+
+`VUE-REF-001`, `VUE-TICK-001`, `VUE-PUSH-001`, `VUE-COMPUTED-001`, `VUE-PROP-001` and `VUE-DOM-001` read names that other frameworks use too (`ref`, `computed`, `props`, `router.push`), and Vue files can use them with no import. They apply only when a `package.json` above the file names `vue`, `nuxt` or `@nuxt/kit`.
 
 ## Methodologies
 

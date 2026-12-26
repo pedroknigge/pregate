@@ -3,8 +3,8 @@ import { VERSIONS } from "./versions.ts";
 export const USAGE = `usage:
   pregate guide [--json|--preview [--full]] [--packs <ns,ns|none>] [--custom-pack <path>] [--custom-from-docs] [--layers <layers.json>] [--compile <proposals.json>] [--enforcement shadow|advisor|enforce] [--preset <name>]
   pregate guide [--json|--preview [--full]] --projects <path...>
-  pregate check [--all] [--format agent|sarif]
-  pregate audit [--repo <path>] [--json|--jsonl|--sarif|--full] [--plan] [--incremental] [--fresh]
+  pregate check [--all] [--no-fitness] [--format agent|sarif]
+  pregate audit [--repo <path>] [--json|--jsonl|--sarif|--full] [--plan] [--incremental] [--fresh] [--strict]
   pregate promote [--rule <id,id>] [--repo <path>] [--preview|--yes]
   pregate fitness status [--json] | plan [--candidates <path>] [--json|--template [--auto]] | run <verifier|--all>
   pregate fitness fingerprint <glob...>
@@ -12,7 +12,7 @@ export const USAGE = `usage:
   pregate fitness bind --candidates <path> [--only <assertion-id,...>] --preview
   pregate check --stdin --path <file> [--format agent|sarif]
   pregate check --staged [--ratchet]
-  pregate check --ratchet --base <sha>
+  pregate check --ratchet --base <sha> [--no-fitness] [--format agent|sarif]
   pregate explain <rule> | --path <file>
   pregate preset show [--json] | request-schema | compile [--yes] | apply <request.json> [--preview|--yes]
   pregate preset diagnose [--json] | schema
@@ -32,7 +32,7 @@ export const USAGE = `usage:
   pregate feedback list [--days <n>] [--json]
   pregate feedback draft <finding-id> --as correct|false-positive|uncertain [--note <text>] [--days <n>]
   pregate feedback show | apply <digest> [--yes]
-  pregate dispute [--last | <event id>]
+  pregate dispute [--last | <event id>] [--rule <id>]
   pregate issue list
   pregate issue draft (--last | <event id>) [--include-code | --repro <dir|repro.json>] [--note <text>] [--title <text>]
   pregate issue draft --no-event --title <text> --note <text> [--repro <dir|repro.json>]

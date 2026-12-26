@@ -1,0 +1,8 @@
+import Redis from "ioredis";
+import { api } from "./api";
+
+export const sessions = new Redis();
+
+export async function warm(ids: string[]): Promise<void> {
+  for (const id of ids) sessions.set(id, await api.get(id));
+}

@@ -1,0 +1,8 @@
+export const options = {
+  onOpen: () => {},
+  onClose() {},
+};
+
+export function silence(check: { run: () => void }): void {
+  check.run = () => {};
+}

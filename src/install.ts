@@ -57,7 +57,7 @@ export function install(root: string, opts: { gitHook: boolean; ci: CiProviderId
 // The reviewed project launcher (`pregate project launcher`) has the path of the 0.1.0 launcher and
 // stays. It is known by the title line of its template and not by all of its bytes: the template of
 // another engine version, or a checkout with CRLF line ends, is still the project's launcher, and the
-// project's hooks deny every write without it.
+// project's hooks check nothing without it.
 const LAUNCHER_TITLE = "#!/bin/sh\n# Project launcher:";
 function reviewedLauncher(text: string): boolean {
   return text.replaceAll("\r\n", "\n").startsWith(LAUNCHER_TITLE);
@@ -106,8 +106,16 @@ function gitHook(root: string, top: string): string {
 // binary by editing its own lock (MH-28).
 function ci(root: string, top: string): string {
   const workflow = join(top, ".github/workflows/pregate.yml");
-  write(workflow, ASSETS["ci-github.yml"]!.replaceAll("@ROOT@", relative(top, root) || "."), false);
-  return `CI template at ${relative(top, workflow)}; commit it.`;
+  const template = ASSETS["ci-github.yml"]!.replaceAll("@ROOT@", relative(top, root) || ".");
+  write(workflow, keepSetup(template, readText(workflow)), false);
+  return `CI template at ${relative(top, workflow)}; commit it. Require both of its checks in the branch protection: pregate (contract and rules) and pregate-fitness (adopted fitness assertions).`;
+}
+
+// The project's own dependency setup in the evidence job. Everything else in the file is the template's.
+const SETUP = /^ *# >>> project setup[\s\S]*?^ *# <<< project setup[ \t]*$/m;
+function keepSetup(template: string, current: string | null): string {
+  const own = current === null ? null : SETUP.exec(current.replaceAll("\r\n", "\n"));
+  return own === null ? template : template.replace(SETUP, () => own[0]);
 }
 
 const VERCEL_BUILD = "bash scripts/pregate-vercel-build.sh -- npm run build";

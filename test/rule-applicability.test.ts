@@ -10,8 +10,8 @@ import type { Check, Lock, Preset } from "../src/types.ts";
 
 beforeAll(grammars);
 
-function findings(lock: Lock, path: string, source: string) {
-  const out = analyze(lock, "pre", path, source, { now: clock, read: () => null });
+function findings(lock: Lock, path: string, source: string, files: Record<string, string> = {}) {
+  const out = analyze(lock, "pre", path, source, { now: clock, read: (rel) => files[rel] ?? null });
   if ("cause" in out) throw new Error(out.cause);
   return out.violations.map(finding => finding.rule);
 }
@@ -47,13 +47,13 @@ test("scanned Next and React scopes follow owning package manifests in one batch
   const out = compile(JSON.stringify(candidate), source => source.kind === "builtin" ? BUILTIN : librarySource(source.ns), VERSIONS);
   if ("errors" in out) throw new Error(out.errors.join("\n"));
   const img = 'export function Image() { return <img src="/photo.png" />; }';
-  expect(findings(out.lock, "packages/next/app/page.tsx", img)).toContain("nextjs/NEXT-IMG-001");
-  expect(findings(out.lock, "packages/solid/src/app.tsx", img)).not.toContain("nextjs/NEXT-IMG-001");
-  expect(findings(out.lock, "packages/react/src/main.tsx", img)).not.toContain("nextjs/NEXT-IMG-001");
-  expect(findings(out.lock, "packages/next/examples/foreign/app.tsx", img)).not.toContain("nextjs/NEXT-IMG-001");
+  expect(findings(out.lock, "packages/next/app/page.tsx", img, files)).toContain("nextjs/NEXT-IMG-001");
+  expect(findings(out.lock, "packages/solid/src/app.tsx", img, files)).not.toContain("nextjs/NEXT-IMG-001");
+  expect(findings(out.lock, "packages/react/src/main.tsx", img, files)).not.toContain("nextjs/NEXT-IMG-001");
+  expect(findings(out.lock, "packages/next/examples/foreign/app.tsx", img, files)).not.toContain("nextjs/NEXT-IMG-001");
   const hook = "function Component() { if (show) useState(0); }";
-  expect(findings(out.lock, "packages/react/src/App.tsx", hook)).toContain("react/REACT-HOOK-001");
-  expect(findings(out.lock, "packages/solid/src/App.tsx", hook)).not.toContain("react/REACT-HOOK-001");
+  expect(findings(out.lock, "packages/react/src/App.tsx", hook, files)).toContain("react/REACT-HOOK-001");
+  expect(findings(out.lock, "packages/solid/src/App.tsx", hook, files)).not.toContain("react/REACT-HOOK-001");
   expect(candidate.sources.filter(source => source.kind === "library").map(source => source.version)).toEqual(librarySources().filter(source => ["nextjs", "react"].includes(source.ns)).map(source => source.version));
 });
 

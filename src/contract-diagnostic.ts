@@ -45,7 +45,7 @@ export function redirect(_e: HookEvent | Rejected): string | null {
 }
 
 // MH-19, MH-20: the engine that the lock of the root at or above `dir` pins, when it is another one
-// and not below FLOOR. null: this engine decides, and lockOf denies an older or unreadable pin.
+// and not below FLOOR. null: this engine decides, and lockOf judges from the preset.
 export function pinned(dir: string): string | null {
   const root = findRoot(canonical(dir), () => true);
   const lock = root === null ? undefined : json(readText(join(root, LOCK)) ?? "") as { engine?: unknown } | undefined;
@@ -61,9 +61,9 @@ export function delegate(_dir: string, _argv: string[], _data = engineHome()): {
   return null;
 }
 
-// MH-06: a call its adapter refused denies through the event's channel when it may reach a root:
+// MH-06: a call its adapter refused is answered on the event's channel when it may reach a root:
 // one of its directories does, or names a machine file (MH-17), or the session already reached one,
-// or it carries no directory at all. Otherwise a changed contract must not block every repo.
+// or it carries no directory at all. Otherwise it is silent. Only a control cause blocks.
 export function rejected(r: Rejected): Decision {
   if (r.kind === "post-invocation" || !reaches(r)) return told(null);
   const call: Call = { session: NOBODY, kind: r.kind, callId: "", abs: null, root: null, rel: null, startedAt: clock() };
@@ -136,16 +136,16 @@ export function contractDiagnostic(presetText: string | null, lockText: string |
 const CONFLICT = /^<{7}(?: |$)[\s\S]*^>{7}(?: |$)/m;
 
 // #67: a merge, rebase or cherry-pick conflicted on the contract. The lock is derived, so either side
-// of it serves; the preset is the human's to merge. Every agent call stays denied (fail closed).
+// of it serves; the preset is the human's to merge. With a conflicted preset hooks give a note and `check` fails.
 export function conflictDiagnostic(paths: string[]): string {
-  return `Merge conflict: git left ${paths.join(" and ")} unmerged or with conflict markers, so no contract can be evaluated: every edit and Stop stays denied and \`pregate session rebase\` is unavailable. The agent cannot resolve contract files. The human resolves the conflict outside the agent: merge ${PRESET} by hand or take one side, take either side of ${LOCK} (it is recompiled, e.g. \`git checkout --theirs -- ${LOCK}\`), \`git add\` both, then prepare \`pregate update --project --preview\` and approve only its displayed digest-bound command, then conclude the merge, rebase or cherry-pick (\`git commit\`, or \`git rebase --continue\` / \`git cherry-pick --continue\`). If an older hook blocks recovery, the human can type \`! pregate update\` inside the harness.`;
+  return `Merge conflict: git left ${paths.join(" and ")} unmerged or with conflict markers, so \`pregate check\` fails until it is resolved, hooks do not judge a call while ${PRESET} is unreadable, and \`pregate session rebase\` is unavailable. The agent cannot resolve contract files. The human resolves the conflict outside the agent: merge ${PRESET} by hand or take one side, take either side of ${LOCK} (it is recompiled, e.g. \`git checkout --theirs -- ${LOCK}\`), \`git add\` both, then prepare \`pregate update --project --preview\` and approve only its displayed digest-bound command, then conclude the merge, rebase or cherry-pick (\`git commit\`, or \`git rebase --continue\` / \`git cherry-pick --continue\`). If an older hook blocks recovery, the human can type \`! pregate update\` inside the harness.`;
 }
 
 // The contract files of `root` that git still holds unmerged; [] when git cannot tell (diagnostic only).
 export function conflictedContract(root: string): string[] {
   try { return unmerged(root, [PRESET, LOCK]); }
   catch (error) {
-    // This list only decorates a denial. Git failing is not proof that no conflict exists.
+    // This list only adds detail to a message. Git failing is not proof that no conflict exists.
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
@@ -389,7 +389,7 @@ export function recompiled(root: string, staged: boolean): Loaded | { errors: st
 }
 
 // decide, then the event record (§4.1 steps 14 and 15). Without state there are no counters: a
-// failed record turns the call into a human-cause deny.
+// failed record adds a state-io note, and an enforced rule still blocks.
 export function settle(call: Call, o: Outcome): Decision {
   // Counters only shape a denial; an allowed call skips reading the session's history.
   const bare = inputOf(call, o);
@@ -399,8 +399,11 @@ export function settle(call: Call, o: Outcome): Decision {
   const silent = allowed.verdict === "none" && allowed.full === "" && allowed.notice === null;
   const input = silent ? bare : counted(call, bare);
   const d = diagnosticNotice(silent ? allowed : decide(input), input);
-  const kept = d.verdict !== "none" || d.shadowed ? o.after : null;
-  const disputed = d.verdict === "deny" && d.cause === null && kept !== null && o.lock !== null;
+  const told = call.kind === "pre-edit" ? toldRules(d, o.introduced, call.beside === true) : [];
+  // Only a call that told a finding is worth a replay. The agent hears a rule once per file and
+  // session, so these copies do not grow with every edit; retention can prune them.
+  const kept = d.verdict !== "none" || d.shadowed || told.length > 0 ? o.after : null;
+  const disputed = told.length > 0 && kept !== null && o.lock !== null;
   const failed = state.record(state.key(call.session), {
     at: Date.now(), versions: VERSIONS, callId: call.callId, turn: turnOf(call.session), agentId: call.session.agentId, kind: call.kind,
     evaluationMs: clock() - call.startedAt,
@@ -408,7 +411,8 @@ export function settle(call: Call, o: Outcome): Decision {
     root: call.root, message: d.compact || d.full.split("\n")[0] || o.introduced[0]?.rule || "",
     enforcement: ruleEnforcements(o.lock),
     ruleChecks: recordedChecks(o.lock, o.introduced),
-    ...(disputed ? { dispute: disputeData(call.root!, o.lock!, d),
+    ...(call.kind === "pre-edit" ? { told } : {}), ...(o.importsOnly ? { importsOnly: true as const } : {}),
+    ...(disputed ? { dispute: disputeData(call.root!, o.lock!, told),
       beforeSha: o.before === null ? null : state.sha256(o.before) } : {}),
     violations: o.introduced.filter((v) => v.severity !== "warn"),   // O20: what shadow muted too
     messages: o.lock === null ? [] : o.introduced.filter((v) => v.severity !== "warn").map((v) => violationMessage(v, o.lock!)),
@@ -425,9 +429,18 @@ export function recordedChecks(lock: Lock | null, violations: Violation[]): Reco
   return Object.fromEntries((lock?.rules ?? []).filter((r) => ids.has(r.id)).map((r) => [r.id, r.check]));
 }
 
-// Retain the exact check behind each denied rule, including its original path restrictions.
-function disputeData(root: string, lock: Lock, decision: Decision): CallEvent["dispute"] {
-  const rules = lock.rules.filter((r) => decision.violations.some((v) => v.rule === r.id));
+// The rules this answer told the agent about: the ones that blocked, or the ones the note names. A
+// rule already told on this file, muted by shadow, or cut from a long note is not among them. For a
+// later file of one call, merge() shows the first line only.
+function toldRules(d: Decision, introduced: Violation[], beside: boolean): string[] {
+  const named = new Set((beside ? d.compact : d.full).split(/[^\w/-]+/));
+  const vs = d.verdict !== "none" ? d.violations : introduced.filter((v) => named.has(v.rule));
+  return [...new Set(vs.map((v) => v.rule))];
+}
+
+// Retain the exact check behind each told rule, including its original path restrictions.
+function disputeData(root: string, lock: Lock, told: string[]): CallEvent["dispute"] {
+  const rules = lock.rules.filter((r) => told.includes(r.id));
   const preset = JSON.parse(readText(join(root, PRESET))!) as Preset;
   const checks: Record<string, Check> = {};
   const filesOf = sourcesOf(root);

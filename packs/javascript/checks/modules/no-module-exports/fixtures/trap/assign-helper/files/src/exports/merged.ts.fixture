@@ -1,1 +1,2 @@
-Object.assign(module.exports, { a: 1 });
+import { a } from "./values.ts";
+Object.assign(module.exports, { a });

@@ -1,4 +1,5 @@
-export const callbacks = {
+import type { NextAuthConfig } from "next-auth";
+export const callbacks: NextAuthConfig["callbacks"] = {
   jwt({ token, user }: { token: Record<string, unknown>; user?: { id: string; role: string } }) {
     if (user) {
       token.id = user.id;

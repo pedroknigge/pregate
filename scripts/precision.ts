@@ -82,7 +82,7 @@ export const LIMITS = [
   "A resolved false positive says the rule no longer reports that site. It is not evidence about the findings that remain.",
   "A label is not a judgment that a project should adopt the rule. A rule that states a project choice, such as no var or no require, is correct where the code has that construct.",
   "The labels were written under two bars. The maintainer labels and the agent labels in the `.agent.json` files say whether the finding matches the rule's stated condition. The agent labels in the `.agent-2.json` files are stricter: true-positive only when the rule's stated reason applies to that line. A pack fraction can mix both.",
-  "The corpus is the pinned commits in the manifest. It is not a random sample of public code.",
+  "The corpus is the pinned commits in the manifest. It is not a random sample of public code. The rules were tuned on it, so this precision is a regression guard and not an estimate for another project. The blind test in this guide used other repositories.",
   "The audit records static matches in the checked-out tree. It is not the no-new ratchet used on an edit, and it does not run fitness, diff, or placement checks.",
   "Vue and Svelte single-file components use the TypeScript grammar. This corpus has no .vue or .svelte file, so a zero there is not evidence about those rules.",
   "Tracked files under node_modules, vendor, dist, build, coverage, .next, or target are not scanned. Symlinks are not followed.",
@@ -169,6 +169,28 @@ export function assertAgentSample(findings: FindingSite[], labels: LabeledSample
 export function labelCounts(sample: LabeledSample[], resolved: LabeledSample[]): LabelCounts {
   const by = (labeler: Labeler) => sample.filter((item) => item.labeler === labeler).length;
   return { maintainer: by("maintainer"), agent: by("agent"), resolved: resolved.length };
+}
+
+// What a new measurement lost against the committed one. A resolved false positive stays resolved, a
+// correct finding stays reported, and a pack with enough labels does not lose precision. Measuring
+// more is not a loss: new labels only count through the pack's precision, and the fix for a reviewed
+// change of a label is to commit the new report, where the diff shows it.
+export function precisionLosses(committed: PrecisionReport, fresh: PrecisionReport): string[] {
+  const verdicts = new Map(fresh.sample.map((label) => [siteKey(label), label.verdict]));
+  const resolved = new Set(fresh.resolved.map(siteKey));
+  const packs = new Map(fresh.packs.map((pack) => [pack.pack, pack]));
+  const at = (label: SampleLabel) => `${label.rule} at ${label.corpus} ${label.path}:${label.line} (${label.symbol})`;
+  return [
+    ...committed.resolved.filter((label) => !resolved.has(siteKey(label)))
+      .map((label) => `${verdicts.has(siteKey(label)) ? "A resolved false positive came back" : "The label of a resolved false positive is gone"}: ${at(label)}.`),
+    ...committed.sample.filter((label) => label.verdict === "true-positive" && verdicts.get(siteKey(label)) !== "true-positive")
+      .map((label) => `A true positive was lost: ${at(label)}.`),
+    ...committed.packs.flatMap((was) => {
+      const now = packs.get(was.pack)?.precision ?? null;
+      return was.precision === null || was.labeled < VALID_LABELS || (now !== null && now >= was.precision) ? []
+        : [`The precision of ${was.pack} fell: ${precisionText(was)} to ${packs.has(was.pack) ? precisionText(packs.get(was.pack)!) : "not measured"}.`];
+    }),
+  ];
 }
 
 export function assertUniqueLabels(labels: SampleLabel[]): void {

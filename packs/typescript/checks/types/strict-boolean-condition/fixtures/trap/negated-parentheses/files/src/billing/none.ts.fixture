@@ -1,0 +1,5 @@
+export function label(items: string[]): string {
+  if (!(items.length)) return "empty";
+  while (!!(!items.length)) items.push("x");
+  return "has";
+}

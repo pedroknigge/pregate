@@ -1,1 +1,36 @@
-{"$schema": "../../../../../schema/check.v1.json", "area": "controllers", "cardinality": "singleton", "dimension": "nestjs.verb-mismatch", "feedback": {"message": "{symbol} names a GET handler like a mutation. Use a mutating verb decorator or rename the method."}, "id": "nestjs/controllers/no-verb-mismatch", "impl": {"kind": "pattern", "patterns": {"typescript": [{"id": "get-mutation-name", "rule": {"kind": "decorator", "precedes": {"kind": "method_definition", "regex": "\\b(create|update|delete|remove)\\w*\\s*\\(", "stopBy": "neighbor"}, "regex": "@Get\\s*\\("}}]}}, "minSeverity": null, "params": {}, "phase": ["pre", "stop", "commit", "ci"], "version": "1.0.0"}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "area": "controllers",
+  "cardinality": "singleton",
+  "dimension": "nestjs.verb-mismatch",
+  "feedback": { "message": "{symbol} names a GET handler like a mutation. Use a mutating verb decorator or rename the method." },
+  "id": "nestjs/controllers/no-verb-mismatch",
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "get-mutation-name",
+          "rule": {
+            "all": [
+              {
+                "kind": "decorator",
+                "precedes": {
+                  "kind": "method_definition",
+                  "has": { "field": "name", "regex": "^(create|update|delete|remove)([A-Z0-9_]\\w*)?$" },
+                  "stopBy": "neighbor"
+                },
+                "regex": "@Get\\s*\\("
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@nestjs/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "minSeverity": null,
+  "params": {},
+  "phase": ["pre", "stop", "commit", "ci"],
+  "version": "1.0.0"
+}

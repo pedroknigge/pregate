@@ -14,77 +14,45 @@
         {
           "id": "firestore-tx-read-after-write",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "kind": "member_expression",
-              "all": [
-                {
-                  "has": {
-                    "field": "object",
-                    "regex": "^(tx|transaction|t)$"
-                  }
-                },
-                {
-                  "has": {
-                    "field": "property",
-                    "regex": "^get$"
-                  }
-                }
-              ]
-            },
-            "inside": {
-              "stopBy": {
-                "kind": "statement_block"
-              },
-              "follows": {
-                "stopBy": "end",
+            "all": [
+              {
+                "kind": "call_expression",
                 "has": {
-                  "stopBy": "end",
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "kind": "member_expression",
-                    "all": [
-                      {
-                        "has": {
-                          "field": "object",
-                          "regex": "^(tx|transaction|t)$"
-                        }
-                      },
-                      {
-                        "has": {
-                          "field": "property",
-                          "regex": "^(set|update|delete)$"
-                        }
+                  "field": "function",
+                  "kind": "member_expression",
+                  "all": [{ "has": { "field": "object", "regex": "^(tx|transaction|t)$" } }, { "has": { "field": "property", "regex": "^get$" } }]
+                },
+                "inside": {
+                  "stopBy": { "kind": "statement_block" },
+                  "follows": {
+                    "stopBy": "end",
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "all": [
+                          { "has": { "field": "object", "regex": "^(tx|transaction|t)$" } },
+                          { "has": { "field": "property", "regex": "^(set|update|delete)$" } }
+                        ]
                       }
-                    ]
+                    }
+                  },
+                  "inside": {
+                    "kind": "statement_block",
+                    "inside": { "stopBy": "end", "kind": "call_expression", "has": { "field": "function", "regex": "(^|\\.)runTransaction$" } }
                   }
                 }
               },
-              "inside": {
-                "kind": "statement_block",
-                "inside": {
-                  "stopBy": "end",
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "regex": "(^|\\.)runTransaction$"
-                  }
-                }
-              }
-            }
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(firebase|firebase-admin|firebase-functions|@firebase|@angular/fire|@react-native-firebase)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} reads a document with transaction.get() after a transaction write (set, update, or delete). Firestore transactions require all reads before any write."
   }

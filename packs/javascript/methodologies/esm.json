@@ -1,1 +1,45 @@
-{"$schema": "../../../schema/methodology.v1.json","id": "javascript/esm","version": "1.0.0","status": "complete","conflicts": [],"invariants": [{"id": "JS-REQ-001","check": "javascript/modules/no-require-call","defaults": {},"severity": "deny","source": {"work": "Node.js documentation, ECMAScript modules","locator": "require versus import","paraphrase": "ES modules load with import statements. require loads a CommonJS module at runtime and keeps the module graph dynamic."},"why": "A require call hides the dependency from static analysis, so bundlers and the checker cannot see the edge.","fixHint": "Replace the call with an import statement at the top of the file, or await an import of the module specifier.","avoid": "Calling require through another object still loads a CommonJS module. A renamed local with the same call shape is still this call.","examples": {"pass": "pass/esm-import","fail": "fail/bare-require"}},{"id": "JS-CJS-001","check": "javascript/modules/no-module-exports","defaults": {},"severity": "deny","source": {"work": "Node.js documentation, ECMAScript modules","locator": "module.exports versus export","paraphrase": "ES modules publish values with export statements. Assigning to module.exports or exports keeps the file on the CommonJS export path."},"why": "A CommonJS export in an ES module file splits the public surface across two module systems, and importers read a different shape.","fixHint": "Declare the value and export it with an export statement, or list it in one export block.","avoid": "Assigning into module.exports through a helper still publishes a CommonJS export. Adding one property at a time is still this export.","examples": {"pass": "pass/named-export","fail": "fail/assign-object"}}]}
+{
+  "$schema": "../../../schema/methodology.v1.json",
+  "id": "javascript/esm",
+  "version": "1.0.0",
+  "status": "preview",
+  "conflicts": [],
+  "invariants": [
+    {
+      "id": "JS-REQ-001",
+      "check": "javascript/modules/no-require-call",
+      "defaults": {},
+      "severity": "warn",
+      "source": {
+        "work": "Node.js documentation, ECMAScript modules",
+        "locator": "require versus import",
+        "paraphrase": "ES modules load with import statements. require loads a CommonJS module at runtime and keeps the module graph dynamic."
+      },
+      "why": "In an ES module, a require call hides the dependency from static analysis, so bundlers and the checker cannot see the edge.",
+      "fixHint": "Replace the call with an import statement at the top of the file, or await an import of the module specifier.",
+      "avoid": "Only a file with an import or export statement is reported. In a CommonJS file, require is the module system. A .cjs or .cts file, a test file, a require made by createRequire, and an image, font or media file that a bundler loads are not reported. An .mjs file that has only require calls is not seen. A package that is loaded in a try with a catch can be absent, and is not reported; a Node.js builtin and a relative file in a try are. A call behind a typeof require test is not reported. Calling require through globalThis or module still loads a CommonJS module.",
+      "examples": {
+        "pass": "pass/esm-import",
+        "fail": "fail/bare-require"
+      }
+    },
+    {
+      "id": "JS-CJS-001",
+      "check": "javascript/modules/no-module-exports",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "Node.js documentation, ECMAScript modules",
+        "locator": "module.exports versus export",
+        "paraphrase": "ES modules publish values with export statements. Assigning to module.exports or exports keeps the file on the CommonJS export path."
+      },
+      "why": "A CommonJS export in an ES module file splits the public surface across two module systems, and importers read a different shape.",
+      "fixHint": "Declare the value and export it with an export statement, or list it in one export block.",
+      "avoid": "Only a file with an import or export statement is reported. In a CommonJS file, module.exports is the public surface. A .cjs or .cts file is not reported, and an .mjs file with no import or export statement is not seen. Assigning into module.exports through a helper still publishes a CommonJS export. Adding one property at a time is still this export. Reading module.exports, or a property of a local value named exports, is not.",
+      "examples": {
+        "pass": "pass/named-export",
+        "fail": "fail/assign-object"
+      }
+    }
+  ]
+}

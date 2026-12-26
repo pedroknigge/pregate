@@ -1,0 +1,3 @@
+import { compileSchema } from "./compiler";
+
+export const compiled = compileSchema({ type: "string" }, { debug: true });

@@ -19,7 +19,7 @@ import { uncertaintyAllows } from "./uncertainty.ts";
 
 // Empty arguments open the guide only on an interactive terminal. Redirected input retains the
 // `hook auto` protocol (§13.7). There is no
-// last-resort try/catch: anything unforeseen exits 1 and the launcher emits the event's deny (A6).
+// last-resort try/catch: anything unforeseen exits 1 and the launcher answers (A6), see uncertainty.ts.
 
 const KINDS: ReadonlySet<string> = new Set<HookKind>(["pre", "stop", "session-start", "post-invocation"]);
 type Gate = typeof import("./gate.ts");
@@ -223,13 +223,13 @@ function dispatch(e: HookEvent, gate: Gate): Decision | Promise<Decision> {
     case "session-start": return gate.sessionStart(e);
     case "post-invocation": return gate.onPostInvocation(e);
     case "pre-edit": return gate.onPreEdit(e.changes);
-    case "pre-command": return gate.onPreCommand(e.command);
+    case "pre-command": return gate.onCommand(e.command);
     case "stop": return gate.onStop(e);
   }
 }
 
-// No top-level await: `--bytecode` does not allow it (§5.4). A rejection is the same fail-closed
-// exit as any other unforeseen failure: code 1, which the launcher denies and never turns into an allow.
+// No top-level await: `--bytecode` does not allow it (§5.4). A rejection exits 1 like any
+// other unforeseen failure: the launcher lets the call pass with a note, or denies if uncertainty is "closed".
 // agy 1.5.25 fails open on that non-zero exit, so an agy Pre answers on stdout instead.
 main(process.argv.slice(2)).then((code) => {
   process.exit(code);

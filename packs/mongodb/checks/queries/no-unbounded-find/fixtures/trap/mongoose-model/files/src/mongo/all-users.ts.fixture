@@ -1,0 +1,6 @@
+import mongoose from "mongoose";
+
+export async function warm(User: mongoose.Model<unknown>): Promise<void> {
+  await User.find(filterOf("active"));
+}
+declare function filterOf(status: string): object;

@@ -524,7 +524,7 @@ function relation(key: "inside" | "has" | "precedes" | "follows", raw: unknown, 
   const stop: Stop = r.stopBy === undefined || r.stopBy === "neighbor" ? "neighbor" : r.stopBy === "end" ? "end"
     : compileRule(r.stopBy, s, `${at}.stopBy`);
   const stops: Stops = (n, now) => typeof stop === "function" && stop(n, {}, now) !== null;
-  const free = key === "has" && stop === "end" ? freeVariables(rawInner) : null;
+  const free = key === "has" && stop !== "neighbor" ? freeVariables([rawInner, r.stopBy]) : null;
   if (key === "has") return free === null ? has(inner, field, stop, stops, s) : once(has(inner, field, stop, stops, s), free);
   if (key === "inside") return inside(inner, field, stop, stops);
   return sibling(inner, key === "precedes", stop, stops, s);
@@ -537,6 +537,8 @@ function relation(key: "inside" | "has" | "precedes" | "follows", raw: unknown, 
 // The same holds when the rule binds metavariables that are still free where it runs: the answer,
 // with the bindings it adds, depends on the node alone. A candidate that already carries one of them
 // is asked directly. A utility, a scope or a `$$$` list is not analyzed here and is never remembered.
+// A stopBy rule is tested without bindings, so the answer up to it depends on the node alone too: five
+// thousand awaits in one loop ask its body once whether it returns, not five thousand times.
 function freeVariables(raw: unknown): string[] | null {
   const source = JSON.stringify(raw);
   if (/"(?:matches|scope)"\s*:/.test(source) || source.includes("$$$")) return null;

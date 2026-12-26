@@ -1,6 +1,6 @@
 # Go starter policies
 
-Version 1.0.0. Data-only policies authored for PREGATE; no official language-provider endorsement.
+Data-only policies authored for PREGATE; no official language-provider endorsement.
 
 - quality: function parameters/size and mixed-control nesting, plus warnings for dot imports, deprecated `io/ioutil` imports, `context.Context` stored in structs (outside `_test.go`) and a context parameter that is not first.
 - architecture: layer edges in explicitly declared core layers.

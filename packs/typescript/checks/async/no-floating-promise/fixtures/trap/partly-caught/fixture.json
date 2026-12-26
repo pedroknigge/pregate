@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/sync/run.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      },
+      {
+        "line": 10
+      }
+    ]
+  },
+  "trap": {
+    "family": "partly-caught",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Work after the try, or a throw in its catch, can still reject."
+  }
+}

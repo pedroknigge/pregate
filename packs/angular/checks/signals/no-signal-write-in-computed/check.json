@@ -14,28 +14,19 @@
         {
           "id": "signal-write-in-computed",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "\\.(set|update)$"
-            },
-            "inside": {
-              "stopBy": "end",
-              "kind": "call_expression",
-              "regex": "\\bcomputed\\s*\\("
-            }
+            "all": [
+              {
+                "kind": "call_expression",
+                "has": { "field": "function", "regex": "\\.(set|update)$" },
+                "inside": { "stopBy": "end", "kind": "call_expression", "has": { "field": "function", "regex": "^computed$" } }
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@angular/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} writes a signal inside computed. A computed must be pure; move the write into an effect or handler."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} writes a signal inside computed. A computed must be pure; move the write into an effect or handler." }
 }

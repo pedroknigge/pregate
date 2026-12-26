@@ -19,36 +19,23 @@
               {
                 "any": [
                   {
-                    "has": {
-                      "field": "function",
-                      "regex": "confirmTransaction$"
-                    }
+                    "all": [
+                      { "has": { "field": "function", "regex": "confirmTransaction$" } },
+                      {
+                        "any": [
+                          { "has": { "field": "function", "regex": "(?i)(conn|connection|rpc|provider|solana)\\)?[!?]?\\.confirmTransaction$" } },
+                          { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(@solana/|@coral-xyz/|@project-serum/|@anchor-lang/)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                        ]
+                      }
+                    ]
                   },
                   {
                     "all": [
-                      {
-                        "pattern": "$CONFIRM($$$ARGS)"
-                      },
+                      { "pattern": "$CONFIRM($$$ARGS)" },
                       {
                         "inside": {
-                          "any": [
-                            {
-                              "kind": "program"
-                            },
-                            {
-                              "kind": "statement_block"
-                            }
-                          ],
-                          "stopBy": {
-                            "any": [
-                              {
-                                "kind": "program"
-                              },
-                              {
-                                "kind": "statement_block"
-                              }
-                            ]
-                          },
+                          "any": [{ "kind": "program" }, { "kind": "statement_block" }],
+                          "stopBy": { "any": [{ "kind": "program" }, { "kind": "statement_block" }] },
                           "has": {
                             "kind": "lexical_declaration",
                             "regex": "^const\\b",
@@ -57,18 +44,8 @@
                                 {
                                   "kind": "variable_declarator",
                                   "all": [
-                                    {
-                                      "has": {
-                                        "field": "name",
-                                        "pattern": "$CONFIRM"
-                                      }
-                                    },
-                                    {
-                                      "has": {
-                                        "field": "value",
-                                        "pattern": "$CONNECTION.confirmTransaction"
-                                      }
-                                    }
+                                    { "has": { "field": "name", "pattern": "$CONFIRM" } },
+                                    { "has": { "field": "value", "pattern": "$CONNECTION.confirmTransaction" } }
                                   ]
                                 },
                                 {
@@ -81,45 +58,20 @@
                                         "has": {
                                           "kind": "pair_pattern",
                                           "all": [
-                                            {
-                                              "has": {
-                                                "field": "key",
-                                                "regex": "^confirmTransaction$"
-                                              }
-                                            },
-                                            {
-                                              "has": {
-                                                "field": "value",
-                                                "pattern": "$CONFIRM"
-                                              }
-                                            }
+                                            { "has": { "field": "key", "regex": "^confirmTransaction$" } },
+                                            { "has": { "field": "value", "pattern": "$CONFIRM" } }
                                           ]
                                         }
                                       }
                                     },
-                                    {
-                                      "has": {
-                                        "field": "value",
-                                        "pattern": "$CONNECTION"
-                                      }
-                                    }
+                                    { "has": { "field": "value", "pattern": "$CONNECTION" } }
                                   ]
                                 },
                                 {
                                   "kind": "variable_declarator",
                                   "all": [
-                                    {
-                                      "has": {
-                                        "field": "name",
-                                        "pattern": "$CONFIRM"
-                                      }
-                                    },
-                                    {
-                                      "has": {
-                                        "field": "value",
-                                        "pattern": "$CONNECTION.confirmTransaction.bind($CONNECTION)"
-                                      }
-                                    }
+                                    { "has": { "field": "name", "pattern": "$CONFIRM" } },
+                                    { "has": { "field": "value", "pattern": "$CONNECTION.confirmTransaction.bind($CONNECTION)" } }
                                   ]
                                 }
                               ]
@@ -137,56 +89,25 @@
                     "field": "arguments",
                     "has": {
                       "kind": "object",
-                      "nthChild": {
-                        "position": 1,
-                        "ofRule": {
-                          "not": {
-                            "kind": "comment"
-                          }
-                        }
-                      },
+                      "nthChild": { "position": 1, "ofRule": { "not": { "kind": "comment" } } },
                       "all": [
                         {
                           "has": {
                             "any": [
-                              {
-                                "kind": "shorthand_property_identifier",
-                                "regex": "^blockhash$"
-                              },
-                              {
-                                "kind": "pair",
-                                "has": {
-                                  "field": "key",
-                                  "regex": "^(?:blockhash|[\"']blockhash[\"'])$"
-                                }
-                              }
+                              { "kind": "shorthand_property_identifier", "regex": "^blockhash$" },
+                              { "kind": "pair", "has": { "field": "key", "regex": "^(?:blockhash|[\"']blockhash[\"'])$" } }
                             ]
                           }
                         },
                         {
                           "has": {
                             "any": [
-                              {
-                                "kind": "shorthand_property_identifier",
-                                "regex": "^lastValidBlockHeight$"
-                              },
-                              {
-                                "kind": "pair",
-                                "has": {
-                                  "field": "key",
-                                  "regex": "^(?:lastValidBlockHeight|[\"']lastValidBlockHeight[\"'])$"
-                                }
-                              }
+                              { "kind": "shorthand_property_identifier", "regex": "^lastValidBlockHeight$" },
+                              { "kind": "pair", "has": { "field": "key", "regex": "^(?:lastValidBlockHeight|[\"']lastValidBlockHeight[\"'])$" } }
                             ]
                           }
                         },
-                        {
-                          "not": {
-                            "has": {
-                              "kind": "spread_element"
-                            }
-                          }
-                        }
+                        { "not": { "has": { "kind": "spread_element" } } }
                       ]
                     }
                   }
@@ -198,12 +119,7 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} confirms without an explicit blockhash and lastValidBlockHeight strategy. Review wrappers and runtime values manually."
   }

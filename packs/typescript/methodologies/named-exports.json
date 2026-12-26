@@ -47,8 +47,8 @@
         "paraphrase": "Prefer named exports so the binding has one name at the definition and at the import."
       },
       "why": "A default export is renamed by every importer, so a search for the function's name misses call sites.",
-      "fixHint": "Export the function or class by name. Page and layout entries are excluded by default; enable typescript/framework-entries to require their default export.",
-      "avoid": "export { Page as default } is a default export. A comment that contains the words export default is not one. exports.default = Page is an assignment, not this syntax, and is a hole.",
+      "fixHint": "Export the function or class by name. Tool config files, stories, components and Next.js app entry files are not reported, because the tool that loads them reads the default export. Page and layout entries are excluded by default; enable typescript/framework-entries to require their default export.",
+      "avoid": "export { Page as default } is a default export. A comment that contains the words export default is not one. exports.default = Page is an assignment, not this syntax, and is a hole. A literal such as null has no function or class name to keep and is not reported; an object of helpers is. A define…() call (defineConfig, defineEventHandler) and an object with a fetch handler are read by the tool that loads the file, and so are the route components (.jsx, .tsx) under app/routes and the Remix entries app/entry.client, app/entry.server and app/entry.worker. An interface that merges with a default-exported class is one export, reported once.",
       "examples": {
         "pass": "pass/named-function",
         "fail": "fail/default-function"

@@ -145,6 +145,16 @@ test("a protected-path write and an empty catch are denied through the launcher"
   expect(hookJsonObject(empty.stdout)).toBe(true);
 });
 
+test("a write into an enabled project is judged when the session runs in a folder with no consent", () => {
+  const outside = join(TMP, "outside");
+  mkdirSync(outside, { recursive: true });
+  const body = JSON.parse(captured("pre-write.json", ".pregate/new/probe.txt", "probe\n")) as { cwd: string };
+  body.cwd = outside;
+  const probe = run([...launcher(), "hook", "pre", "--harness", "claude-code"], outside, envOf(), JSON.stringify(body));
+  expect(probe.code, said(probe)).toBe(2);
+  expect(said(probe)).toContain("protected-path");
+});
+
 test("Agent and REPL fixtures are silent: the child write is a separate PreToolUse", () => {
   quiet(hook(captured("pre-agent.json")));
   quiet(hook(captured("pre-repl.json")));

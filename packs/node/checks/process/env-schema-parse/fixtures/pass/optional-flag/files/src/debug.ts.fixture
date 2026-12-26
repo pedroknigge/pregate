@@ -1,0 +1,7 @@
+export const verbose = process.env.VERBOSE === "1";
+export const preview = process.env.PREVIEW_ID ? "preview" : "live";
+
+export function trace(line: string): void {
+  if (process.env.TRACE) write(line);
+  if (!process.env.QUIET) write(line);
+}

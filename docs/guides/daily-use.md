@@ -48,11 +48,11 @@ proof; an unverified requirement is not a protected assertion.
 
 ## Turning protection off
 
-`pregate disable` is a human command, run in a terminal. It does not ask an agent to do it. With no extra flag it disables the current worktree, the checkout of the current branch, and withdraws the repository consent other worktrees were inheriting. A checkout that was enabled by name stays enforced, and a worktree added afterwards is not enforced until someone enables it. `pregate disable --project` disables the whole repository, including worktrees that were enabled by name. `pregate status` says which one applies: this worktree (and the branch checked out there) or this project. After either, pre-command and pre-edit exit 0 and block nothing in that scope. That includes `git commit --no-verify`, launching another program, `pregate approve --yes`, `pregate enable`, a hook switch, and a write to harness settings. The hook may print one informational line and does not deny. The human runs `pregate enable` to turn protection back on. A worktree that was never enabled is different: an open review there still guards project writes.
+`pregate disable` is a human command, run in a terminal. It does not ask an agent to do it. With no extra flag it disables the current worktree, the checkout of the current branch, and withdraws the repository consent other worktrees were inheriting. A checkout that was enabled by name stays enforced, and a worktree added afterwards is not enforced until someone enables it. `pregate disable --project` disables the whole repository, including worktrees that were enabled by name. `pregate status` says which one applies: this worktree (and the branch checked out there) or this project. After either, pre-command and pre-edit exit 0 and block nothing in that scope. That includes `git commit --no-verify`, `pregate approve --yes`, `pregate enable`, a hook switch, and a write to harness settings. The hook may print one informational line and does not deny. The human runs `pregate enable` to turn protection back on. A worktree that was never enabled is not enforced either, also while a review is pending there.
 
 ## Launching another harness
 
-An agent may launch a harness that already has PREGATE hooks. Global hooks come from `pregate setup`. Project hooks for Claude Code, Codex, Cursor and agy come from `pregate project hooks --harness <id>`. `claude` and `claude-code` are the same installation, as are `agy` and `antigravity`, `cursor`, `cursor-agent` and `agent`, and `opencode` and `opencode-ai`. A prompt may mention pregate. `claude -p "update the pregate docs"` is allowed when Claude Code is gated. Flags that skip permissions (`--dangerously-skip-permissions`, `--yolo`, `--dangerously-bypass-approvals-and-sandbox`) and commands that manage hooks stay denied. Launching a harness that is not gated is denied with that harness's name and the command that gates it. Gemini, Qwen, Copilot, Kilo, Amp, Droid, Auggie, Junie, Kiro, Cline and Aider have no PREGATE registration.
+An agent may launch another harness. Pregate judges that session's edits only when its harness has PREGATE hooks; without them the launch passes with no note, and Stop, pre-commit and CI judge the files. Global hooks come from `pregate setup`. Project hooks for Claude Code, Codex, Cursor and agy come from `pregate project hooks --harness <id>`. `claude` and `claude-code` are the same installation, as are `agy` and `antigravity`, `cursor`, `cursor-agent` and `agent`, and `opencode` and `opencode-ai`. A prompt may mention pregate. `claude -p "update the pregate docs"` is allowed. Flags that skip permissions (`--dangerously-skip-permissions`, `--yolo`, `--dangerously-bypass-approvals-and-sandbox`) and commands that manage hooks stay denied. Gemini, Qwen, Copilot, Kilo, Amp, Droid, Auggie, Junie, Kiro, Cline and Aider have no PREGATE adapter.
 
 `doctor` reports whether each detected harness has the required launcher
 registration. Direct engine hook calls lack the launcher's crash and timeout
@@ -69,9 +69,11 @@ complete proposed file on stdin. Supply UTF-8 input no larger than 16 MiB and
 close stdin within five seconds; file redirection closes it automatically.
 Source pre-checks are for application code. Inspect PREGATE policy with
 `pregate preset show`, not `check --stdin --path .pregate/preset.json` or an arbitrary
-state read. Reading files inside `.pregate/` from the shell is allowed: `cat`, `head`, `tail`,
-`grep`, `rg`, `jq`, `git diff -- .pregate`, `git log -- .pregate` and similar
-read-only commands. Writing there is denied (`protected-path`).
+state read. Reading files inside `.pregate/` from the shell is allowed with `head`, `tail`,
+`grep`, `rg`, `jq`, `ls`, `git diff .pregate` and `git log -- .pregate`, and with `cat` for
+`preset.json` and `pregate.lock.json`. The guard does not know every reader: `less`,
+`git show HEAD:.pregate/preset.json` and `git diff -- .pregate` are denied like a write
+(`protected-path`). The [complete list](../guarantees.md#consent-removed-during-a-session) is in the guarantees.
 
 Inspection and manual pre-checks are helpers, not prerequisites for an edit.
 If the user prohibits shell use or a helper is unavailable, the agent can use
@@ -79,11 +81,14 @@ supplied context and permitted edit tools while the hooks evaluate the change.
 Keep hooks active, report missing information honestly and obey actual denials
 and human approval requirements. A missing helper alone does not block an edit.
 
-All 68 core rules enforce by default. Use `fitness plan` to group requirements,
+All 68 core rules are active in every contract. In the advisor mode `enable` proposes they
+inform; in a contract made by `init`, or with `enforcement.default` set to `shadow` or
+`enforce`, they enforce. Use `fitness plan` to group requirements,
 then adopt meaningful assertions with comma-separated rule IDs when each is
 actually covered by the same test. Run `fitness run --all` after changes. Unbound
 requirements remain active and unverified without blocking work. Adopted
-assertions block check and Stop until their current evidence passes.
+assertions of an enforcing rule block check and Stop until their current evidence passes;
+in advisor mode check reports them and exits 0.
 `fitness status --json` identifies missing, failed and stale evidence. Follow
 [project fitness](../features/project-fitness.md); a green unrelated test is not proof.
 
@@ -140,9 +145,11 @@ automatically. See [scope behavior](../features/onboarding-scope.md).
 1. Inspect a pack and its documented scope/limits; select only useful rules.
 2. Review `init --preview` or `pack enable ... --preview`; approve the exact digest
    through the supported human route. Preview does not change the active contract.
-3. Run `audit --json` to inventory existing static debt and coverage gaps. Exit 1
-   means findings; exit 2 means incomplete/invalid evaluation. Findings include
-   ordinary shadow and warning policies.
+3. Run `audit --json` to inventory existing static debt and coverage gaps. Exit 0
+   means nothing blocks under the live policy, exit 1 means a finding blocks or an adopted
+   assertion failed, and exit 2 means invalid arguments or an incomplete analysis. The report
+   lists advisor, shadow and warning findings with any of them. `--strict` fails on those too,
+   and on coverage gaps.
 4. Inspect representative findings and label actual observations with
    `feedback list`, `feedback draft <finding-id> --as correct|false-positive|uncertain`
    and human approval of `feedback apply <digest>`.
@@ -159,7 +166,7 @@ priorities against your business risks; it does not certify maintainability.
 Use `audit --incremental --plan --json` while repeating audits during refactoring.
 It rehashes retained inputs and reports reused/evaluated files. Rerun the same
 command after interruption to resume valid checkpoints. Use `audit --fresh` for
-a cold comparison; incomplete coverage and fresh fitness evidence still apply.
+a cold comparison; coverage gaps and fitness evidence are reported either way.
 
 The default `audit` is compact: totals and coverage gaps first,
 then a limited number of examples. Use `audit --full` to see every text location;
@@ -169,22 +176,13 @@ JSON/JSONL retain all evidence. `--plan` still requests the complete plan.
 
 `orca`, `orca-dev` and `orca-ide` (the Linux install name, and the dev-checkout CLI), `agent-browser` and `agent-desktop` inspect or drive a browser or a desktop. The same command after `npx` or `bunx` is judged the same way. These are host-automation commands. The shell gate allows their inspect and drive subcommands with consent on and with consent off, and it reads the launcher for control commands only.
 
-A drive command includes `orca console`, `network`, `snapshot`, `click`, `type`, `navigate`, `goto`, `screenshot`, `tab`, `status`, `skills get` and `skills list`, plus `computer` and `emulator`; `agent-browser open`, `click`, `fill`, `type`, `snapshot` and `screenshot`; and `agent-desktop screenshot`, `click`, `type` and `launch` (that `launch` starts an application). Read-only orca inventory is allowed with consent on or off, including when the launcher is inside the project: `ports` (and `ports --json`), `list`, `info`, `version`, `help`, `doctor`, `diagnostics`, `agent-context`, a second word `list`, `info`, `help` or `version` (`worktree list`, `project list`), bare `orca`, and `--help` or `-h`. `--version` and `-v` count only when there is no subcommand. A subcommand outside that drive loop, such as `agent-browser doctor`, is still project code when the file on `PATH` lies inside the project. An orca verb that is not inventory, not a drive command, and not a denial in the table below is `shell-admin` when that launcher is inside the project. The message names the tool and the verb. An installed launcher outside the project is still read for control commands only, so the same unclassified verb stays allowed there.
+A drive command includes `orca console`, `network`, `snapshot`, `click`, `type`, `navigate`, `goto`, `screenshot`, `tab`, `status`, `skills get` and `skills list`, plus `computer` and `emulator`; `agent-browser open`, `click`, `fill`, `type`, `snapshot` and `screenshot`; and `agent-desktop screenshot`, `click`, `type` and `launch` (that `launch` starts an application). Read-only orca inventory is allowed with consent on or off, including when the launcher is inside the project: `ports` (and `ports --json`), `list`, `info`, `version`, `help`, `doctor`, `diagnostics`, `agent-context`, a second word `list`, `info`, `help` or `version` (`worktree list`, `project list`), bare `orca`, and `--help` or `-h`. `--version` and `-v` count only when there is no subcommand. A subcommand outside that drive loop, such as `agent-browser doctor`, is still project code when the file on `PATH` lies inside the project. Every other orca verb is allowed too, including the ones that start an agent (`orca agent launch`, `orca worktree create --agent <id>`, `orca automations run <id>`, `orca terminal create --command <harness>`). Pregate gates that agent only when its harness has Pregate hooks.
 
-These commands are denied:
-
-| Command | Cause | Why |
-| --- | --- | --- |
-| `orca agent launch` | `shell-admin` | It starts an ungated agent. `orca-dev` and `orca-ide` are the same command. |
-| `orca worktree create --agent <id>` | `shell-admin` | `--agent` launches that agent in the new worktree. `worktree create` without `--agent` stays allowed. |
-| `orca automations run <id>` | `shell-admin` | It runs a scheduled agent prompt. |
-| `orca terminal create --command <harness>` and `terminal split --command <harness>` | `shell-admin` | The command's first token is a harness (`claude`, `codex`, `agent`, and the other harness names). `terminal create --command "npm test"` stays allowed. |
-| `orca agent hooks off` | `hook-switch` | It removes the agent status hooks. `hooks status` and `hooks on` stay allowed. |
-| `orca frob` (launcher inside the project) | `shell-admin` | `frob` is not a read-only inventory or drive command. The message names `orca` and `frob`. The same command on a launcher outside the project stays allowed. |
+One orca command is denied: `orca agent hooks off` (`hook-switch`). It removes the agent status hooks. `hooks status` and `hooks on` stay allowed.
 
 `agent-browser` and `agent-desktop` have no agent-launch or hook-off command.
 
-A screenshot or other output path is an ordinary write. The path commands are `screenshot`, `full-screenshot`, `pdf`, `record` and `download`. The path flags are `--output`, `-o`, `--out`, `--path`, `--file`, `--trace`, `--screenshot` and `--annotate`. A path inside the project is `shell-write` while consent is on. A temp path is allowed. A path that is not literal is `shell-write`. `shell-write` is a note, not a block: the command runs. A bare `screenshot`, with no path, is a drive command. With consent inactive the scope check does not mark project paths in scope, the same as any other write.
+A screenshot or other output path is an ordinary write. The path commands are `screenshot`, `full-screenshot`, `pdf`, `record` and `download`. The path flags are `--output`, `-o`, `--out`, `--path`, `--file`, `--trace`, `--screenshot` and `--annotate`. The hook says nothing about that path, unless it is a protected path (`protected-path`). A bare `screenshot`, with no path, is a drive command.
 
 See [Guarantees and limits](../guarantees.md).
 
@@ -297,7 +295,7 @@ The historical native scan's zero outer timeouts does not establish zero engine
 timeouts: its 45,096 ms maximum attachment reports the engine's 45-second Stop
 watchdog. Stop has a 45-second deadline; the five-second deadline is for Pre.
 The observed historical direct-engine command does not record its binary version.
-Unreleased supervisor diagnostics separate an unfinished rule from shared
+Supervisor diagnostics separate an unfinished rule from shared
 dependency resolution when progress is valid. The existing hook deadline still
 applies. Passing byte controls do not certify performance.
 See [v0.0.1 release notes](../releases/0.0.1.md) and the [changelog](../../CHANGELOG.md).
@@ -343,8 +341,8 @@ not apply the request or change consent. The new proposal retains the same
 
 To change policy through a request, author `.pregate/requests/<name>.json` with a
 reason and JSON patch, then let the human approve `preset apply <file>`.
-`enforce`/`shadow` can vary per ordinary rule; `warn`/`off` are severity decisions.
-Core rules enforce independently of shadow; a human can explicitly disable them
+`enforce`/`shadow`/`advisor` can vary per ordinary rule; `warn`/`off` are severity decisions.
+Core rules enforce when the default is `shadow` and inform when it is `advisor`; a human can explicitly disable them
 with reviewed `off` overrides. Disable does not establish compliance.
 Invalid syntax does not block an edit in a hook. The agent gets a `syntax`
 warning, and PREGATE does not evaluate that file until it parses. `pregate check`
@@ -355,7 +353,9 @@ does not turn all files into a syntax gate.
 ## Capture a tool issue
 
 `dispute --last` prepares a local candidate fixture retaining the observed source
-and baseline. It does not change active rules. `issue draft --last --note "Expected behavior"`,
+and baseline of the last finding the agent was told about, blocked or not. Add
+`--rule <id>` to choose the rule. It does not change active rules. `report` shows
+[noisy rules](../features/human-feedback.md#rule-outcomes-without-labels) with the next step. `issue draft --last --note "Expected behavior"`,
 from a directory that has a preset, prepares an offline report to PREGATE's GitHub
 repository. `issue list` shows recorded events and local drafts. A draft line
 starts with `draft`. `issue show` prints the latest draft, and `issue show <digest>`

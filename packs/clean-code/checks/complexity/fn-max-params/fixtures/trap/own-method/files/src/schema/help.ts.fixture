@@ -1,0 +1,13 @@
+export class RightHelp extends Help {
+  private pad(term: string, width: number, fill: string, side: string): string {
+    return side + term.padStart(width, fill);
+  }
+}
+
+export class Table {
+  cell(term: string, width: number, fill: string, side: string): string {
+    return side + term.padStart(width, fill);
+  }
+}
+
+export const cell = (term: string, width: number, fill: string, side: string): string => side + term.padStart(width, fill);

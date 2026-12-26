@@ -1,1 +1,34 @@
-{"$schema":"../../../../../schema/check.v1.json","area":"reactivity","cardinality":"singleton","dimension":"vue.floating-nexttick","feedback":{"message":"{symbol} discards a zero-argument nextTick promise. If later code needs the updated DOM, await or return it, or pass a callback."},"id":"vue/reactivity/no-floating-nexttick","impl":{"kind":"pattern","patterns":{"typescript":[{"id":"floating-nexttick","rule":{"has":{"matches":"tick-call","stopBy":"neighbor"},"kind":"expression_statement"},"utils":{"tick-call":{"has":{"field":"function","regex":"^nextTick$"},"kind":"call_expression","not":{"inside":{"kind":"await_expression"}},"pattern":"nextTick()"}}}]}},"minSeverity":null,"params":{},"phase":["pre","stop","commit","ci"],"version":"1.0.0"}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "area": "reactivity",
+  "cardinality": "singleton",
+  "dimension": "vue.floating-nexttick",
+  "feedback": {
+    "message": "{symbol} discards a zero-argument nextTick promise. If later code needs the updated DOM, await or return it, or pass a callback."
+  },
+  "id": "vue/reactivity/no-floating-nexttick",
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "floating-nexttick",
+          "since": { "dependencies": ["vue", "nuxt", "@nuxt/kit"], "version": "0.0.0" },
+          "rule": { "has": { "matches": "tick-call", "stopBy": "neighbor" }, "kind": "expression_statement" },
+          "utils": {
+            "tick-call": {
+              "has": { "field": "function", "regex": "^nextTick$" },
+              "kind": "call_expression",
+              "not": { "inside": { "kind": "await_expression" } },
+              "pattern": "nextTick()"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "minSeverity": null,
+  "params": {},
+  "phase": ["pre", "stop", "commit", "ci"],
+  "version": "1.0.0"
+}

@@ -1,1 +1,2 @@
-module.exports = { a: 1 };
+import { a } from "./values.ts";
+module.exports = { a };

@@ -1,0 +1,29 @@
+import { equal } from "node:assert";
+import { expectTotal } from "./expect-total";
+import { util } from "./util";
+
+test("matches the total", () => {
+  expectTotal(invoice, 1200);
+});
+test("infers the total type", () => {
+  util.assertEqual<Total, number>(true);
+});
+test("rejects a text total", () => {
+  // @ts-expect-error a total is a number
+  invoice.total = "1200";
+});
+test("equals the total", () => {
+  equal(invoice.total, 1200);
+});
+test("returns 200", () => {
+  return request(app).get("/invoices").expect(200);
+});
+test("posts", (done) => {
+  post(invoice, done);
+});
+test("refuses a zero total", () => {
+  if (total({ lines: [] }) !== 0) throw new Error("not zero");
+});
+test("keeps the type", () => {
+  total satisfies (lines: Line[]) => number;
+});

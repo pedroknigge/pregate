@@ -1,0 +1,3 @@
+export function save(db: { put(): Promise<void> }): void {
+  db.put().then(/* saved */ done);
+}

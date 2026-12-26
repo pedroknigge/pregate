@@ -1,0 +1,13 @@
+worker.on("completed", async (job: Job) => {
+  seen.push(job.id);
+});
+worker.once("failed", async function (job: Job) {
+  failed = job;
+});
+button.addEventListener("click", async () => {
+  try {
+    open = true;
+  } catch (error) {
+    report(error);
+  }
+});

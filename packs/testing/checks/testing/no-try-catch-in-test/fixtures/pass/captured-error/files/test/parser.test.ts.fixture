@@ -1,0 +1,11 @@
+import { expect, test } from "vitest";
+
+test("reports a conflict", () => {
+  let caught;
+  try {
+    parse("--a --b");
+  } catch (error) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(Error);
+});

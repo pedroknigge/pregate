@@ -1,0 +1,3 @@
+export function start(app: { listen(port: number): void }): void {
+  app.listen(3000);
+}

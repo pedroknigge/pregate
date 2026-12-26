@@ -1,0 +1,5 @@
+invariant(process.env.SESSION_SECRET, "SESSION_SECRET must be set");
+if (!process.env.DATABASE_URL) console.warn("no database");
+
+export const storage = createStorage({ secrets: [process.env.OLD_SECRET] });
+export const db = connect(process.env.DATABASE_URL);

@@ -14,26 +14,15 @@
         {
           "id": "canactivate-interface",
           "rule": {
-            "any": [
-              {
-                "regex": "^CanActivate$"
-              },
-              {
-                "regex": "^CanActivateChild$"
-              }
+            "all": [
+              { "any": [{ "regex": "^CanActivate$" }, { "regex": "^CanActivateChild$" }] },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@angular/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} uses a legacy CanActivate interface. Use a functional CanActivateFn guard instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} uses a legacy CanActivate interface. Use a functional CanActivateFn guard instead." }
 }

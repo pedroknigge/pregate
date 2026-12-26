@@ -1,0 +1,8 @@
+export const Footer = () => (
+  <footer>
+    <img src="/hero.svg" width={1200} height={600} alt="Hero" />
+    <img src="/logo.svg" width={32} alt="Logo" />
+    <img src="/logo.png" className="size-5" alt="Logo" />
+    <img src="/map.svg" className="h-96 w-96" alt="Map" />
+  </footer>
+);

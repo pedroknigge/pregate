@@ -1,0 +1,7 @@
+import { appendFileSync } from "node:fs";
+import { WebSocketServer } from "ws";
+
+const server = new WebSocketServer({ port: 8080 });
+server.on("connection", (socket) => {
+  appendFileSync("visits.txt", socket.url);
+});

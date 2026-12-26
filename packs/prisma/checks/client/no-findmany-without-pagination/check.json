@@ -15,11 +15,118 @@
           "id": "findfirst-no-orderby",
           "rule": {
             "kind": "call_expression",
-            "regex": "\\.findFirst(OrThrow)?\\s*\\(",
-            "not": {
-              "regex": "orderBy"
-            }
-          }
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "kind": "member_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "property",
+                        "regex": "^findFirst(OrThrow)?$"
+                      }
+                    },
+                    {
+                      "not": {
+                        "has": {
+                          "field": "object",
+                          "regex": "\\bquery\\s*\\.\\s*\\w+$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "has": {
+                    "field": "arguments",
+                    "regex": "\\borderBy\\b"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "has": {
+                    "field": "arguments",
+                    "has": {
+                      "kind": "object",
+                      "has": {
+                        "kind": "pair",
+                        "all": [
+                          {
+                            "has": {
+                              "field": "key",
+                              "regex": "^where$"
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "value",
+                              "has": {
+                                "any": [
+                                  {
+                                    "kind": "pair",
+                                    "all": [
+                                      {
+                                        "has": {
+                                          "field": "key",
+                                          "regex": "^id$"
+                                        }
+                                      },
+                                      {
+                                        "not": {
+                                          "has": {
+                                            "field": "value",
+                                            "kind": "object"
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "kind": "shorthand_property_identifier",
+                                    "regex": "^id$"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "not": {
+                  "has": {
+                    "field": "arguments",
+                    "any": [
+                      {
+                        "has": {
+                          "kind": "@fn"
+                        }
+                      },
+                      {
+                        "has": {
+                          "nthChild": 2
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/*.{test,spec,e2e-spec,test-d}.*",
+            "**/{test,tests,__tests__,e2e}/**",
+            "**/seed.*",
+            "**/seed-*.*",
+            "**/{seed,seeds}/**"
+          ]
         }
       ]
     }

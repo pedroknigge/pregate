@@ -1,0 +1,3 @@
+export function Card({ title, body, footer, tone, size }: CardProps) { return <Total value={title} />; }
+export const listen = (app: App, options: { host?: string; port?: number; tls?: boolean; backlog?: number }) => app;
+export const config = { onRetry: (_: unknown, __: string, ___: Config, retry: Retry, options: Options) => retry(options) };

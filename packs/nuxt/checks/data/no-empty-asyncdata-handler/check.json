@@ -13,27 +13,16 @@
       "typescript": [
         {
           "id": "empty-asyncdata-handler",
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
             "kind": "call_expression",
             "all": [
-              {
-                "has": {
-                  "field": "function",
-                  "regex": "^(useAsyncData|useLazyAsyncData)$"
-                }
-              },
+              { "has": { "field": "function", "regex": "^(useAsyncData|useLazyAsyncData)$" } },
               {
                 "has": {
                   "field": "arguments",
                   "has": {
-                    "any": [
-                      {
-                        "kind": "arrow_function"
-                      },
-                      {
-                        "kind": "function_expression"
-                      }
-                    ],
+                    "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }],
                     "has": {
                       "field": "body",
                       "kind": "statement_block",
@@ -41,18 +30,10 @@
                         "has": {
                           "stopBy": {
                             "any": [
-                              {
-                                "kind": "arrow_function"
-                              },
-                              {
-                                "kind": "function_expression"
-                              },
-                              {
-                                "kind": "function_declaration"
-                              },
-                              {
-                                "kind": "method_definition"
-                              }
+                              { "kind": "arrow_function" },
+                              { "kind": "function_expression" },
+                              { "kind": "function_declaration" },
+                              { "kind": "method_definition" }
                             ]
                           },
                           "kind": "return_statement",
@@ -69,12 +50,7 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} passes useAsyncData a handler that never returns a value. Return the fetched data, or true after a store action, so the payload is not refetched on the client."
   }

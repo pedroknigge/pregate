@@ -1,0 +1,3 @@
+export function copy(files) {
+  if (!files.length) process.exit(1);
+}

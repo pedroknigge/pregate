@@ -29,15 +29,15 @@
       "defaults": {
         "max": 400
       },
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Clean Architecture (R. C. Martin, 2017)",
         "locator": "Single Responsibility Principle, the module as the unit of change",
         "paraphrase": "A module should have one reason to change. A file that keeps growing is standing in for several modules."
       },
-      "why": "A file past this size is the usual stand-in for a module that does several jobs. Callers cannot tell which part they depend on, and a change for one job risks the others.",
+      "why": "A file past this size is the usual stand-in for a module that does several jobs. Callers cannot tell which part they depend on, and a change for one job risks the others. A line count does not prove two jobs, so the default severity is warn.",
       "fixHint": "Move a cohesive group of declarations into a new module and import it one way. Leave the file at or below the ceiling.",
-      "avoid": "Packing many statements onto one line does not shrink the count. Comments and blank lines do not raise it. A file already over the ceiling may be edited as long as the count does not grow.",
+      "avoid": "Packing many statements onto one line does not shrink the count. Comments and blank lines do not raise it. A file already over the ceiling may be edited as long as the count does not grow. The limit is a project choice: a table of data or a long list of test cases can be one job, so set max or paths for them.",
       "examples": {
         "pass": "pass/small",
         "fail": "fail/over-ceiling"

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/testing-center/relay.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "source-file",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A folder name that only contains the word test is application code."
+  }
+}

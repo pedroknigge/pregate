@@ -1,0 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+export function pages(dir: string): string[] {
+  return readdirSync(dir).map((name) => readFileSync(name, "utf8"));
+}

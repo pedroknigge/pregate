@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  applyLabels, assertAgentSample, assertUniqueLabels, labelCounts, packStatus, parseLabelFile, precisionRatio, precisionText, renderPrecision, strideSample,
+  applyLabels, assertAgentSample, assertUniqueLabels, labelCounts, packStatus, parseLabelFile, precisionLosses, precisionRatio, precisionText, renderPrecision, strideSample,
   type FindingSite, type LabeledSample, type Labeler, type PackPrecision, type PrecisionReport, type SampleLabel,
 } from "../scripts/precision.ts";
 
@@ -141,6 +141,32 @@ test("the page separates maintainer labels, agent labels and resolved false posi
   expect(maintainerSection).not.toContain("This == compares with null.");
   expect(rendered.slice(rendered.indexOf("## Resolved false positives"))).toContain("| maintainer | redis | `redis/REDIS-KEY-001` | express `lib/app.js:9` `create` | app.get registers a route. |");
   expect(rendered).toContain("Packs with no finding on this corpus, so there is nothing to label (1): `redis`.");
+});
+
+test("the ratchet names a resolved label that came back, a lost true positive and a lower pack precision, and nothing else", () => {
+  const go = Array.from({ length: 10 }, (_, index) => site("go", "go/GO-FN-001", index + 1));
+  const labels = go.map((finding, index) => labeled(label(finding, index < 7 ? "true-positive" : "false-positive"), "agent"));
+  // The rules report `found`; every label stays in its file, as in bench/labels.
+  const measured = (found: FindingSite[], written = labels, packs = ["go"]): PrecisionReport => {
+    const applied = applyLabels(packs, found, written);
+    return { ...report(applied.packs, []), sample: applied.matched, resolved: applied.unmatched };
+  };
+  const committed = measured(go.slice(0, 9));
+  expect(committed.resolved.map((item) => item.line)).toEqual([10]);
+  expect(precisionLosses(committed, committed)).toEqual([]);
+  // One more resolved false positive, and an unlabeled finding, are not losses.
+  expect(precisionLosses(committed, measured([...go.slice(0, 8), site("go", "go/GO-FN-001", 40)]))).toEqual([]);
+  expect(precisionLosses(committed, measured(go))).toEqual([
+    "A resolved false positive came back: go/GO-FN-001 at express lib/app.js:10 (create).", "The precision of go fell: 7/9 to 7/10."]);
+  expect(precisionLosses(committed, measured(go.slice(1, 9)))).toEqual([
+    "A true positive was lost: go/GO-FN-001 at express lib/app.js:1 (create).", "The precision of go fell: 7/9 to 6/8."]);
+  // Deleting the evidence is a loss too: the label of a resolved site, and a whole pack.
+  expect(precisionLosses(committed, measured(go.slice(0, 9), labels.slice(0, 9)))).toEqual(["The label of a resolved false positive is gone: go/GO-FN-001 at express lib/app.js:10 (create)."]);
+  expect(precisionLosses(committed, measured([], [], []))).toContain("The precision of go fell: 7/9 to not measured.");
+  // Five labels say too little about a pack to hold its precision.
+  const small = measured(go.slice(5, 9), labels.slice(5));
+  expect(precisionLosses(small, measured(go.slice(5, 9), labels.slice(5).map((item) => item.line === 9 ? item : { ...item, verdict: "false-positive" as const })))
+    .every((loss) => !loss.startsWith("The precision"))).toBe(true);
 });
 
 function labeled(item: SampleLabel, labeler: Labeler): LabeledSample {

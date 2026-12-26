@@ -1,4 +1,4 @@
-declare function initializeApp(cfg: Record<string, string>): unknown;
+import { initializeApp } from "firebase/app";
 export async function handleSync(cfg: Record<string, string>): Promise<unknown> {
   const app = initializeApp(cfg);
   return app;

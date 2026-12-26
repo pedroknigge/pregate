@@ -1,0 +1,2 @@
+export const state = globalThis.__state as unknown as State;
+export const parsed = window.payload as any as Payload;

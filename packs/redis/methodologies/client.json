@@ -17,7 +17,7 @@
       },
       "why": "An empty error handler swallows connection failures, so the app serves stale or missing data with no signal that Redis is down.",
       "fixHint": "Log the error and surface it to health checks or metrics. Keep the handler next to createClient so every client gets one.",
-      "avoid": "function () {} swallows the error the same way an empty arrow does. The keyword form is not a real handler. Shape mirrors postgres/client/no-empty-pool-error-handler so both packs flag the same callback spellings.",
+      "avoid": "function () {} swallows the error the same way an empty arrow does. The keyword form is not a real handler. Shape mirrors postgres/client/no-empty-pool-error-handler so both packs flag the same callback spellings. The receiver must be a Redis client. An empty error handler on a socket or a stream is not matched. It can also be a createClient call or a name that the file declares from new Redis, createClient or duplicate. Tests, benchmarks, test setup files and the example folders of the repository are ignored.",
       "examples": {
         "pass": "pass/logged-error",
         "fail": "fail/empty-arrow"
@@ -35,7 +35,7 @@
       },
       "why": "Publishing to a bare channel mixes event streams, so a subscriber cannot tell which domain an event came from and replays hit the wrong handlers.",
       "fixHint": "Publish to <domain>:<event>. Document the channel contract next to the subscriber that consumes it.",
-      "avoid": "A template channel without a colon still lands on the global bus. Interpolation does not namespace.",
+      "avoid": "A template channel without a colon still lands on the global bus. Interpolation does not namespace. Tests, benchmarks and test setup files are ignored.",
       "examples": {
         "pass": "pass/billing-channel",
         "fail": "fail/bare-events"
@@ -107,7 +107,7 @@
       },
       "why": "Calling .disconnect() during graceful shutdown aborts in-flight writes and pub/sub flushes that were already handed to the client.",
       "fixHint": "Await client.quit() (or redis.quit()) during shutdown so queued commands complete before the socket closes.",
-      "avoid": "Matches .disconnect() on receivers named redis, client, redisClient, sub, subscriber, pub, or publisher. Non-Redis MutationObserver.disconnect() on observer names is not matched.",
+      "avoid": "Matches .disconnect() on receivers named redis, client, redisClient, sub, subscriber, pub, or publisher. Non-Redis MutationObserver.disconnect() on observer names is not matched. Tests, benchmarks and test setup files are ignored. A forced disconnection is ignored: a call in a function named disconnect, reconnect or close, in the branch that does not wait (if (!wait), if (force), or the else of if (graceful)); any call in a function named disconnect or reconnect that has such a branch; and a disconnect() statement with a later connect() on the same client in the same block. A function named close or disconnect with no such branch is reported, and so is a branch such as if (!noWait) or if (enforceTls).",
       "examples": {
         "pass": "pass/graceful-quit",
         "fail": "fail/redis-disconnect"

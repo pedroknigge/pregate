@@ -3,7 +3,7 @@
 These are contracts, not rule sources. Test a pack with `rules test --library <ns>`
 or `rules test packs/<ns>`. Do not point `rules test` at `packs/presets`.
 
-These source recipes pin engine 0.0.29 and builtin core 0.0.1; that engine is
+These source recipes pin engine 0.0.30 and builtin core 0.0.1; that engine is
 the published release. The [generated inventory](../../docs/packs.md) lists every source
 and methodology.
 
@@ -37,7 +37,7 @@ the candidate through `preset apply <request.json> --preview`.
 Framework-oriented examples (`react-spa`, `nextjs-fullstack`, `node-api`,
 `vue-spa`, `hexagonal-backend`, and the rest of this table except the init
 names) start in shadow for calibration unless the file sets another default.
-Integrity remains enforced. Inspect findings with `pregate audit`, review false
+The builtin core stays enforced in these files. Inspect findings with `pregate audit`, review false
 positives and deliberately choose per-rule enforcement before using these examples
 to block edits.
 
@@ -60,7 +60,7 @@ The preset's enforcement is the default. One rule moves independently with `over
 - `deny` blocks when the rule's effective enforcement is `enforce`.
 - `warn` reports and does not block, even while other rules deny.
 - `off` removes the rule.
-- `enforcement: "shadow"` on an override observes that ordinary rule's deny/ask findings without blocking. On the preset it sets the optional-rule default. An override can also select `enforce`. Core defaults enforce independently of recipe shadow; an integrity shadow override fails compilation. Unbound core requirements remain unverified, while adopted assertions require current evidence.
+- `enforcement: "shadow"` on an override observes that ordinary rule's deny/ask findings without blocking. On the preset it sets the optional-rule default. An override can also select `enforce` or `advisor`. Core defaults enforce independently of recipe shadow, and inform when the preset default is `advisor`; an integrity shadow override fails compilation. Unbound core requirements remain unverified, while adopted assertions require current evidence.
 
 Omit an optional methodology from `methodologies` to drop its group. Omit its
 source to remove a pack. Core activates automatically; dropping a core methodology

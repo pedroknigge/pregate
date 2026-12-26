@@ -1,0 +1,8 @@
+import { pool } from "./pool";
+import { migrate } from "./migrate";
+
+export async function seed() {
+  const client = await pool.connect();
+  await migrate(client);
+  await client.query("SELECT 1");
+}

@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { canonical as lockText, compile } from "../src/compile.ts";
 import * as compiler from "../src/compile.ts";
 import { disable, disableProject, enable, enabled, explicitlyDisabled } from "../src/consent.ts";
-import { check, delegate, engineHome, FLOOR, launcher, LOCK, lockOf, onPostInvocation, onPreCommand, onPreEdit, onSessionStart, onStop, sessionStart, pinned, PRESET, REDIRECT, redirect, rejected, sourcesOf, VERSIONS } from "../src/gate.ts";
+import { check, delegate, engineHome, FLOOR, launcher, LOCK, lockOf, onCommand, onPostInvocation, onPreCommand, onPreEdit, onSessionStart, onStop, sessionStart, pinned, PRESET, REDIRECT, redirect, rejected, sourcesOf, VERSIONS } from "../src/gate.ts";
 import { protectionStatus, statusText } from "../src/status.ts";
 import { decode as claude } from "../src/harness/claude.ts";
 import { decode as codex } from "../src/harness/codex.ts";
@@ -292,8 +292,14 @@ test("git add can stage the admitted policy pair but cannot stage a preset that 
   expect(command(`git diff --output=${LOCK} -- ${PRESET}`).cause).toBe("protected-path");
   expect(command(`cat ${PRESET} > ${LOCK}`).cause).toBe("protected-path");
   // A read-only command may name anything inside .pregate/; a write or a redirection into it may not.
-  for (const read of ["ls .pregate/private-state/", `head ${PRESET}`, `wc -l ${LOCK}`, "git log -- .pregate/"]) expect(command(read).verdict, read).toBe("none");
-  for (const write of ["ls .pregate/private-state/ > .pregate/listing", `sed -i s/a/b/ ${PRESET}`, "tee .pregate/x < /dev/null"]) expect(command(write).cause, write).toBe("protected-path");
+  for (const read of ["ls .pregate/private-state/", `head ${PRESET}`, `wc -l ${LOCK}`, "git log -- .pregate/",
+    // The first is the call a real session was refused. The others are the same read in other words.
+    `ls -a . src .pregate; grep -rn "x" .pregate* | head`, "git diff -- .pregate", `git show HEAD:${PRESET}`, `git show origin/main:${PRESET} | head -40`,
+    "find .pregate -type f | head", "find . -not -path './.pregate/*' -type f", `sed -n '1,80p' ${PRESET}`, `test -f ${PRESET} && echo yes`,
+    "rg --files -g '!.pregate'", "git diff HEAD -- . ':!.pregate'", "cat .pregate/private-state.json 2>/dev/null || true", `cat ${PRESET} > /tmp/contract-copy`]) expect(command(read).verdict, read).toBe("none");
+  for (const write of ["ls .pregate/private-state/ > .pregate/listing", `sed -i s/a/b/ ${PRESET}`, "tee .pregate/x < /dev/null",
+    "find .pregate -delete", "find .pregate -name x -exec rm {} +", "find . -fprint .pregate/x", "tree -o .pregate/x", `sed -n 'w ${PRESET}' src/a.ts`, `cat ${PRESET} | tee .pregate/y`,
+    "ls .pregate; rm -rf .pregate", `cat $(rm ${PRESET})`, `rg --pre=sh x .pregate`, "cat .pregate/*/../../.claude/settings.json", "head .claude/settings.json"]) expect(command(write).cause, write).toBe("protected-path");
   put(join(root, PRESET), text);
   // A lock file behind a valid preset does not stop the staging: the preset is what is judged.
   put(join(root, LOCK), "{}");
@@ -328,7 +334,7 @@ test("doctor inspection reads fixed global, configured and project settings whil
     `sh -c "cat '${global}'"`, `cat '${global}' | jq .`, `git add '${global}'`,
     `for f in '${global}'; do jq empty "$f"; done`, `python3 -c 'open("${global}").read()'`,
     `sed -i s/x/y/ '${global}'`, `rm '${configured}'`, `cat '${join(process.env.XDG_STATE_HOME!, "pregate/private.json")}'`,
-    "cat .pregate/private-state.json", "cat .git/config", "cat .claude/settings*.json", "cat $CLAUDE_CONFIG_DIR/settings.json",
+    "cat .git/config", "cat .claude/settings*.json", "cat $CLAUDE_CONFIG_DIR/settings.json",
   ]) expect(command(text).cause, text).toBe("protected-path");
   expect(command("claude --settings /tmp/settings.json").cause).toBe("hook-switch");
   expect(command("pregate approve --yes --digest " + "a".repeat(64)).verdict).toBe("none");
@@ -341,7 +347,7 @@ test("configuration symlinks cannot expose private state or rule sources and non
   const root = repo(), s = session();
   const settings = join(root, ".claude/settings.json");
   const targets = [join(process.env.XDG_STATE_HOME!, "pregate/private.json"),
-    join(root, ".pregate/private.json"), join(root, "team-rules/check.json"), join(process.env.HOME!, ".claude/skills/pregate/notes.md"), join(area, "worktree/.git")];
+    join(root, "team-rules/check.json"), join(process.env.HOME!, ".claude/skills/pregate/notes.md"), join(area, "worktree/.git")];
   const text = JSON.parse(readFileSync(join(root, PRESET), "utf8"));
   text.sources.push({ ns: "team", kind: "path", path: "team-rules" });
   put(join(root, PRESET), JSON.stringify(text));
@@ -365,7 +371,7 @@ test("configuration symlinks cannot expose private state or rule sources and non
   expect(onPreCommand({ session: s, callId: "sibling-source", tool: "Bash", cwd: root, command: `cat '${globalSettings}'` }).cause).toBe("protected-path");
 });
 
-test("a literal cat call reads the installed skill file, alone or in a sequence, and nothing else in its folder", () => {
+test("a command that only reads may read the installed skill file, and nothing else in its folder", () => {
   const root = repo(), home = process.env.HOME!;
   const skills = [join(home, ".agents/skills/pregate/SKILL.md"), join(home, ".claude/skills/pregate/SKILL.md"),
     join(process.env.CODEX_HOME!, "skills/pregate/SKILL.md"), join(home, ".cursor/skills/pregate/SKILL.md"),
@@ -378,15 +384,17 @@ test("a literal cat call reads the installed skill file, alone or in a sequence,
     expect(command(`cat -- '${file}'`, "claude-code").verdict, file).toBe("none");
   }
   // Codex 0.167.0 loads the skill at the end of a sequence, not as a command line of its own.
-  for (const text of [`pwd && rg --files -g AGENTS.md && cat ${skills[0]}`, `pwd; rg --files -g package.json; cat ${skills[0]}`, `cat ${skills[0]}; git status --short`])
+  for (const text of [`pwd && rg --files -g AGENTS.md && cat ${skills[0]}`, `pwd; rg --files -g package.json; cat ${skills[0]}`, `cat ${skills[0]}; git status --short`,
+    // Real sessions were refused these forms, the first with `~` and with the full path.
+    "cat ~/.agents/skills/pregate/SKILL.md | head -50; git status --short", "cat $HOME/.agents/skills/pregate/SKILL.md | head -45", `ls; grep -A28 'requests/' '${skills[0]}'`,
+    `sed -n 1,80p '${skills[0]}'`, `cat -n '${skills[0]}'`, `cat '${skills[0]}' 2>&1`, `cat '${skills[0]}' > /tmp/skill-copy`])
     expect(command(text).verdict, text).toBe("none");
   const skill = skills[0]!, other = join(dirname(skill), "notes.md"), secret = join(process.env.XDG_STATE_HOME!, "pregate/private.json");
   // Quoted, so that a Windows path reaches the guard as one literal word.
   put(other, "x\n"); put(secret, "{}\n");
   for (const text of [
-    `cat '${other}'`, `cat ${dirname(skill)}/*`, `cat '${skill}' > /tmp/skill-copy`, `cat '${skill}' | sh`, `sed -i s/x/y/ '${skill}'`,
-    `rm '${skill}'`, `echo x >> '${skill}'`, `cp '${secret}' '${skill}'`, `cat '${skill}' '${other}'`, `cat '${skill}' 2>&1`, `pwd | cat '${skill}'`,
-    `cat -n '${skill}'`, `sh -c "cat '${skill}'"`, `echo $(cat '${skill}')`, `cat '${skill}' && cat '${secret}'`, `pwd; cat '${skill}' > '${other}'`,
+    `cat '${other}'`, `cat ${dirname(skill)}/*`, `sed -i s/x/y/ '${skill}'`,
+    `rm '${skill}'`, `echo x >> '${skill}'`, `cp '${secret}' '${skill}'`, `cat '${skill}' '${other}'`, `head '${other}'`, `cat ~/.agents/skills/pregate/notes.md`, `cat x | tee '${skill}'`, `sh -c "cat '${skill}'"`, `echo $(cat '${skill}')`, `cat '${skill}' && cat '${secret}'`, `pwd; cat '${skill}' > '${other}'`,
   ]) expect(command(text).cause, text).toBe("protected-path");
   // The skill folder as a link into private state gives no read of that state.
   const linked = join(home, ".cursor/skills/pregate");
@@ -1027,7 +1035,8 @@ test("real filesystem shell checks do not canonicalize long Git or PR descriptio
   expect(onPreCommand(command(`unknown '.pregate/${"a".repeat(500)}'`)).cause).toBe("protected-path");
   expect(onPreCommand(command(`echo x > ${"a".repeat(500)}`)).verdict).toBe("none");
   expect(onPreCommand(command("unknown 'null\0text'" )).cause).toBe("protected-path");
-  expect(onPreCommand(command('cat ".pregate/message with spaces"')).verdict).toBe("deny");
+  expect(onPreCommand(command('cat ".pregate/message with spaces"')).verdict).toBe("none");
+  expect(onPreCommand(command('rm ".pregate/message with spaces"')).verdict).toBe("deny");
 });
 
 test("D28: a clone is inert until locally enabled; a worktree of a consenting repository is protected until disabled itself", async () => {
@@ -2059,4 +2068,177 @@ test("out-of-scope writes skip snapshot, grammars and dependency git baselines",
   } finally {
     snap.mockRestore(); grammar.mockRestore(); batches.mockRestore(); spawned.mockRestore();
   }
+});
+
+// ── Literal shell writes and edits that cannot be rebuilt ─────────────────────────
+
+describe("a shell command that spells out the file it writes", () => {
+  const heredoc = (path: string, text: string) => `cat > ${path} <<'EOF'\n${text}EOF\n`;
+  let calls = 0;
+  const run = (root: string, command: string, s = session(), tool = "Bash") => onCommand({ session: s, callId: `shell-${++calls}`, tool, cwd: root, command });
+  const mode = (root: string, enforcement: string): void => {
+    put(join(root, PRESET), JSON.stringify({ ...JSON.parse(readFileSync(join(root, PRESET), "utf8")), enforcement }));
+    const result = compile(readFileSync(join(root, PRESET), "utf8"), sourcesOf(root), VERSIONS);
+    if ("errors" in result) throw new Error(result.errors.join("\n"));
+    put(join(root, LOCK), result.text);
+  };
+
+  test.skipIf(WINDOWS)("an enforced rule blocks it before it runs, for every harness, with one event per file", async () => {
+    const root = repo();
+    for (const harness of Object.keys(HARNESSES) as Session["harness"][]) {
+      const s = session(harness, `literal-${harness}`);
+      const d = await run(root, heredoc("src/domain/b.ts", SETTER), s);
+      expect(d, harness).toMatchObject({ verdict: "deny", cause: null, enforcedAt: root });
+      expect(d.compact, harness).toStartWith("PREGATE DENY ddd/DDD-ENT-001 src/domain/b.ts:3");
+      expect(d.full.split("\n")[1], harness).toEndWith("No part of the command ran. An edit tool gets the same answer. After a correction, send the complete command again.");
+      expect(events(s, join(root, "src/domain/b.ts")), harness).toHaveLength(1);
+      expect(state.turnDenials(state.key(s), state.H("turn"), "-"), harness).toBe(1);
+      const out = HARNESSES[harness].encode("pre-command", enabledWire(d), harness === "cursor");
+      expect(out.stdout + out.stderr, harness).toContain("ddd/DDD-ENT-001");
+    }
+  });
+
+  test.skipIf(WINDOWS)("tee, append, echo, printf and a tracked cd reach the same rule", async () => {
+    const root = repo();
+    const oneLine = "export class Invoice { constructor(private customer: string) {} setCustomer(c: string): void { this.customer = c; } }";
+    for (const [i, command] of [
+      `tee src/domain/b.ts <<'EOF' >/dev/null\n${SETTER}EOF\n`,
+      `cat >> src/domain/a.ts <<'EOF'\n${SETTER}EOF\n`,
+      `echo '${oneLine}' > src/domain/b.ts`,
+      `printf '%s\\n' '${oneLine}' > src/domain/b.ts`,
+      `mkdir -p src/domain/deep && cd src/domain/deep && ${heredoc("b.ts", SETTER)}ls -la`,
+      `echo 'export const ok = 1;' > src/domain/ok.ts; ${heredoc(join(root, "src/domain/b.ts"), SETTER)}`,
+    ].entries()) {
+      const d = await run(root, command, session("claude-code", `forms-${i}`));
+      expect(d.verdict, command).toBe("deny");
+      expect(d.violations.map((v) => v.rule), command).toContain("ddd/DDD-ENT-001");
+    }
+  });
+
+  test.skipIf(WINDOWS)("clean text, a later overwrite and a command that is not known in full say nothing", async () => {
+    const root = repo();
+    put(join(root, "src/domain/plain"), "a file, not a folder\n");
+    symlinkSync(join(area, "outside.ts"), join(root, "src/domain/link.ts"));
+    for (const command of [
+      heredoc("src/domain/b.ts", "export const b = 1;\n"),
+      `${heredoc("src/domain/b.ts", SETTER)}${heredoc("src/domain/b.ts", "export const b = 1;\n")}`,
+      `${heredoc("src/domain/b.ts", SETTER)}rm src/domain/b.ts`,
+      `${heredoc("src/domain/b.ts", SETTER)}bun run fix`,
+      heredoc("src/missing/b.ts", SETTER), `cd nowhere; ${heredoc("src/domain/b.ts", SETTER)}`, heredoc("src/domain/plain/b.ts", SETTER), heredoc("src/domain", SETTER),
+      heredoc("src/domain/link.ts", SETTER), heredoc(join(area, "elsewhere.ts"), SETTER), heredoc("notes.md", SETTER),
+    ]) {
+      const d = await run(root, command, session("claude-code", "quiet"));
+      expect(d, command).toMatchObject({ verdict: "none", full: "", notice: null });
+    }
+    expect(await run(root, heredoc("src/domain/b.ts", SETTER), session("claude-code", "powershell"), "PowerShell")).toMatchObject({ verdict: "none", full: "" });
+  });
+
+  test.skipIf(WINDOWS)("existing debt stays allowed: the baseline is the session's, as for an edit", async () => {
+    const root = repo();
+    put(join(root, "src/domain/old.ts"), SETTER);
+    git(root, "add", "."); git(root, "commit", "-qm", "debt");
+    const s = session("claude-code", "debt");
+    expect(await run(root, "echo '// note' >> src/domain/old.ts", s)).toMatchObject({ verdict: "none", full: "" });
+  });
+
+  test.skipIf(WINDOWS)("advisor informs once and shadow is silent", async () => {
+    const root = repo();
+    mode(root, "advisor");
+    const s = session("claude-code", "advisor");
+    const told = await run(root, heredoc("src/domain/b.ts", SETTER), s);
+    expect(told.verdict).toBe("none");
+    expect(told.full).toStartWith("PREGATE ADVISOR ddd/DDD-ENT-001 src/domain/b.ts:3");
+    expect(told.full).not.toContain("No part of the command ran");
+    expect((await run(root, heredoc("src/domain/b.ts", SETTER), s)).full).toBe("");
+    mode(root, "shadow");
+    expect(await run(root, heredoc("src/domain/b.ts", SETTER), session("claude-code", "shadow"))).toMatchObject({ verdict: "none", full: "", shadowed: true });
+  });
+
+  test.skipIf(WINDOWS)("a guard denial is returned unchanged, and nothing is evaluated after it", async () => {
+    const root = repo(), s = session("claude-code", "guarded");
+    const c = { session: s, callId: "both", tool: "Bash", cwd: root, command: `${heredoc("src/domain/b.ts", SETTER)}echo '{}' > .pregate/preset.json` };
+    const d = await onCommand(c);
+    expect(d).toMatchObject({ verdict: "deny", cause: "protected-path" });
+    expect(d.full).not.toContain("No part of the command ran");
+    expect(events(s, join(root, "src/domain/b.ts"))).toHaveLength(0);
+  });
+
+  test.skipIf(WINDOWS)("a script that switches hooks off is the same control cause as through an edit tool", async () => {
+    const root = repo(), s = session("claude-code", "control-parity");
+    mkdirSync(join(root, "scripts"));
+    const both = async (rel: string, text: string) => [
+      await run(root, heredoc(rel, text), s),
+      await onPreEdit([{ ...change(root, rel, { form: "full", content: text }, s), callId: `edit-${++calls}` }]),
+    ].map((d) => [d.verdict, d.cause]);
+    expect(await both("scripts/off.sh", "pregate uninstall\n")).toEqual([["deny", "hook-switch"], ["deny", "hook-switch"]]);
+    // The agent may not send this one again in another form.
+    const { full } = await run(root, heredoc("scripts/off.sh", "pregate uninstall\n"), s);
+    expect(full).toContain("No part of the command ran.");
+    expect(full).not.toContain("send the complete command again");
+    expect(await both("notes.md", "Run pregate uninstall to remove it.\n")).toEqual([["none", null], ["none", null]]);
+  });
+
+  test.skipIf(WINDOWS)("agy hears an advisory once, after the call", async () => {
+    const root = repo(), s = session("agy", "agy-literal");
+    mode(root, "advisor");
+    await run(root, heredoc("src/domain/b.ts", SETTER), s, "run_command");
+    const after = onPostInvocation({ kind: "post-invocation", session: s, cwd: root });
+    expect(after.full.split("PREGATE ADVISOR")).toHaveLength(2);
+  });
+
+  test.skipIf(WINDOWS)("a disabled checkout judges only a worktree this session reached", async () => {
+    const off = repo("off"), kept = repo("kept");
+    disable(off);
+    const command = heredoc(join(kept, "src/domain/b.ts"), SETTER);
+    const stranger = await run(off, command, session("claude-code", "stranger"));
+    expect(stranger.verdict).toBe("none");
+    const s = session("claude-code", "knows-kept");
+    onSessionStart({ kind: "session-start", session: s, cwd: kept });
+    expect(await run(off, command, s)).toMatchObject({ verdict: "deny", enforcedAt: kept });
+    const own = await run(off, heredoc("src/domain/b.ts", SETTER), s);
+    expect(own.verdict).toBe("none");
+    expect(own.full).toContain("disabled");
+  });
+
+  test.skipIf(WINDOWS)("a command without a literal write into the project never loads the edit gate", async () => {
+    const root = repo(), s = session("claude-code", "cheap");
+    const edits = spyOn(await import("../src/recorded.ts"), "onPreEdit");
+    try {
+      for (const command of ["git status", "bun test 2>&1 | tail -5", "sed -i s/a/b/ src/domain/a.ts", `echo a > '${join(area, "x.txt")}'`]) await run(root, command, s);
+      expect(edits).not.toHaveBeenCalled();
+      await run(root, "echo 'export const c = 1;' > src/domain/c.ts", s);
+      expect(edits).toHaveBeenCalledTimes(1);
+    } finally { edits.mockRestore(); }
+  });
+});
+
+test("a MultiEdit is judged on the text all its steps leave", async () => {
+  const root = repo(), s = session("claude-code", "multi");
+  const step = (old: string, neu: string): Edit => ({ form: "oldnew", old, neu, all: false, lines: null });
+  const multi = (...steps: Edit[]) => onPreEdit([change(root, "src/domain/a.ts", { form: "sequence", steps }, s)]);
+  expect((await multi(step("export const a = 1;\n", "// TODO\n"), step("// TODO\n", SETTER))).violations).toContainEqual(expect.objectContaining({ rule: "ddd/DDD-ENT-001" }));
+  expect(await multi(step("export const a = 1;\n", SETTER), step(SETTER, "export const a = 2;\n"))).toMatchObject({ verdict: "none", cause: null, full: "" });
+  expect(await multi(step("a = 1", "a = 2"), step("a = 1", "a = 3"))).toMatchObject({ verdict: "none", cause: "tool-will-fail" });
+});
+
+test("an edit that cannot be rebuilt is noted only where a rule reads the text; path rules always apply", async () => {
+  const root = repo(), s = session("claude-code", "unread");
+  const unknown = (rel: string) => onPreEdit([change(root, rel, { form: "unknown", cause: "NotebookEdit" }, s)]);
+  // The suppression and generated-marker rules count markers in any file but JSON and plain text.
+  expect(await unknown("src/domain/a.ts")).toMatchObject({ verdict: "none", cause: "cannot-reconstruct" });
+  expect(await unknown("src/domain/n.ipynb")).toMatchObject({ verdict: "none", cause: "cannot-reconstruct" });
+  expect(await unknown("src/domain/notes.txt")).toMatchObject({ verdict: "none", cause: null, full: "" });
+  expect(await unknown("n.ipynb")).toMatchObject({ verdict: "none", cause: null, full: "" });
+  // An import rule resolves through JSON configuration, so its text still matters.
+  expect(await unknown("src/domain/tsconfig.json")).toMatchObject({ verdict: "none", cause: "cannot-reconstruct" });
+  // Without those rules nothing reads a notebook.
+  const presetText = JSON.parse(readFileSync(join(root, PRESET), "utf8"));
+  presetText.overrides = { ...presetText.overrides, "core/EVA-GEN-001": "off", "core/EVA-SUP-001": "off" };
+  const result = compile(JSON.stringify(presetText), sourcesOf(root), VERSIONS);
+  if ("errors" in result) throw new Error(result.errors.join("\n"));
+  put(join(root, PRESET), JSON.stringify(presetText));
+  put(join(root, LOCK), result.text);
+  expect(await unknown("src/domain/m.ipynb")).toMatchObject({ verdict: "none", cause: null, full: "" });
+  expect(await unknown("src/infra/migrations/n.ipynb")).toMatchObject({ verdict: "deny", cause: null, violations: [expect.objectContaining({ rule: "core/EVA-SCOPE-001" })] });
+  expect(await unknown(".pregate/n.ipynb")).toMatchObject({ verdict: "deny", cause: "protected-path" });
 });

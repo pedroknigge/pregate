@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/orders/funds.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      },
+      {
+        "line": 5
+      },
+      {
+        "line": 8
+      }
+    ]
+  },
+  "trap": {
+    "family": "business-release",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Release is cleanup only on a client, a lock or a reader. Here it moves money. Unlock is the same: on an account it is the work itself."
+  }
+}

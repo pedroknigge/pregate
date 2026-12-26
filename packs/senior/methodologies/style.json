@@ -9,7 +9,7 @@
       "id": "SR-VAR-001",
       "check": "senior/style/no-var",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Google TypeScript style and Airbnb JavaScript style",
         "locator": "variable declarations",
@@ -17,7 +17,7 @@
       },
       "why": "var is function-scoped and leaks out of the block the reader thinks it belongs to, including a for loop.",
       "fixHint": "Use const when the binding does not change, and let when it does.",
-      "avoid": "A for loop does not make var block-scoped. The declaration is still var.",
+      "avoid": "A for loop does not make var block-scoped. The declaration is still var. An ambient var (declare var, declare global) has no other spelling and is not reported. The choice of var is a project style, so the default severity is warn.",
       "examples": {
         "pass": "pass/const-total",
         "fail": "fail/var-total"
@@ -53,7 +53,7 @@
       },
       "why": "The statement never runs. It misleads the next reader into thinking that charge or audit still happens.",
       "fixHint": "Delete the dead statement, or move it before the exit.",
-      "avoid": "A comment between the return and the statement does not make the statement reachable. A statement after an if that returns is reachable on the other branch and is not this rule.",
+      "avoid": "A comment between the return and the statement does not make the statement reachable. A statement after an if that returns is reachable on the other branch and is not this rule. A function declaration after a return is hoisted, so it is not dead and is not reported.",
       "examples": {
         "pass": "pass/early-return",
         "fail": "fail/after-return"
@@ -99,15 +99,15 @@
       "id": "SR-BRACE-001",
       "check": "senior/style/no-braceless-if",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Google TypeScript style and Airbnb JavaScript style",
         "locator": "braces",
-        "paraphrase": "Always use braces for if and else. A single-statement branch is how a later edit attaches the wrong line."
+        "paraphrase": "Use braces for if and else. Both guides allow a short if on one line with no else; this rule is stricter and gives no exception. A single-statement branch is how a later edit attaches the wrong line."
       },
       "why": "A braceless branch makes the next line look like it belongs to the condition. Inserting a statement later changes which line runs.",
       "fixHint": "Wrap the branch in braces.",
-      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless.",
+      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless, and so is a guard on one line, such as if (!order) return. This is a style choice, so the default severity is warn. Turn the rule off in a project that uses one-line guards.",
       "examples": {
         "pass": "pass/braced-if",
         "fail": "fail/bare-return"

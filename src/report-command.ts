@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import { canonical, findRoot } from "./disk.ts";
 import { git } from "./git.ts";
-import { reportText, summarize, type SessionBaseline } from "./report.ts";
-import { records, unifyRoot } from "./recorded.ts";
+import { heldFromPromotion, PROMOTION_DAYS, promotionReady, reportText, summarize, type SessionBaseline } from "./report.ts";
+import { disputes, records, unifyRoot } from "./recorded.ts";
 import { feedbackLabels } from "./feedback-command.ts";
 import { snapshot } from "./state.ts";
 import { contractState } from "./status.ts";
@@ -23,13 +23,26 @@ export function report(args: string[]): { code: number; text: string } {
   const cwd = canonical(resolve(repo ?? process.cwd()));
   const root = canonical(findRoot(cwd, () => true) ?? git(cwd, ["rev-parse", "--show-toplevel"])?.trim() ?? cwd);
   const since = Date.now() - days * 86_400_000;
-  const selected = unifyRoot(records(since), root).filter(({ event }) => event.root === root && event.at >= since);
-  const result = summarize(selected, root, since, feedbackLabels(root));
+  const selected = unifyRoot(records(root, since), root).filter(({ event }) => event.root === root && event.at >= since);
+  const result = summarize(selected, root, since, feedbackLabels(root), disputes(root, since));
   result.enforceCandidates = applicable(root, result.enforceCandidates);
   const currentHead = git(root, ["rev-parse", "--verify", "HEAD"])?.trim() ?? null;
   result.sessionBaselines = [...new Set(selected.map(({ session }) => session))].sort()
     .map((session) => sessionBaseline(session, root, currentHead));
   return { code: 0, text: json ? JSON.stringify(result, null, 2) : reportText(result, new Date(result.since).toISOString()) };
+}
+
+// The session-start offer: rules that stayed clean, that nobody doubted, and that read a file here.
+export function readyToPromote(root: string, now = Date.now()): { rules: string[]; edits: number } {
+  const recorded = unifyRoot(records(root, now - 2 * PROMOTION_DAYS * 86_400_000), root);
+  const ready = promotionReady(recorded, root, now, feedbackLabels(root), disputes(root));
+  return { ...ready, rules: applicable(root, ready.rules) };
+}
+
+// The rules `audit` and `promote` do not offer by themselves, from the same window as the session line.
+export function promotionHolds(root: string, now = Date.now()): string[] {
+  const since = now - PROMOTION_DAYS * 86_400_000;
+  return heldFromPromotion(unifyRoot(records(root, since), root), root, since, feedbackLabels(root), disputes(root, since));
 }
 
 // The audit's idle filter: a rule that reads no file in scope (an evidence obligation, a language the

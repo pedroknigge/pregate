@@ -1,11 +1,12 @@
 // Same-file TypeScript facts the pack cannot express as a pattern: merged compiler options,
-// bindings that are never reassigned, type-only imports, and a value that stays unparsed.
+// bindings that are never reassigned, type-only imports, a value that stays unparsed, and a comment
+// whose words the code beside it already says.
 // Each fact is a proxy. The pack methodology says what it does not prove.
 import { loadCompilerOptions } from "./resolve.ts";
 import type { Node, Parsed } from "./ts.ts";
 import type { Read } from "./types.ts";
 
-type TypescriptFact = "prefer-const" | "type-only-import" | "boundary-parse" | "parameter-sort" | "readonly-array" | "rethrow-cause" | "interface-prefix" | "boolean-mode";
+type TypescriptFact = "prefer-const" | "type-only-import" | "boundary-parse" | "parameter-sort" | "readonly-array" | "rethrow-cause" | "interface-prefix" | "boolean-mode" | "comment-narration";
 interface FactHit { line: number; warn: boolean }
 
 const REQUIRED_FLAGS = ["noUncheckedIndexedAccess", "noImplicitOverride", "noImplicitReturns", "noFallthroughCasesInSwitch", "forceConsistentCasingInFileNames", "verbatimModuleSyntax"];
@@ -18,14 +19,116 @@ const PATTERNS = new Set(["object_pattern", "array_pattern", "rest_pattern", "as
 
 export function typescriptFactNodes(fact: TypescriptFact, parsed: Parsed): Node[] {
   const root = parsed.root;
-  if (fact === "prefer-const") return preferConst(root);
+  // A component template can assign a script binding (bind:value, @click="open = true"), and only the script is parsed.
+  if (fact === "prefer-const") return /\.(vue|svelte)$/i.test(parsed.rel) ? [] : preferConst(root);
   if (fact === "type-only-import") return typeOnlyImports(root);
   if (fact === "boundary-parse") return boundaryParses(root);
   if (fact === "parameter-sort") return parameterSorts(root);
   if (fact === "readonly-array") return mutableArrays(root);
   if (fact === "rethrow-cause") return rethrows(root);
   if (fact === "interface-prefix") return interfacePrefix(root);
+  if (fact === "comment-narration") return narrations(parsed);
   return booleanModes(root);
+}
+
+// Tests explain their setup in the words of the code under test.
+const TEST_FILE = /(^|\/)(__tests__|tests?)\/|\.(test|spec|tst)(-d)?\.[^/]*$|(^|\/)test\.[cm]?[jt]sx?$/;
+// Comments a tool or an editor reads, and debt with an owner.
+const MARKER = /\b(TODO|FIXME|HACK|XXX)\([A-Za-z0-9][A-Za-z0-9._-]+|@ts-expect-error|eslint-|biome-ignore|pregate-|istanbul|#(end)?region\b|\bc8\b|SPDX-License-Identifier|Copyright|@license|\/\/\/\s*<reference/i;
+// A retired API with no word on what replaces it.
+const RETIRED = /@deprecated[\s*]*(\/\s*$|\n\s*\*\s*(@|$))/;
+const SILENCED = /@ts-(ignore|nocheck)\b/;
+const UNEXPLAINED = /@ts-(ignore|nocheck)[\s*:-]*(\/\s*)?$/;
+const ORDER = /^\/\/\s*do not (remove|delete|touch|edit|modify)\b/i;
+// A block, a citation, a license, a label, or a comment that gives a reason, a condition or an aside in parentheses.
+const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why|must|never|always|only|unless|until|except|already|cannot|no-?op|intentional(ly)?|(special|edge|corner) case|see|c\.?f|e\.g|i\.e)\b|\s\([^()]*\w[^()]*\)/i;
+// Code that is commented out, or a line of it. PS-COMMENTED-001 owns that shape.
+const CODE = /[;{(,<]\s*$|=>|^\/\/\s*(export|import|const|let|var|function|class|interface|type)\s[^=({<:;]*[=({<:;]|^\/\/\s*[\w$.]+(<|\??:\s|\(.*\)$)|^\/\/\s*[}\])<]/;
+// What the code does not do is not in its names.
+const DENIES = /\b(not|no|without)\b|n't\b/i;
+// A line of rules or dashes draws a section.
+const RULED = /^\/\/\s*([-=*#~/_+])\1{2,}|([-=*#~/])\2{2,}\s*$/;
+// Where statements run. Everywhere else (a module, a type, a class, a list) a comment that names the
+// next item is a heading, unless it is an instruction that says the operation again.
+const BODIES = new Set(["statement_block", "switch_case", "switch_default"]);
+const INSTRUCTION = /^\/\/\s*(load|get|fetch|read|write|create|make|return|define|declare|initiali[sz]e|init|handle|check|verify|validate|parse|convert|compute|calculate|call|invoke|run|start|stop|add|remove|delete|update|send|save|store|render|print|log|generate|construct|instantiate|assign|append|iterate|loop|increment|decrement|register|skip|exit)s?\s+[\w"'`]/i;
+// The unit of a value is a fact a number does not carry.
+const UNIT = /\b(in|\d+) ?(ms|(milli|micro|nano)?seconds|minutes|hours|days|bytes|[kmg]i?b|px|pixels|percent|cents|degrees|radians|utc)\b/i;
+const FILLER = new Set(["the", "and", "its", "for", "with", "when", "then", "that", "this", "from", "into", "our", "all", "any", "are", "was", "has", "have", "will", "non", "not", "but", "you", "your", "them", "their", "can", "now", "here"]);
+const SHORT: Record<string, string> = { err: "error", req: "request", res: "response" };
+
+// A comment narrates when at least half of its words are names in the code it sits on. That is what
+// the tree can decide; a paraphrase in other words stays unreported. A comment that runs over
+// several lines is usually an explanation: only its first line is judged. That line, and a comment of
+// more than four words, needs two thirds.
+// A heading and a line of code that is commented out repeat names by nature, so they are not judged.
+function narrations(parsed: Parsed): Node[] {
+  if (TEST_FILE.test(parsed.rel)) return [];
+  const comments = parsed.root.descendantsOfType("comment");
+  const runs = commentRuns(comments, parsed.text);
+  return comments.filter((comment, index) => {
+    const text = comment.text;
+    if (MARKER.test(text)) return false;
+    if (RETIRED.test(text)) return true;
+    if (EXPLAINS.test(text) || UNIT.test(text)) return UNEXPLAINED.test(text);
+    if (SILENCED.test(text)) return UNEXPLAINED.test(text);
+    if (ORDER.test(text)) return true;
+    if (DENIES.test(text) || RULED.test(text) || CODE.test(text) || heading(comment, runs[index])) return false;
+    const { code, lines } = narrated(comment, runs[index], parsed.text);
+    const names = words(code);
+    const said = words(text).filter((word) => !FILLER.has(word));
+    const repeated = said.filter((word) => names.some((name) => sameWord(word, name)));
+    // A number alone is not a name: `4096 KB` beside 4096 gives the unit.
+    return repeated.some((word) => !/^[0-9]/.test(word)) && repeated.length / said.length >= (lines > 1 || said.length > 4 ? 2 / 3 : 1 / 2);
+  });
+}
+
+// A name over an item of a module, a type, a class or a list, or one word over a block of statements.
+function heading(comment: Node, last: Node | undefined): boolean {
+  if (!BODIES.has(comment.parent?.type ?? "")) return !INSTRUCTION.test(comment.text);
+  const next = last?.nextNamedSibling;
+  return !!next && next.endPosition.row - next.startPosition.row > 2 && /^\/\/\s*\S+$/.test(comment.text);
+}
+
+// The last comment of each run of comments on consecutive lines, at the index of the first one. A
+// comment with code before it on its line has no run, and a later line of a run has none either.
+function commentRuns(comments: Node[], text: string): (Node | undefined)[] {
+  const runs: (Node | undefined)[] = [];
+  let first = -1;
+  comments.forEach((comment, index) => {
+    if (beside(comment, text).trim() !== "") first = -1;
+    else {
+      if (first < 0 || comment.startPosition.row !== runs[first]!.endPosition.row + 1) first = index;
+      runs[first] = comment;
+    }
+  });
+  return runs;
+}
+
+// The code on the comment's own line, or the first lines of the statement right below the comment
+// and the lines that continue it. A blank line between them makes the comment a heading, and a line
+// that continues another comment is a fragment: both have no code of their own.
+function narrated(comment: Node, last: Node | undefined, text: string): { code: string; lines: number } {
+  if (!last) return { code: beside(comment, text), lines: 1 };
+  const next = last.nextNamedSibling;
+  const code = next && next.startPosition.row === last.endPosition.row + 1 ? next.text.split("\n").slice(0, 3).join("\n") : "";
+  return { code, lines: last.endPosition.row - comment.startPosition.row + 1 };
+}
+
+// The text before the node on its line.
+function beside(node: Node, text: string): string {
+  return text.slice(text.lastIndexOf("\n", node.startIndex - 1) + 1, node.startIndex);
+}
+
+function words(text: string): string[] {
+  const parts = text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().match(/[\p{L}\p{M}]+|[0-9]+/gu) ?? [];
+  return [...new Set(parts.map((part) => SHORT[part] ?? part).filter((part) => part.length > 2 || /[^\x00-\x7f]/.test(part)))];
+}
+
+// The same word, a longer form of it (fresh, freshness), or a word inside a joined name (onaborted).
+function sameWord(word: string, name: string): boolean {
+  const [short, long] = word.length < name.length ? [word, name] : [name, word];
+  return short === long || (short.length > 3 && long.startsWith(short)) || (word.length > 4 && name.endsWith(word));
 }
 
 export function tsconfigFindings(rel: string, text: string, read: Read): FactHit[] {
@@ -83,30 +186,62 @@ function resolutionProblem(options: Record<string, unknown>): { key: string; abs
 
 function preferConst(root: Node): Node[] {
   const hits: Node[] = [];
-  for (const decl of root.descendantsOfType("lexical_declaration")) {
-    if (!decl.children.some((child) => child.type === "let") || ambient(decl)) continue;
-    for (const declarator of decl.namedChildren) if (declarator.type === "variable_declarator" && !reassigned(declarator, root)) hits.push(declarator);
-  }
-  for (const loop of root.descendantsOfType("for_in_statement")) {
-    if (!loop.children.some((child) => child.type === "let") || ambient(loop)) continue;
-    const name = loop.namedChildren.find((child) => child.type === "identifier");
-    if (name && !reassigned(name, root)) hits.push(name);
+  const lets = [...root.descendantsOfType("lexical_declaration"), ...root.descendantsOfType("for_in_statement")]
+    .filter((node) => node.children.some((child) => child.type === "let") && !ambient(node));
+  const written = reassignedBindings(root, letNames(lets));
+  const constant = (declarator: Node): boolean => declarator.childForFieldName("value") !== null && !written.has(declarator.id);
+  for (const decl of lets) {
+    if (decl.type === "for_in_statement") {
+      const left = decl.childForFieldName("left");
+      if (left && !written.has(left.id)) hits.push(left);
+      continue;
+    }
+    const declarators = decl.namedChildren.filter((child) => child.type === "variable_declarator");
+    // One keyword covers a whole for header: `let i = 0, end = n` cannot make only `end` const.
+    if (decl.parent?.type === "for_statement" && !declarators.every(constant)) continue;
+    hits.push(...declarators.filter(constant));
   }
   return hits;
 }
 
-function reassigned(decl: Node, root: Node): boolean {
-  for (const node of root.descendantsOfType(["assignment_expression", "update_expression"])) {
-    const left = node.type === "assignment_expression" ? node.childForFieldName("left") : node.namedChildren[0] ?? null;
-    if (left && assignmentNames(left).some((name) => same(resolveBinding(name), decl))) return true;
+function letNames(lets: Node[]): Set<string> {
+  const names = new Set<string>();
+  for (const node of lets) {
+    const patterns = node.type === "for_in_statement" ? [node.childForFieldName("left")] : node.namedChildren.map((child) => child.childForFieldName("name"));
+    for (const pattern of patterns) {
+      for (const name of pattern?.descendantsOfType(["identifier", "shorthand_property_identifier_pattern"]) ?? []) names.add(name.text);
+    }
   }
-  return false;
+  return names;
+}
+
+// The declarations that an assignment, an update, or a `for (x of xs)` header without a keyword writes.
+// Binding lookup walks every enclosing scope, so only a name that some `let` declares is looked up.
+function reassignedBindings(root: Node, names: Set<string>): Set<number> {
+  const written = new Set<number>();
+  if (!names.size) return written;
+  for (const node of root.descendantsOfType(["assignment_expression", "augmented_assignment_expression", "update_expression", "for_in_statement"])) {
+    if (node.type === "for_in_statement" && declaresLoopBinding(node)) continue;
+    const target = node.type === "update_expression" ? node.childForFieldName("argument") : node.childForFieldName("left");
+    for (const name of target ? assignmentNames(target) : []) {
+      const decl = names.has(name.text) ? resolveBinding(name) : null;
+      if (decl) written.add(decl.id);
+    }
+  }
+  return written;
+}
+
+function declaresLoopBinding(loop: Node): boolean {
+  return loop.children.some((child) => child.type === "let" || child.type === "const" || child.type === "var");
 }
 
 function assignmentNames(node: Node): Node[] {
-  if (node.type === "identifier") return [node];
-  if (node.type === "parenthesized_expression") return node.namedChildren[0] ? assignmentNames(node.namedChildren[0]) : [];
-  if (node.type === "pair_pattern" || node.type === "assignment_pattern" || node.type === "rest_pattern") {
+  if (node.type === "identifier" || node.type === "shorthand_property_identifier_pattern") return [node];
+  if (node.type === "assignment_pattern" || node.type === "object_assignment_pattern" || node.type === "parenthesized_expression"
+    || node.type === "non_null_expression" || node.type === "as_expression" || node.type === "satisfies_expression") {
+    return node.namedChildren[0] ? assignmentNames(node.namedChildren[0]) : [];
+  }
+  if (node.type === "pair_pattern" || node.type === "rest_pattern" || node.type === "type_assertion") {
     const inner = node.namedChildren[node.namedChildren.length - 1];
     return inner ? assignmentNames(inner) : [];
   }
@@ -261,12 +396,27 @@ function parameterSorts(root: Node): Node[] {
 function mutableArrays(root: Node): Node[] {
   const hits: Node[] = [];
   for (const param of root.descendantsOfType(["required_parameter", "optional_parameter", "rest_parameter"])) {
-    if (exportedParameter(param) && mutableArray(param.childForFieldName("type"))) hits.push(param);
+    if (exportedParameter(param) && mutableArray(param.childForFieldName("type")) && !collects(param)) hits.push(param);
   }
   for (const prop of root.descendantsOfType("property_signature")) {
     if (exportedProperty(prop) && mutableArray(prop.childForFieldName("type"))) hits.push(prop);
   }
   return hits;
+}
+
+// A rest parameter is an array of its own, and an array that the function writes to is its output.
+// Not sort and reverse: they change the order of the caller's array, which is what readonly prevents.
+const ARRAY_WRITES = new Set(["push", "unshift", "pop", "shift", "splice", "fill", "copyWithin"]);
+function collects(param: Node): boolean {
+  const pattern = param.childForFieldName("pattern");
+  if (pattern?.type !== "identifier") return pattern?.type === "rest_pattern";
+  const fn = param.parent?.type === "formal_parameters" ? param.parent.parent : param.parent;
+  const body = fn?.childForFieldName("body");
+  return body?.descendantsOfType(["call_expression", "assignment_expression"]).some((node) => {
+    const target = node.childForFieldName(node.type === "call_expression" ? "function" : "left");
+    if (target?.childForFieldName("object")?.text !== pattern.text) return false;
+    return node.type === "assignment_expression" || ARRAY_WRITES.has(target.childForFieldName("property")?.text ?? "");
+  }) ?? false;
 }
 
 function mutableArray(typeNode: Node | null): boolean {
@@ -290,11 +440,13 @@ function exportedProperty(prop: Node): boolean {
   while (cur) {
     if (cur.type === "interface_declaration" || cur.type === "type_alias_declaration") return cur.parent?.type === "export_statement";
     if (cur.type === "required_parameter" || cur.type === "optional_parameter" || cur.type === "rest_parameter") return exportedParameter(cur);
-    if (cur.type === "statement_block" || cur.type === "class_body") return false;
+    if (NESTED_MEMBER.has(cur.type)) return false;
     cur = cur.parent;
   }
   return false;
 }
+// The array belongs to a nested object, a type argument or a function type, not to the exported shape.
+const NESTED_MEMBER = new Set(["statement_block", "class_body", "property_signature", "type_arguments", "function_type", "method_signature"]);
 
 function directlyExported(fn: Node): boolean {
   let cur: Node | null = fn.parent;
@@ -402,16 +554,15 @@ function declaredHere(scope: Node, use: Node): Node | null {
   }
   if (scope.type === "for_statement" || scope.type === "for_in_statement") {
     const header = loopBinding(scope, name);
-    if (header && !contains(header, use)) return header;
+    if (header) return header;
   }
-  if (scope.type === "statement_block" || scope.type === "program") {
-    let found: Node | null = null;
-    for (const stmt of scope.namedChildren) {
-      if (stmt.startIndex > use.startIndex) break;
+  if (scope.type === "statement_block" || scope.type === "program" || scope.type === "switch_body") {
+    // A block binding covers its whole block: a function above `let x`, or in its own initial value, still writes that x.
+    const statements = scope.type === "switch_body" ? scope.namedChildren.flatMap((clause) => clause.namedChildren) : scope.namedChildren;
+    for (const stmt of statements) {
       const decl = statementBinding(stmt, name);
-      if (decl && !contains(decl, use)) found = decl;
+      if (decl) return decl;
     }
-    return found;
   }
   return null;
 }
@@ -421,7 +572,8 @@ function loopBinding(scope: Node, name: string): Node | null {
     const init = scope.namedChildren.find((child) => child.type === "lexical_declaration");
     return init ? declaratorNamed(init, name) : null;
   }
-  return scope.namedChildren.find((child) => child.type === "identifier" && child.text === name) ?? null;
+  const left = declaresLoopBinding(scope) ? scope.childForFieldName("left") : null;
+  return binds(left, name) ? left : null;
 }
 
 function statementBinding(stmt: Node, name: string): Node | null {
@@ -461,7 +613,7 @@ function importBinding(stmt: Node, name: string): Node | null {
 function binds(pattern: Node | null, name: string): boolean {
   if (!pattern) return false;
   if (pattern.type === "identifier" || pattern.type === "shorthand_property_identifier_pattern") return pattern.text === name;
-  if (pattern.type === "rest_pattern" || pattern.type === "assignment_pattern") return binds(pattern.namedChildren[0] ?? null, name);
+  if (pattern.type === "rest_pattern" || pattern.type === "assignment_pattern" || pattern.type === "object_assignment_pattern") return binds(pattern.namedChildren[0] ?? null, name);
   if (pattern.type === "pair_pattern") return binds(pattern.namedChildren[pattern.namedChildren.length - 1] ?? null, name);
   if (pattern.type === "object_pattern" || pattern.type === "array_pattern") return pattern.namedChildren.some((child) => binds(child, name));
   return false;

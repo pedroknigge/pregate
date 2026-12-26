@@ -1,0 +1,6 @@
+import { beforeEach } from "vitest";
+
+let preset;
+beforeEach(() => {
+  preset = require("../src/preset").default;
+});

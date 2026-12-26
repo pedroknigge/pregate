@@ -177,7 +177,7 @@ function applyBaseline(release: () => void, plan: RebaseReview, text: string, di
 // §4.3: every root the session touched, against its snapshot, one at a time within the budget.
 // One Stop output, so the first root with something blocking decides and ends the walk; the
 // others are seen by the next Stop, pre-commit and CI. A session that reached no root writes
-// nothing, unless cwd is an enabled project Git cannot read: that still denies (MH-17, A27).
+// nothing, unless cwd is an enabled project Git cannot read: that is told as a note (MH-17, A27).
 export async function onStop(e: Extract<HookEvent, { kind: "stop" }>, budgetMs = STOP_BUDGET_MS): Promise<Decision> {
   const startedAt = clock();
   const sid = state.key(e.session);
@@ -222,7 +222,7 @@ export async function onStop(e: Extract<HookEvent, { kind: "stop" }>, budgetMs =
   return blockAt(withLost, chosen?.root ?? null);
 }
 
-// No snapshot yet. A consented project that Git cannot read still denies; a readable
+// No snapshot yet. A consented project that Git cannot read gets a note; a readable
 // repository that this session never reached stays quiet, as before.
 function missingRepository(e: Extract<HookEvent, { kind: "stop" }>, sid: string, startedAt: number): Decision | null {
   const here = locate(sid, canonical(e.cwd));

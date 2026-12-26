@@ -1,0 +1,9 @@
+export async function settle(order: Order): Promise<void> {
+  try {
+    await escrow.release(order.id);
+  } catch {}
+  await order.quit.apply().catch(() => {});
+}
+export async function restore(account: Account): Promise<void> {
+  await account.unlock().catch(() => {});
+}

@@ -1,0 +1,3 @@
+import { doc, p } from "./schema";
+
+export const hello = (name: string) => doc(p("Hello " + name));

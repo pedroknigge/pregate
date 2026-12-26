@@ -1,0 +1,27 @@
+export async function isFile(path: string): Promise<boolean> {
+  let stats;
+  try {
+    stats = await stat(path);
+  } catch {}
+  return stats?.isFile() ?? false;
+}
+
+export async function optional(): Promise<unknown> {
+  let plugin;
+  try {
+    plugin = await import("sharp");
+  } catch {}
+  return plugin;
+}
+
+export async function first(urls: string[], response: Response): Promise<void> {
+  for (const url of urls) {
+    try {
+      const found = await get(url);
+      if (found.ok) break;
+    } catch {}
+  }
+  try {
+    await response.body?.cancel();
+  } catch {}
+}

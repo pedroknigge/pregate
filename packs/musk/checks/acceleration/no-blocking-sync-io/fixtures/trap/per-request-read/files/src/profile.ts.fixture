@@ -1,0 +1,13 @@
+import { readFileSync } from "node:fs";
+
+export function loadSettings(userId: string): Settings {
+  return JSON.parse(readFileSync(`data/${userId}.json`, "utf8"));
+}
+
+export const readConfig = (c) => c.json(JSON.parse(readFileSync("config.json", "utf8")));
+
+export class Page {
+  constructor(private req: IncomingMessage) {
+    this.body = readFileSync(`pages/${req.url}`, "utf8");
+  }
+}

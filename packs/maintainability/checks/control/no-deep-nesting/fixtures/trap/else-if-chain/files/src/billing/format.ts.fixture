@@ -1,0 +1,13 @@
+export function format(rows: { kind: string; open: boolean }[]): void {
+  for (const row of rows) {
+    if (row.open) {
+      if (row.kind === "a") {
+        print("a");
+      } else if (row.kind === "b") {
+        print("b");
+      } else if (row.kind === "c") {
+        print("c");
+      }
+    }
+  }
+}

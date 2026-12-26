@@ -74,7 +74,7 @@ function refuse(event: HookKind, p: Payload | null, env: HookEnv): Rejected {
 }
 
 // A call whose target the payload does not pin down: no directory of the envelope tells whether it
-// reaches a root, so it denies anywhere instead of passing outside one (MH-06, MH-17). The agent
+// reaches a root, so the process directory and the session's roots decide (MH-06). The agent
 // can always resend it whole and absolute.
 function nowhere(name: string, session: Session): Rejected {
   return { cause: "cannot-reconstruct", kind: name === COMMAND || name === "bash" ? "pre-command" : "pre-edit", reentry: false, session, dirs: [] };
@@ -99,13 +99,18 @@ function tool(p: Payload, name: string, callId: string, session: Session, cwd: s
   // toolInput.cwd is not a working directory on this harness. `timeout` is the nested host.run
   // key and does not change the command. `description` does not either.
   if (name === COMMAND) return typeof input.command === "string" ? { kind: "pre-command", command: { ...base, command: input.command, cwd } } : null;
+  // Captured on 2.0.25: the file-deletion tool names its file and nothing else.
+  if (name === "Delete" && absolute(input.file_path)) {
+    const edit: Edit = keys(input, ["file_path"], []) ? { form: "delete" } : { form: "unknown", cause: name };
+    return { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit, from: null }] };
+  }
   if (!(name === "write" || name === "search_replace" || name === "hashline_edit") || typeof input.file_path !== "string") return null;
   if (!absolute(input.file_path)) return nowhere(name, session);
   return { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit: editOf(name, input), from: null }] };
 }
 
 // Strict: a key or a type this profile does not know may change what gets written. The path is
-// still known, so the change is judged where it lands, and an unknown edit denies there.
+// still known, so the change is judged where it lands, and an unknown edit gets a note there.
 function editOf(name: string, i: Payload): Edit {
   if (name === "write" && keys(i, ["file_path", "content"], []) && typeof i.content === "string") return { form: "full", content: i.content };
   if (name === "search_replace" && keys(i, ["file_path", "old_string", "new_string"], ["replace_all"])

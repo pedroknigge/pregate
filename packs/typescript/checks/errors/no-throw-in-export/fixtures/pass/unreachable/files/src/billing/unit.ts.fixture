@@ -1,0 +1,13 @@
+export function factor(unit: "s" | "m"): number {
+  switch (unit) {
+    case "s": return 1;
+    case "m": return 60;
+    default:
+      unit satisfies never;
+      throw new Error(`Unknown unit ${unit}`);
+  }
+}
+
+export function fail(message: string): never {
+  throw new Error(message);
+}

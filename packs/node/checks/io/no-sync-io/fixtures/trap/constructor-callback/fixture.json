@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/live.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      }
+    ]
+  },
+  "trap": {
+    "family": "constructor-callback",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A callback that the constructor registers runs for each request, not once."
+  }
+}

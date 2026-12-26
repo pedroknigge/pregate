@@ -1,0 +1,8 @@
+let cache: string[] | undefined;
+
+export function rows(): string[] {
+  return (cache ??= load());
+}
+export function clear(): void {
+  cache = undefined;
+}

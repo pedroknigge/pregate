@@ -1,1 +1,198 @@
-{"$schema": "../../../../../schema/check.v1.json","id": "javascript/modules/no-require-call","version": "1.0.0","area": "modules","cardinality": "singleton","dimension": "javascript.require-call","minSeverity": null,"params": {},"impl": {"kind": "pattern","patterns": {"typescript": [{"id": "require-call","rule": {"any": [{"kind": "call_expression","has": {"field": "function","regex": "^require$"}},{"kind": "call_expression","has": {"field": "function","regex": "\\.require$"}}]}}]}},"phase": ["pre","stop","commit","ci"],"feedback": {"message": "{symbol} loads a module with require. Import it with an import statement."}}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "javascript/modules/no-require-call",
+  "version": "1.0.0",
+  "area": "modules",
+  "cardinality": "singleton",
+  "dimension": "javascript.require-call",
+  "minSeverity": null,
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "require-call",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "has": {
+                  "field": "function",
+                  "regex": "^((globalThis|global|window|self|module)\\.)?require$"
+                },
+                "not": {
+                  "any": [
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "kind": "string",
+                          "regex": "(?i)\\.(png|jpe?g|gif|webp|svg|bmp|ttf|otf|mp3|mp4|wav|lottie)[\"']$"
+                        }
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "program",
+                        "has": {
+                          "stopBy": "end",
+                          "kind": "variable_declarator",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "name",
+                                "regex": "^require$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "value",
+                                "kind": "call_expression",
+                                "has": {
+                                  "field": "function",
+                                  "regex": "(^|\\.)createRequire$"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "all": [
+                        {
+                          "has": {
+                            "field": "arguments",
+                            "has": {
+                              "kind": "string",
+                              "not": {
+                                "regex": "^.(\\.|/|node:|(assert|buffer|child_process|cluster|crypto|dns|events|fs|http|http2|https|module|net|os|path|perf_hooks|process|querystring|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)(/|.$))"
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "inside": {
+                            "stopBy": {
+                              "matches": "function"
+                            },
+                            "kind": "statement_block",
+                            "inside": {
+                              "kind": "try_statement",
+                              "has": {
+                                "field": "handler",
+                                "kind": "catch_clause"
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "function"
+                        },
+                        "any": [
+                          {
+                            "kind": "if_statement",
+                            "has": {
+                              "field": "condition",
+                              "regex": "\\btypeof\\s+require\\b"
+                            }
+                          },
+                          {
+                            "kind": "ternary_expression",
+                            "has": {
+                              "field": "condition",
+                              "regex": "\\btypeof\\s+require\\b"
+                            }
+                          },
+                          {
+                            "kind": "binary_expression",
+                            "has": {
+                              "field": "left",
+                              "regex": "\\btypeof\\s+require\\b"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "kind": "program",
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "import_statement"
+                      },
+                      {
+                        "kind": "export_statement"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/*.{cjs,cts}",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
+            "**/test.*"
+          ],
+          "utils": {
+            "function": {
+              "any": [
+                {
+                  "kind": "function_declaration"
+                },
+                {
+                  "kind": "generator_function_declaration"
+                },
+                {
+                  "kind": "function_expression"
+                },
+                {
+                  "kind": "generator_function"
+                },
+                {
+                  "kind": "arrow_function"
+                },
+                {
+                  "kind": "method_definition"
+                }
+              ]
+            }
+          },
+          "x-note": "A package that a try with a catch loads can be absent: a static import would make it a required dependency. A Node.js builtin and a file of the project are always there, so a try does not excuse them. A typeof require test shows that the file also runs where require does not exist."
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} loads a module with require. Import it with an import statement."
+  }
+}

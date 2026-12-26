@@ -1,0 +1,7 @@
+export const app = express();
+
+app.get("/health", async (req, res) => {
+  if (!ready) process.exit(1);
+  probe().catch(() => process.exit(1));
+  res.end();
+});

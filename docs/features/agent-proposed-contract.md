@@ -18,7 +18,7 @@ and `.cursorrules` that compiles on its own. `--layers <layers.json>` replaces t
 derived map. Repeatable `--compile <proposals.json>` adds rules the agent completed
 with examples. When `ark.config.json` is present, that same preview imports it:
 the layer map and `coexist.arkgate` come from the config, and a `--layers` file
-is not the map. One `pregate approve <code>`, typed in a separate terminal, applies
+is not the map. One `pregate approve <code>`, run by the human, applies
 all of it.
 
 `--layers` and `--compile` are refused once a contract exists. The sections below
@@ -205,8 +205,10 @@ covers every case.
 Agent loop: stopped before a write 14 times, repaired on the next attempt 12 times; 9 advisor findings shown, 6 gone on the same file's next edit.
 ```
 
-Both repairs are observations of the next edit of the same file by the same agent. They
-are not proof that the code is correct.
+Both repairs are observations of the next checked edit of the same file in the session. They
+are not proof that the code is correct. A finding that later edits repeat counts once.
+The rows under `Rule outcomes` give the same numbers for each rule, and a rule that is
+[noisy or disputed](human-feedback.md#rule-outcomes-without-labels) is not proposed.
 
 ## Requirements with no verifier stay quiet
 

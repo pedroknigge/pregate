@@ -1,6 +1,6 @@
 import { basename, posix, win32 } from "node:path";
 import { absolutePath, matches, pathKey, PROTECTED_NAMES, REQUESTS, slash } from "./paths.ts";
-import type { Cause, HarnessId } from "./types.ts";
+import type { Cause, Edit, HarnessId } from "./types.ts";
 import { pregateControlCause } from "./control.ts";
 import { nodeInspection, pythonInspection } from "./python-inspection.ts";
 
@@ -16,7 +16,7 @@ export const HARNESS_NAMES: Record<HarnessId, readonly string[]> = {
   opencode: ["opencode", "opencode-ai"],
 };
 
-// Recognized CLIs that PREGATE cannot register. Launching one stays denied, and the message says so
+// Recognized CLIs that PREGATE cannot register. Launching one is not denied. Their message says so
 // instead of inventing a `pregate setup` step that would not gate them.
 const UNGATED_HARNESSES: readonly string[] = [
   "gemini", "gemini-cli", "qwen", "qwen-code", "copilot", "kilo", "kilocode", "amp", "cline", "junie",
@@ -68,6 +68,7 @@ export interface GuardContext {
   configurationRead?: (abs: string) => boolean;
   // Whether a path is the skill file that setup installed for the agent to read.
   skillRead?: (abs: string) => boolean;
+  home?: string;   // what `~` and `$HOME` spell in a command that only reads
   // Reads one literal script for pregate control commands. The shell layer supplies it; the core does not open files.
   readControlFile?: (path: string) => Cause | null;
   // Reads script bytes for sink and control scanning without the lexer importing the filesystem.
@@ -77,11 +78,11 @@ export interface GuardContext {
   // Whether a program found on PATH lies outside every project root the guard knows: an installed
   // tool, not project code. Without it every script found on PATH is read like a project script.
   outsideRoots?: (abs: string) => boolean;
-  // Set when a shell-admin denial should replace the generic sentence: an orca verb, an ungated
-  // harness, or a human-only pregate enable/disable. Absent in callers that only need the cause.
+  // Set when a shell-admin denial should replace the generic sentence: a skipped git hook or a
+  // human-only pregate enable/disable. Absent in callers that only need the cause.
   shellDetail?: { text: string | null };
   // The files a git command that moves history or the worktree would change (`args` from the
-  // subcommand on), or null when they cannot be known. Without it such a command may write anything.
+  // subcommand on), or null when they cannot be known. Without it such a command is not judged.
   // `worktree` paths are edits when they are in scope. `index` paths deny only when protected.
   // A clean checkout of an existing branch reports its files on `index` only.
   gitChanges?: (cwd: string, args: string[]) => GitChanges | null;
@@ -187,11 +188,15 @@ function namedScript(head: Word, name: string, cwd: string | null, ctx: Ctx): Ca
 // `{…}` words, which only PowerShell runs (script blocks); a POSIX shell expands them as text.
 // `file`: the literal path a `<` redirection reads stdin from; a script fed that way is scanned
 // for pregate control commands when a shell or an interpreter runs it.
-interface Word { text: string; literal: boolean; subs: string[]; blocks?: string[]; file?: string }
-// `stdin`: the text a heredoc or a here-string feeds to the command.
-interface Redir { op: string; target: Word; stdin: Word | null }
-// A simple command and the operator that ends it.
-interface Command { words: Word[]; redirs: Redir[]; op: string; grouped: boolean }
+// `open`: a quote or an expansion never ends, so the shell refuses the line. `inexact`: `text` may
+// differ from the argument every POSIX shell passes (a backslash inside double quotes, `$"…"`, an
+// unquoted character zsh or bash reads in its own way). The guard ignores both; literalWrites does not.
+interface Word { text: string; literal: boolean; subs: string[]; blocks?: string[]; file?: string; open?: true; inexact?: true }
+// `stdin`: the text a heredoc or a here-string feeds to the command. `fd`: the descriptor as
+// written, "" for the default one. `body`: how a heredoc reads, once its terminator is found.
+interface Redir { op: string; fd: string; target: Word; stdin: Word | null; body?: "literal" | "expands" }
+// A simple command and the operator that ends it. `keyword`: a reserved word before it was dropped.
+interface Command { words: Word[]; redirs: Redir[]; op: string; grouped: boolean; keyword?: true }
 type Flag = [name: string, value: Word | undefined];
 
 // A target that exists but cannot be named: files fed by xargs, a download's remote name, a patch.
@@ -202,10 +207,12 @@ const UNREAD: Word = { text: "", literal: true, subs: [] };
 const META = new Set([" ", "\t", "\n", ";", "&", "|", "(", ")", "<", ">"]);
 const OPS = ["&&", "||", "|&", ";", "&", "|", "(", ")"];
 // `<(` and `>(` are process substitutions, not redirections.
-const REDIR = /(?:\d+|\{\w+\})?(&>>|&>|>>|>\||>&|>|<<<|<<-|<<|<>|<&|<)(?!\()[ \t]*/y;
+const REDIR = /(\d+|\{\w+\})?(&>>|&>|>>|>\||>&|>|<<<|<<-|<<|<>|<&|<)(?!\()[ \t]*/y;
 const WRITE_REDIRS = new Set([">", ">>", ">|", "&>", "&>>", "<>", ">&"]);
 const DATA_REDIRS = new Set(["<<", "<<-", "<<<"]);
 const ASSIGNMENT = /^([A-Za-z_]\w*)=/;
+// Unquoted characters every POSIX shell passes unchanged.
+const PLAIN = /[\w./,:+@%-]/;
 const PIECES = /[^\w./@+~%-]+/;
 
 const HARNESS = /(^|[/@])(claude|claude-code|codex|grok|gemini|gemini-cli|qwen|qwen-code|copilot|cursor|cursor-agent|agy|antigravity|aider|aider-chat|opencode|opencode-ai|kilo|kilocode|amp|cline|junie|kiro-cli|droid|auggie)(@[^/]*)?(\/|$)/;
@@ -419,9 +426,11 @@ function readWord(src: string, start: number): [Word, number] {
       break;
     } else if (c === "\\") {
       if (next !== "\n") w.text += next ?? "";
+      if (quoted && !'$`"\\\n'.includes(next ?? "")) w.inexact = true;   // the shell keeps this backslash
       i += 2;
     } else if (c === '"' || (c === "$" && next === '"' && !quoted)) {
       quoted = !quoted;   // a locale string `$"…"` is a double-quoted string
+      if (c === "$") w.inexact = true;
       i += c === "$" ? 2 : 1;
     } else if (c === "'" && !quoted) {
       const end = upTo(src, "'", i + 1);
@@ -431,19 +440,27 @@ function readWord(src: string, start: number): [Word, number] {
       const end = endQuote(src, i + 2, "'");
       const body = src.slice(i + 2, end);
       if (body.includes("\\")) w.literal = false;   // ANSI-C quoting decodes escapes such as `\x73`
+      w.inexact = true;
       w.text += body;
       i = end + 1;
     } else {
-      // Variables, unquoted globs and braces, and a leading tilde expand: the argument is no longer
-      // the text. A `[` that the word does not close is literal (the `[` command).
-      const glob = "*?{".includes(c) || (c === "[" && /^[^\s;&|<>()]*\]/.test(src.slice(i + 1)));
-      const variable = c === "$" && /[\w@*#?$!-]/.test(next ?? "");
-      if (variable || (!quoted && (glob || (c === "~" && i === start)))) w.literal = false;
-      w.text += c;
+      character(w, src, i, quoted, i === start);
       i++;
     }
   }
+  if (quoted || i > src.length) w.open = true;   // the text ended before the quote or the expansion did
   return [w, i];
+}
+
+// Variables, unquoted globs and braces, and a leading tilde expand: the argument is no longer the
+// text. A `[` that the word does not close is literal (the `[` command).
+function character(w: Word, src: string, i: number, quoted: boolean, leading: boolean): void {
+  const c = src[i]!;
+  const glob = "*?{".includes(c) || (c === "[" && /^[^\s;&|<>()]*\]/.test(src.slice(i + 1)));
+  const variable = c === "$" && /[\w@*#?$!-]/.test(src[i + 1] ?? "");
+  if (variable || (!quoted && (glob || (c === "~" && leading)))) w.literal = false;
+  if (quoted ? c === "$" : !PLAIN.test(c)) w.inexact = true;
+  w.text += c;
 }
 
 // Text the shell expands by running a script, kept whole up to `end`, with the scripts it runs:
@@ -481,14 +498,17 @@ function expansionAt(src: string, i: number, wordStart: boolean): { end: number;
 function heredocBodies(src: string, i: number, pending: [Redir, boolean][]): number {
   for (const [h, expands] of pending.splice(0)) {
     let body = "";
+    let closed = false;
     while (i < src.length) {
       const end = upTo(src, "\n", i);
-      const line = src.slice(i, end);
+      const raw = src.slice(i, end);
+      const line = h.op === "<<-" ? raw.replace(/^\t+/, "") : raw;
       i = end + 1;
-      if ((h.op === "<<-" ? line.replace(/^\t+/, "") : line) === h.target.text) break;
+      if (line === h.target.text) { closed = true; break; }
       body += `${line}\n`;
     }
     h.stdin = { text: body, literal: true, subs: [] };
+    if (closed) h.body = expands ? "expands" : "literal";
     if (expands) h.target.subs.push(...substitutions(body));
   }
   return i;
@@ -538,12 +558,18 @@ function lex(src: string): Command[] {
     } else {
       const [word, end] = readWord(src, i);
       if (word.text === "}" && depth > 0 && cmd.words.length === 0) depth--;
-      if (cmd.words.length > 0 || !KEYWORDS.has(word.text)) cmd.words.push(word);
+      addWord(cmd, word);
       i = end;
     }
   }
   finish(";");
   return commands;
+}
+
+// A reserved word before a command names nothing: the command after it runs all the same.
+function addWord(cmd: Omit<Command, "op" | "grouped">, word: Word): void {
+  if (cmd.words.length > 0 || !KEYWORDS.has(word.text)) cmd.words.push(word);
+  else cmd.keyword = true;
 }
 
 // `((…))` and `[[ … ]]`: the shell evaluates them itself, so each is one word that is never a
@@ -568,8 +594,149 @@ function redirection(src: string, i: number): [Redir, number, boolean | null] | 
   const m = REDIR.exec(src);
   if (m === null) return null;
   const [target, end] = readWord(src, REDIR.lastIndex);
-  const r: Redir = { op: m[1]!, target, stdin: m[1] === "<<<" ? target : null };
+  const r: Redir = { op: m[2]!, fd: m[1] ?? "", target, stdin: m[2] === "<<<" ? target : null };
   return [r, end, r.op === "<<" || r.op === "<<-" ? !/['"\\]/.test(src.slice(REDIR.lastIndex, end)) : null];
+}
+
+// ── Literal writes ────────────────────────────────────────────────────────────────
+
+// Programs whose every use here reads: an output redirection is judged apart, and rg's program
+// options are refused. `SURE` ones always succeed, so what follows their `&&` runs.
+const SURE: ReadonlySet<string> = new Set(["echo", "printf", "pwd", "true", ":"]);
+const READS = (name: string): boolean => SURE.has(name) || READERS.has(name) || name === "cat" || name === "ls";
+
+// The files a command line writes when every result is known from the text alone, in order, with
+// their exact edits; null when any part of the line is something else. The caller evaluates those
+// edits before the command runs, so a doubt here must be null: Stop judges the tree either way.
+// Accepted: a heredoc without expansion into `cat >` or `tee`, plain `echo` and `printf` into a
+// file, a literal `cd`, `mkdir`, and commands that only read. `needs`: folders that must already
+// exist for the writes to happen.
+export function literalWrites(command: string, cwd: string): { writes: { path: string; edit: Edit }[]; needs: string[] } | null {
+  if (!/>|\btee\b/.test(command) || command.includes("\0")) return null;
+  const line: Line = { dir: cwd, made: [], needs: new Set(), written: new Map() };
+  let piped = false;
+  for (const call of lex(command)) {
+    if (call.words.length + call.redirs.length === 0 && !call.keyword) {
+      if (call.op !== ";" || piped) return null;   // an empty line or a comment; before any operator, a syntax error
+      continue;
+    }
+    const effect = readable(call) ? statementEffect(call, line) : null;
+    const pipe = call.op === "|";
+    // A pipeline only between commands that read; `&&` only after one that does not decide anything.
+    if (effect === null || ((piped || pipe) && !effect.reads) || (call.op === "&&" && !effect.sure)) return null;
+    piped = pipe;
+  }
+  if (piped) return null;
+  const writes = [...line.written].map(([path, steps]) => ({ path, edit: steps.length === 1 ? steps[0]! : { form: "sequence" as const, steps } }));
+  return { writes, needs: [...line.needs] };
+}
+
+// What the statements read so far did: the working directory, the folders made, the folders that
+// must exist and the edits of each file in order.
+interface Line { dir: string; made: string[]; needs: Set<string>; written: Map<string, Edit[]> }
+// `sure`: it succeeds, so what follows its `&&` runs. `reads`: it only reads and prints.
+interface Effect { sure: boolean; reads: boolean }
+
+// A plain foreground command: no group, reserved word or subshell, nothing that runs a script, and
+// every quote, expansion and heredoc closed.
+function readable(call: Command): boolean {
+  return !call.grouped && !call.keyword && [";", "&&", "|"].includes(call.op) && call.words[0] !== undefined && exact(call.words[0])
+    && [...call.words, ...call.redirs.map((r) => r.target)].every((w) => !w.open && w.subs.length === 0 && w.blocks === undefined)
+    && call.redirs.every((r) => (r.op !== "<<" && r.op !== "<<-") || r.body !== undefined);
+}
+
+function statementEffect(call: Command, line: Line): Effect | null {
+  const [head, ...args] = call.words;
+  const redirs = call.redirs.filter((r) => !silencer(r));
+  if (head!.text === "cd") {
+    if (redirs.length > 0 || args.length !== 1 || !pathWord(args[0]!)) return null;
+    line.dir = posix.resolve(line.dir, args[0]!.text);
+    need(line, line.dir);
+    return { sure: true, reads: false };
+  }
+  if (head!.text === "mkdir") {
+    const folders = args.filter((w) => !MKDIR_FLAG.test(w.text));
+    if (redirs.length > 0 || !folders.every(pathWord)) return null;
+    line.made.push(...folders.map((w) => posix.resolve(line.dir, w.text)));
+    return { sure: args.some((w) => MKDIR_FLAG.test(w.text) && w.text.includes("p")), reads: false };   // without -p a folder that exists fails
+  }
+  const output = outputs(head!.text, args, redirs);
+  if (output === null) return null;
+  if (output === "reads") return { sure: SURE.has(head!.text), reads: true };
+  for (const target of output.targets) {
+    if (!pathWord(target) || target.text.endsWith("/")) return null;
+    const path = posix.resolve(line.dir, target.text);
+    need(line, posix.dirname(path));
+    line.written.set(path, [...line.written.get(path) ?? [], output.edit]);
+  }
+  return { sure: true, reads: false };
+}
+
+const MKDIR_FLAG = /^(?:-p|-v|-pv|-vp|--parents)$/;
+
+function need(line: Line, dir: string): void {
+  if (!line.made.some((made) => made === dir || made.startsWith(`${dir}/`))) line.needs.add(dir);
+}
+
+function exact(w: Word): boolean {
+  return w.literal && !w.inexact && !w.open && w.subs.length === 0;
+}
+
+// `..` is left out: the kernel follows a symlink before it, and the text does not say if there is one.
+function pathWord(w: Word): boolean {
+  return exact(w) && w.text !== "" && !w.text.startsWith("-") && !w.text.split("/").includes("..");
+}
+
+// `2>/dev/null` and `2>&1`: the commands accepted here print nothing there that reaches a file.
+function silencer(r: Redir): boolean {
+  return r.fd === "2" && ((r.op === ">" && r.target.text === "/dev/null") || (r.op === ">&" && r.target.text === "1"));
+}
+
+// The files one command writes, with the exact edit; "reads" when it writes none; null if unknown.
+function outputs(name: string, args: Word[], redirs: Redir[]): { targets: Word[]; edit: Edit } | "reads" | null {
+  const out = redirs.filter((r) => WRITE_REDIRS.has(r.op));
+  const input = redirs.filter((r) => !WRITE_REDIRS.has(r.op));
+  const [sink] = out;
+  if (out.length > 1 || input.length > 1) return null;
+  if (sink !== undefined && (![">", ">>", ">|"].includes(sink.op) || !["", "1"].includes(sink.fd))) return null;
+  const dropped = sink === undefined || sink.target.text === "/dev/null";
+  if (name === "tee") {
+    const append = args[0]?.text === "-a";
+    const targets = append ? args.slice(1) : args;
+    return dropped && targets.length > 0 ? change(targets, heredocText(input[0]), append) : null;
+  }
+  if (dropped) return READS(name) && !args.some((w) => /^--(?:pre|hostname-bin)/.test(w.text)) ? "reads" : null;
+  const text = name === "cat" && args.length === 0 ? heredocText(input[0]) : input.length === 0 ? printed(name, args) : null;
+  return change([sink!.target], text, sink!.op === ">>");
+}
+
+function change(targets: Word[], text: string | null, append: boolean): { targets: Word[]; edit: Edit } | null {
+  return text === null ? null : { targets, edit: append ? { form: "append", text } : { form: "full", content: text } };
+}
+
+// An unquoted delimiter expands `$`, backticks and backslashes: with none of them the body is literal.
+function heredocText(r: Redir | undefined): string | null {
+  if (r?.body === undefined || r.stdin === null || r.fd !== "" || !exact(r.target)) return null;
+  return r.body === "expands" && /[$`\\]/.test(r.stdin.text) ? null : r.stdin.text;
+}
+
+// What `echo` and `printf` print, only where bash, zsh and dash agree. A first word with a dash may
+// be an option, and echo decodes a backslash in some shells and not in others.
+const PRINTF_TOKEN = /%[%s]|\\[nt\\]/g;
+function printed(name: string, args: Word[]): string | null {
+  if (!args.every(exact) || args[0]?.text.startsWith("-")) return null;
+  const [format, ...values] = args.map((w) => w.text);
+  if (name === "echo") {
+    const text = args.map((w) => w.text).join(" ");
+    return text.includes("\\") ? null : `${text}\n`;
+  }
+  if (name !== "printf" || format === undefined || /[%\\]/.test(format.replace(PRINTF_TOKEN, ""))) return null;
+  const specs = (format.match(PRINTF_TOKEN) ?? []).filter((t) => t === "%s").length;
+  if (specs === 0 ? values.length > 0 : values.length === 0 || values.length % specs !== 0) return null;
+  let at = 0;
+  const decoded: Record<string, string> = { "%%": "%", "\\n": "\n", "\\t": "\t", "\\\\": "\\" };
+  const once = (): string => format.replace(PRINTF_TOKEN, (t) => t === "%s" ? values[at++]! : decoded[t]!);
+  return Array.from({ length: specs === 0 ? 1 : values.length / specs }, once).join("");
 }
 
 // ── Analysis ──────────────────────────────────────────────────────────────────────
@@ -927,13 +1094,10 @@ function simple(cmd: Command, cwd: string | null, ctx: Ctx, pipedIn: boolean): C
   const policyInput = (w: Word) => reading !== null && words.slice(1).includes(w) && ctx.policyRead?.(resolve(cwd, w.text) ?? "", reading) === true;
   const configurationInput = (w: Word) => ctx.configurationInspection && words.slice(1).includes(w)
     && ctx.configurationRead?.(resolve(cwd, w.text) ?? "") === true;
-  // An agent loads the skill in a sequence of commands (`pwd; rg --files; cat <skill>`), so this read
-  // is not bound to a single-command line. The call is still literal, with no option, no
-  // redirection and no pipe on either side.
-  const skillCall = !pipedIn && cmd.redirs.length === 0 && [";", "&&", "||"].includes(cmd.op) && words[0]?.text === "cat" && words.length > 1
-    && words.every(w => w.literal && w.subs.length === 0) && words.slice(1).every((w, i) => (i === 0 && w.text === "--") || !w.text.startsWith("-"));
-  const skillInput = (w: Word) => skillCall && words.slice(1).includes(w) && ctx.skillRead?.(resolve(cwd, w.text) ?? "") === true;
-  if (paths.some((w) => !exempt.has(w) && !((precheck || engineInspection) && w === head) && !(inspectedPython && w === words.at(-1)) && w !== contractInput && !guideInputs.includes(w) && !descriptions.includes(w) && mentionsProtected(w, cwd, ctx) && !policyInput(w) && !configurationInput(w) && !skillInput(w))) return "protected-path";
+  // Redirection targets are not in `words`, so a write through one is still judged.
+  const readable = onlyReads(words) ? words.slice(1).filter((w) => readsContract(w, words[0]!.text, cwd, ctx)) : [];
+  const reads = words.slice(1).every((w) => w.literal || readable.includes(w)) ? readable : [];
+  if (paths.some((w) => !exempt.has(w) && !((precheck || engineInspection) && w === head) && !(inspectedPython && w === words.at(-1)) && w !== contractInput && !guideInputs.includes(w) && !descriptions.includes(w) && mentionsProtected(w, cwd, ctx) && !policyInput(w) && !configurationInput(w) && !reads.includes(w))) return "protected-path";
   if (usedVar && (precheck || engineInspection)) ctx.pendingProtected.delete(usedVar);
   // A redirection from a literal file keeps the path: a shell or an interpreter that runs its stdin
   // reads that file for control commands. The text itself is not analyzed. null: the terminal.
@@ -962,6 +1126,41 @@ function policyReadKind(words: Word[]): "admitted" | "inspect" | "inventory" | n
   if (head === "git" && GIT_READS.has(words[1]?.text ?? "") && !words.some(w => /^--(ou|ext|textc|filt)/.test(w.text))) return "inventory";
   if (READERS.has(head) && !words.some(w => /^(--pre|--pre-glob|--hostname-bin)(=|$)/.test(w.text))) return "inventory";
   return head === "ls" ? "inventory" : null;
+}
+
+// Readers beyond READERS, each with the options that write a file or run a program.
+const PLAIN_READERS: ReadonlySet<string> = new Set(["cat", "ls", "nl", "diff", "cmp", "test", "[", "readlink", "realpath"]);
+const FIND_ACTION = /^-(exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
+const SED_PRINT = /^(?:(?:\d+|\$)(?:,(?:\d+|\$))?p;?)+$/;
+
+// The command only reads, whatever file it names.
+function onlyReads(words: Word[]): boolean {
+  if (words[0]?.literal !== true || words.some((w) => w.subs.length > 0)) return false;
+  const [head, ...args] = words.map((w) => w.text) as [string, ...string[]];
+  if (PLAIN_READERS.has(head)) return true;
+  if (head === "find") return !args.some((a) => FIND_ACTION.test(a));
+  if (head === "tree") return !args.some((a) => /^-(?:[^-]*o|-output)/.test(a));
+  if (head === "sed") return args[0] === "-n" && SED_PRINT.test(args[1] ?? "") && !args.slice(2).some((a) => a.startsWith("-"));
+  return policyReadKind(words.map((w) => ({ ...w, literal: true }))) === "inventory" || (head === "git" && args[0] === "diff" && !args.some((a) => /^--(ou|ext|textc)/.test(a)));
+}
+
+// A word of a command that only reads, when it names the contract folder or the installed skill:
+// `.pregate*`, `HEAD:.pregate/preset.json`, `--glob=!.pregate/**`, `~/.agents/skills/pregate/SKILL.md`.
+// A glob is judged by the folder before it, and only when nothing after it climbs out.
+function readsContract(w: Word, head: string, cwd: string | null, ctx: Ctx): boolean {
+  let text = w.text.replace(/^--?[\w-]+=/, "");
+  // A pattern that leaves files out opens none.
+  if (head === "rg" && text.startsWith("!")) return w.literal;
+  if (head === "git" && /^:(?:[!^]|\(exclude\))/.test(text)) return w.literal;
+  if (head === "git") text = text.replace(/^(?![A-Za-z]:[\\/])[^:]*:/, "");
+  text = text.replace(VARIABLE, (all, lead: string, braced?: string, bare?: string) =>
+    Object.hasOwn(SPELLED, braced ?? bare ?? "") ? lead + SPELLED[(braced ?? bare)!] : all);
+  if (ctx.home !== undefined) text = text.replace(/^~(?=\/)/, () => ctx.home!);
+  const at = text.search(/[*?[{]/);
+  if (at >= 0 && text.slice(at).includes("..")) return false;
+  const path = resolve(cwd, at < 0 ? text : text.slice(0, at));
+  if (path === null || /[$`]/.test(text)) return false;
+  return ctx.policyRead?.(path, "inventory") === true || (at < 0 && ctx.skillRead?.(path) === true);
 }
 
 // Only this literal operand is input data. Redirections and other commands remain protected.
@@ -1197,7 +1396,7 @@ function issueDraftArgs(args: Word[]): boolean {
   return true;
 }
 
-// A git hook switch or another harness still lets a hook switch or a protected path behind it
+// A skipped git hook (shell-admin) still lets a hook switch or a protected path behind it
 // deny: those hold without a root, and shell-admin does not.
 function run(words: Word[], cwd: string | null, ctx: Ctx, stdin: Word | null): Cause | null {
   const at = words.findIndex((w) => !ASSIGNMENT.test(w.text));
@@ -1376,7 +1575,7 @@ function invoked(head: Word, args: Word[], cwd: string | null, ctx: Ctx, stdin: 
 }
 
 // A command name the shell builds (`${T}fia`, `$(echo pregate)`, `` `…` ``, `$'\x74…'`, a brace or
-// glob) may be any command, PREGATE's own approval included: shell-admin. When only its directory
+// glob) may be any command. It cannot be read, so it is not a cause. When only its directory
 // expands (`"$DIR"/tool`, `~/bin/tool`) the name is known and is judged like a literal one.
 // A PowerShell value names no command, but an assignment runs its right-hand side.
 function unnamed(head: Word, args: Word[], cwd: string | null, ctx: Ctx, stdin: Word | null): Cause | null {
@@ -1413,7 +1612,7 @@ function launchedHarness(command: string): string | null {
   return HARNESS.exec(command)?.[2] ?? null;
 }
 
-// What the denial tells the agent: the harness, and the command a human runs to gate it.
+// Names a harness and the command a human runs to gate it. The guard does not use this text.
 export function ungatedHarnessMessage(name: string): string {
   const id = harnessIdOf(name);
   if (id === null) return `${name} has no PREGATE registration. Do not launch it. The human runs \`pregate setup\` for claude-code, codex, cursor, grok, agy or opencode.`;
@@ -1461,8 +1660,8 @@ function harnessSwitchesHooks(args: Word[]): boolean {
 // runs a harness without the user's configuration, or a harness command that manages its hooks or
 // the pregate plugin, or a harness run with another HOME. A prompt is not a hook switch.
 // shell-admin: a git hook switch, such as --no-verify or `HUSKY=0 git …` (PowerShell's
-// `$env:HUSKY=0` sets it for the commands that follow), setting `core.hooksPath`, or an ungated
-// harness as the command. Reading that key with `git config` is not one.
+// `$env:HUSKY=0` sets it for the commands that follow) or setting `core.hooksPath`.
+// Launching a harness is not a cause. Reading that key with `git config` is not one.
 function administers({ words, assigned, head, args }: { words: Word[]; assigned: string[]; head: Word | undefined; args: Word[] }, ctx: Ctx, cwd: string | null): Cause | null {
   const psEnv = /^\$env:(\w+)/i.exec(head?.text ?? "")?.[1]!.toUpperCase() ?? "";
   const cmdEnv = head?.text.toLowerCase() === "set" ? /^(\w+)=/.exec(args[0]?.text ?? "")?.[1]?.toUpperCase() ?? "" : "";
@@ -1656,7 +1855,7 @@ function inHarnessApproval(args: Word[]): boolean {
 
 // Every direct `pregate approve` this command runs, in the form the shell guard allows.
 // Quote-concatenation (`pre''gate`) and a leading `!` are that command. A wrapper, a
-// substitution, a script and a brace group are not: the guard denies those, and this
+// substitution, a script and a brace group are not: those run without the prompt. This
 // list is only used to turn an already-allowed command into a prompt.
 export function directApprovalArgv(command: string): string[][] {
   if (!command.includes("approve")) return [];

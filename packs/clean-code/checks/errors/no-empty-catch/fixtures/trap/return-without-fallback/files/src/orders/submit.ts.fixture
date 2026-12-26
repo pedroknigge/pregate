@@ -1,0 +1,18 @@
+export function submit(order: Order): Receipt | undefined {
+  try {
+    order.lines.forEach((line) => {
+      return check(line);
+    });
+    return send(order);
+  } catch (error) {
+  }
+}
+
+export function close(order: Order): void {
+  try {
+    charge(order);
+    order.close();
+  } catch {}
+  notify(order);
+  order.promise.catch(console.error);
+}

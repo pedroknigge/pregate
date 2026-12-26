@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `solana/SOL-KIT-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/` (see `solana-hackathon.json`).
 
@@ -25,9 +25,9 @@ Ready-made combinations live in `packs/presets/` (see `solana-hackathon.json`).
 | `SOL-RPC-001` | Public endpoint literals and supported split/template/array forms. | Imported configuration values need review. | warn |
 | `SOL-RPC-002` | Literal or supported reconstructed `mainnet-beta` values. | Helper-selected clusters need review. | warn |
 | `SOL-TX-001` | Visible string expressions for `maxSupportedTransactionVersion`, including local const aliases. | Computed strings are text; imported values need review. | warn |
-| `SOL-TX-002` | Confirmation without an explicit object containing both blockhash fields. | Local method aliases are covered; wrappers and runtime strategies need review. | warn |
+| `SOL-TX-002` | Confirmation without an explicit object containing both blockhash fields, on a connection, RPC or provider receiver or in a file that imports a Solana package. | Local method aliases are covered; wrappers and runtime strategies need review. | warn |
 | `SOL-SEC-001` | Key restoration without a visible environment read, including local method aliases. | An environment read does not prove key provenance. | warn |
-| `SOL-SEC-002` | Sensitive-looking console arguments, including local aliases and bracket calls. | Wrappers and actual secret provenance need review. | warn |
+| `SOL-SEC-002` | Sensitive-looking console arguments, including local aliases and bracket calls. A string that only names the key passes. | Wrappers and actual secret provenance need review. | warn |
 | `SOL-SEC-003` | Sensitive-looking browser storage arguments, including local aliases and bracket calls. | Storage wrappers and key provenance need review. | warn |
 | `SOL-PDA-001` | `createProgramAddress` or `createProgramAddressSync` calls instead of canonical bump derivation. | Throws when seeds land on the ed25519 curve and permits non-canonical bump spoofing. | warn |
 
@@ -41,7 +41,7 @@ Ready-made combinations live in `packs/presets/` (see `solana-hackathon.json`).
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/solana` runs **93** real fixtures. The ten old comment,
+`pregate rules test packs/solana` runs **96** real fixtures. The ten old comment,
 documentation and look-alike cases now live in `pass/`. Every check has a failing
 trap with exact lines: namespace imports, re-exports and runtime literal imports;
 split/template/joined endpoint and cluster values; split key bytes and restoration

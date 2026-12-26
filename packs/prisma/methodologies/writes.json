@@ -17,7 +17,7 @@
       },
       "why": "A missing filter turns a scoped cleanup into a table wipe, and the call succeeds quietly with a count.",
       "fixHint": "Add a where filter that names the rows to remove. For a real truncate, isolate it in a migration or seed script, not app code.",
-      "avoid": "An empty object argument is an empty filter. Awaiting the call sequences the wipe but does not scope it.",
+      "avoid": "An empty object argument is an empty filter. Awaiting the call sequences the wipe but does not scope it. Tests and seed files are not read, because they reset their own data.",
       "examples": {
         "pass": "pass/with-where",
         "fail": "fail/bare-call"

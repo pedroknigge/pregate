@@ -1,0 +1,13 @@
+import { Controller, Get } from "@nestjs/common";
+@Controller("orders")
+export class OrdersFeed {
+  constructor(private readonly views: { createView(): unknown }) {}
+  @Get("updates")
+  updates() {
+    return this.views.createView();
+  }
+  @Get("archive")
+  deletedItems() {
+    return [];
+  }
+}

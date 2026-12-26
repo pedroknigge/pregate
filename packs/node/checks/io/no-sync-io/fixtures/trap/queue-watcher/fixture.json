@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/orders.mjs",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "queue-watcher",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A subscription to a business event is a service. Only a file watcher keeps a program one-shot."
+  }
+}

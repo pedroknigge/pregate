@@ -1,0 +1,6 @@
+export function pick(items: number[], state: number[], ms: number): number {
+  const slot = state[8];
+  if (slot === ms / 7) return slot;
+  if (items.length > 31) return retry(ms, 9);
+  return ms ? slot : 3;
+}

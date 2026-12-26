@@ -14,7 +14,9 @@ Verification requires a **human-reviewed project fitness function**. Adopt these
 functions in bounded groups. One assertion can support several requirements only
 when it actually tests all their relevant conditions. Unbound requirements remain active and
 explicitly unverified; they do not block edits, check or Stop. Once a binding is
-adopted, missing, stale, failed or incomplete evidence blocks check and Stop.
+adopted, missing, stale, failed or incomplete evidence blocks check and Stop when
+its rule enforces with severity `deny`. In advisor mode, and for a `warn`
+requirement, it is reported and does not block; `audit` and `fitness run` still exit 1.
 Before the first binding, the project has not adopted verification: the guide
 review, the per-pack summary lines and the SessionStart briefing do not count
 unbound requirements, and `status --verbose` and the compact `audit` print one
@@ -244,7 +246,8 @@ pregate check --all
 
 `status` never executes a verifier. `run --all` executes the reviewed bindings
 of active fitness rules and leaves unbound requirements unverified. An explicit
-unbound selection, or `--all` with no bindings, executes nothing and returns 1. Identical
+unbound selection executes nothing and returns 1. `--all` with no adopted binding
+executes nothing, says so and returns 0. Identical
 command arrays, input lists and timeouts run once for all matching requirements.
 Separate bindings retain their own rationale and receipt.
 The status summary distinguishes unbound requirements from adopted assertions that
@@ -267,9 +270,9 @@ Missing verification is not counted as a static code violation or as compliance.
 `fitness status` returns 1 if any active requirement fails or is unverified.
 `fitness run` returns 0 when its selected, adopted assertions pass; it still prints
 all active requirements and their remaining coverage gaps. `audit`
-includes a separate `fitness` array: unverified requirements make it incomplete
-(exit 2); a failed verifier with otherwise complete evaluation gives exit 1.
-With both a failure and unverified coverage, exit 2 retains the failure in JSON.
+includes a separate `fitness` array. An adopted assertion that failed or has no
+current passing evidence gives exit 1. Unbound requirements are listed and do not
+change the exit code; `audit --strict` exits 2 for them.
 `check` and Stop block nonpassing evidence for adopted bindings on enforcing rules
 independently of the no-new ratchet. Optional rules in shadow stay diagnostic;
 review an explicit `enforcement: "enforce"` override when adopting their gates.
@@ -278,6 +281,40 @@ A passing check means no blocking finding; it is not full-project certification.
 Pre checks remain available so the agent can repair code before rerunning verification.
 The existing bounded Stop loop can eventually end an incomplete turn; reports
 retain that state and `check` still fails. Turn completion is not admission.
+
+## Evidence in CI
+
+A fresh CI runner has no receipts, so a plain `pregate check` there reports every
+adopted assertion as unverified. Verifiers run code of the change under review, so
+they must not run before the contract check or in its job: that code could replace
+the engine or change the job's environment. `pregate install --ci github` writes two jobs:
+
+| Job | What it runs | What it holds |
+| --- | --- | --- |
+| `pregate` | `check --ratchet --base <sha> --no-fitness`; no project code | Rules and the contract. A removed or changed binding is a contract loosening and fails here. |
+| `pregate-fitness` | your setup steps, then `fitness run --all` | The adopted assertions. No secrets, a read-only token, its own runner. |
+
+`check --no-fitness` prints how many adopted assertions it left to the other job
+(a notification in SARIF). It is refused with `--stdin`, which never judges evidence,
+and with `--staged`, which reads the receipts of this machine.
+
+- A repository that installed the workflow before 0.0.30 keeps its one job, where the
+  adopted assertions are unverified. Run `pregate install --ci github` to write the
+  two-job template; `pregate status --verbose` names a workflow without the job.
+- Require **both** checks in the branch protection. A failing `pregate-fitness`
+  that is not required does not stop a merge.
+- Put what the verifiers need between the `project setup` marks of the workflow.
+  Running `pregate install --ci github` again keeps those lines.
+- `fitness run --all` fails for every adopted assertion that does not pass, also when its
+  rule is in advisor or shadow mode.
+- Code of the change runs in the evidence job, and it can lie about its own result
+  as in any test job. The reviewed `verificationHash` protects the declared
+  verifier files, not the setup steps.
+- When the engine that the base branch pins has no `--no-fitness`, the `pregate` job
+  judges the evidence as before and the second job says so.
+- The composite Action has the same split: `no-fitness: "true"` with mode `check` or
+  `ratchet`, and mode `fitness` in a separate job.
+- A Vercel build has one job. See [the Vercel guide](../guides/vercel-ci.md#what-the-build-runs).
 
 ## Freshness, scope and local state
 
@@ -294,8 +331,9 @@ and compares their complete canonical output with the on-disk lock after
 CRLF normalization. Valid Git checkouts with LF or CRLF remain admitted;
 other formatting changes require regeneration. Matching
 version and metadata hashes alone cannot admit changed rules, scope, enforcement
-or failure policy. An altered or malformed lock is rejected as `lock-stale`;
-regenerate it with `pregate preset compile`. Admission grants neither consent nor
+or failure policy. An altered or malformed lock never judges a call: a hook rebuilds
+it from the preset in memory, and `pregate check` fails with `lock-stale` when this
+engine version wrote it. Regenerate it with `pregate preset compile`. Admission grants neither consent nor
 passing fitness evidence. See the actual admission controls.
 
 Receipts live in PREGATE's local state, under `fitness/`, partitioned by project,

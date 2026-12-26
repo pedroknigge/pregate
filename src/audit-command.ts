@@ -19,7 +19,8 @@ import { usesPrimitive } from "./proxy-checks.ts";
 import { workspacePaths } from "./workspace.ts";
 import { projectFitness } from "./fitness-command.ts";
 import { fileRole, refactorPlan, refactorPlanText } from "./refactor-plan.ts";
-import { sarifReport } from "./sarif.ts";
+import { sarifFailure, sarifReport } from "./sarif.ts";
+import { VERSIONS } from "./versions.ts";
 import type { Lock, LockRule, Preset, Read } from "./types.ts";
 import { cachedAnalysis, openAuditCache, rememberAnalysis, saveAuditCache, type AuditCache } from "./audit-cache.ts";
 import { writeAll } from "./write-all.ts";
@@ -49,7 +50,11 @@ export async function audit(args: string[], emit: Emit = writeRecord): Promise<{
 
 async function completedAudit(args: string[], emit: Emit): Promise<{ code: number; text: string }> {
   try { return await runAudit(args, emit); }
-  catch (e) { return { code: 2, text: `PREGATE audit incomplete: ${visible((e as Error).message)}` }; }
+  // fail-closed: exit 2 is "not finished"; the caller may save this output as a SARIF file, so the reason goes there.
+  catch (e) {
+    const text = `PREGATE audit incomplete: ${visible((e as Error).message)}`;
+    return { code: 2, text: args.includes("--sarif") ? sarifFailure(VERSIONS.engine, text) : text };
+  }
 }
 
 function writeRecord(record: Record<string, unknown>): void {
@@ -91,9 +96,10 @@ async function runAudit(args: string[], output: Emit): Promise<{ code: number; t
   if ("code" in options) return options;
   const { repo, json, jsonl, sarif, full, plan, incremental, fresh, strict } = options;
   const root = findRoot(canonical(resolve(repo ?? process.cwd())), () => true);
-  if (root === null) return { code: 2, text: "Audit needs an established preset and compiled lock. Run pregate enable first." };
+  const failed = (text: string) => ({ code: 2, text: sarif ? sarifFailure(VERSIONS.engine, text) : text });
+  if (root === null) return failed("Audit needs an established preset and compiled lock. Run pregate enable first.");
   const start = performance.now(), contract = contractState(root);
-  if (contract.lock === null || contract.text === null) return { code: 2, text: contract.errors.join("\n") };
+  if (contract.lock === null || contract.text === null) return failed(contract.errors.join("\n"));
   // The contract in effect, not the lock file: the file may be missing or behind the preset.
   const lockHash = sha256(contract.text);
   const emit = jsonl ? output : null;
@@ -114,7 +120,11 @@ async function runAudit(args: string[], output: Emit): Promise<{ code: number; t
     emit({ schemaVersion: 1, type: "end", code, report: streamReport });
     return { code, text: "" };
   }
-  if (sarif) return { code, text: sarifReport(contract.lock, report.findings, report.errors.length === 0 && !report.changedDuringAudit) };
+  if (sarif) return { code, text: sarifReport(contract.lock, report.findings, report.errors.length === 0 && !report.changedDuringAudit, [
+    ...report.errors.map((e) => ({ level: "error" as const, text: `UNRESOLVED ${e.path}${e.line === null ? "" : `:${e.line}`}: ${e.cause}` })),
+    ...fitness.filter((f) => f.rationale !== null && f.status !== "pass").map((f) => ({ level: "error" as const, text: `${f.rule}: ${f.status.toUpperCase()} — ${f.reason}` })),
+    ...(code === 2 && report.errors.length === 0 ? [{ level: "error" as const, text: exitLine(report, code, strict) }] : []),
+  ]) };
   return { code, text: json ? JSON.stringify({ ...report, ...(ranked ? { refactorPlan: ranked } : {}) }, null, 2)
     : auditText(report, full) + (report.tsconfig ? `\n${report.tsconfig}` : "") + (ranked ? "\n\n" + visible(refactorPlanText(ranked)) : "") + exclusion.text + `\n${visible(exitLine(report, code, strict))}` };
 }
@@ -193,12 +203,12 @@ async function scan(root: string, lock: NonNullable<ReturnType<typeof contractSt
     || JSON.stringify(workspacePaths(root, () => true)) !== JSON.stringify(inventory);
   if (cache !== null && !changedDuringAudit) saveAuditCache(cache);
   const finished = summary.finish(), applied = appliedFiles(fileCoverage);
-  const promotable = promotionCandidates(lock, selected.lock.rules, new Set(finished.rules.map((r) => r.rule)), applied);
+  const promotable = promotionCandidates(lock, selected.lock.rules, new Set(finished.rules.map((r) => r.rule)), applied, await promotionDoubts(root, lock));
   return { filesScanned: hashes.length, contentHash: sha256(JSON.stringify(hashes)), fileHashes: hashes, changedDuringAudit,
     incremental: cache === null ? { enabled: false as const } : { enabled: true as const, evaluator: EVALUATOR, ...cache.stats },
     budgets: { maxSourceBytes: MAX_SOURCE_BYTES, maxSourceCacheBytes: MAX_SOURCE_CACHE_BYTES, peakSourceCacheBytes: reader.peakBytes(), parserConcurrency: 1 },
     auditedRules: selected.lock.rules.map((r) => ({ rule: r.id, check: r.check, languages: ruleLanguages(r), paths: r.params.paths, exclude: r.params.exclude, files: applied.get(r.id) ?? 0 })),
-    skippedRules: selected.skipped, enforceCandidates: promotable.ready, ratchetCandidates: promotable.debt, idleAdvisorRules: promotable.idle, findings, errors, unsupported, uncovered, fileCoverage, excluded, summary: finished };
+    skippedRules: selected.skipped, enforceCandidates: promotable.ready, ratchetCandidates: promotable.debt, heldCandidates: promotable.held, idleAdvisorRules: promotable.idle, findings, errors, unsupported, uncovered, fileCoverage, excluded, summary: finished };
 }
 
 // The same nearest-contract lookup as findRoot, memoized per directory: a whole-tree inventory
@@ -231,12 +241,24 @@ function appliedFiles(fileCoverage: { rules: string[] }[]): Map<string, number> 
 // nothing has 0 violations without proving anything, so it stays idle. A dirty advisor rule is
 // promotable under no-new: the existing ratchet grandfathers the current findings and denies new
 // ones. Strict keeps every current violation, so those rules stay out.
-function promotionCandidates(lock: Lock, rules: LockRule[], violating: Set<string>, applied: Map<string, number>) {
+function promotionCandidates(lock: Lock, rules: LockRule[], violating: Set<string>, applied: Map<string, number>, doubts: Set<string>) {
   const order = (a: string, b: string) => Number(b.startsWith("core/")) - Number(a.startsWith("core/")) || a.localeCompare(b);
   const advisor = rules.filter((r) => enforcementOf(lock, r) === "advisor" && r.severity !== "warn");
   const clean = advisor.filter((r) => !violating.has(r.id)).map((r) => r.id).sort(order);
   const debt = lock.ratchet === "strict" ? [] : advisor.filter((r) => violating.has(r.id) && (applied.get(r.id) ?? 0) > 0).map((r) => r.id).sort(order);
-  return { ready: clean.filter(id => (applied.get(id) ?? 0) > 0), idle: clean.filter(id => !applied.get(id)), debt };
+  const ready = clean.filter(id => (applied.get(id) ?? 0) > 0), offered = (id: string) => !doubts.has(id);
+  return { ready: ready.filter(offered), idle: clean.filter(id => !applied.get(id)), debt: debt.filter(offered), held: [...ready, ...debt].filter(id => doubts.has(id)) };
+}
+
+// The rules this machine's recorded outcomes, labels or disputes put in doubt.
+async function promotionDoubts(root: string, lock: Lock): Promise<Set<string>> {
+  if (!lock.rules.some((r) => enforcementOf(lock, r) === "advisor")) return new Set();
+  try { return new Set((await import("./report-command.ts")).promotionHolds(root)); }
+  catch {
+    // fail-closed: unreadable local history must not stop an audit. The offer is a suggestion, and
+    // every promotion still needs a human review. pregate report names the failure.
+    return new Set();
+  }
 }
 
 async function auditedFile(file: AuditedFile, run: AuditRun): Promise<{ findings: AuditFinding[]; errors: AuditError[] }> {
@@ -319,6 +341,7 @@ function auditText(r: AuditReport, full: boolean) {
     ...humanRows("By rule", r.summary.rules, rule => `  ${rule.rule}: ${rule.count} in ${rule.files} files (${rule.check})`, HUMAN_RULE_LIMIT),
     ...humanRows("Ready to promote to enforce (0 violations in audited scope; run pregate promote --preview)", r.enforceCandidates, id => `  ${promotableRow(r, id)}`, HUMAN_RULE_LIMIT),
     ...humanRows("Ready to promote under the no-new ratchet (existing findings grandfathered; new findings denied; run pregate promote --preview)", r.ratchetCandidates, id => `  ${debtRow(r, id)}`, HUMAN_RULE_LIMIT),
+    ...heldText(r.heldCandidates),
     ...humanRows("Locations", r.findings, v => {
       const key = JSON.stringify([v.rule, v.fix]), repeated = repairs.has(key);
       repairs.add(key);
@@ -365,6 +388,7 @@ function fullAuditText(r: AuditReport) {
     "By rule:", ...r.summary.rules.map((v) => `  ${v.rule}: ${v.count} in ${v.files} files (${v.check})`),
     ...(r.enforceCandidates.length ? ["Ready to promote to enforce (0 violations in audited scope; run pregate promote --preview):", ...r.enforceCandidates.map((id) => `  ${promotableRow(r, id)}`)] : []),
     ...(r.ratchetCandidates.length ? ["Ready to promote under the no-new ratchet (existing findings grandfathered; new findings denied; run pregate promote --preview):", ...r.ratchetCandidates.map((id) => `  ${debtRow(r, id)}`)] : []),
+    ...heldText(r.heldCandidates),
     "Locations:", ...r.findings.map((v) => `  ${v.path}:${v.line} ${v.rule} [${v.severity}, ${v.enforcement}]: ${v.message}\n    Fix: ${v.fix}`),
     ...r.errors.map((e) => `  UNRESOLVED ${e.path}${e.line === null ? "" : `:${e.line}`}: ${e.cause}`),
     ...r.unsupported.map((p) => `  UNSUPPORTED ${p}`),
@@ -411,20 +435,21 @@ async function runPromote(args: string[]): Promise<{ code: number; text: string 
   const selected = selectedPromotions(options.rules, contract.lock, result, findings);
   if ("code" in selected) return selected;
   const counts = new Map(result.auditedRules.map(r => [r.rule, r.files]));
-  const idle = options.rules === undefined ? result.idleAdvisorRules : [];
-  if (!selected.ids.length) return { code: 0, text: ["No clean advisor rules are ready to promote to enforce. Run pregate audit to inspect current findings.", ...idleText(idle)].join("\n") };
+  const idle = options.rules === undefined ? result.idleAdvisorRules : [], held = options.rules === undefined ? result.heldCandidates : [];
+  if (!selected.ids.length) return { code: 0, text: ["No clean advisor rules are ready to promote to enforce. Run pregate audit to inspect current findings.", ...heldText(held), ...idleText(idle)].join("\n") };
   const next = promotedPreset(root, contract.lock.rules, selected.ids);
   const { applyPreset } = await import("./approval-command.ts");
   const applied = await applyPreset(root, JSON.stringify(next, null, 2) + "\n", { preview: options.preview, yes: options.yes });
   if (applied.code !== 0) return options.preview || options.yes ? applied : { ...applied, text: `${applied.text}\n${PROMOTE_HINT}` };
-  return { code: 0, text: [promotionText(selected.ids, counts, findings, findingFiles, options.preview), ...idleText(idle), applied.text].join("\n") };
+  return { code: 0, text: [promotionText(selected.ids, counts, findings, findingFiles, options.preview), ...heldText(held), ...idleText(idle), applied.text].join("\n") };
 }
 
-type Promotable = { enforceCandidates: string[]; ratchetCandidates: string[]; idleAdvisorRules: string[] };
+type Promotable = { enforceCandidates: string[]; ratchetCandidates: string[]; heldCandidates: string[]; idleAdvisorRules: string[] };
 
 function selectedPromotions(requested: string[] | undefined, lock: Lock, scanned: Promotable, findings: Map<string, number>): { ids: string[] } | { code: number; text: string } {
   if (requested === undefined) return { ids: [...scanned.enforceCandidates, ...scanned.ratchetCandidates] };
-  const eligible = new Set([...scanned.enforceCandidates, ...scanned.ratchetCandidates]), idle = new Set(scanned.idleAdvisorRules), ids: string[] = [];
+  // A person who names a rule decided; only the unasked list leaves the doubted ones out.
+  const eligible = new Set([...scanned.enforceCandidates, ...scanned.ratchetCandidates, ...scanned.heldCandidates]), idle = new Set(scanned.idleAdvisorRules), ids: string[] = [];
   for (const token of requested) {
     const match = lock.rules.find(r => [r.id, ...r.aliases].some(a => a === token || a.endsWith(`/${token}`)) || r.check.startsWith(`${token}@`));
     if (!match) return { code: 1, text: `Unknown rule ${token}. Run pregate preset show to list active rules.` };
@@ -455,6 +480,10 @@ function promotionText(ids: string[], counts: Map<string, number>, findings: Map
     return `${id} (${found} existing finding${found === 1 ? "" : "s"} in ${files} file${files === 1 ? "" : "s"} grandfathered by the no-new ratchet; new findings are denied)`;
   });
   return `${pending ? `Would promote to enforce (${ids.length}, pending approval)` : `Promoted to enforce (${ids.length})`}: ${described.join(", ")}.`;
+}
+
+function heldText(held: string[]): string[] {
+  return held.length ? [`Not proposed: ${held.join(", ")} (noisy, disputed or labeled a false positive; see pregate report). --rule <id> still proposes one.`] : [];
 }
 
 function idleText(idle: string[]): string[] {

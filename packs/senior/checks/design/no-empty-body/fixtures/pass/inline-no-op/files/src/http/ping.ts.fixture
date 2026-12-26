@@ -1,0 +1,12 @@
+export function ping(send: (done: () => void) => void, onDone: () => void = () => {}): void {
+  send(() => {});
+  send(onDone);
+}
+
+export const noop = (): void => {};
+
+export function subscribe(onDone?: () => void): () => void {
+  ping(onDone ? onDone : () => {});
+  ping((() => {}) as (done: () => void) => void);
+  return () => {};
+}

@@ -14,20 +14,15 @@
         {
           "id": "raw-transaction",
           "rule": {
-            "kind": "call_expression",
-            "regex": "\\.startTransaction\\s*\\(\\s*\\)"
+            "all": [
+              { "kind": "call_expression", "regex": "\\.startTransaction\\s*\\(\\s*\\)" },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(mongodb|mongoose|@nestjs/mongoose|@typegoose)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} starts a raw transaction. Use session.withTransaction() so commit, abort, and retry are automatic."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} starts a raw transaction. Use session.withTransaction() so commit, abort, and retry are automatic." }
 }

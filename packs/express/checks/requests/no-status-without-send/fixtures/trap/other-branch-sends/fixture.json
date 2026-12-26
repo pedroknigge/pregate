@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app/branch.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "other-branch-sends",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Only the other branch sends. The branch that sets 400 still leaves the request open."
+  }
+}

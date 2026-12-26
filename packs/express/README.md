@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `express/EX-ERR-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -23,13 +23,13 @@ Ready-made combinations live in `packs/presets/`.
 | `EX-FILE-001` | A `multer(...)` call that mentions neither `limits` nor `fileFilter`. | Unbounded uploads fill the disk with files of any size and type. | deny |
 | `EX-BODY-001` | Spreading `req.body` into an object literal, or `Object.assign`ing it. | The body can carry role, price, or owner. Copying it whole persists fields the caller was never offered. | deny |
 | `EX-QUERY-001` | A `redirect(...)` whose arguments mention `req.query` or `req.params`. | The destination is caller-controlled, which turns the app's domain into a phishing launchpad. | deny |
-| `EX-STATUS-001` | A `res.status(...)` statement with no chained sender, or a `res.statusCode =` assignment. | The request stays open until something sends, so the client hangs. | deny |
+| `EX-STATUS-001` | A `res.status(...)` statement with no chained sender, or a `res.statusCode =` assignment, when no later statement on that path sends, passes `res` or `next` on, throws or returns a value. | The request stays open until something sends, so the client hangs. | deny |
 | `EX-NEXT-001` | `next("route")` or `next("router")`. | String-skipping hides control flow in a magic value a typo can silently change. | deny |
 | `EX-CORS-001` | A `res.set`/`res.header` of `Access-Control-Allow-Origin` to `*`, any letter case. | Every site can then read the response, including one holding the user's credentials. | deny |
 | `EX-PATH-001` | `res.sendFile`/`res.download` whose path mentions `req.params`, `req.query` or `req.body` with no `root` option, unless the path goes through `basename`. | Decoded `../` segments walk out of the folder and serve any readable file. | deny |
 | `EX-V5-001` | Express 4 APIs removed in Express 5: `app.del`, `req.param()`, `res.sendfile`, `res.send(404)`, `res.json(body, 200)`, `res.redirect(url, 301)`, `res.redirect("back")`, singular `req.accepts*`. | Express 5 throws, sends the number as the body, or redirects to `/back`. | deny |
 | `EX-COOKIE-001` | `res.cookie` or `response.cookie` options explicitly setting `httpOnly: false` or `secure: false`. | `httpOnly: false` exposes cookies to `document.cookie` during XSS; `secure: false` sends them over plaintext HTTP. | deny |
-| `EX-SYNC-001` | Synchronous `fs.*Sync` calls (`readFileSync`, `writeFileSync`, etc.) inside `app.*` or `router.*` handlers. | Synchronous disk I/O blocks the single-threaded event loop for every concurrent request. | deny |
+| `EX-SYNC-001` | Synchronous `fs.*Sync` calls (`readFileSync`, `writeFileSync`, etc.) inside `app.*` or `router.*` handlers, outside test files. | Synchronous disk I/O blocks the single-threaded event loop for every concurrent request. | deny |
 
 ## Methodologies
 

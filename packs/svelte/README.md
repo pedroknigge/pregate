@@ -2,7 +2,7 @@
 
 Svelte 5 runes invariants that the syntax tree can decide. The stance of this pack is: $state objects stay whole (destructuring copies once and goes stale); $derived stays synchronous and pure while $effect callbacks stay synchronous; $inspect is a development helper that never ships; only the documented runes exist (a $Uppercase call is a hallucination); runes components notify parents through callback props, not createEventDispatcher; new code imports from svelte, never svelte/legacy; and tick is awaited or returned, never left floating.
 
-Fixtures are `.ts` files with realistic Svelte 5 runes TypeScript (`.svelte.ts` module style). There is no `.svelte` grammar: runes are plain call syntax ($state(...), $derived(...), $effect(...), $props(...)), fully matchable in the typescript and tsx grammars. Older fixtures use plain `.ts` names for brevity; in a real project those files must be named `*.svelte.ts`, which SV-MODULE-001 enforces.
+Fixtures are `.ts` files with realistic Svelte 5 runes TypeScript (`.svelte.ts` module style). The engine also checks the `<script>` blocks of `.svelte` files; there is no template grammar. Runes are plain call syntax ($state(...), $derived(...), $effect(...), $props(...)), fully matchable in the typescript and tsx grammars. Older fixtures use plain `.ts` names for brevity; in a real project those files must be named `*.svelte.ts`, which SV-MODULE-001 enforces.
 
 ## User control
 
@@ -12,7 +12,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `svelte/SV-RUNE-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -24,10 +24,10 @@ Ready-made combinations live in `packs/presets/`.
 | `SV-DERIVED-001` | `$derived` of an async function or an `await` (`$derived(async ...)`, `$derived(await ...)`). | The derivation stores a promise instead of the value and refires the request on each input change. | deny |
 | `SV-EFFECT-001` | An `async` callback passed directly to `$effect` (also `$effect.pre`, `$effect.root`). | The runtime receives a promise instead of a cleanup function, so teardown never runs. | deny |
 | `SV-INSPECT-001` | `$inspect(...)` calls, including `$inspect.trace(...)`. | A shipped `$inspect` logs internals on every state change. | deny |
-| `SV-DOLLAR-001` | Calling `$Uppercase(...)` functions that are not documented runes. | A hallucinated rune compiles as a call to something that does not exist. | deny |
+| `SV-DOLLAR-001` | Calling `$Uppercase(...)` functions that are not documented runes, in a `.svelte` or `.svelte.*` file. In a file that imports a capitalized name, which can be a store such as `$LL`, only a miscased rune is matched. | A hallucinated rune compiles as a call to something that does not exist. | deny |
 | `SV-EVT-001` | `createEventDispatcher()` calls. | Runes components notify parents through typed callback props. | deny |
 | `SV-LEGACY-001` | Imports (static, dynamic, or `require`) from `svelte/legacy`. | New code imports from `svelte`; legacy compat stays isolated. | deny |
-| `SV-TICK-001` | Bare `tick()` statements and un-awaited `tick().then(...)` chains. | Later lines run before the pending update landed. | deny |
+| `SV-TICK-001` | Bare `tick()` statements and un-awaited `tick().then(...)` chains in a file that imports from `svelte`. | Later lines run before the pending update landed. | deny |
 | `SV-MODULE-001` | Rune calls in a TS/JS file whose name is not `*.svelte.*`. | Svelte only compiles `.svelte` and `.svelte.js/.svelte.ts` files; elsewhere a rune is an undefined call. | deny |
 | `SV-ORPHAN-001` | `$effect` / `$effect.pre` outside any function in a `.svelte.*` module. | Module code has no parent effect, so Svelte throws `effect_orphan`; use `$effect.root`. | deny |
 | `SV-PROPS-001` | `$props`, `$props.id`, `$bindable` or `$host` in a `.svelte.*` module. | These runes are component-only; the compiler rejects them in modules. | deny |

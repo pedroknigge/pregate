@@ -210,6 +210,33 @@ test("equivalent assertion syntax stays the same debt and is caught when it is n
   blocks(r, "typescript/EVA-CAST-001");
 });
 
+test("a renamed file keeps its old findings, and only what the move or the edit adds is new", () => {
+  const r = fresh();
+  put(r, "src/domain/legacy.ts", swallowed("pay"));
+  put(r, "tools/helper.ts", swallowed("help"));
+  put(r, "src/application/rate.ts", "export const rate = 2;\n");
+  put(r, "src/infra/quote.ts", "import { rate } from \"../application/rate.ts\";\nexport const quote = (): number => rate;\n");
+  commit(r, "legacy");
+  ok(git(r, "mv", "src/domain/legacy.ts", "src/domain/payment.ts"), "git mv");
+  allows(r);
+  const staged = cli(r, "check", "--staged");
+  expect(staged.code, said(staged)).toBe(0);
+  // A second empty catch in the renamed file is new.
+  put(r, "src/domain/payment.ts", swallowed("pay") + swallowed("refund"));
+  git(r, "add", "-A");
+  blocks(r, "clean-code/CC-ER-002");
+  put(r, "src/domain/payment.ts", swallowed("pay"));
+  git(r, "add", "-A");
+  // The old path was out of scope, so the finding was never accepted there.
+  ok(git(r, "mv", "tools/helper.ts", "src/domain/helper.ts"), "git mv");
+  blocks(r, "src/domain/helper.ts");
+  ok(git(r, "mv", "src/domain/helper.ts", "tools/helper.ts"), "git mv");
+  allows(r);
+  // The import was allowed in the old layer, not in the new one.
+  ok(git(r, "mv", "src/infra/quote.ts", "src/domain/quote.ts"), "git mv");
+  blocks(r, "src/domain/quote.ts");
+});
+
 test("an unchanged body can be renamed, moved or extracted, and a copy cannot", () => {
   const r = fresh();
   const rel = "src/domain/total.ts";

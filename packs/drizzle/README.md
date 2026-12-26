@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `drizzle/DRIZ-RAW-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -21,15 +21,19 @@ Ready-made combinations live in `packs/presets/`.
 | `DRIZ-RAW-001` | `db.execute` with a `+` next to a quote in the SQL text, or any `sql.raw(` call. A `+` that only builds a `sql` template parameter is a bound value. | A value concatenated into SQL is syntax to the database; `sql.raw` splices text straight into the statement. | deny |
 | `DRIZ-SQL-001` | `.where(` whose first argument is a string or template literal instead of an `eq`/`and`/`or` helper. | A raw string in `where` bypasses the builder and reaches SQL as written. (`sql`` itself parameterizes `${}`, so it passes.) | deny |
 | `DRIZ-LIMIT-001` | A literal select/from chain without a result bound from limit/get or proved schema/input cardinality. | Optional policy for reviewed bounded-read paths; another query's limit/get and column names do not establish a bound. | deny |
-| `DRIZ-REL-001` | An awaited `db.` call inside `for`, `for-in/of`, or `while`. | A query per iteration turns one round trip into N and drains the pool. | deny |
+| `DRIZ-REL-001` | An awaited `db.select`, `insert`, `update`, `delete`, `query.<table>`, `execute` or `transaction` inside `for`, `for-in/of`, or `while`. | A query per iteration turns one round trip into N and drains the pool. | deny |
 | `DRIZ-MIG-001` | `db.execute` whose arguments mention `CREATE`, `DROP`, `ALTER`, or `TRUNCATE` (any case). | Runtime DDL changes the schema outside the migration history, with no review and no down path. | deny |
 | `DRIZ-TX-001` | A query on the outer `db` inside a `db.transaction(async (tx) => ...)` callback. | Only statements on `tx` run in the transaction; the others commit on their own and survive a rollback. | warn |
 | `DRIZ-TABLE-001` | `pgTable` with a `text("id")` or `uuid("id")` column and no `primaryKey`. | Without a primary key two rows can share an id and updates by id hit an arbitrary row. | deny |
 | `DRIZ-TABLE-002` | `pgTable` with a serial or integer-family `id` column and no `primaryKey`. | Serial and identity columns generate values but add no primary key constraint. | warn |
 | `DRIZ-TZ-001` | `pgTable` with a `timestamp(` column and no `mode` or `withTimezone`. | A bare timestamp leaves the timezone to the driver, and events shift by hours. | deny |
 | `DRIZ-REL-002` | `relations` with `one(` but no `fields`. | A `one()` with no fields and references points nowhere and fails at query time. | deny |
-| `DRIZ-DELETE-001` | `db.delete(table)` or `tx.delete(table)` without a chained `.where(...)`. | Emits an unfiltered `DELETE FROM table` that wipes every row. | deny |
+| `DRIZ-DELETE-001` | `db.delete(table)` or `tx.delete(table)` without a chained `.where(...)`. | Emits an unfiltered `DELETE FROM table` that wipes every row. | warn |
 | `DRIZ-UPDATE-001` | `db.update(table).set(...)` or `tx.update(table).set(...)` without a chained `.where(...)`. | Emits an unfiltered `UPDATE table SET ...` that overwrites every row in the table. | deny |
+
+## File evidence
+
+`DRIZ-SQL-001` needs a chain with a table object (`.from(users)`) or an import of `drizzle-orm`; Knex, Firestore and TypeORM builders accept a string. `DRIZ-MIG-001` needs the `sql` tag or the import. `DRIZ-DELETE-001` needs one table argument; a key (`db.delete(userKey)`) is a key-value store. `tx.delete(entry)` can be either, so the rule warns.
 
 ## Methodologies
 

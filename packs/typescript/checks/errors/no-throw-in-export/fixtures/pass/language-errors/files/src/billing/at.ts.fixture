@@ -1,0 +1,5 @@
+export function at(items: readonly string[], index: number): string {
+  if (index < 0) throw new RangeError("index must not be negative");
+  if (!items[index]) throw new TypeError("not an item");
+  return items[index];
+}

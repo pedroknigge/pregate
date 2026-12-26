@@ -1,0 +1,3 @@
+import { readFileSync } from "node:fs";
+
+export const certificate = readFileSync("server.crt", "utf8");

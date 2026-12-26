@@ -62,7 +62,7 @@ test("a bundled pack that the measurement does not validate has no complete meth
   expect(unlisted).toEqual([]);
   expect(complete).toEqual([]);
   expect(report.packs.filter((pack) => pack.status === "validated").map((pack) => pack.pack).sort()).toEqual(
-    ["architecture", "clean-code", "go", "javascript", "maintainability", "mattpocock", "musk", "node", "senior"]);
+    ["architecture", "clean-code", "go", "maintainability", "mattpocock", "musk", "node", "senior"]);
 });
 
 function bundledPacks(): string[] {

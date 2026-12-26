@@ -1,0 +1,3 @@
+import { bank } from "./bank";
+
+export const confirm = (id: string) => bank.confirmTransaction(id);

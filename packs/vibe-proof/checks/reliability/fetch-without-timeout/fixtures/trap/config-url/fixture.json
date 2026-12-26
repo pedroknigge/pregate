@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/settings.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      },
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "config-url",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A URL whose name has config in it is not the request options, and a spread in the body is not one in the options."
+  }
+}

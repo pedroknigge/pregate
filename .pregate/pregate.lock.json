@@ -2,7 +2,7 @@
   "core": "0.0.1",
   "coreHash": "83979bb48995543946f8f497237bf7c800c67381c450981b459811a8dcc91ed1",
   "enforcement": "enforce",
-  "engine": "0.0.29",
+  "engine": "0.0.30",
   "generatedMarkers": [],
   "layers": {
     "core": {
@@ -182,7 +182,7 @@
     "name": "pregate",
     "version": "0.1.0"
   },
-  "presetHash": "d0d3019ca29f71b549b7905a1411a88d6a77d9533c464ce586fa4bee38de1669",
+  "presetHash": "93d8cc85ac7db954920c73a5867426c7a675a17c20c2fcdab9b116a97c994c34",
   "ratchet": "no-new",
   "rules": [
     {
@@ -975,7 +975,17 @@
                       "field": "body",
                       "matches": "ignorable-block"
                     },
-                    "kind": "catch_clause"
+                    "kind": "catch_clause",
+                    "not": {
+                      "any": [
+                        {
+                          "matches": "defined-outcome"
+                        },
+                        {
+                          "matches": "explained"
+                        }
+                      ]
+                    }
                   },
                   {
                     "any": [
@@ -1003,7 +1013,58 @@
                       ],
                       "field": "body"
                     },
-                    "matches": "catch-argument"
+                    "matches": "catch-argument",
+                    "not": {
+                      "any": [
+                        {
+                          "all": [
+                            {
+                              "matches": "settled-receiver"
+                            },
+                            {
+                              "not": {
+                                "has": {
+                                  "any": [
+                                    {
+                                      "matches": "log-call"
+                                    },
+                                    {
+                                      "has": {
+                                        "matches": "log-call",
+                                        "stopBy": "end"
+                                      }
+                                    }
+                                  ],
+                                  "field": "body"
+                                }
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "matches": "explained"
+                        },
+                        {
+                          "has": {
+                            "field": "return_type",
+                            "regex": "\\|\\s*undefined\\b|\\bundefined\\s*\\|"
+                          },
+                          "not": {
+                            "has": {
+                              "any": [
+                                {
+                                  "matches": "log-call"
+                                },
+                                {
+                                  "matches": "discard"
+                                }
+                              ],
+                              "field": "body"
+                            }
+                          }
+                        }
+                      ]
+                    }
                   },
                   {
                     "all": [
@@ -1018,6 +1079,12 @@
                 ]
               },
               "utils": {
+                "awaited": {
+                  "kind": "await_expression",
+                  "not": {
+                    "regex": "^await\\s+import\\b"
+                  }
+                },
                 "catch-argument": {
                   "inside": {
                     "inside": {
@@ -1034,9 +1101,316 @@
                     "kind": "arguments"
                   }
                 },
+                "cleanup": {
+                  "any": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|quit|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$|(^|\\.)(client|conn|connection|session|pool|lock|mutex|semaphore|lease|reader|writer|\\w+(Client|Connection|Session|Lock|Mutex|Lease|Reader|Writer))\\??\\.(release|unlock)$|^unlock$|(^|\\.)\\w*([iI]terator|[gG]enerator)\\??\\.return$"
+                      },
+                      "kind": "call_expression"
+                    },
+                    {
+                      "has": {
+                        "has": {
+                          "field": "function",
+                          "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|quit|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$|(^|\\.)(client|conn|connection|session|pool|lock|mutex|semaphore|lease|reader|writer|\\w+(Client|Connection|Session|Lock|Mutex|Lease|Reader|Writer))\\??\\.(release|unlock)$|^unlock$|(^|\\.)\\w*([iI]terator|[gG]enerator)\\??\\.return$"
+                        },
+                        "kind": "call_expression"
+                      },
+                      "kind": "await_expression"
+                    },
+                    {
+                      "all": [
+                        {
+                          "has": {
+                            "field": "function",
+                            "regex": "^Promise\\.resolve$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "arguments",
+                            "has": {
+                              "matches": "cleanup"
+                            }
+                          }
+                        }
+                      ],
+                      "kind": "call_expression"
+                    },
+                    {
+                      "has": {
+                        "all": [
+                          {
+                            "has": {
+                              "field": "property",
+                              "regex": "^catch$"
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "object",
+                              "matches": "cleanup"
+                            }
+                          }
+                        ],
+                        "field": "function",
+                        "kind": "member_expression"
+                      },
+                      "kind": "call_expression"
+                    }
+                  ]
+                },
+                "defined-outcome": {
+                  "any": [
+                    {
+                      "matches": "fallback-follows"
+                    },
+                    {
+                      "inside": {
+                        "has": {
+                          "any": [
+                            {
+                              "matches": "only-statement"
+                            },
+                            {
+                              "matches": "keeps-previous"
+                            }
+                          ],
+                          "field": "body"
+                        },
+                        "kind": "try_statement",
+                        "not": {
+                          "matches": "unset-result"
+                        }
+                      }
+                    }
+                  ]
+                },
                 "discard": {
                   "kind": "unary_expression",
                   "regex": "^void\\b"
+                },
+                "ends-with-outcome": {
+                  "any": [
+                    {
+                      "kind": "return_statement",
+                      "not": {
+                        "regex": "^return\\s*;?$"
+                      }
+                    },
+                    {
+                      "kind": "break_statement"
+                    },
+                    {
+                      "has": {
+                        "kind": "return_statement",
+                        "not": {
+                          "regex": "^return\\s*;?$"
+                        },
+                        "stopBy": {
+                          "matches": "function"
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "kind": "break_statement",
+                        "stopBy": {
+                          "any": [
+                            {
+                              "matches": "function"
+                            },
+                            {
+                              "kind": "for_statement"
+                            },
+                            {
+                              "kind": "for_in_statement"
+                            },
+                            {
+                              "kind": "while_statement"
+                            },
+                            {
+                              "kind": "do_statement"
+                            },
+                            {
+                              "kind": "switch_statement"
+                            }
+                          ]
+                        }
+                      },
+                      "not": {
+                        "any": [
+                          {
+                            "kind": "for_statement"
+                          },
+                          {
+                            "kind": "for_in_statement"
+                          },
+                          {
+                            "kind": "while_statement"
+                          },
+                          {
+                            "kind": "do_statement"
+                          },
+                          {
+                            "kind": "switch_statement"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "not": {
+                    "precedes": {
+                      "not": {
+                        "any": [
+                          {
+                            "regex": "^}$"
+                          },
+                          {
+                            "kind": "comment"
+                          }
+                        ]
+                      },
+                      "stopBy": "end"
+                    }
+                  }
+                },
+                "explained": {
+                  "has": {
+                    "any": [
+                      {
+                        "has": {
+                          "matches": "explanation"
+                        }
+                      }
+                    ],
+                    "field": "body"
+                  }
+                },
+                "explanation": {
+                  "kind": "comment",
+                  "not": {
+                    "any": [
+                      {
+                        "regex": "\\b(TODO|FIXME|XXX|HACK)\\b"
+                      },
+                      {
+                        "regex": "(?i)^/[/*]+\\s*(eslint|biome|oxlint|prettier|istanbul|c8|v8|@ts-|tslint|sonar|deno-lint)"
+                      },
+                      {
+                        "regex": "[;{}]\\s*(\\*/)?\\s*$|^/[/*]+\\s*((await|return|throw|new|void)\\s+)*[\\w$.]+\\("
+                      },
+                      {
+                        "regex": "(?i)^/[/*]+[\\s*]*((ignore[ds]?|ignoring|swallow(ed|ing|s)?|suppress(ed|ing)?|silently|silent|silence|catch|log|print|report|handle|do|does|nothing|noop|no-op|no|op|just|simply|here|now|and|or|move|on|continue|keep|going|empty|block|on|purpose|intentional|intentionally|left|deliberately|we|can|it|is|the|this|that|these|a|an|any|all|if|there|are|errors?|exceptions?|failures?|err|e|for|to|be|safely|fine|ok|okay|should|not|never|happen|happens|debugging|purposes|message|console)(\\W+|$))*$"
+                      },
+                      {
+                        "all": [
+                          {
+                            "regex": "(?i)^/[/*]+[\\s*]*((log|print|report|handle|show|record|catch|display|output)(s|ed|ing)?\\b|(an?\\s+|the\\s+|some\\s+|any\\s+)?(unexpected\\s+|unknown\\s+)?(error|exception|failure)s?\\s+(occurr?ed|happened|while|when|during|in|from)\\b|something\\s+(went|is|goes)\\s+wrong\\b|failed\\s+to\\b|(this\\s+|it\\s+)?should(n['’]t|\\s+not|\\s+never)\\s+(ever\\s+)?(happen|occur|fail|throw)\\b)"
+                          },
+                          {
+                            "not": {
+                              "regex": "(?i)\\w\\s*[:;,—–]\\s|\\s-\\s|[.]\\s+\\w|\\b(because|since|so|as|until|unless|already|later|next|instead|elsewhere|by the|retry|retries|optional|best[- ]effort|not fatal|non-fatal)\\b"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "regex": "\\w\\S*([\\s*;—–-]+[^\\w\\s]*\\w\\S*){3}"
+                },
+                "fallback-follows": {
+                  "inside": {
+                    "any": [
+                      {
+                        "precedes": {
+                          "not": {
+                            "any": [
+                              {
+                                "regex": "^[{}]$"
+                              },
+                              {
+                                "kind": "comment"
+                              }
+                            ]
+                          },
+                          "stopBy": "end"
+                        }
+                      },
+                      {
+                        "inside": {
+                          "inside": {
+                            "any": [
+                              {
+                                "kind": "for_statement"
+                              },
+                              {
+                                "kind": "for_in_statement"
+                              },
+                              {
+                                "kind": "while_statement"
+                              },
+                              {
+                                "kind": "do_statement"
+                              }
+                            ]
+                          },
+                          "kind": "statement_block"
+                        }
+                      }
+                    ],
+                    "has": {
+                      "field": "body",
+                      "has": {
+                        "matches": "ends-with-outcome"
+                      }
+                    },
+                    "kind": "try_statement",
+                    "not": {
+                      "precedes": {
+                        "has": {
+                          "any": [
+                            {
+                              "kind": "string",
+                              "regex": "^.[\\s\\S]+.$"
+                            },
+                            {
+                              "kind": "number"
+                            },
+                            {
+                              "kind": "true"
+                            }
+                          ]
+                        },
+                        "kind": "return_statement",
+                        "stopBy": "end"
+                      }
+                    }
+                  }
+                },
+                "function": {
+                  "any": [
+                    {
+                      "kind": "function_declaration"
+                    },
+                    {
+                      "kind": "generator_function_declaration"
+                    },
+                    {
+                      "kind": "function_expression"
+                    },
+                    {
+                      "kind": "generator_function"
+                    },
+                    {
+                      "kind": "arrow_function"
+                    },
+                    {
+                      "kind": "method_definition"
+                    }
+                  ]
                 },
                 "ignorable-block": {
                   "kind": "statement_block",
@@ -1075,6 +1449,63 @@
                     }
                   }
                 },
+                "keeps-previous": {
+                  "has": {
+                    "has": {
+                      "any": [
+                        {
+                          "has": {
+                            "field": "left",
+                            "kind": "identifier"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "right",
+                            "has": {
+                              "field": "function",
+                              "regex": "^(String|Number|BigInt|Boolean)$"
+                            },
+                            "kind": "call_expression"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "right",
+                            "has": {
+                              "field": "constructor",
+                              "regex": "^Date$"
+                            },
+                            "kind": "new_expression"
+                          }
+                        }
+                      ],
+                      "kind": "assignment_expression"
+                    },
+                    "kind": "expression_statement"
+                  },
+                  "kind": "statement_block",
+                  "not": {
+                    "has": {
+                      "not": {
+                        "any": [
+                          {
+                            "regex": "^[{};]$"
+                          },
+                          {
+                            "kind": "comment"
+                          },
+                          {
+                            "has": {
+                              "kind": "assignment_expression"
+                            },
+                            "kind": "expression_statement"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
                 "log-call": {
                   "has": {
                     "field": "function",
@@ -1088,6 +1519,12 @@
                       "has": {
                         "field": "property",
                         "regex": "^(log|warn|error|info|debug|trace)$"
+                      },
+                      "not": {
+                        "has": {
+                          "field": "object",
+                          "regex": "(?i)(controller|observer|subscriber|subject|toast|toaster|notification|notifications|notify|snackbar|message|spinner|res|response|reply|stream|deferred)$"
+                        }
                       }
                     },
                     {
@@ -1099,9 +1536,159 @@
                     }
                   ],
                   "kind": "member_expression"
+                },
+                "only-statement": {
+                  "has": {
+                    "kind": "expression_statement"
+                  },
+                  "kind": "statement_block",
+                  "not": {
+                    "has": {
+                      "not": {
+                        "any": [
+                          {
+                            "regex": "^[{};]$"
+                          },
+                          {
+                            "kind": "comment"
+                          },
+                          {
+                            "has": {
+                              "matches": "cleanup"
+                            },
+                            "kind": "expression_statement"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "settled-receiver": {
+                  "inside": {
+                    "inside": {
+                      "has": {
+                        "any": [
+                          {
+                            "has": {
+                              "field": "object",
+                              "matches": "cleanup"
+                            }
+                          },
+                          {
+                            "all": [
+                              {
+                                "inside": {
+                                  "inside": {
+                                    "kind": "expression_statement"
+                                  },
+                                  "kind": "call_expression"
+                                }
+                              },
+                              {
+                                "has": {
+                                  "any": [
+                                    {
+                                      "kind": "identifier"
+                                    },
+                                    {
+                                      "kind": "member_expression"
+                                    }
+                                  ],
+                                  "field": "object"
+                                }
+                              }
+                            ]
+                          }
+                        ],
+                        "field": "function",
+                        "kind": "member_expression"
+                      },
+                      "kind": "call_expression"
+                    },
+                    "kind": "arguments"
+                  }
+                },
+                "unset-result": {
+                  "follows": {
+                    "has": {
+                      "kind": "variable_declarator",
+                      "not": {
+                        "any": [
+                          {
+                            "has": {
+                              "field": "value",
+                              "regex": "."
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "type",
+                              "regex": "\\b(undefined|null)\\b"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "kind": "lexical_declaration",
+                    "stopBy": {
+                      "not": {
+                        "any": [
+                          {
+                            "kind": "lexical_declaration"
+                          },
+                          {
+                            "kind": "comment"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "has": {
+                        "has": {
+                          "any": [
+                            {
+                              "matches": "awaited"
+                            },
+                            {
+                              "has": {
+                                "matches": "awaited",
+                                "stopBy": {
+                                  "matches": "function"
+                                }
+                              }
+                            }
+                          ],
+                          "field": "right"
+                        },
+                        "kind": "assignment_expression"
+                      },
+                      "kind": "expression_statement"
+                    }
+                  },
+                  "kind": "try_statement",
+                  "not": {
+                    "precedes": {
+                      "any": [
+                        {
+                          "kind": "if_statement"
+                        },
+                        {
+                          "regex": "\\?\\.|\\?\\?|\\b(undefined|null)\\b"
+                        }
+                      ],
+                      "stopBy": {
+                        "not": {
+                          "kind": "comment"
+                        }
+                      }
+                    }
+                  }
                 }
               },
-              "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value."
+              "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value. Not swallowed: a try whose last statement returns a value or breaks, with the fallback after it, unless that fallback is a made-up string, number or true, which looks like a real result; a try that only assigns, so the previous value stays (an awaited result into a variable that was never set has no previous value); a cleanup call such as close or unlink, or cancel, destroy and end on a stream or a connection; and promise.catch(() => {}) on a promise that another reference still owns. Tests and benchmarks cause errors on purpose. Also not swallowed: a handler with a comment of several words that explains the decision (words such as ignore, noop or TODO alone explain nothing, a comment that only names the action or the event, such as handle the payment error or something went wrong, gives no reason, and commented-out code is not an explanation), and a callback whose declared return type says that undefined is a result."
             }
           ]
         }
@@ -1112,7 +1699,19 @@
         "severity": "alias"
       },
       "params": {
-        "exclude": [],
+        "exclude": [
+          "**/*.test.*",
+          "**/*.spec.*",
+          "**/*.test-d.*",
+          "**/__tests__/**",
+          "**/__mocks__/**",
+          "**/test/**",
+          "**/tests/**",
+          "**/bench/**",
+          "**/benchmark/**",
+          "**/benchmarks/**",
+          "**/*.bench.*"
+        ],
         "paths": [
           "**"
         ]
@@ -1125,7 +1724,7 @@
       ],
       "severity": "deny",
       "text": {
-        "avoid": "Replacing the empty block with a log line, a void expression, a comment or a nested empty block, returning undefined from the catch callback, or passing a logger as the catch handler.",
+        "avoid": "Replacing the empty block with a log line, a void expression, a comment that gives no reason or a nested empty block, returning undefined from the catch callback, or passing a logger as the catch handler. A fallback that the code defines is not reported: the statement after a try whose last statement returns a value or breaks (but not a returned text, number or true, which looks like a real result), the previous value when the try only assigns (an awaited result into a variable that was never set has none), a cleanup call such as close, quit or unlink, or cancel, destroy, end and release on a stream, a lock or a connection, a handler with a comment that explains the decision in several words (ignore the error, noop, a TODO, commented-out code, a lint directive and a comment that only names the action or the event, such as handle the payment error, explain nothing), a catch callback whose declared return type is a union with undefined, and an empty catch on a promise that a variable still holds. Tests and benchmarks are ignored, because they cause errors on purpose.",
         "fix": "Handle the error with a defined fallback, a retry or a translation into a domain error, or rethrow it with context; if only the caller can decide, let it propagate.",
         "message": "{symbol} swallows an error: its handler is empty, only logs or discards it.",
         "source": "Clean Code (R. C. Martin, 2008), ch. 7, Error Handling",
@@ -1168,7 +1767,7 @@
       ],
       "severity": "warn",
       "text": {
-        "avoid": "Packing statements onto one line, moving the body into a nested arrow function, or cutting it into fragments that are called once and mean nothing on their own.",
+        "avoid": "Packing statements onto one line, moving the body into a nested arrow function, or cutting it into fragments that are called once and mean nothing on their own. In TypeScript and JavaScript the rows of a data table (a literal without calls or functions) and of markup are not counted, and the callback of describe, it, test or a test hook is not a function with this limit (names such as after, before and context count as test calls only in a test file). A function declared inside a test is.",
         "fix": "Extract each cohesive step into a function named after what it computes in this domain, and leave the original function as the sequence of those steps.",
         "message": "{symbol} has {measured} lines of code (limit {limit}).",
         "source": "Clean Code (R. C. Martin, 2008), ch. 3, Functions (Small!)",
@@ -1197,7 +1796,8 @@
       "params": {
         "exclude": [],
         "exempt": [
-          "constructor"
+          "constructor",
+          "<callback>"
         ],
         "max": 5,
         "paths": [
@@ -1212,7 +1812,7 @@
       ],
       "severity": "warn",
       "text": {
-        "avoid": "Untyped options bags, inline object types, destructured parameter objects and rest tuples that move the same inputs behind one name.",
+        "avoid": "Untyped options bags, inline object types, destructured parameter objects and rest tuples that move the same inputs behind one name. A destructured parameter with a named type, and the props of a component, count as one. `<callback>` exempts a function whose parameters another contract fixes: a call argument, a value with a declared type, or a method, not private or static, of a class that extends or implements another; wrapping your own function in a call only to hide its parameters is the hole.",
         "fix": "Group parameters that always travel together into a named domain type, or split the function by responsibility. Take the type name from the glossary or the file's domain.",
         "message": "{symbol} takes {measured} parameters (limit {limit}).",
         "source": "Clean Code (R. C. Martin, 2008), ch. 3, Functions (Function Arguments)",
@@ -5177,18 +5777,159 @@
             {
               "id": "no-try-catch-in-test",
               "rule": {
-                "has": {
-                  "kind": "catch_clause"
-                },
-                "inside": {
-                  "has": {
-                    "field": "function",
-                    "regex": "^(test|it)(\\.(concurrent|sequential|each|for).*|)$"
+                "all": [
+                  {
+                    "kind": "try_statement"
                   },
-                  "kind": "call_expression",
-                  "stopBy": "end"
-                },
-                "kind": "try_statement"
+                  {
+                    "has": {
+                      "has": {
+                        "field": "body",
+                        "has": {
+                          "has": {
+                            "field": "function",
+                            "regex": "^(expect|assert)\\b|^t\\.\\w+$"
+                          },
+                          "kind": "call_expression",
+                          "stopBy": "end"
+                        }
+                      },
+                      "kind": "catch_clause"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "has": {
+                        "field": "function",
+                        "regex": "^(test|it)(\\.(concurrent|sequential|each|for).*|)$"
+                      },
+                      "kind": "call_expression",
+                      "stopBy": "end"
+                    }
+                  }
+                ],
+                "not": {
+                  "any": [
+                    {
+                      "has": {
+                        "field": "body",
+                        "has": {
+                          "any": [
+                            {
+                              "kind": "throw_statement"
+                            },
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^(fail|(expect|assert|t)\\.(fail|unreachable)|done\\.fail)$"
+                              },
+                              "kind": "call_expression"
+                            },
+                            {
+                              "kind": "call_expression",
+                              "regex": "^(expect\\((true|false)\\)|assert(\\.ok)?\\((false|0)\\b)"
+                            }
+                          ],
+                          "stopBy": {
+                            "any": [
+                              {
+                                "kind": "function_declaration"
+                              },
+                              {
+                                "kind": "function_expression"
+                              },
+                              {
+                                "kind": "arrow_function"
+                              },
+                              {
+                                "kind": "generator_function"
+                              },
+                              {
+                                "kind": "generator_function_declaration"
+                              },
+                              {
+                                "kind": "method_definition"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "precedes": {
+                        "any": [
+                          {
+                            "kind": "throw_statement"
+                          },
+                          {
+                            "has": {
+                              "has": {
+                                "field": "function",
+                                "regex": "^(fail|(expect|assert|t)\\.(fail|unreachable)|done\\.fail)$"
+                              },
+                              "kind": "call_expression"
+                            },
+                            "kind": "expression_statement"
+                          },
+                          {
+                            "has": {
+                              "kind": "call_expression",
+                              "regex": "^(expect\\((true|false)\\)|assert(\\.ok)?\\((false|0)\\b)"
+                            },
+                            "kind": "expression_statement"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "inside": {
+                        "has": {
+                          "kind": "expression_statement",
+                          "regex": "^(expect\\.(assertions|hasAssertions)|t\\.plan)\\("
+                        },
+                        "kind": "statement_block",
+                        "stopBy": {
+                          "has": {
+                            "field": "function",
+                            "regex": "^(test|it)\\b"
+                          },
+                          "kind": "call_expression"
+                        }
+                      }
+                    },
+                    {
+                      "all": [
+                        {
+                          "has": {
+                            "has": {
+                              "field": "body",
+                              "has": {
+                                "has": {
+                                  "kind": "assignment_expression"
+                                },
+                                "kind": "expression_statement"
+                              }
+                            },
+                            "kind": "catch_clause"
+                          }
+                        },
+                        {
+                          "precedes": {
+                            "has": {
+                              "has": {
+                                "field": "function",
+                                "regex": "^(expect|assert(\\.\\w+)?|t\\.\\w+)$"
+                              },
+                              "kind": "call_expression",
+                              "stopBy": "end"
+                            },
+                            "kind": "expression_statement"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             }
           ]
@@ -5216,7 +5957,7 @@
       ],
       "severity": "warn",
       "text": {
-        "avoid": "try/finally blocks without a catch clause (used for resource teardown) pass. Only try statements with a catch clause inside test() or it() callbacks are flagged.",
+        "avoid": "Only a try statement inside test() or it() whose catch clause has an assertion is reported. A catch that ignores the error, stores it for a later assertion or rejects a promise passes, and so does try/finally without a catch. A try that fails when nothing is thrown passes: it has a throw or a fail call, a throw or a fail call follows it, the test declares expect.assertions(n), or the catch sets a variable and the next statement is an assertion. A throw inside a nested callback does not count.",
         "fix": "Use `expect(() => fn()).toThrow(...)` for synchronous throws or `await expect(promise).rejects.toThrow(...)` for async rejections.",
         "message": "{symbol} wraps test logic in a try/catch block. If the call under test does not throw, the catch assertions never run and the test passes silently; use expect(() => ...).toThrow() or expect(...).rejects.",
         "source": "xUnit Test Patterns (G. Meszaros, 2007) and Jest / Vitest expect().toThrow documentation, Expected Exception Test / Avoid manual try-catch in tests",
@@ -5247,9 +5988,39 @@
                 ],
                 "has": {
                   "matches": "erased"
+                },
+                "not": {
+                  "has": {
+                    "matches": "ambient"
+                  }
                 }
               },
               "utils": {
+                "ambient": {
+                  "any": [
+                    {
+                      "has": {
+                        "any": [
+                          {
+                            "kind": "this"
+                          },
+                          {
+                            "kind": "identifier",
+                            "regex": "^(globalThis|window|self|global|process)$"
+                          }
+                        ],
+                        "nthChild": 1
+                      },
+                      "kind": "as_expression"
+                    },
+                    {
+                      "has": {
+                        "matches": "ambient"
+                      },
+                      "kind": "parenthesized_expression"
+                    }
+                  ]
+                },
                 "angle-assertion": {
                   "has": {
                     "kind": "type_arguments",
@@ -5304,7 +6075,15 @@
         "severity": "alias"
       },
       "params": {
-        "exclude": [],
+        "exclude": [
+          "**/*.test.*",
+          "**/*.spec.*",
+          "**/*.test-d.*",
+          "**/__tests__/**",
+          "**/__mocks__/**",
+          "**/test/**",
+          "**/tests/**"
+        ],
         "paths": [
           "**"
         ]
@@ -5317,7 +6096,7 @@
       ],
       "severity": "warn",
       "text": {
-        "avoid": "Parentheses around the inner assertion, angle-bracket assertions, going through never or unknown[] instead of unknown, or an intermediate variable typed as unknown.",
+        "avoid": "Parentheses around the inner assertion, angle-bracket assertions, going through never or unknown[] instead of unknown, or an intermediate variable typed as unknown. Test files are ignored, and so is an assertion on this, globalThis, window, self, global or process, because no parser can check those.",
         "fix": "Validate the value with a type guard or a parser and build the target type from it, or fix the type where the value comes from.",
         "message": "{symbol} erases a type with a double assertion through unknown, any or never.",
         "source": "PREGATE anti-evasion policy, SPEC §6.2 (EVA-CAST-001)",
@@ -5687,8 +6466,15 @@
             {
               "id": "ts-ignore-comment",
               "rule": {
-                "kind": "comment",
-                "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b"
+                "all": [
+                  {
+                    "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b"
+                  },
+                  {
+                    "regex": "^(?://|/\\*+)\\s*@ts-ignore\\b(?:[\\s:;,.*/-]|\\b(?:suppress|ignore|disable|silence|hide|skip)(?:e?s|e?d|ing)?\\b|\\b(?:the|this|type|types|typescript|ts|compiler|error|errors|next|line|here|todo|TODO|fixme|FIXME|hack|HACK|temp|temporary|fix|later|for|now|please)\\b)*$"
+                  }
+                ],
+                "kind": "comment"
               }
             }
           ]
@@ -5713,11 +6499,11 @@
       ],
       "severity": "warn",
       "text": {
-        "avoid": "Do not leave bare @ts-ignore without justification or in a block comment. Use narrowing or type assertions only when sound.",
+        "avoid": "Words that only repeat the directive (\"suppress error\"), or only postpone the work (\"TODO\", \"for now\"), are not a reason. A comment that names the diagnostic (TS6133) or gives a reason is not reported. The check does not judge the reason.",
         "fix": "Replace @ts-ignore with @ts-expect-error and provide an issue URL or description, or fix the underlying type error.",
         "message": "{symbol} suppresses compiler diagnostics with @ts-ignore. Use @ts-expect-error with a reason, or fix the type signature.",
         "source": "TypeScript Handbook: Release Notes 3.9, https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-9.html#-ts-expect-error-comments",
-        "why": "A @ts-ignore comment suppresses the next line without requiring an error to be present. Prefer @ts-expect-error, but an existing @ts-ignore is not itself a defect, so the default contract advises. New suppressions are still denied by core/EVA-SUP-001."
+        "why": "A bare @ts-ignore hides every diagnostic on the next line, does not say which one, and stays after the error is gone. @ts-expect-error reports when the error is gone. A project that supports several compiler versions can need @ts-ignore, so the default contract advises. New suppressions are still denied by core/EVA-SUP-001."
       }
     }
   ],
@@ -5733,5 +6519,5 @@
     ]
   },
   "sourceDirs": [],
-  "sourcesHash": "5b7eeacbbb9ac52c1fc12d9ff1f123bfc4dd2c14a0e4a145989bf4492f5f04c3"
+  "sourcesHash": "0fb6dd2a176dc36a8ac05a853c763b1ecf27385270f2b38ed34eebc532ec88d3"
 }

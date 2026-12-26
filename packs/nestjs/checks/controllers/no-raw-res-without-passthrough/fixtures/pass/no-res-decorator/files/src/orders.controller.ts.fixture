@@ -1,4 +1,4 @@
-declare function Controller(prefix?: string): ClassDecorator;
+import { Controller } from "@nestjs/common";
 declare function Get(path?: string): MethodDecorator;
 @Controller("orders")
 export class OrdersController {

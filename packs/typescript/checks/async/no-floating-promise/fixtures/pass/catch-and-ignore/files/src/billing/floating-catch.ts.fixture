@@ -1,0 +1,8 @@
+export function save(order: string, promise: Promise<void>): void {
+  saveInvoiceAsync(order).catch(() => undefined);
+  saveInvoiceAsync(order).catch(() => {});
+  saveInvoiceAsync(order).catch(noop);
+  promise.catch(() => {
+    // the caller awaits the same promise
+  });
+}

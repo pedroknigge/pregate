@@ -29,8 +29,8 @@
       "path": "tslib.es6.js",
       "line": 178,
       "symbol": "__values",
-      "verdict": "true-positive",
-      "note": "throw new TypeError(...) is the last statement of export function __values."
+      "verdict": "false-positive",
+      "note": "The TypeError reports a wrong argument to a compiler runtime helper, not an expected failure that a caller handles."
     },
     {
       "corpus": "tslib",
@@ -39,8 +39,8 @@
       "path": "tslib.es6.js",
       "line": 76,
       "symbol": "__esDecorate",
-      "verdict": "true-positive",
-      "note": "The throw is in the addInitializer function expression, which is declared inside export function __esDecorate."
+      "verdict": "false-positive",
+      "note": "The TypeError reports a call after decoration ended in a compiler runtime helper, not an expected failure that a caller handles."
     },
     {
       "corpus": "tslib",
@@ -49,8 +49,8 @@
       "path": "tslib.es6.mjs",
       "line": 310,
       "symbol": "__addDisposableResource",
-      "verdict": "true-positive",
-      "note": "throw new TypeError(\"Symbol.asyncDispose is not defined.\") is in the body of export function __addDisposableResource."
+      "verdict": "false-positive",
+      "note": "The TypeError reports a missing platform symbol in a compiler runtime helper, not an expected failure that a caller handles."
     }
   ]
 }

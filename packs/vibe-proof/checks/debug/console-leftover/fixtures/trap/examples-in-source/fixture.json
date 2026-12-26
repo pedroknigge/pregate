@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/examples/checkout.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "examples-in-source",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A folder named examples in src/ ships with the application."
+  }
+}

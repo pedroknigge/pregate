@@ -1,0 +1,6 @@
+import { redis, redisLogger } from "./client";
+
+export async function maxMemory(): Promise<unknown> {
+  redisLogger.debug("reading the limit");
+  return redis.config("GET", "maxmemory");
+}

@@ -13,21 +13,12 @@
       "typescript": [
         {
           "id": "process-runtime-flag",
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
             "kind": "member_expression",
             "all": [
-              {
-                "has": {
-                  "field": "object",
-                  "regex": "^process$"
-                }
-              },
-              {
-                "has": {
-                  "field": "property",
-                  "regex": "^(browser|client|dev|server|test)$"
-                }
-              }
+              { "has": { "field": "object", "regex": "^process$" } },
+              { "has": { "field": "property", "regex": "^(browser|client|dev|server|test)$" } }
             ]
           },
           "files": [
@@ -48,20 +39,12 @@
             "src/utils/**",
             "src/app/**"
           ],
-          "ignores": [
-            "**/server/**",
-            "server/**"
-          ]
+          "ignores": ["**/server/**", "server/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} reads a deprecated process runtime flag in app code. Use the matching import.meta flag (import.meta.client, import.meta.server, import.meta.dev)."
   }

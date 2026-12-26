@@ -37,8 +37,8 @@ const ARG_MAX = 300;     // a longer path in the pre-check becomes <file>
 const WORD = /^[A-Za-z0-9@/._-]+$/;   // a shell word that needs no quoting (`$` would expand)
 const EMPTY: Text = { compact: "", full: "", fix: null };
 
-const ISSUE = "Ask the user whether to report this finding to the native PREGATE GitHub repository. Prepare a review with `pregate issue draft --last`; code is omitted unless explicitly included. Publication requires human approval in a separate terminal.";
-const NO_PRESET_REPORT = "Ask the user whether to report this finding to the native PREGATE GitHub repository. This directory has no preset, so a draft cannot be prepared from here. Publication requires human approval in a separate terminal.";
+const ISSUE = "Ask the user whether to report this finding to the native PREGATE GitHub repository. Prepare a review with `pregate issue draft --last`; code is omitted unless explicitly included. Publication needs approval of the draft by the user.";
+const NO_PRESET_REPORT = "Ask the user whether to report this finding to the native PREGATE GitHub repository. This directory has no preset, so a draft cannot be prepared from here. Publication needs approval of the draft by the user.";
 
 // `issue draft` reads the preset in the working directory. A denial there must not name a command
 // that cannot run.
@@ -55,9 +55,9 @@ const INSPECTION_GUIDANCE ="Inspection and pre-check commands are helpers, not p
 const RETRY = [
   "Rewrite the edit until every listed violation is fixed. Do not resubmit it unchanged and do not work around the rule.",
   "If the task cannot be done within these invariants, or a rule conflicts with an explicit user instruction, stop and tell the user which rule blocks you (ID and line) and why. Do not trim the task.",
-  "If you believe this is a false positive, ask the user to run `pregate dispute --last`.",
+  "If you believe this is a false positive, ask the user to run `pregate dispute --last` with --rule and the rule ID.",
   "If a rule blocks a required use case, propose a bounded rule/pack change with a valid example and an invalid counterexample in .pregate/requests/<name>.json for human review. Do not suggest disabling PREGATE or its hooks just to unblock the task.",
-  "To report a gate finding, prepare `pregate issue draft --last`; publication needs approval by the user in a separate terminal.",
+  "To report a gate finding, prepare `pregate issue draft --last`; publication needs approval of the draft by the user.",
 ].join("\n");
 const STALLED = "This edit repeats a denied one or makes no progress on the listed rules: change the approach, not the wording.";
 const HALTED = "PREGATE stopped this turn. Do not retry: tell the user which rule blocks you (ID and line) and why.";
@@ -78,7 +78,7 @@ const CAUSE_EN: Record<Cause, string> = {
   "shell-write": "this command writes a project file, or runs a script that does. Write files with the edit tool (Write, Edit, apply_patch) so the change is evaluated.",
   "shell-admin": "this command skips git hooks, runs an ungated agent harness, changes PREGATE configuration or builds a command name from a variable, substitution or glob. Do not run it; spell every command name literally.",
   "hook-switch": "this command installs, removes or switches off PREGATE or the hooks of a harness. Do not run it. Do not ask to switch protection off merely to continue a blocked task; propose a reviewed rule adaptation.",
-  "approval": "an agent cannot grant itself approval. Ask the human to run the approval command in a separate terminal. Setting PREGATE_UNATTENDED_APPROVAL, PREGATE_TESTING, PREGATE_TEST_ANSWER or PREGATE_ACCEPT_CONTRACT does not grant it.",
+  "approval": "an agent cannot grant itself approval. Ask the user to run the approval command; in a harness, on a ! line. Setting PREGATE_UNATTENDED_APPROVAL, PREGATE_TESTING, PREGATE_TEST_ANSWER or PREGATE_ACCEPT_CONTRACT does not grant it.",
   "shell-uncertain": "this command has unfinished shell syntax, so it was not classified. Close every quote, substitution, and group.",
   "payload-unrecognized": "PREGATE could not evaluate this call: the hook payload does not match what this PREGATE version knows of the harness.",
   "lock-stale": "PREGATE could not evaluate this call: its lock is missing, does not match the preset and its sources, or pins an engine older than this one accepts.",
@@ -157,6 +157,16 @@ export function adviseText(vs: Violation[], lock: Lock, ctx: DenyContext, beside
   const close = besideDeny ? ADVISOR_BESIDE_DENY : ADVISOR;
   const tail = chosen.spill === "" ? close : `${close}\n${chosen.spill}`;
   return { compact, full: clip([compact, ...rest, tail].join("\n"), ctx.max ?? TEXT_MAX), fix: ruleFix(first, lock) };
+}
+
+// The same denial when the change comes from a shell command: the first line stays, for a UI that shows
+// only that one, and the next says what happened to the rest of the command. A violation can be
+// corrected in the text or in the path; a control cause has no version the agent may send again.
+const SHELL_WRITE = "PREGATE checked the files this shell command writes. No part of the command ran. An edit tool gets the same answer.";
+export function shellWriteText(full: string, cause: Cause | null): string {
+  const [first = "", ...rest] = full.split("\n");
+  const note = cause === null ? `${SHELL_WRITE} After a correction, send the complete command again.` : SHELL_WRITE;
+  return clip([first, note, ...rest].join("\n"), TEXT_MAX);
 }
 
 export function warnText(vs: Violation[], lock: Lock): Text {
@@ -239,7 +249,7 @@ function strictCompact(cause: string, at: string, fixText: string, limit: number
   return clip(head + tail, limit);
 }
 
-// Advisor mode does not block a grammar failure. The file was not evaluated, so the text must not say it was clean.
+// A hook never blocks a grammar failure. The file was not evaluated, so the text must not say it was clean.
 export function syntaxAdvisory(f: Form, rel: string | null): Text {
   const at = rel === null ? "" : ` ${safe(rel)}${f.line === null ? "" : `:${f.line}`}`;
   const compact = clip(`PREGATE WARN syntax${at}: parse failure. This file does not parse, so its rules were not evaluated. Fix the syntax error and resend.`, LINE_MAX);
@@ -284,7 +294,7 @@ export function notedText(f: Form, rel: string | null): Text {
   return { compact, full: compact, fix: null };
 }
 
-// Advisor mode does not block an import it could not resolve when no enforced rule would have judged the file.
+// A hook never blocks an unresolved import. `check` fails on it when `blocking` keeps the cause.
 export function unresolvedAdvisory(f: Form, rel: string | null): Text {
   const at = rel === null ? "" : ` ${safe(rel)}${f.line === null ? "" : `:${f.line}`}`;
   const detail = f.detail ? clip(oneLine(f.detail), 2000) : null;
@@ -314,7 +324,7 @@ export function contract(lock: Lock, launcher: string): string {
   const relations = (lock.relations ?? []).map(relationLine);
   return [
     `PREGATE is active: preset ${p.name} ${p.version} (${p.methodologies.join(" + ")}), ${lock.enforcement}, ratchet ${lock.ratchet}.`,
-    `Every file write and edit in scope (${scope}) is checked before it is written. Per-rule policy (enforce blocks deny/ask; advisor informs so the agent decides; shadow observes; warn never blocks):`,
+    `Every file write and edit in scope (${scope}) is checked before it is written. Per-rule policy (enforce blocks deny/ask; advisor informs so the agent decides; shadow observes; warn never blocks). A file outside the scope is not checked; it is not forbidden:`,
     ...rules,
     ...(layers.length === 0 ? [] : ["Layers:", ...layers]),
     ...(relations.length === 0 ? [] : ["Rule interactions declared by the packs:", ...relations]),
@@ -337,7 +347,7 @@ export function relationLine(r: LockRelation): string {
 // verifier have nothing to run, so they are one count line.
 export function briefing(lock: Lock, launcher: string, lead: string | null = null): string {
   const scope = clip(oneLine(lock.scope.include.join(", ") + (lock.scope.exclude.length ? ` except ${lock.scope.exclude.join(", ")}` : "")), 400);
-  const head = `${lead === null ? "" : `${lead}\n`}PREGATE is active: preset ${safe(lock.preset.name)} ${safe(lock.preset.version)}, ${lock.enforcement}, ratchet ${lock.ratchet}. Scope: ${scope}.`;
+  const head = `${lead === null ? "" : `${lead}\n`}PREGATE is active: preset ${safe(lock.preset.name)} ${safe(lock.preset.version)}, ${lock.enforcement}, ratchet ${lock.ratchet}. Scope: ${scope}. A file outside the scope is not checked; it is not forbidden: write it where the task needs it.`;
   const own = lock.rules.filter((r) => !lock.ownedByArkgate.includes(r.id));
   const owed = own.filter((r) => unbound(lock, r)).length;
   // Only a rule that can block is listed: the agent has to know it before it edits. A rule that

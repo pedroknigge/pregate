@@ -17,7 +17,7 @@
       },
       "why": "A floating promise rejects into an unhandled rejection. The caller continues as if the work had been scheduled with a result.",
       "fixHint": "Await the call, return the promise, or prefix it with void when the fire-and-forget is intentional.",
-      "avoid": "Adding .catch that ignores the error still leaves the promise floating. void is the explicit discard. fetch without an Async name is a timeout rule in the vibe-proof pack, not this one.",
+      "avoid": "An explicit .catch handler, also an empty one, handles the rejection; clean-code/CC-ER-002 judges what the handler does. A handler that throws again, .catch() without a handler, and .finally alone still leave the promise floating. A second .then argument handles it. A .then after a handled chain is not reported when its callback has no call, no property read, no destructured parameter and no throw; with one of these the last promise can reject again. In a test, a chain with an empty callback that is alone in a try, with a catch that records the error, checks that the call throws at once and is not reported; a missing await in such a try is. An async block whose whole body is a try with a catch cannot reject, and Promise.allSettled does not reject. void is the explicit discard. Cypress cy chains are not promises. fetch without an Async name is a timeout rule in the vibe-proof pack, not this one.",
       "examples": {
         "pass": "pass/awaited",
         "fail": "fail/bare-call"
@@ -29,31 +29,31 @@
         {
           "with": "trpc/TRPC-ERR-001",
           "kind": "contradicts",
-          "why": "TRPC-ERR-001 tells procedures to throw a TRPCError, and TS-THROW-001 denies every throw inside an exported function; routers are exported, so following one fix violates the other.",
+          "why": "TRPC-ERR-001 tells procedures to throw a TRPCError, and TS-THROW-001 reports a throw inside an exported function; routers are exported, so following one fix violates the other.",
           "settle": "Exclude router files from TS-THROW-001 (for example **/routers/** or **/server/api/**): tRPC turns a thrown TRPCError into the typed failure the client branches on."
         },
         {
           "with": "sveltekit/SK-FORM-001",
           "kind": "contradicts",
-          "why": "SK-FORM-001 tells form actions to throw error() for unexpected failures, and TS-THROW-001 denies that throw inside the exported actions object.",
+          "why": "SK-FORM-001 tells form actions to throw error() for unexpected failures, and TS-THROW-001 reports that throw inside the exported actions object.",
           "settle": "On SvelteKit 2 call error(...) without the throw keyword: it throws itself and no throw statement remains. On SvelteKit 1, exclude **/+page.server.ts and **/+server.ts from TS-THROW-001."
         },
         {
           "with": "sveltekit/SK-ERROR-001",
           "kind": "contradicts",
-          "why": "SK-ERROR-001 tells load functions to throw error(500, ...) with a static message, and TS-THROW-001 denies that throw inside the exported load.",
+          "why": "SK-ERROR-001 tells load functions to throw error(500, ...) with a static message, and TS-THROW-001 reports that throw inside the exported load.",
           "settle": "On SvelteKit 2 call error(...) without the throw keyword: it throws itself and no throw statement remains. On SvelteKit 1, exclude the **/+page.server.ts, **/+layout.server.ts and **/+server.ts route files from TS-THROW-001."
         },
         {
           "with": "nestjs/NEST-CODE-001",
           "kind": "contradicts",
-          "why": "NEST-CODE-001 directs error responses to a thrown HttpException, and TS-THROW-001 denies throws inside methods of an exported controller class.",
+          "why": "NEST-CODE-001 directs error responses to a thrown HttpException, and TS-THROW-001 reports throws inside methods of an exported controller class.",
           "settle": "Exclude **/*.controller.ts from TS-THROW-001: Nest maps a thrown HttpException to the response. Keep TS-THROW-001 on services and domain code."
         }
       ],
       "check": "typescript/errors/no-throw-in-export",
       "defaults": {},
-      "severity": "deny",
+      "severity": "off",
       "source": {
         "work": "Functional error handling, typed results",
         "locator": "return a result instead of throwing across a boundary",
@@ -61,7 +61,7 @@
       },
       "why": "A throw on the exported boundary forces every caller into try/catch and loses the typed failure the caller could have handled.",
       "fixHint": "Return a result object such as { ok: true, value } or { ok: false, error } and let the caller branch.",
-      "avoid": "Throwing from an exported arrow is the same boundary. A private function that is not inside the export may throw; the export should translate that into a result.",
+      "avoid": "Off by default. An exception is the normal way for a JavaScript function to report misuse, a broken invariant or a failure that no caller can handle, and the syntax cannot tell such a throw from an expected failure. Enable the rule (severity warn) in a project that returns typed results from its boundaries. Only exported functions with a declared return type are read. A language error such as TypeError or RangeError, a rethrown value, an unreachable branch (satisfies never, or a never return type), a typeof guard on an argument, and a throw that the same function catches are not reported. Throwing from an exported arrow is the same boundary. A private function that is not inside the export may throw; the export should translate that into a result.",
       "examples": {
         "pass": "pass/returns-result",
         "fail": "fail/exported-throw"

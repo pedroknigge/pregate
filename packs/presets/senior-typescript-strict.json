@@ -2,7 +2,7 @@
   "$schema": "../../schema/preset.v1.json",
   "name": "senior-typescript-strict",
   "version": "1.0.0",
-  "engine": "0.0.29",
+  "engine": "0.0.30",
   "sources": [
     {
       "ns": "core",
@@ -56,6 +56,7 @@
       "enforcement": "shadow"
     },
     "senior/SR-CHAIN-001": {
+      "severity": "warn",
       "enforcement": "shadow"
     },
     "senior/SR-BRACE-001": {

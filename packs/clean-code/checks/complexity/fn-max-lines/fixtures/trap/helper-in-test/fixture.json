@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 8
+  },
+  "target": "test/work.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      },
+      {
+        "line": 16
+      }
+    ]
+  },
+  "trap": {
+    "family": "helper-in-test",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A helper inside a suite, and a method that only shares the name, are ordinary functions."
+  }
+}

@@ -53,7 +53,14 @@
                 }
               }
             ]
-          }
+          },
+          "ignores": [
+            "**/*.{test,spec,e2e-spec,test-d}.*",
+            "**/{test,tests,__tests__,e2e}/**",
+            "**/seed.*",
+            "**/seed-*.*",
+            "**/{seed,seeds}/**"
+          ]
         }
       ]
     }

@@ -9,15 +9,15 @@
       "id": "SR-FLAG-001",
       "check": "senior/api/no-boolean-flag",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Refactoring (M. Fowler, 1999)",
         "locator": "flag argument",
         "paraphrase": "A boolean argument that selects behavior is a flag. Replace it with two operations whose names say which behavior they run."
       },
-      "why": "A boolean flag hides two operations behind one name. The call site reads notify(user, true) and the reader has to open the function to know what true means.",
+      "why": "A boolean that selects a branch hides two operations behind one name. The call site reads notify(user, true) and the reader has to open the function to know what true means.",
       "fixHint": "Split into two named operations, or pass a union such as \"email\" | \"none\".",
-      "avoid": "Making the flag optional, or giving it a default, keeps the flag. A boolean property is not a parameter. Two or more boolean fields on one exported type are SR-FLAG-002 in this family, and that rule does not match a parameter.",
+      "avoid": "Reported: a boolean parameter that an if of the function body, or the returned ternary, tests directly. Making the flag optional, or giving it a default, keeps the flag. Not reported: a boolean that the function only stores or forwards, a function type, an overload or a declaration without a body, a function written as an argument or as a property value, whose signature another API fixes, a handler, a setter or a toggle (a name that starts with on, handle, set or toggle), where the boolean is the new state, an assertion function (asserts x), a parameter with a name of plain data (value, input, ok, condition), and test files. A test deeper in the body, or a copy of the flag in a local variable, is a hole. A boolean property is not a parameter. Two or more boolean fields on one exported type are SR-FLAG-002 in this family, and that rule does not match a parameter.",
       "examples": {
         "pass": "pass/mode-union",
         "fail": "fail/required-flag"
@@ -45,15 +45,15 @@
       "id": "SR-CHAIN-001",
       "check": "senior/design/no-message-chain",
       "defaults": {},
-      "severity": "deny",
+      "severity": "off",
       "source": {
         "work": "Refactoring (M. Fowler, 1999)",
         "locator": "message chains",
         "paraphrase": "A long chain of getters means the caller knows the layout of objects it does not own. Ask the first object for the result instead."
       },
-      "why": "The caller is navigating someone else's structure. When that structure changes, every chain breaks, which is the feature-envy smell in a form the tree can see.",
+      "why": "The caller is navigating someone else's structure. When that structure changes, every chain breaks. The tree cannot see who owns the objects, and most chains read a request, a configuration or a result whose shape is the contract, so the rule is off by default.",
       "fixHint": "Add a method on the owner that returns the value the caller actually needs, and call that once.",
-      "avoid": "Optional chaining does not shorten the chain. a.b.c is two hops and is allowed; a.b.c.d is the chain this rule rejects.",
+      "avoid": "Turn it on with an override in a project that wants the limit. Optional chaining does not shorten the chain. a.b.c is two hops and is allowed; a.b.c.d is the chain this rule reports. A hop is a property read, a getX() call with no argument, or toString(). A call with an argument is a fluent builder and is not a hop, unless properties are read through its result: find(id).customer.address. Not counted: a field of this, a chain with an underscore name such as schema._internal.def (a module that reads its own internals), a built-in prototype method such as Object.prototype.hasOwnProperty.call, a platform global such as process or window, an assertion, and test files.",
       "examples": {
         "pass": "pass/two-hops",
         "fail": "fail/four-names"
@@ -63,15 +63,15 @@
       "id": "SR-EMPTY-001",
       "check": "senior/design/no-empty-body",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Refactoring (M. Fowler, 1999)",
         "locator": "speculative generality and stubs",
         "paraphrase": "Do not leave a function that has a name and no behavior. Either it does the work or it is not in the code yet."
       },
-      "why": "An empty body is a stub that looks finished. Callers compile against a function that does not do the thing its name says.",
-      "fixHint": "Write the operation, or delete the function until there is a real body. An empty constructor can stay.",
-      "avoid": "A comment inside the braces is not an implementation. Filling the body with a log line only to silence the rule is a stub of a different shape and is called out in the avoid text of the vibe-proof console rule.",
+      "why": "An empty body is a stub that looks finished. Callers compile against a function that does not do the thing its name says. The tree cannot always see that nothing is the intended behavior, so the default severity is warn.",
+      "fixHint": "Write the operation, or delete the function until there is a real body. If nothing is the correct behavior, say it: name the function noop or ignoreError, or write a comment such as intentionally does nothing.",
+      "avoid": "A comment inside the braces is not an implementation, unless it says that nothing is the intent. Filling the body with a log line only to silence the rule is a stub of a different shape and is called out in the avoid text of the vibe-proof console rule. Not reported: a constructor, a function declaration with a capital first letter (a constructor function), an inline function that is not the direct value of a variable, class field, module export, or prototype member, a function or a method of an object literal, a name that starts with noop, ignore, swallow, suppress, discard, nothing or empty, a function whose parameters all start with an underscore, a type assertion function (asserts value is T), an override method, a method of an abstract class or of a class named as a no-op, null, fake, mock or stub, and test files.",
       "examples": {
         "pass": "pass/returns-id",
         "fail": "fail/empty-function"
@@ -81,7 +81,7 @@
       "id": "SR-NEST-001",
       "check": "senior/style/no-nested-ternary",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Refactoring (M. Fowler) and Google TypeScript style",
         "locator": "nested conditional expressions",
@@ -89,7 +89,7 @@
       },
       "why": "A nested ternary packs two decisions into one expression. The reader cannot see which branch matches which condition without counting question marks.",
       "fixHint": "Use if statements, or a function whose name is the decision.",
-      "avoid": "Parentheses around the inner ternary do not flatten it.",
+      "avoid": "Parentheses around the inner ternary do not flatten it. A flat else-if chain of ternaries is reported too. That is a style choice, so the default severity is warn.",
       "examples": {
         "pass": "pass/single-ternary",
         "fail": "fail/nested-alternative"

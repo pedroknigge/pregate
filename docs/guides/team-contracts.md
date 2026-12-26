@@ -18,7 +18,9 @@ team member. Review the pack and compile the lock before committing changes.
 
 Each team member clones the project, installs Pregate and runs `pregate enable`
 in the checkout. Any engine version reads the contract: when the lock was written
-by another version, the engine judges from `.pregate/preset.json`. `pregate status`
+by another version, the engine judges from `.pregate/preset.json`. The pack
+commands (`pack restore`, `pack add`, `pack enable`) are the exception: they need the engine version that the
+contract names. `pregate update --project --preview` moves the contract to the installed version first. `pregate status`
 says in three lines whether Pregate is on, what needs attention and the next step.
 Machine state, credentials and local cache are not the shared contract. See
 [installation](installation.md).

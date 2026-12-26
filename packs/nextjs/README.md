@@ -14,17 +14,17 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `nextjs/NEXT-LINK-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 ## Rules
 
 | ID | Flags | Why | Default severity |
 | --- | --- | --- | --- |
 | `NEXT-HEAD-001` | Importing `next/head` from `app/` or `src/app/`, including runtime loaders. | The Pages Router API does not configure App Router metadata. | deny |
-| `NEXT-IMG-001` | JSX `<img>` elements, self-closing and open-plus-close forms. A template string is not an element. | May skip image optimization. | warn |
+| `NEXT-IMG-001` | JSX `<img>` elements, self-closing and open-plus-close forms. A template string is not an element. An `img` in a `picture`, or with a literal `data:` or `blob:` source, passes, and so does an svg file with a small fixed size. | May skip image optimization. | warn |
 | `NEXT-FONT-001` | JSX `<link>` tags pointing at `fonts.googleapis.com`, literal and expression forms. A template string is not an element. | Remote font stylesheets undo self-hosting. | deny |
 | `NEXT-CACHE-001` | `fetch(...)` with no `cache`, `revalidate`, or `next` key, only when Cache Components is off. | Both models allow a bare fetch. With `cacheComponents` the check does not run. | off |
-| `NEXT-LINK-001` | `<a href="/internal">` anchors, literal and expression forms. `target="_blank"` and `download` are left alone. | A full reload may be intentional; consider `Link` for client-side transitions. | warn |
+| `NEXT-LINK-001` | `<a href="/internal">` anchors, literal and expression forms. `target="_blank"` and `download` are left alone. A path to a file (`/rss.xml`) or to `/api` passes. | A full reload may be intentional; consider `Link` for client-side transitions. | warn |
 | `NEXT-DOC-001` | Importing `next/document` under `app/` or `src/app/`, including runtime loaders. | Pages Router document; inert under the App Router. | deny |
 | `NEXT-ROUTE-001` | A proven imported Next Router or local imported `useRouter()` receiver pushes a `+`-built href. | Optional readability advice; Next accepts string hrefs and concatenation is not a universal production defect. | warn |
 | `NEXT-REVAL-001` | An exported `revalidate` on a page, layout, or route when the root Next config sets `cacheComponents: true`. | That export errors under Cache Components. `false` remains the previous model's default and is not reported. | deny |
@@ -43,6 +43,10 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `NEXT-SERVER-EXPORT-001` | Route segment exports from a `'use client'` page, layout, or route. With `cacheComponents: true`, also `dynamic`, `dynamicParams`, `fetchCache`, and `runtime` on the server, including `runtime = "nodejs"`. | Client Components cannot export them. Those four are removed or unsupported when Cache Components is on. | deny |
 | `NEXT-PIN-001` | `next` in `package.json` or a lockfile at <=15.5.28, or from 16.0.0 through 16.4.4. | Those releases are inside the advisories GitHub published on 2026-11-03. 15.5.29 and 16.4.5 are the patched releases. | warn |
 
+## File evidence
+
+`NEXT-IMG-001`, `NEXT-FONT-001` and `NEXT-LINK-001` read plain JSX, so they apply only when a `package.json` above the file names `next`. A file that imports `next/og`, `@vercel/og`, `satori` or `@react-email/*` can use `<img>` and `<link>`, because those renderers have no `Image` component.
+
 ## Methodologies
 
 - `nextjs/routing` — NEXT-LINK-001, NEXT-DOC-001, NEXT-ROUTE-001, NEXT-REVAL-001, NEXT-NAV-001, NEXT-SERVER-EXPORT-001, NEXT-PROXY-001, NEXT-PROXY-002
@@ -50,7 +54,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/nextjs` runs **163** real fixtures. Every check has two passing and two failing cases plus a failing trap with exact lines. NEXT-PIN-001 warns when a manifest or lockfile can install `next` at <=15.5.28 or from 16.0.0 through 16.4.4. `15.5.29`, `^15.5.29`, and `16.4.5` stay quiet. A nested lockfile pin warns when the root `next` pin is already patched and `eslint-config-next` carries the old number. Regression cases preserve next/headers, exported module-name notes, import options, CMS HTML strings and unrelated attribute text; an arrow-rendered internal anchor still reports. External anchors, `next/image`, icon and local stylesheet links, explicit cache options, template-literal pushes, and numeric `revalidate` values remain pass guards. Next.js 16 fixtures also keep awaited props, `{ expire }` and a cacheLife profile, Edge middleware, a default export named `middleware`, and synchronous `params` inside `generateImageMetadata`. A `defineRoute` handler that reads `params.kind`, and a `params` binding destructured from `await`, stay quiet. A sync read in the same file as that handler still reports. Cache Components fixtures cover a literal `cacheComponents: true` in the root Next config and the previous model without it.
+`pregate rules test packs/nextjs` runs **174** real fixtures. Every check has two passing and two failing cases plus a failing trap with exact lines. NEXT-PIN-001 warns when a manifest or lockfile can install `next` at <=15.5.28 or from 16.0.0 through 16.4.4. `15.5.29`, `^15.5.29`, and `16.4.5` stay quiet. A nested lockfile pin warns when the root `next` pin is already patched and `eslint-config-next` carries the old number. Regression cases preserve next/headers, exported module-name notes, import options, CMS HTML strings and unrelated attribute text; an arrow-rendered internal anchor still reports. External anchors, `next/image`, icon and local stylesheet links, explicit cache options, template-literal pushes, and numeric `revalidate` values remain pass guards. Next.js 16 fixtures also keep awaited props, `{ expire }` and a cacheLife profile, Edge middleware, a default export named `middleware`, and synchronous `params` inside `generateImageMetadata`. A `defineRoute` handler that reads `params.kind`, and a `params` binding destructured from `await`, stay quiet. A sync read in the same file as that handler still reports. Cache Components fixtures cover a literal `cacheComponents: true` in the root Next config and the previous model without it.
 
 Fixtures only prove the sample syntax. The [fetch reference](https://nextjs.org/docs/app/api-reference/functions/fetch) documents default `auto no cache`. With [Cache Components](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents), fetch stays uncached unless it runs inside `use cache`. NEXT-LINK-001 now identifies actual anchor/attribute structure anywhere in JSX and remains advisory because navigation intent is unknown. Other JSX rules still have their documented expression limits. Open cross-file questions are catalogued in [BACKLOG.md](BACKLOG.md).
 

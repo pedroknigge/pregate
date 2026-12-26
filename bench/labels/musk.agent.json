@@ -3,16 +3,6 @@
   "pack": "musk",
   "items": [
     {
-      "corpus": "express",
-      "pack": "musk",
-      "rule": "musk/MUSK-FAST-001",
-      "path": "examples/mvc/lib/boot.js",
-      "line": 14,
-      "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "fs.readdirSync(dir) is a synchronous filesystem call, and boot.js is not a test file."
-    },
-    {
       "corpus": "ms",
       "pack": "musk",
       "rule": "musk/MUSK-REQ-001",

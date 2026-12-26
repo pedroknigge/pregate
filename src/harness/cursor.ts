@@ -76,7 +76,7 @@ function editOf(tool: string, i: Payload): Edit | null {
 // MH-35. The arguments of an MCP tool belong to its server: no key set says what it writes. A call that
 // names no local absolute path is not one the gate judges; every path it names is judged where it
 // lands, by its path only, so a protected file is denied and an in-scope one cannot be evaluated.
-// A path that is not normalized may land anywhere: it denies wherever the session reaches a root.
+// A path that is not normalized may land anywhere: it gets a note wherever the session reaches a root.
 function mcp(p: Payload, session: Session, env: HookEnv): HookEvent | Rejected | null {
   const input = p.tool_input;
   if (typeof p.tool_use_id !== "string" || !isObject(input)) return refuse("pre", p, env);

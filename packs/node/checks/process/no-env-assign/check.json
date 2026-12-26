@@ -14,23 +14,74 @@
         {
           "id": "env-assign",
           "rule": {
-            "any": [
+            "all": [
               {
-                "kind": "assignment_expression",
+                "any": [
+                  {
+                    "kind": "assignment_expression",
+                    "has": {
+                      "field": "left",
+                      "regex": "^process\\.env(\\.|\\[)"
+                    }
+                  },
+                  {
+                    "kind": "augmented_assignment_expression",
+                    "has": {
+                      "field": "left",
+                      "regex": "^process\\.env(\\.|\\[)"
+                    }
+                  }
+                ]
+              }
+            ],
+            "not": {
+              "inside": {
+                "stopBy": "end",
+                "kind": "program",
                 "has": {
-                  "field": "left",
-                  "regex": "^process\\.env(\\.|\\[)"
-                }
-              },
-              {
-                "kind": "augmented_assignment_expression",
-                "has": {
-                  "field": "left",
-                  "regex": "^process\\.env(\\.|\\[)"
+                  "stopBy": "end",
+                  "kind": "hash_bang_line"
                 }
               }
-            ]
-          }
+            }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
+            "**/test.*",
+            "**/bench/**",
+            "**/benches/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*",
+            "tools/**",
+            "**/scripts/**",
+            "**/script/**",
+            "**/bin/**",
+            "**/cli/**",
+            "**/cli.*",
+            "**/*.config.*",
+            "**/gulpfile.*",
+            "**/gruntfile.*",
+            "**/seed.*",
+            "**/seeds/**",
+            "**/*.setup.*",
+            "**/setupTests.*",
+            "**/setup-tests.*",
+            "**/test-utils/**",
+            "**/test-utils.*",
+            "**/cypress/**",
+            "**/playwright/**"
+          ]
         }
       ]
     }

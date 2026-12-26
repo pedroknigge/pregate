@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "examples/online/index.js",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

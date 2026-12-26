@@ -1,0 +1,9 @@
+import { world } from "./world";
+
+function tick(): void {
+  world.step();
+}
+
+export function start(): void {
+  tick();
+}

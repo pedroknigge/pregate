@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 20
+  },
+  "target": "src/app/route.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1,
+        "measured": 26
+      },
+      {
+        "line": 2,
+        "measured": 23
+      }
+    ]
+  },
+  "trap": {
+    "family": "after-in-production",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "after() and context() are also names of framework calls. Only a test file makes them a test hook."
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 8
+  },
+  "target": "src/ui/form.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      },
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "handler-in-markup",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Statements stay statements inside markup."
+  }
+}

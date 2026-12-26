@@ -1,0 +1,7 @@
+export async function render(pages) {
+  let text = "";
+  for (const page of pages) {
+    text += await getText(page);
+  }
+  return text;
+}

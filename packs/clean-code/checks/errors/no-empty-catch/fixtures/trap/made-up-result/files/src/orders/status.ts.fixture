@@ -1,0 +1,18 @@
+export function status(order: Order): string {
+  try {
+    return load(order).status;
+  } catch {}
+  try {
+    return loadArchive(order).status;
+  } catch {}
+  return "paid";
+}
+
+export function total(order: Order): number {
+  try {
+    return load(order).total;
+  } catch {
+    // ignore
+  }
+  return 0;
+}

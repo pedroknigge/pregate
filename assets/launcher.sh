@@ -1,7 +1,7 @@
 #!/bin/sh
 # PREGATE launcher (ARCHITECTURE §4.0, MULTI-HARNESS MH-15, MH-18, MH-19). `pregate setup` writes it as
 # <DATA>/bin/pregate with the engine version below, and every registered hook execs it. For hook
-# events it is the only fail-closed for what the engine cannot report itself: a missing engine, a
+# events it is the only answer to what the engine cannot report itself: a missing engine, a
 # crash, SIGKILL/OOM, a hang, or an exit outside the protocol.
 
 version=@ENGINE_VERSION@
@@ -35,7 +35,7 @@ consented() {
     r=$(printf '%s' "$d" | sed 's/\\/\\\\/g;s/"/\\"/g')
     g=$(printf '%s' "$g" | sed 's/\\/\\\\/g;s/"/\\"/g')
     records=$(grep -hF "\"root\":\"$r\"," "$data/consent/"*.json 2>/dev/null)
-    # An unavailable Git identity cannot make a consenting root fail open when the engine fails.
+    # An unavailable Git identity does not hide a consenting root when the engine fails.
     if [ -n "$records" ]; then
       # A worktree disable, and a project disable, are not enforced. The project record can sit
       # beside an older worktree enable record; disable wins, so a crash here must not block.
@@ -178,8 +178,8 @@ hook_harness=${4:-}
 # SessionStart reaches the engine without consent: its dormant notice is for users with no project yet.
 # Stop does once a session reached a consented root, so it can warn when consent was removed.
 has_consent || [ -n "$bare" ] || [ "$event" = session-start ] || { [ "$event" = stop ] && [ -f "$data/reached" ]; } || exit 0
-# Stop and SessionStart fail closed only in Claude Code: elsewhere Pre already blocks, and pre-commit
-# and CI cover the rest. Cursor and Grok run the same registration, flagged claude-code (MH-04).
+# If uncertainty is "closed", Stop and SessionStart answer a failure only in Claude Code: pre-commit and
+# CI cover the rest. Cursor and Grok run the same registration, flagged claude-code (MH-04).
 claude=
 [ "${4:-claude-code}" = claude-code ] && [ -z "${GROK_HOOK_EVENT:-}" ] && [ -z "${CURSOR_VERSION:-}" ] && claude=1
 
@@ -189,9 +189,9 @@ claude=
 exec 3<&0 4>&2 2>/dev/null
 
 # $1 = agent reason, $2 = human reason, $3 = what the human should
-# check (default: the installation). Prints the event's fail-closed output and exits. Pre is the same
-# in the six harnesses: exit 2 with stdout empty and one stderr line (Grok shows only the first one,
-# cut at 256 characters).
+# check (default: the installation). Exits 0 with one note, or, if uncertainty is "closed", prints the
+# event's failure output. Pre then exits 2 with stdout empty and one stderr line (Grok shows only the
+# first one, cut at 256 characters); agy gets exit 0 with a JSON deny.
 # Failure path only. A crash passes unless the preset holds the exact JSON string "closed".
 uncertainty_open() {
   u=$(cd "$1" 2>/dev/null && pwd -P) || return 0
@@ -415,8 +415,8 @@ pid= timer= tmp=
 # temp dir synchronously: an asynchronous rm can be killed with the harness process group and
 # leave multi-megabyte trace files behind.
 trap '[ -z "$timer" ] || kill "$timer"; [ -z "$tmp" ] || rm -rf "$tmp" </dev/null >/dev/null 3<&- 4>&-' EXIT
-# Cancelled by the harness: kill the engine and deny all the same, since Codex lets the tool run on
-# an exit 2 without stderr.
+# Cancelled by the harness: kill the engine and take the failure path all the same, with a reason:
+# Codex lets the tool run on an exit 2 without stderr.
 trap 'kill -s KILL $pid; fail_closed "the harness cancelled it" "the harness cancelled it"' TERM HUP
 trap 'timer=; kill -s KILL $pid; timed_out' USR1
 trap 'extended=1; arm 95' USR2
@@ -489,7 +489,11 @@ if [ "$event" = pre ] && [ -z "$bare" ]; then
     [ -n "$workspace" ] && printf '%s\n' "$workspace" >>"$tmp/candidates"
     grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$tmp/flat" 2>/dev/null \
       | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$tmp/candidates"
+    # An edit names a file, which may not exist yet: its nearest existing folder decides.
     while IFS= read -r candidate; do
+      while [ -n "$candidate" ] && [ ! -d "$candidate" ]; do
+        case $candidate in /?*/*) candidate=${candidate%/*} ;; *) candidate= ;; esac
+      done
       [ -n "$candidate" ] || continue
       consented "$candidate" && enforced=1 && break
     done <"$tmp/candidates"

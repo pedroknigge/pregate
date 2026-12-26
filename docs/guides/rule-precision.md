@@ -2,53 +2,65 @@
 
 Two measurements are recorded here. Sample precision says how many labeled findings match the rule that produced them, and who wrote each label: the maintainer or an AI coding agent. Hook latency is the compiled Pre hook on 200-line and 2,000-line files. A pack with no labels has no precision, and a latency number from one OS is not the number for another.
 
-## Pack status from the 0.0.20 measurement
+## Status in 0.0.30
 
-The 0.0.21 engine reports 5,948 findings on the pinned corpus: 49 packs, 8 repositories, 238 source files. 203 of those findings have a label. The maintainer wrote 17 labels and an AI coding agent wrote 186. No person has reviewed the agent labels. The [per-pack table](#per-pack-counts) has the findings, labels, correct, false-positive and uncertain counts, the sample precision and the status of each pack.
+0.0.30 changed the rules more than any release before it, so the numbers on this page have two different values.
 
-One bar decides the status. A pack is **validated** when it has at least 6 labeled findings and its sample precision, correct / (correct + false-positive), is at least 70%. A pack below either number is **not validated**. A pack with no finding on the corpus is **unmeasured**, which is also not validated.
+- **The blind test** used repositories that no rule author had seen. It is the evidence for the change.
+- **The pinned corpus** below was used to tune the rules, and labels were changed with them. Its sample precision is now a regression guard. It does not say how often a notice is correct in your project.
+
+### Blind test
+
+Two tests compared 0.0.29 with a 0.0.30 candidate on public repositories: 14 in the first and 23 in the second. The first test led to more rule changes, so the second one used new repositories. Two models from different vendors, Codex and Grok, judged each sampled site. They saw the rule text and the code, and not whether the new version keeps the notice. No person reviewed these verdicts.
+
+| | First test | Second test |
+| --- | ---: | ---: |
+| Repositories | 14 | 23 |
+| Findings, 0.0.29 | 29,958 | 43,321 |
+| Findings, 0.0.30 | 9,056 | 15,840 |
+| Findings of a `deny` rule, 0.0.29 | 13,127 | 22,032 |
+| Findings of a `deny` rule, 0.0.30 | 1,803 | 3,808 |
+| Judged sites | 946 | 1,124 |
+| Judges gave the same verdict | 816 | 961 |
+| Changed rules, notices judged correct by Codex: before, after | 14.6%, 55.4% | 22.4%, 54.8% |
+| Changed rules, notices judged correct by Grok: before, after | 19.7%, 58.1% | 27.7%, 60.2% |
+| Removed notices that were correct, Codex | 5.3% | 9.2% |
+| Removed notices that were correct, Grok | 10.9% | 14.5% |
+
+The percentages are weighted by the number of findings of each rule. They cover the rules that lost at least one finding, not every rule.
+
+Read the result with these limits:
+
+- **The release target was not met for one judge.** The target was that at most 10% of the removed notices are correct. Grok is above it in both tests.
+- **About 45% of the notices of the changed rules are still not judged correct.** Most of these rules warn and do not block.
+- **Some correct notices are gone.** By the verdict of each judge, the changed rules keep between 55% and 71% of the correct notices. Most of the loss is in `MAINT-MAGIC-001` and `PS-COMMENT-001`: at least two of three removed notices of these rules were false.
+- **The last changes came after the verdicts.** `SR-BRACE-001` reports one-line guards again, and seed, example and agent tool files became exempt in some rules. The table applies the same verdicts to the final rules. The judged candidate itself had 11.0% and 17.6% removed correct notices in the second test.
+- Each rule has at most 12 removed and 8 kept sites in a sample, so a number for one rule is a rough estimate.
+
+### Pack status
+
+One bar decides the status. A pack is **validated** when it has at least 6 labeled findings and its sample precision, correct / (correct + false-positive), is at least 70%. A pack with no finding on the corpus, or no label for one, is **unmeasured**.
 
 | Status | Packs |
 | --- | --- |
-| Validated (9) | `architecture`, `clean-code`, `go`, `javascript`, `maintainability`, `mattpocock`, `musk`, `node`, `senior` |
-| Not validated, precision below 70% (4) | `pstack` 5/17, `typescript` 7/16, `express` 5/14, `vibe-proof` 6/15 |
-| Not validated, fewer than 6 labels (2) | `python` 3 labels, `react-native` 1 label |
-| Unmeasured (33 packs and the builtin core) | every other pack: the corpus has no finding for it |
+| Validated (8) | `architecture`, `clean-code`, `go`, `maintainability`, `mattpocock`, `musk`, `node`, `senior` |
+| Not validated, fewer than 6 labels (4) | `express`, `pstack`, `python`, `typescript` |
+| Unmeasured | every other pack |
 
-Every methodology of a pack that is not validated now has the manifest status `preview`. `pregate pack list`, `pregate pack show`, the pack README and [the pack reference](../packs.md) print that status. `pregate pack add` selects only `complete` methodologies, so it registers such a pack and selects none of its rules. `pregate pack enable <ns>/<methodology>`, a preset and `pregate guide` still select a `preview` methodology when asked; the legacy `pregate init` does too. This change moved 77 methodologies in 31 packs from `complete` to `preview`. No rule, pattern or severity changed. A validated pack keeps the statuses it had: a methodology that was `preview` stays `preview`.
+`javascript` was validated before. Most of its correct labels were `require` and `exports` in CommonJS files, which are not defects. Those labels are now false positives, the rules no longer report the sites, and nothing labeled is left. Its three methodologies went from `complete` to `preview`.
 
-A pack with no measured evidence is labeled `no evidence` in `pregate pack list/show`, `guide --preview`, `scan` and the pack reference. It remains available; the label is the warning, not a hidden default. `scan --plan` keeps it because the plan is an explicit editable review.
+Every methodology of a pack that is not validated has the manifest status `preview`. `pregate pack list`, `pregate pack show`, the pack README and [the pack reference](../packs.md) print that status. `pregate pack add` selects only `complete` methodologies, so it registers such a pack and selects none of its rules. `pregate pack enable <ns>/<methodology>`, a preset and `pregate guide` still select a `preview` methodology when asked; the legacy `pregate init` does too. A pack with no measured evidence is labeled `no evidence` in `pregate pack list/show`, `guide --preview`, `scan` and the pack reference.
 
-### How the sample was drawn and labeled
+### How the labels changed
 
-- The agent did not choose the sites. For each pack, the findings are sorted as text by repository, rule, path, line and symbol, and the sample is 12 findings at equal steps through that list, or every finding when the pack has fewer. The earlier sample was 5 per pack. This round added 139 labels in 13 packs. They are in the `bench/labels/*.agent-2.json` files.
-- Equal steps follow volume. A rule with few findings can fall between two steps: 43 of the 59 rules that reported a finding have a label, and 16 have none.
-- The agent opened the pinned source at each site. It wrote `true-positive` (correct) only when the reason the rule states applies to that line. A line that only has the shape the pattern matches is `false-positive`. A rule that states a project choice, such as no `var`, no `require` or a size limit, is correct where the code has that construct or exceeds that limit. `uncertain` is a new verdict for a site where the reading depends on a judgment the agent could not settle. It counts as labeled and is on neither side of the fraction.
-- This bar is stricter than the bar of the earlier labels, which asked only whether the finding matches the rule's stated condition. For example, the earlier agent sample marks `res.status(500)` with `res.send` on the next line as a true positive of `EX-STATUS-001`. The earlier labels were not changed, and a pack fraction mixes both.
-- The same agent session wrote the labels and applied the bar. Read each fraction as a first look that a person can check row by row.
-
-### What the status does not say
-
-- A validated pack is validated only for the rules that reported a finding here. `architecture` is 12/12 on two size rules out of 25 checks. `musk` is 15/15, and 14 of those labels are one rule in one repository. `node` is 13/15, and 7 of the correct labels are example servers in the Express repository that have no security headers, health routes, timeouts or signal handling.
-- Three validated packs are close to the bar. With the labels of this round alone, `maintainability` is 5/8, `senior` is 7/10 and `clean-code` is 2/3 with 8 uncertain. The 8 uncertain `clean-code` labels are mocha `describe` callbacks longer than 20 lines. The maintainer labeled that shape correct before. If they count as false positives, `clean-code` is 7/16 and is not validated.
-- `python` and `react-native` have no false positive. They have too few findings on this corpus to say anything.
+- 0.0.30 changed 41 labels to `false-positive`: 28 were `true-positive` and 13 were `uncertain`. They are sites whose rule was narrowed. The reasons are in the notes of each label: CommonJS modules, test suites counted as long functions, output of benchmark programs, and similar.
+- It removed 6 labels: 2 of `SR-CHAIN-001`, which is now off by default, and 4 in example folders, which four rules no longer read. One of those 4 is a real defect in an example: a demo that prints a password.
+- An AI coding agent proposed these changes and an AI coding agent applied them. No person has reviewed them.
+- The labels were first drawn in 0.0.20: for each pack, 12 findings at equal steps through the sorted list, or every finding when the pack has fewer. A rule with few findings can fall between two steps.
 - The corpus is small and mostly JavaScript. It has no Rust file: the entry `toml` is `BurntSushi/toml`, a Go repository, and `bench/corpus.json` gives its language as `rust`. It has no project that uses React, Next.js, Vue, Svelte, a database client or any other framework pack except Express itself.
-- The report committed before this change had 5,508 findings. The same corpus and the same labels give 5,948 with the current rules: `node` went from 31 to 191, `maintainability` from 105 to 358, `architecture` from 0 to 21 and `typescript` from 91 to 97. The commits that added those findings were not looked for.
+- A validated pack is validated only for the rules that reported a finding there.
 
-### Rules with the worst sample
-
-These rules were not changed. The labels are the evidence.
-
-| Rule | Findings | Labels of this round | What the sample shows |
-| --- | ---: | --- | --- |
-| `express/EX-STATUS-001` (deny) | 42 | 0 correct, 9 false | The pattern takes any statement whose text contains `res.status(` and none of `.send(`, `.json(`, `.end(`, `.redirect(`, `.download(`. It reports `res.status(404)` when `res.send(...)` is the next statement (5 of 9), `res.status(500).render(...)` because `render` is not a sender, and the `describe('res', ...)` call that wraps a whole test file (`test/res.sendFile.js:15`). |
-| `vibe-proof/VP-CONSOLE-001` (deny) | 54 | 1 correct, 9 false | It reports every `console.log` outside a `*.test.*` file: the start message of an example server, usage text, output behind a `verbose` option, and a test runner's progress line. The one correct label prints a user name and a password. |
-| `typescript/TS-THROW-001` (deny) | 51 | 0 correct, 6 false | Every sampled site is a tslib runtime helper that must throw the `TypeError` the language defines. The rule text reserves `throw` for defects, and the pattern cannot tell a defect from an expected failure. |
-| `typescript/TS-CONST-001` (deny) | 2 | 0 correct, 1 false | `let classes = ''` is assigned again with `classes += ...` four lines below (`classnames/dedupe.js:9`). The second finding on the corpus, not in the sample, is `let key` before `for (key in ...)` (`react-markdown/lib/index.js:380`). Both bindings are reassigned. |
-| `pstack/PS-COMMENT-001` (warn) | 511 | 3 correct, 8 false | Unchanged from the earlier measurement: it reports comments that explain a reason, a setup step, or the meaning of a condition. With all labels it is 5/17. |
-| `senior/SR-CHAIN-001` (deny) | 967 | 0 correct, 3 false, 1 uncertain | The three false labels are supertest fluent calls, `request(app).get(...).expect(...)`. The two maintainer labels on this rule are correct, so the rule is right on member chains and wrong on builder calls. |
-| `typescript/TS-FLOAT-001` (deny) | 5 | 0 correct, 1 false | `Promise.resolve(v).then(onFulfilled, reject)` passes a rejection handler. |
-| `node/NODE-ENVPARSE-001` (warn) | 15 | 0 correct, 1 false | It reports `process.env.NODE_ENV = this.env`, a write in a test teardown, as a scattered read. |
+CI compares every change with the committed report. A false positive that comes back, a correct notice that is lost or a lower pack precision fails the `precision` job.
 
 ### Where the guided setup selects these packs
 
@@ -57,7 +69,7 @@ The guided setup does not read the manifest status or this measurement. It still
 - `recommendPacks` in `src/scan-command.ts` proposes `typescript/strict-types` and `typescript/anti-evasion`, `python/quality` and `rust/quality` from the language of the source, and the framework packs (`react`, `nextjs`, `vue`, `express`, `prisma` and the others in its `DEPENDENCIES` table) from `package.json`. `pregate guide`, `pregate scan` and `pregate enable` on a new project use that list.
 - `onboardingPreset` in `src/onboard.ts` adds `<language>/quality` and `clean-code/clean-code` to the first contract, and the starter presets `python-starter`, `rust-starter` and `mixed-starter` in `packs/presets` select `python/quality`, `rust/quality` and `typescript/anti-evasion`.
 
-Of those, only `go`, `javascript` and `clean-code` are validated. This was not changed here. A filter on status would leave a TypeScript, Python or Rust project with no language pack, which is a product decision and not a small change. A new project starts in advisor mode, where a finding is a note and nothing blocks.
+Of those, only `go` and `clean-code` are validated. This was not changed here. A filter on status would leave a TypeScript, Python or Rust project with no language pack, which is a product decision and not a small change. A new project starts in advisor mode, where a finding is a note and nothing blocks.
 
 ## History: rule changes since the 0.0.7 measurement
 
@@ -99,18 +111,18 @@ The agent sample found false positives in six more packs. The maintainer read th
 
 The corpus contains no project that uses tRPC, Vue, Tailwind, Auth.js, MongoDB or Redis. For `trpc`, `vue`, `tailwind`, `authjs`, `mongodb` and `redis`, no true positive is measured here: the run shows only that the rules no longer report unrelated code. The `fail` and `trap` fixtures of each pack are the only evidence that the rules still report the code they name. The measured false positives are `pass` fixtures, and for `EX-NEXT-001` a trap fixture with the exact line.
 
-After that round `pstack` was 2/6 with default severity `warn`, and no other pack had a false positive among 64 labeled findings out of 5,508. The 0.0.20 measurement above replaces those numbers.
+After that round `pstack` was 2/6 with default severity `warn`, and no other pack had a false positive among 64 labeled findings out of 5,508. The measurement above replaces those numbers.
 
 <!-- BEGIN measured precision -->
 ## Measured sample precision
 
-This run audited 49 packs on 8 pinned trees (238 source files) and recorded **5948 findings**. Sample precision is shown for 15 labeled packs. Every other pack is unmeasured.
+This run audited 49 packs on 8 pinned trees (238 source files) and recorded **3052 findings**. Sample precision is shown for 12 labeled packs. Every other pack is unmeasured.
 
-The 0.0.21 engine, core 0.0.1.
+The 0.0.30 engine, core 0.0.1.
 
-Labeled sample: 140 true-positive, 49 false-positive, 14 uncertain. Packs that do not appear in that sample are unmeasured.
+Labeled sample: 106 true-positive, 0 false-positive, 1 uncertain. Packs that do not appear in that sample are unmeasured.
 
-The maintainer wrote 17 of these labels and an AI coding agent wrote 186. Agent labels are not an independent human review. 35 earlier false-positive labels no longer match a finding and are listed as resolved.
+The maintainer wrote 9 of these labels and an AI coding agent wrote 98. Agent labels are not an independent human review. 125 earlier false-positive labels no longer match a finding and are listed as resolved.
 
 ## Method
 
@@ -150,21 +162,19 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 
 | Pack | Findings | Labeled | Correct | False positives | Uncertain | Sample precision | Status | Labeled by |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
-| senior | 3420 | 17 | 13 | 3 | 1 | 13/16 | validated | maintainer 6, agent 11 |
-| clean-code | 565 | 16 | 7 | 1 | 8 | 7/8 | validated | maintainer 5, agent 11 |
-| pstack | 516 | 17 | 5 | 12 | 0 | 5/17 | not validated: precision below 70% | maintainer 1, agent 16 |
-| javascript | 512 | 17 | 16 | 1 | 0 | 16/17 | validated | maintainer 5, agent 12 |
-| maintainability | 358 | 17 | 10 | 3 | 4 | 10/13 | validated | agent 17 |
-| node | 191 | 15 | 13 | 2 | 0 | 13/15 | validated | agent 15 |
+| senior | 2381 | 11 | 11 | 0 | 0 | 11/11 | validated | maintainer 4, agent 7 |
+| maintainability | 175 | 10 | 10 | 0 | 0 | 10/10 | validated | agent 10 |
+| node | 130 | 11 | 11 | 0 | 0 | 11/11 | validated | agent 11 |
 | go | 101 | 16 | 16 | 0 | 0 | 16/16 | validated | agent 16 |
-| typescript | 97 | 16 | 7 | 9 | 0 | 7/16 | not validated: precision below 70% | agent 16 |
-| express | 56 | 14 | 5 | 9 | 0 | 5/14 | not validated: precision below 70% | agent 14 |
-| vibe-proof | 55 | 15 | 6 | 9 | 0 | 6/15 | not validated: precision below 70% | agent 15 |
-| musk | 40 | 15 | 15 | 0 | 0 | 15/15 | validated | agent 15 |
+| clean-code | 86 | 6 | 6 | 0 | 0 | 6/6 | validated | maintainer 4, agent 2 |
+| pstack | 52 | 5 | 5 | 0 | 0 | 5/5 | not validated: fewer than 6 labels | maintainer 1, agent 4 |
+| musk | 38 | 14 | 14 | 0 | 0 | 14/14 | validated | agent 14 |
+| typescript | 33 | 4 | 4 | 0 | 0 | 4/4 | not validated: fewer than 6 labels | agent 4 |
 | architecture | 21 | 12 | 12 | 0 | 0 | 12/12 | validated | agent 12 |
+| express | 14 | 3 | 3 | 0 | 0 | 3/3 | not validated: fewer than 6 labels | agent 3 |
 | mattpocock | 12 | 12 | 11 | 0 | 1 | 11/11 | validated | agent 12 |
+| javascript | 6 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | python | 3 | 3 | 3 | 0 | 0 | 3/3 | not validated: fewer than 6 labels | agent 3 |
-| react-native | 1 | 1 | 1 | 0 | 0 | 1/1 | not validated: fewer than 6 labels | agent 1 |
 | agent-practices | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | angular | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | astro | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
@@ -186,6 +196,7 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 | postgres | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | prisma | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | react | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
+| react-native | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | redis | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | rust | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | security-audit | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
@@ -198,13 +209,14 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 | testing | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | trpc | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | vercel | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
+| vibe-proof | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | vue | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 
 ## Unmeasured packs
 
-Packs with findings and no matching label: none.
+Packs with findings and no matching label: `javascript` (6).
 
-Packs with no finding on this corpus, so there is nothing to label (34): `agent-practices`, `angular`, `astro`, `authjs`, `consumer-saas`, `core`, `dcouplr`, `ddd`, `design-invariants`, `drizzle`, `enterprise-ready`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `nuxt`, `postgres`, `prisma`, `react`, `redis`, `rust`, `security-audit`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `testing`, `trpc`, `vercel`, `vue`. A zero here is not evidence that those rules are precise.
+Packs with no finding on this corpus, so there is nothing to label (36): `agent-practices`, `angular`, `astro`, `authjs`, `consumer-saas`, `core`, `dcouplr`, `ddd`, `design-invariants`, `drizzle`, `enterprise-ready`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `nuxt`, `postgres`, `prisma`, `react`, `react-native`, `redis`, `rust`, `security-audit`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `testing`, `trpc`, `vercel`, `vibe-proof`, `vue`. A zero here is not evidence that those rules are precise.
 
 ## Maintainer-labeled sample
 
@@ -213,22 +225,14 @@ These notes were written by the maintainer after reading the pinned source at th
 | Verdict | Pack | Rule | Location | Note |
 | --- | --- | --- | --- | --- |
 | true-positive | clean-code | `clean-code/CC-FN-001` | classnames `bind.js:16` `parseValue` | parseValue runs from line 16 through the return on line 42, past the limit of 20. |
-| true-positive | clean-code | `clean-code/CC-FN-001` | classnames `tests/bind.js:16` `<module>` | The describe callback starts at line 16 and still contains further tests past line 35, so it is over the 20-line limit. |
 | true-positive | senior | `senior/SR-BRACE-001` | classnames `dedupe.js:21` `appendValue` | if (!arg) return has no braces. The rule requires braces on an if. |
-| true-positive | senior | `senior/SR-CHAIN-001` | classnames `bind.js:29` `parseValue` | arg.toString.toString().includes walks three member or call hops, which is the chain this rule rejects. |
 | true-positive | clean-code | `clean-code/CC-FN-001` | express `examples/mvc/lib/boot.js:11` `<module>` | The exported boot function starts at line 11 and is still loading controllers past line 40, over the 20-line limit. |
 | true-positive | clean-code | `clean-code/CC-FN-002` | express `examples/error/index.js:20` `error` | error takes err, req, res, and next. Express uses that arity for error middleware, and the function is still four parameters over the limit of three. |
-| true-positive | javascript | `javascript/JS-CJS-001` | express `examples/content-negotiation/db.js:9` `<module>` | module.exports = users publishes the array through CommonJS, which is the export this rule names. |
-| true-positive | javascript | `javascript/JS-CJS-001` | express `examples/content-negotiation/users.js:11` `<module>` | exports.text assigns a CommonJS export. The rule asks for an export statement. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `examples/auth/index.js:10` `session` | require('express-session') loads that module with require, which is the call this rule names. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `examples/auth/index.js:9` `path` | require('node:path') is a require call. The rule asks for an import statement. |
 | true-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/auth/index.js:109` `<module>` | Regenerate session when signing in restates the req.session.regenerate call it sits on. |
 | true-positive | senior | `senior/SR-BRACE-001` | express `examples/auth/index.js:36` `<module>` | if (err) assigns res.locals.message with no braces around the branch. |
-| true-positive | senior | `senior/SR-CHAIN-001` | express `examples/downloads/index.js:27` `<module>` | req.params.file.join walks params, file, and join. That is three member hops. |
 | true-positive | senior | `senior/SR-VAR-001` | express `examples/auth/index.js:10` `<module>` | var session declares the express-session binding with var, which is the declaration this rule names. |
 | true-positive | senior | `senior/SR-VAR-001` | express `examples/auth/index.js:31` `<module>` | var err reads the session error with var. const or let would be the binding this rule asks for. |
 | true-positive | clean-code | `clean-code/CC-FN-002` | ms `src/index.ts:236` `plural` | plural takes ms, msAbs, n, and name. That is four parameters and the limit is three. |
-| true-positive | javascript | `javascript/JS-REQ-001` | tslib `test/runTests.js:2` `<module>` | require("child_process") is a require call in the test runner. |
 
 ## Agent-labeled sample
 
@@ -236,14 +240,9 @@ These notes were written by an AI coding agent after reading the pinned source a
 
 | Verdict | Pack | Rule | Location | Note |
 | --- | --- | --- | --- | --- |
-| false-positive | javascript | `javascript/JS-AWAIT-001` | classnames `benchmarks/benchmarks.js:47` `runBenchmarks.bench` | The loop runs one benchmark at a time on purpose. Running them together would spoil the timings, so the work could not run together. |
-| false-positive | maintainability | `maintainability/MAINT-MAGIC-001` | classnames `tests/bind.test-d.ts:38` `<module>` | bound(42) passes an arbitrary number to show that a number is rejected by the types. The value has no unit and no reason to name. |
 | true-positive | node | `node/NODE-VM-001` | classnames `tests/index.js:113` `<module>` | vm.runInContext(code, context) evaluates a string in a vm context, which is the call this rule names. The string is a fixed literal in a test. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | classnames `index.d.ts:2` `<module>` | The comment is an empty // line inside the license banner. It has no words, so it does not restate the Copyright line after it. |
-| false-positive | typescript | `typescript/TS-CONST-001` | classnames `dedupe.js:9` `classNames.classes` | let classes = '' is assigned again with classes += on line 13. It cannot be const. |
 | true-positive | typescript | `typescript/TS-DEFAULT-001` | classnames `bind.d.ts:3` `<module>` | export default function classNames declares a default export. |
 | true-positive | typescript | `typescript/TS-INAME-001` | classnames `tests/bind.test-d.ts:10` `IFoo` | interface IFoo has the I prefix. |
-| true-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | classnames `benchmarks/benchmarks.js:46` `runBenchmarks` | console.log prints the benchmark name. The file is a benchmark script, not a test file, so the stated condition holds. |
 | true-positive | go | `go/GO-FN-001` | errors `format_test.go:161` `TestFormatWithStack` | TestFormatWithStack runs from line 161 to line 228. That is 68 lines and the limit is 50. |
 | true-positive | go | `go/GO-FN-002` | errors `format_test.go:481` `testFormatCompleteCompare` | testFormatCompleteCompare takes t, n, arg, format, want and detectStackBoundaries. That is six parameters and the limit is four. |
 | true-positive | go | `go/GO-NEST-001` | errors `format_test.go:507` `testFormatCompleteCompare` | The if on line 507 is in the else branch of the if on line 495, inside the for loop. That is a third level and the limit is two. |
@@ -255,82 +254,29 @@ These notes were written by an AI coding agent after reading the pinned source a
 | true-positive | architecture | `architecture/ARCH-FILE-001` | express `test/express.text.js:1` `<module>` | test/express.text.js has 566 lines and the limit is 400. |
 | true-positive | architecture | `architecture/ARCH-FILE-001` | express `test/res.download.js:1` `<module>` | test/res.download.js has 487 lines and the limit is 400. |
 | true-positive | architecture | `architecture/ARCH-FILE-001` | express `test/res.sendFile.js:1` `<module>` | test/res.sendFile.js has 1019 lines and the limit is 400. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/acceptance/auth.js:8` `<module>` | The describe callback runs from line 8 to line 117, over the limit of 20. It is a test suite container with no steps of its own, so the stated reason, mixed levels of abstraction, is doubtful. The maintainer labeled the same shape true-positive. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/app.render.js:397` `<module>` | The describe callback runs from line 397 to line 477. It only groups it() cases, so it is a long function by count and not by the stated reason. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/app.routes.error.js:7` `<module>` | The describe callback spans the whole 62-line file. It only groups test cases. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/express.static.js:17` `<module>` | The describe callback runs from line 17 to line 135. It only groups test cases. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/req.acceptsEncodings.js:6` `<module>` | The describe callback spans the 39-line file. It only groups test cases. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/req.stale.js:6` `<module>` | The describe callback spans the 50-line file. It only groups test cases. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/res.links.js:7` `<module>` | The describe callback runs from line 7 to line 64. It only groups test cases. |
-| uncertain | clean-code | `clean-code/CC-FN-001` | express `test/res.sendFile.js:951` `<module>` | The describe callback runs from line 951 to line 1007. It only groups test cases. |
-| false-positive | clean-code | `clean-code/CC-FN-002` | express `test/app.param.js:144` `<module>` | Express fixes the app.param callback signature as (req, res, next, value). The author cannot remove a parameter, so no unnamed concept hides in the list. |
 | true-positive | clean-code | `clean-code/CC-FN-002` | express `test/res.location.js:141` `testRequestedRedirect` | testRequestedRedirect is a local helper with five parameters: app, inputUrl, expected, expectedHost and done. The limit is three. |
 | true-positive | express | `express/EX-NEXT-001` | express `examples/mvc/controllers/pet/index.js:13` `<module>` | return next('route') passes the string route to next, which is the call this rule names. |
 | true-positive | express | `express/EX-NEXT-001` | express `test/app.param.js:13` `<module>` | return next('route') passes the string route to next. |
 | true-positive | express | `express/EX-NEXT-001` | express `test/app.router.js:854` `fn` | next('route') passes the string route to next. |
-| false-positive | express | `express/EX-STATUS-001` | express `examples/error-pages/index.js:64` `<module>` | res.status(404) is followed by res.format(...), whose branches render or send. The response is sent. |
-| false-positive | express | `express/EX-STATUS-001` | express `examples/mvc/index.js:78` `<module>` | Line 78 is the app.use(...) call. Inside it, res.status(500).render('5xx') sends the response. render is not in the rule's sender list, and the rule reports the enclosing statement. |
-| false-positive | express | `express/EX-STATUS-001` | express `examples/web-service/index.js:109` `<module>` | res.send(...) is the next statement. The request does not stay open. |
-| true-positive | express | `express/EX-STATUS-001` | express `test/app.route.js:101` `handleError` | res.status(500) is a statement with no chained sender, which is the stated condition. res.send follows on the next line, so the request does not stay open. |
-| false-positive | express | `express/EX-STATUS-001` | express `test/app.route.js:182` `handleError` | res.send(...) is the next statement. The request does not stay open. |
-| false-positive | express | `express/EX-STATUS-001` | express `test/express.raw.js:357` `<module>` | res.send(...) is the next statement. The request does not stay open. |
-| false-positive | express | `express/EX-STATUS-001` | express `test/express.static.js:756` `<module>` | The middleware sets 501 and calls next(), and express.static then sends the file. The test is about that hand-over. |
-| true-positive | express | `express/EX-STATUS-001` | express `test/express.urlencoded.js:635` `<module>` | res.status(err.status \|\| 500) is a statement with no chained sender, which is the stated condition. res.send follows on the next line. |
-| false-positive | express | `express/EX-STATUS-001` | express `test/res.format.js:109` `<module>` | res.send(...) is the next statement. The request does not stay open. |
-| false-positive | express | `express/EX-STATUS-001` | express `test/res.format.js:75` `<module>` | res.send(...) is the next statement. The request does not stay open. |
-| false-positive | express | `express/EX-STATUS-001` | express `test/res.sendFile.js:15` `<module>` | Line 15 is the describe('res', ...) call that wraps the whole test file. It is not a handler that sets a status. |
-| true-positive | javascript | `javascript/JS-CJS-001` | express `examples/route-separation/site.js:3` `<module>` | exports.index = function ... publishes through the CommonJS exports object. Express is a CommonJS package; the label does not judge that choice. |
-| true-positive | javascript | `javascript/JS-CJS-001` | express `test/support/utils.js:18` `<module>` | exports.shouldNotHaveHeader = ... is a CommonJS export. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `examples/mvc/index.js:8` `logger` | require('morgan') is a require call. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `examples/view-constructor/index.js:9` `md` | require('marked') is a require call. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `lib/response.js:25` `statuses` | require('statuses') is a require call in library code. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `test/acceptance/error-pages.js:3` `request` | require('supertest') is a require call. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `test/app.param.js:3` `express` | require('../') is a require call. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `test/express.raw.js:8` `<module>` | require('node:buffer') is a require call. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `test/req.ip.js:4` `request` | require('supertest') is a require call. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `test/res.download.js:3` `after` | require('after') is a require call. |
-| true-positive | javascript | `javascript/JS-REQ-001` | express `test/res.sendFile.js:13` `utils` | require('./support/utils') is a require call. |
 | true-positive | maintainability | `maintainability/MAINT-MAGIC-001` | express `examples/route-separation/index.js:53` `<module>` | app.listen(3000) uses a bare port number. A named port constant is what the rule asks for. |
-| false-positive | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/Router.js:508` `<module>` | 42 stands for any value that is not a function in a test of the argument check. A name would add nothing. |
 | true-positive | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/express.json.js:402` `app.verify` | buf[0] === 0x5b compares with the byte of an opening bracket. The reader must know the character code. |
 | true-positive | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/express.text.js:318` `app.verify` | buf[0] !== 0x20 compares with the byte of a space. The reader must know the character code. |
-| false-positive | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/express.urlencoded.js:401` `parameterLimit` | parameterLimit: 10.1 is named by its property key, and the test title says it is a floating point limit. |
-| uncertain | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/res.send.js:185` `<module>` | Buffer.alloc(999, ...) is a test body size. The expected ETag two lines below depends on it, so a name could help, but the size itself is arbitrary. |
 | true-positive | maintainability | `maintainability/MAINT-NEST-001` | express `examples/route-map/index.js:24` `<module>` | if (verbose) is inside a switch, which is inside a for-in loop. That is a third level and the limit is two. |
-| uncertain | maintainability | `maintainability/MAINT-NEST-001` | express `lib/response.js:679` `header` | The if on line 679 is at a third level, and its body is only a throw. The rule text says such a guard clause does not add a level. The engine exempts a guard only directly under a function or a loop, not under another if. |
 | true-positive | mattpocock | `mattpocock/MP-PARAMS-001` | express `examples/params/index.js:23` `<module>` | The app.param callback takes req, res, next, num and name. That is five inputs and the limit is four. |
 | true-positive | mattpocock | `mattpocock/MP-PARAMS-001` | express `examples/resource/index.js:53` `User.range` | range takes req, res, a, b and format. That is five inputs and the limit is four. |
 | true-positive | mattpocock | `mattpocock/MP-PARAMS-001` | express `test/res.location.js:141` `testRequestedRedirect` | testRequestedRedirect takes app, inputUrl, expected, expectedHost and done. That is five inputs and the limit is four. |
-| true-positive | musk | `musk/MUSK-FAST-001` | express `examples/mvc/lib/boot.js:14` `<module>` | fs.readdirSync(dir) is a synchronous filesystem call, and boot.js is not a test file. |
-| true-positive | node | `node/NODE-ENV-001` | express `test/app.js:97` `<module>` | process.env.NODE_ENV = this.env assigns to the environment at runtime. The assignment restores the value after a test. |
-| false-positive | node | `node/NODE-ENVPARSE-001` | express `test/app.js:113` `<module>` | process.env.NODE_ENV = this.env is a write that restores the variable after a test. The rule is about a scattered read of the environment. |
 | true-positive | node | `node/NODE-HEADERS-001` | express `examples/error-pages/index.js:1` `<module>` | The file starts a server with app.listen(3000) and sets no security header. It is an example server. |
 | true-positive | node | `node/NODE-HEADERS-001` | express `examples/vhost/index.js:1` `<module>` | The file starts a server with app.listen(3000) and sets no security header. It is an example server. |
 | true-positive | node | `node/NODE-OBSERVE-001` | express `examples/markdown/index.js:1` `<module>` | The file starts a server with app.listen(3000) and has no logger and no request id. It is an example server. |
 | true-positive | node | `node/NODE-OBSERVE-001` | express `examples/web-service/index.js:1` `<module>` | The file starts a server with app.listen(3000) and has no logger and no request id. It is an example server. |
-| true-positive | node | `node/NODE-ROUTE-001` | express `examples/online/index.js:1` `<module>` | The file starts a server with app.listen(3000) and registers neither /health nor /ready. It is an example server. |
-| false-positive | node | `node/NODE-ROUTE-001` | express `test/res.sendFile.js:1` `<module>` | This is a mocha test file. Its app.listen() calls start short-lived servers inside test cases, which no platform probes. |
 | true-positive | node | `node/NODE-SIGNAL-001` | express `examples/route-map/index.js:1` `<module>` | The file starts a server with app.listen(3000) and handles no SIGTERM or SIGINT. It is an example server. |
 | true-positive | node | `node/NODE-SYNC-001` | express `lib/view.js:201` `tryStat` | fs.statSync(path) is a synchronous filesystem call in library code. |
 | true-positive | node | `node/NODE-TIMEOUT-001` | express `examples/route-map/index.js:1` `<module>` | The file starts a server with app.listen(3000) and sets no header, request or keep-alive timeout. It is an example server. |
 | true-positive | node | `node/NODE-URL-001` | express `test/res.location.js:159` `testRequestedRedirect.locationHost` | url.parse(...) is the legacy parser. |
 | true-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/downloads/index.js:29` `<module>` | non-404 error repeats the condition err.status !== 404 on the same line. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/error/index.js:14` `<module>` | The block explains why Express error middleware takes four arguments. The code after it does not say that. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/mvc/db.js:3` `<module>` | faux database says the module is a stand-in for a real store. The next statement, var pets = exports.pets = [], does not say that. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/mvc/lib/boot.js:33` `<module>` | "reserved" exports gives the meaning of the name list in the next line. The code does not say the names are reserved. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/search/index.js:3` `<module>` | install redis first: is a setup instruction for the reader of the example. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/vhost/index.js:11` `<module>` | The block comment tells the reader which lines to add to /etc/hosts before the example runs. It does not restate the code after it. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/view-constructor/index.js:26` `<module>` | The comment says the views value is a GitHub repository. app.set('views', 'expressjs/express') does not say that. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `examples/web-service/index.js:107` `<module>` | The block explains why the 404 middleware is registered last. It does not restate the code. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `lib/application.js:220` `use` | non-express app gives the meaning of the duck-type test !fn \|\| !fn.handle \|\| !fn.set. The condition does not say that. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `lib/application.js:373` `set` | trust proxy inherit back-compat gives the purpose of the Object.defineProperty call that follows. The call itself does not name back-compat. |
 | true-positive | pstack | `pstack/PS-COMMENT-001` | express `lib/response.js:195` `send` | freshness repeats req.fresh in the next line. |
 | true-positive | pstack | `pstack/PS-COMMENT-001` | express `lib/response.js:928` `sendfile` | request aborted repeats the name of function onaborted in the next line. |
 | true-positive | pstack | `pstack/PS-COMMENT-001` | express `lib/view.js:93` `View` | lookup path sits on this.path = this.lookup(fileName) and repeats the two names in that statement. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | express `test/express.static.js:726` `<module>` | The line is an empty // that opens a NOTE block. It has no words. |
-| false-positive | senior | `senior/SR-CHAIN-001` | express `test/acceptance/web-service.js:99` `<module>` | request(app).get(...).expect(...).expect(...) is the supertest fluent builder. Each call returns the same test object, so the caller does not walk through objects it does not own. |
-| false-positive | senior | `senior/SR-CHAIN-001` | express `test/express.static.js:667` `<module>` | request(this.app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters. |
-| false-positive | senior | `senior/SR-CHAIN-001` | express `test/res.format.js:208` `test` | request(app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters. |
 | true-positive | senior | `senior/SR-VAR-001` | express `examples/content-negotiation/index.js:3` `<module>` | var express declares a binding with var. |
 | true-positive | senior | `senior/SR-VAR-001` | express `lib/response.js:19` `<module>` | var escapeHtml declares a binding with var. |
 | true-positive | senior | `senior/SR-VAR-001` | express `test/app.listen.js:16` `<module>` | var app2 declares a binding with var. |
@@ -338,16 +284,6 @@ These notes were written by an AI coding agent after reading the pinned source a
 | true-positive | senior | `senior/SR-VAR-001` | express `test/express.urlencoded.js:599` `<module>` | var test declares a binding with var. |
 | true-positive | senior | `senior/SR-VAR-001` | express `test/res.download.js:472` `<module>` | var app declares a binding with var. |
 | true-positive | senior | `senior/SR-VAR-001` | express `test/res.sendFile.js:674` `<module>` | var app declares a binding with var. |
-| true-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/auth/index.js:61` `authenticate` | console.log('authenticating %s:%s', name, pass) prints the user name and the password. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/ejs/index.js:56` `<module>` | console.log('Express started on port 3000') is the intended start message of the example, not a leftover debug print. |
-| true-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/error/index.js:52` `<module>` | console.log('Express started on port 3000') is a console.log call in an example server, not in a test file. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/markdown/index.js:43` `<module>` | The line is the intended start message of the example. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/mvc/lib/boot.js:76` `<module>` | verbose && console.log(...) is output the caller asks for with the verbose option. |
-| true-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/route-map/index.js:24` `<module>` | if (verbose) console.log('%s %s', key, route) is a console.log call outside a test file. The verbose guard does not change the call. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/session/index.js:36` `<module>` | The line is the intended start message of the example. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/static-files/index.js:42` `<module>` | The line is part of the usage text the example prints at start. |
-| true-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/static-files/index.js:43` `<module>` | console.log('  GET /css/style.css') is a console.log call in an example server, not in a test file. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/view-constructor/index.js:47` `<module>` | The line is the intended start message of the example. |
 | true-positive | python | `python/PY-CLASS-001` | markupsafe `src/markupsafe/__init__.py:84` `Markup` | Markup declares 29 methods whose names do not start with an underscore, from join to format_map. The limit is 10. |
 | true-positive | python | `python/PY-NEST-001` | markupsafe `src/markupsafe/__init__.py:213` `Markup.striptags` | The if on line 213 is inside if value.startswith("<!--", start), which is inside the while loop. That is a third level and the limit is two. |
 | true-positive | python | `python/PY-NEST-001` | markupsafe `src/markupsafe/__init__.py:220` `Markup.striptags` | The if on line 220 is in the else branch of the if on line 211, inside the while loop. That is a third level and the limit is two. |
@@ -365,13 +301,7 @@ These notes were written by an AI coding agent after reading the pinned source a
 | true-positive | musk | `musk/MUSK-REQ-001` | ms `src/parse.test.ts:162` `<module>` | @ts-expect-error - We expect this to throw. has no owner and no ticket. |
 | true-positive | musk | `musk/MUSK-REQ-001` | ms `src/parse.test.ts:169` `<module>` | @ts-expect-error - We expect this to throw. names no owner and no ticket. |
 | true-positive | musk | `musk/MUSK-REQ-001` | ms `src/parse.test.ts:190` `<module>` | @ts-expect-error - We expect this to throw. names no owner and no ticket. |
-| false-positive | typescript | `typescript/TS-DEFAULT-001` | ms `jest.config.ts:24` `<module>` | export default config is the form Jest reads from a TypeScript config file. No importer renames it. |
-| false-positive | pstack | `pstack/PS-COMMENT-001` | react-markdown `test.jsx:1129` `<module>` | Note: hooks are not supported on the server. states a limit that the test below does not say. |
-| true-positive | react-native | `react-native/RN-PLAT-001` | react-markdown `test.jsx:537` `p` | return <div {...rest} /> returns a DOM tag, which is the stated condition. react-markdown renders to the web, so the pack does not fit this repository; the label does not judge that. |
 | true-positive | typescript | `typescript/TS-DEFAULT-001` | react-markdown `index.js:10` `<module>` | The export list contains Markdown as default, which the rule names as a default export. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | react-markdown `script/load-jsx.js:43` `createLoader.load` | console.log(warning.location) reports a build warning from a loader script. That is the purpose of the lines. |
-| true-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | react-markdown `script/load-jsx.js:98` `createLoader.transformSource` | console.log(warning.text) prints a build warning from a loader script. The file is not a test file. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | react-markdown `test.jsx:1205` `<module>` | console.info(...) tells the person who runs the tests that the next error is expected. test.jsx is a test file. |
 | true-positive | go | `go/GO-FN-001` | toml `decode.go:231` `MetaData.unify` | unify runs from line 231 to line 303. That is 73 lines and the limit is 50. |
 | true-positive | go | `go/GO-FN-001` | toml `decode_test.go:98` `TestDecodeEmbedded` | TestDecodeEmbedded runs from line 98 to line 149. That is 52 lines and the limit is 50. |
 | true-positive | go | `go/GO-FN-001` | toml `error_test.go:100` `TestParseError` | TestParseError runs from line 100 to line 356. That is 257 lines and the limit is 50. |
@@ -391,10 +321,8 @@ These notes were written by an AI coding agent after reading the pinned source a
 | true-positive | architecture | `architecture/ARCH-FILE-001` | tslib `tslib.es6.mjs:1` `<module>` | tslib.es6.mjs has 410 lines and the limit is 400. It holds about 30 unrelated helpers. |
 | true-positive | clean-code | `clean-code/CC-FN-001` | tslib `tslib.es6.js:305` `__addDisposableResource` | __addDisposableResource runs from line 305 to line 327. That is 23 lines and the limit is 20. |
 | true-positive | maintainability | `maintainability/MAINT-MAGIC-001` | tslib `tslib.es6.js:234` `__asyncGenerator.resume` | q[0][3] reads the reject callback by its position in a four-item tuple. The index 3 has no name. |
-| uncertain | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.es6.js:132` `__generator.step` | The if on line 132 is inside a try, inside a while loop, and its body is only return t. By the rule text a guard clause does not add a level; the engine counts this one because its parent is a try. |
 | true-positive | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.es6.js:143` `__generator.step` | The if on line 143 is in the default branch of a switch, inside a try, inside a while loop. That is more than two levels. |
 | true-positive | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.es6.js:82` `__esDecorate` | The if on line 82 is inside if (kind === "accessor"), which is inside the for loop over the decorators. That is a third level and the limit is two. |
-| uncertain | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.es6.mjs:132` `__generator.step` | Same shape as tslib.es6.js:132: an if with only a return, inside a try, inside a while loop. |
 | true-positive | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.es6.mjs:345` `__disposeResources.next` | if (r.async) is inside if (r.dispose), inside a try, inside a while loop. That is more than two levels. |
 | true-positive | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.js:107` `<module>` | The if (d = decorators[i]) is inside the for loop, which is the else branch of the if on line 106. That is a third level and the limit is two. |
 | true-positive | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.js:183` `step` | The switch on line 183 is inside a try, which is the body of a while loop. That is a third level and the limit is two. |
@@ -409,19 +337,7 @@ These notes were written by an AI coding agent after reading the pinned source a
 | uncertain | mattpocock | `mattpocock/MP-PARAMS-001` | tslib `tslib.js:419` `<module>` | The String.replace callback takes m, tsx, d, ext and cm. Its arity follows the capture groups of the regular expression, so it is not a caller-facing interface. An earlier agent label marks the same callback true-positive. |
 | true-positive | node | `node/NODE-EXEC-001` | tslib `test/runTests.js:45` `results` | spawnSync("npm", ["test"], ...) is a synchronous subprocess call, which is the call this rule names. |
 | true-positive | node | `node/NODE-PREFIX-001` | tslib `test/webpack-modules/webpack.config.js:1` `path` | require('path') loads the builtin without the node: prefix. |
-| uncertain | senior | `senior/SR-CHAIN-001` | tslib `tslib.es6.js:217` `__spreadArray` | Array.prototype.slice.call walks three members, which is the counted shape. It is a standard idiom on a builtin, not the layout of an object the caller does not own. |
-| false-positive | typescript | `typescript/TS-FLOAT-001` | tslib `tslib.es6.js:252` `__asyncValues.settle` | Promise.resolve(v).then(onFulfilled, reject) passes reject as the rejection handler. The rejection is handled. |
-| false-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:130` `__generator.step` | Generator is already executing. is a re-entrancy defect in a runtime helper, and the rule reserves throw for defects. The throw is in the nested step function. |
-| true-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:178` `__values` | throw new TypeError(...) is the last statement of export function __values. |
-| false-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:288` `__classPrivateFieldGet` | The helper must throw the TypeError that the language defines for a private accessor without a getter. It cannot return a value in its place. |
-| false-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:314` `__addDisposableResource` | Symbol.dispose is not defined. reports a missing runtime feature. That is a defect, not an expected failure. |
-| true-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:76` `__esDecorate` | The throw is in the addInitializer function expression, which is declared inside export function __esDecorate. |
-| false-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:149` `__generator.step` | throw op[1] passes the error of the generator body on to the caller. The generator protocol needs that throw. |
-| false-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:289` `__classPrivateFieldGet` | The helper must throw the TypeError that the language defines for a private member read on the wrong object. |
-| true-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:310` `__addDisposableResource` | throw new TypeError("Symbol.asyncDispose is not defined.") is in the body of export function __addDisposableResource. |
-| false-positive | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:318` `__addDisposableResource` | Object not disposable. is the TypeError the using declaration defines. The helper cannot return a value in its place. |
 | true-positive | typescript | `typescript/TS-WRAPPER-001` | tslib `tslib.d.ts:185` `<module>` | generator: Function uses the Function type. |
-| false-positive | vibe-proof | `vibe-proof/VP-CONSOLE-001` | tslib `test/runTests.js:31` `<module>` | console.log("Skipping") is the progress output of a command-line test runner. |
 
 ## Resolved false positives
 
@@ -429,41 +345,131 @@ Each row is a false-positive label whose site the rules no longer report. These 
 
 | Labeled by | Pack | Rule | Location | Note |
 | --- | --- | --- | --- | --- |
+| maintainer | clean-code | `clean-code/CC-FN-001` | classnames `tests/bind.js:16` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | javascript | `javascript/JS-AWAIT-001` | classnames `benchmarks/benchmarks.js:47` `runBenchmarks.bench` | The loop runs one benchmark at a time on purpose. Running them together would spoil the timings, so the work could not run together. |
+| agent | maintainability | `maintainability/MAINT-MAGIC-001` | classnames `tests/bind.test-d.ts:38` `<module>` | bound(42) passes an arbitrary number to show that a number is rejected by the types. The value has no unit and no reason to name. |
 | maintainer | pstack | `pstack/PS-COMMENT-001` | classnames `dedupe.js:1` `<module>` | The comment explains why StorageObject must not inherit from Object. The next line is only the constructor, so the comment does not restate it. |
 | maintainer | pstack | `pstack/PS-COMMENT-001` | classnames `dedupe.js:65` `appendObject` | The comment records why the code assigns false instead of deleting a key. The assignment on the following line does not say that. |
 | maintainer | pstack | `pstack/PS-COMMENT-001` | classnames `dedupe.js:66` `appendObject` | The line is a URL citation. It does not restate classSet[k] = !!object[k]. |
 | maintainer | pstack | `pstack/PS-COMMENT-001` | classnames `index.d.ts:1` `<module>` | LICENSE is MIT is a license banner. It does not restate the types below, and it is not the Copyright line that the allowlist already names. |
 | maintainer | pstack | `pstack/PS-COMMENT-001` | classnames `index.d.ts:15` `<module>` | The JSDoc sentence describes the package. It does not restate the classNames signature on the next line. |
+| agent | pstack | `pstack/PS-COMMENT-001` | classnames `index.d.ts:2` `<module>` | The comment is an empty // line inside the license banner. It has no words, so it does not restate the Copyright line after it. |
 | maintainer | redis | `redis/REDIS-SCAN-001` | classnames `benchmarks/benchmarks.js:72` `printTable.headers` | Object.keys lists the columns of a benchmark row. It is not the Redis KEYS command. |
 | agent | tailwind | `tailwind/TW-DYN-001` | classnames `bind.js:49` `appendClass` | value + ' ' + newClass joins two class strings inside the classnames library. It is not inside a className attribute, which is the stated condition. |
 | agent | tailwind | `tailwind/TW-DYN-001` | classnames `dedupe.js:13` `classNames` | ' ' + key builds the library's return string in a function named classNames. No className attribute contains the expression. |
 | agent | tailwind | `tailwind/TW-DYN-001` | classnames `index.js:49` `appendClass` | value + ' ' + newClass joins two class strings inside the classnames library. It is not inside a className attribute. |
+| agent | typescript | `typescript/TS-CONST-001` | classnames `dedupe.js:9` `classNames.classes` | let classes = '' is assigned again with classes += on line 13. It cannot be const. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | classnames `benchmarks/benchmarks.js:46` `runBenchmarks` | This is the output of a benchmark program. |
 | agent | vue | `vue/VUE-DOM-001` | classnames `benchmarks/runInBrowser.js:3` `startButton` | document.getElementById('start') is at the top of a plain browser script. No Vue component or setup function owns the element, which is what the rule's condition requires. |
 | agent | authjs | `authjs/AUTH-SECRET-001` | express `examples/auth/index.js:25` `secret` | secret: 'shhhh, very secret' is an option of express-session. The rule's condition is a literal secret in the NextAuth config, and this file has none. |
 | agent | authjs | `authjs/AUTH-SECRET-001` | express `examples/cookie-sessions/index.js:13` `secret` | The literal secret is passed to cookieSession, the cookie-session middleware. It is not a NextAuth config. |
 | agent | authjs | `authjs/AUTH-SECRET-001` | express `examples/mvc/index.js:43` `secret` | secret: 'some secret here' configures express-session. No NextAuth config is in this file. |
 | agent | authjs | `authjs/AUTH-SECRET-001` | express `examples/session/index.js:19` `secret` | secret: 'keyboard cat' is an express-session option. The literal is hardcoded, but the object is not the NextAuth config the rule names. |
 | agent | authjs | `authjs/AUTH-SECRET-001` | express `examples/session/redis.js:23` `secret` | secret: 'keyboard cat' sits beside store: new RedisStore in an express-session call. It is not a NextAuth config. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/acceptance/auth.js:8` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/app.render.js:397` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/app.routes.error.js:7` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/express.static.js:17` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/req.acceptsEncodings.js:6` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/req.stale.js:6` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/res.links.js:7` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-001` | express `test/res.sendFile.js:951` `<module>` | A describe callback is a list of cases, not a long function. |
+| agent | clean-code | `clean-code/CC-FN-002` | express `test/app.param.js:144` `<module>` | Express fixes the app.param callback signature as (req, res, next, value). The author cannot remove a parameter, so no unnamed concept hides in the list. |
 | agent | express | `express/EX-NEXT-001` | express `test/app.param.js:294` `<module>` | Line 294 is the it(...) call of a test. The next('route') call is seven lines below, inside its callback, so the reported line is not the call the rule names. |
 | agent | express | `express/EX-NEXT-001` | express `test/app.router.js:873` `<module>` | Line 873 is the it(...) call of a test. The next('router') call is six lines below, inside a nested function, so the reported line is not the call the rule names. |
+| agent | express | `express/EX-STATUS-001` | express `examples/error-pages/index.js:64` `<module>` | res.status(404) is followed by res.format(...), whose branches render or send. The response is sent. |
+| agent | express | `express/EX-STATUS-001` | express `examples/mvc/index.js:78` `<module>` | Line 78 is the app.use(...) call. Inside it, res.status(500).render('5xx') sends the response. render is not in the rule's sender list, and the rule reports the enclosing statement. |
+| agent | express | `express/EX-STATUS-001` | express `examples/web-service/index.js:109` `<module>` | res.send(...) is the next statement. The request does not stay open. |
+| agent | express | `express/EX-STATUS-001` | express `test/app.route.js:101` `handleError` | res.send follows on the next line, so the request does not stay open. The rule reports a request that hangs. |
+| agent | express | `express/EX-STATUS-001` | express `test/app.route.js:182` `handleError` | res.send(...) is the next statement. The request does not stay open. |
+| agent | express | `express/EX-STATUS-001` | express `test/express.raw.js:357` `<module>` | res.send(...) is the next statement. The request does not stay open. |
+| agent | express | `express/EX-STATUS-001` | express `test/express.static.js:756` `<module>` | The middleware sets 501 and calls next(), and express.static then sends the file. The test is about that hand-over. |
+| agent | express | `express/EX-STATUS-001` | express `test/express.urlencoded.js:635` `<module>` | res.send follows on the next line, so the request does not stay open. The rule reports a request that hangs. |
+| agent | express | `express/EX-STATUS-001` | express `test/res.format.js:109` `<module>` | res.send(...) is the next statement. The request does not stay open. |
+| agent | express | `express/EX-STATUS-001` | express `test/res.format.js:75` `<module>` | res.send(...) is the next statement. The request does not stay open. |
+| agent | express | `express/EX-STATUS-001` | express `test/res.sendFile.js:15` `<module>` | Line 15 is the describe('res', ...) call that wraps the whole test file. It is not a handler that sets a status. |
+| maintainer | javascript | `javascript/JS-CJS-001` | express `examples/content-negotiation/db.js:9` `<module>` | This is a CommonJS file: exports is its public surface, so there is no defect. |
+| maintainer | javascript | `javascript/JS-CJS-001` | express `examples/content-negotiation/users.js:11` `<module>` | This is a CommonJS file: exports is its public surface, so there is no defect. |
+| agent | javascript | `javascript/JS-CJS-001` | express `examples/route-separation/site.js:3` `<module>` | This is a CommonJS file: exports is its public surface, so there is no defect. |
+| agent | javascript | `javascript/JS-CJS-001` | express `test/support/utils.js:18` `<module>` | This is a CommonJS file: exports is its public surface, so there is no defect. |
+| maintainer | javascript | `javascript/JS-REQ-001` | express `examples/auth/index.js:10` `session` | This is a CommonJS file: require is its module system, so there is no defect. |
+| maintainer | javascript | `javascript/JS-REQ-001` | express `examples/auth/index.js:9` `path` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `examples/mvc/index.js:8` `logger` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `examples/view-constructor/index.js:9` `md` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `lib/response.js:25` `statuses` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `test/acceptance/error-pages.js:3` `request` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `test/app.param.js:3` `express` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `test/express.raw.js:8` `<module>` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `test/req.ip.js:4` `request` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `test/res.download.js:3` `after` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | javascript | `javascript/JS-REQ-001` | express `test/res.sendFile.js:13` `utils` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/Router.js:508` `<module>` | 42 stands for any value that is not a function in a test of the argument check. A name would add nothing. |
+| agent | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/express.urlencoded.js:401` `parameterLimit` | parameterLimit: 10.1 is named by its property key, and the test title says it is a floating point limit. |
+| agent | maintainability | `maintainability/MAINT-MAGIC-001` | express `test/res.send.js:185` `<module>` | Buffer.alloc(999, ...) is a test body size. The expected ETag two lines below depends on it, but the size itself is arbitrary. Reviewed 2026-12-25: false, because the number is sample data that the expected value already pins. |
+| agent | maintainability | `maintainability/MAINT-NEST-001` | express `lib/response.js:679` `header` | A guard clause inside a branch with more code after it. |
 | agent | mongodb | `mongodb/MONGO-CONNECT-001` | express `examples/search/index.js:33` `initializeRedis` | db is the Redis client from redis.createClient(). db.connect() is not a MongoDB connection, so maxPoolSize does not apply to it. |
 | agent | mongodb | `mongodb/MONGO-SCHEMA-001` | express `test/express.json.js:243` `strict` | strict: false is an option of the express.json body parser in a test. It is not a Mongoose schema option. |
+| agent | node | `node/NODE-ENV-001` | express `test/app.js:97` `<module>` | The write restores the variable after a test. |
+| agent | node | `node/NODE-ENVPARSE-001` | express `test/app.js:113` `<module>` | process.env.NODE_ENV = this.env is a write that restores the variable after a test. The rule is about a scattered read of the environment. |
+| agent | node | `node/NODE-ROUTE-001` | express `test/res.sendFile.js:1` `<module>` | This is a mocha test file. Its app.listen() calls start short-lived servers inside test cases, which no platform probes. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `examples/error/index.js:14` `<module>` | The block explains why Express error middleware takes four arguments. The code after it does not say that. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `examples/mvc/db.js:3` `<module>` | faux database says the module is a stand-in for a real store. The next statement, var pets = exports.pets = [], does not say that. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `examples/mvc/lib/boot.js:33` `<module>` | "reserved" exports gives the meaning of the name list in the next line. The code does not say the names are reserved. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `examples/search/index.js:3` `<module>` | install redis first: is a setup instruction for the reader of the example. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `examples/vhost/index.js:11` `<module>` | The block comment tells the reader which lines to add to /etc/hosts before the example runs. It does not restate the code after it. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `examples/view-constructor/index.js:26` `<module>` | The comment says the views value is a GitHub repository. app.set('views', 'expressjs/express') does not say that. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `examples/web-service/index.js:107` `<module>` | The block explains why the 404 middleware is registered last. It does not restate the code. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `lib/application.js:220` `use` | non-express app gives the meaning of the duck-type test !fn \|\| !fn.handle \|\| !fn.set. The condition does not say that. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `lib/application.js:373` `set` | trust proxy inherit back-compat gives the purpose of the Object.defineProperty call that follows. The call itself does not name back-compat. |
+| agent | pstack | `pstack/PS-COMMENT-001` | express `test/express.static.js:726` `<module>` | The line is an empty // that opens a NOTE block. It has no words. |
 | maintainer | redis | `redis/REDIS-KEY-001` | express `examples/auth/index.js:100` `<module>` | app.get registers an HTTP route. The call is not a Redis GET of a key. |
 | maintainer | redis | `redis/REDIS-KEY-001` | express `examples/auth/index.js:119` `<module>` | req.get reads the Referrer header. It is not a Redis GET. |
 | maintainer | redis | `redis/REDIS-KEY-001` | express `examples/auth/index.js:16` `<module>` | app.set stores the Express view engine. It is not a Redis SET of a key. |
 | maintainer | redis | `redis/REDIS-SCAN-001` | express `lib/response.js:578` `keys` | Object.keys copies header names. It is not a Redis KEYS scan. |
 | maintainer | redis | `redis/REDIS-SCAN-001` | express `test/app.router.js:308` `keys` | Object.keys(req.params) reads route parameters in a test. It is not Redis KEYS. |
+| agent | senior | `senior/SR-CHAIN-001` | express `test/acceptance/web-service.js:99` `<module>` | request(app).get(...).expect(...).expect(...) is the supertest fluent builder. Each call returns the same test object, so the caller does not walk through objects it does not own. |
+| agent | senior | `senior/SR-CHAIN-001` | express `test/express.static.js:667` `<module>` | request(this.app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters. |
+| agent | senior | `senior/SR-CHAIN-001` | express `test/res.format.js:208` `test` | request(app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters. |
 | agent | trpc | `trpc/TRPC-ERR-001` | express `examples/error/index.js:31` `<module>` | throw new Error('something broke!') is in an Express route handler. The file defines no tRPC procedure, so it is not a procedure file. |
 | agent | trpc | `trpc/TRPC-ERR-001` | express `test/Route.js:252` `<module>` | throw new Error('boom!') is in a route.all handler of an Express test. The file is not a tRPC procedure file. |
 | agent | trpc | `trpc/TRPC-ERR-001` | express `test/app.param.js:204` `<module>` | throw new Error('err!') is in an app.param callback of an Express test. The file is not a tRPC procedure file. |
 | agent | trpc | `trpc/TRPC-ERR-001` | express `test/express.json.js:479` `app.verify` | throw new Error('no arrays') is in a body-parser verify option of an Express test. The file is not a tRPC procedure file. |
 | agent | trpc | `trpc/TRPC-ERR-001` | express `test/express.urlencoded.js:533` `app.verify` | throw new Error('no leading space') is in a body-parser verify option of an Express test. The file is not a tRPC procedure file. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/ejs/index.js:56` `<module>` | console.log('Express started on port 3000') is the intended start message of the example, not a leftover debug print. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/error/index.js:52` `<module>` | The start message of a runnable example server is its terminal output, not a leftover debug call. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/markdown/index.js:43` `<module>` | The line is the intended start message of the example. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/mvc/lib/boot.js:76` `<module>` | verbose && console.log(...) is output the caller asks for with the verbose option. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/session/index.js:36` `<module>` | The line is the intended start message of the example. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/static-files/index.js:42` `<module>` | The line is part of the usage text the example prints at start. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/static-files/index.js:43` `<module>` | The start message of a runnable example server is its terminal output, not a leftover debug call. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | express `examples/view-constructor/index.js:47` `<module>` | The line is the intended start message of the example. |
 | agent | vue | `vue/VUE-DOM-001` | express `examples/search/public/client.js:3` `search` | document.querySelector('[type=search]') is at the top of a plain browser script. The file has no Vue component, so there is no setup to run before mount. |
 | agent | vue | `vue/VUE-PUSH-001` | express `test/req.baseUrl.js:60` `<module>` | urls is an array and urls.push('0@' + req.baseUrl) appends a string to it. It is not router.push. |
 | agent | vue | `vue/VUE-PUSH-001` | express `test/req.baseUrl.js:65` `<module>` | urls.push('1@' + req.baseUrl) appends to an array in a test. It is not router.push. |
 | agent | vue | `vue/VUE-PUSH-001` | express `test/req.baseUrl.js:74` `<module>` | urls.push('3@' + req.baseUrl) appends to an array in a test. It is not router.push. |
+| agent | typescript | `typescript/TS-DEFAULT-001` | ms `jest.config.ts:24` `<module>` | export default config is the form Jest reads from a TypeScript config file. No importer renames it. |
+| agent | pstack | `pstack/PS-COMMENT-001` | react-markdown `test.jsx:1129` `<module>` | Note: hooks are not supported on the server. states a limit that the test below does not say. |
+| agent | react-native | `react-native/RN-PLAT-001` | react-markdown `test.jsx:537` `p` | react-markdown is a web library and the file renders to static markup, so a DOM tag is correct. |
 | agent | tailwind | `tailwind/TW-DYN-001` | react-markdown `lib/index.js:298` `createFile` | The concatenation builds the message of an unreachable(...) error about the children prop. It is not a class name. |
 | agent | tailwind | `tailwind/TW-DYN-001` | react-markdown `lib/index.js:329` `post` | The concatenation builds the message of an unreachable(...) error about a deprecated prop. It is not a class name. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | react-markdown `script/load-jsx.js:43` `createLoader.load` | console.log(warning.location) reports a build warning from a loader script. That is the purpose of the lines. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | react-markdown `script/load-jsx.js:98` `createLoader.transformSource` | This is the output of a repository script, the same shape as line 43 of this file. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | react-markdown `test.jsx:1205` `<module>` | console.info(...) tells the person who runs the tests that the next error is expected. test.jsx is a test file. |
+| maintainer | javascript | `javascript/JS-REQ-001` | tslib `test/runTests.js:2` `<module>` | This is a CommonJS file: require is its module system, so there is no defect. |
+| agent | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.es6.js:132` `__generator.step` | A guard clause inside a branch with more code after it. |
+| agent | maintainability | `maintainability/MAINT-NEST-001` | tslib `tslib.es6.mjs:132` `__generator.step` | A guard clause inside a branch with more code after it. |
+| agent | senior | `senior/SR-CHAIN-001` | tslib `tslib.es6.js:217` `__spreadArray` | Array.prototype.slice.call walks three members, which is the counted shape. It is a standard idiom on a builtin, not the layout of an object the caller does not own. Reviewed 2026-12-25: false, because no owner can offer the method the rule asks for. |
+| agent | typescript | `typescript/TS-FLOAT-001` | tslib `tslib.es6.js:252` `__asyncValues.settle` | Promise.resolve(v).then(onFulfilled, reject) passes reject as the rejection handler. The rejection is handled. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:130` `__generator.step` | Generator is already executing. is a re-entrancy defect in a runtime helper, and the rule reserves throw for defects. The throw is in the nested step function. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:178` `__values` | The TypeError reports a wrong argument to a compiler runtime helper, not an expected failure that a caller handles. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:288` `__classPrivateFieldGet` | The helper must throw the TypeError that the language defines for a private accessor without a getter. It cannot return a value in its place. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:314` `__addDisposableResource` | Symbol.dispose is not defined. reports a missing runtime feature. That is a defect, not an expected failure. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.js:76` `__esDecorate` | The TypeError reports a call after decoration ended in a compiler runtime helper, not an expected failure that a caller handles. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:149` `__generator.step` | throw op[1] passes the error of the generator body on to the caller. The generator protocol needs that throw. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:289` `__classPrivateFieldGet` | The helper must throw the TypeError that the language defines for a private member read on the wrong object. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:310` `__addDisposableResource` | The TypeError reports a missing platform symbol in a compiler runtime helper, not an expected failure that a caller handles. |
+| agent | typescript | `typescript/TS-THROW-001` | tslib `tslib.es6.mjs:318` `__addDisposableResource` | Object not disposable. is the TypeError the using declaration defines. The helper cannot return a value in its place. |
+| agent | vibe-proof | `vibe-proof/VP-CONSOLE-001` | tslib `test/runTests.js:31` `<module>` | console.log("Skipping") is the progress output of a command-line test runner. |
 
 ## Limits
 
@@ -475,7 +481,7 @@ Each row is a false-positive label whose site the rules no longer report. These 
 - A resolved false positive says the rule no longer reports that site. It is not evidence about the findings that remain.
 - A label is not a judgment that a project should adopt the rule. A rule that states a project choice, such as no var or no require, is correct where the code has that construct.
 - The labels were written under two bars. The maintainer labels and the agent labels in the `.agent.json` files say whether the finding matches the rule's stated condition. The agent labels in the `.agent-2.json` files are stricter: true-positive only when the rule's stated reason applies to that line. A pack fraction can mix both.
-- The corpus is the pinned commits in the manifest. It is not a random sample of public code.
+- The corpus is the pinned commits in the manifest. It is not a random sample of public code. The rules were tuned on it, so this precision is a regression guard and not an estimate for another project. The blind test in this guide used other repositories.
 - The audit records static matches in the checked-out tree. It is not the no-new ratchet used on an edit, and it does not run fitness, diff, or placement checks.
 - Vue and Svelte single-file components use the TypeScript grammar. This corpus has no .vue or .svelte file, so a zero there is not evidence about those rules.
 - Tracked files under node_modules, vendor, dist, build, coverage, .next, or target are not scanned. Symlinks are not followed.

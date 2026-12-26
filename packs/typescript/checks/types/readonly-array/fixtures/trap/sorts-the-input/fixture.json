@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/sorted.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      },
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "sorts-the-input",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Sort and reverse change the array of the caller. That is the defect that readonly prevents, not an output parameter."
+  }
+}

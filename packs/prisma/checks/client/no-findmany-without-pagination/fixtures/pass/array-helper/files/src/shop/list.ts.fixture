@@ -1,0 +1,4 @@
+import { arrays } from "./arrays";
+
+export const paid = (orders: { paid: boolean }[]) => arrays.findFirst(orders, (order) => order.paid);
+export const open = (orders: { findFirst(f: (o: { paid: boolean }) => boolean): unknown }) => orders.findFirst((order) => !order.paid);

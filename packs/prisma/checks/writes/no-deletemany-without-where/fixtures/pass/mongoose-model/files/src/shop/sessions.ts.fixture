@@ -1,0 +1,8 @@
+import type { Model } from "mongoose";
+
+export class Sessions {
+  constructor(private readonly db: { sessions: Model<unknown> }) {}
+  purge() {
+    return this.db.sessions.deleteMany({ revoked: true });
+  }
+}

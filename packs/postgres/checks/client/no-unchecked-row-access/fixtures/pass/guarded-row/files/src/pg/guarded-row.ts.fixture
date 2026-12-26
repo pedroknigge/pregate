@@ -1,7 +1,7 @@
 
-interface Res { rows: Array<{ email: string }> }
+import type { QueryResult } from "pg";
 
-export function emailOf(res: Res): string {
+export function emailOf(res: QueryResult): string {
   const row = res.rows[0];
   if (!row) throw new Error("missing user");
   return row.email;

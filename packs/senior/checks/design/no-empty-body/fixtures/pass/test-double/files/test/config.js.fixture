@@ -1,0 +1,4 @@
+it("stores a function", () => {
+  const fn = function () {};
+  assert.strictEqual(app.set("fn", fn).get("fn"), fn);
+});

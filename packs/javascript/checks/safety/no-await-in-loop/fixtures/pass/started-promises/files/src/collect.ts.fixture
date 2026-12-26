@@ -1,0 +1,8 @@
+export async function collect(pairs) {
+  const out = [];
+  for (const pair of pairs) {
+    const key = await pair.key;
+    out.push([key, await pair.value]);
+  }
+  return out;
+}

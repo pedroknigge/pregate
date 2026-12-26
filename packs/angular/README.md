@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `angular/ANG-SUB-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -30,6 +30,10 @@ Ready-made combinations live in `packs/presets/`.
 | `ANG-HTTPMOD-001` | Importing or re-exporting `HttpClientModule`, `HttpClientTestingModule`, `HttpClientXsrfModule`, or `HttpClientJsonpModule`. | The NgModules are deprecated; `provideHttpClient()` and `provideHttpClientTesting()` replace them. | warn |
 | `ANG-SIGNAL-002` | Single-argument `.set(` or `.update(` signal writes inside `effect(`. | Writing to signals inside `effect()` risks circular updates and extra change-detection cycles; use `computed()` or `linkedSignal()`. | warn |
 
+## File evidence
+
+The rules that read a general name (`@Input`, `CanActivate`, `styleUrls`, `fetch` in a service, `inject`, `effect`, `computed`, `.http.get`) need an import from `@angular/*` in the file. `ANG-SUB-001` and `ANG-PROMISE-001` need an import from `@angular/*` or `rxjs`, or a receiver that ends in `$` or has a `.pipe(`. A NestJS guard or a store with `subscribe` is not matched.
+
 ## Methodologies
 
 - `angular/components` — ANG-IO-001, ANG-GUARD-001, ANG-STYLE-001, ANG-SVC-001, ANG-INJECT-001, ANG-HTTPMOD-001, ANG-SIGNAL-002
@@ -39,7 +43,7 @@ Non-decidable practices from the same sources are in `BACKLOG.md`.
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/angular` runs **56** real fixtures. Every check has a failing trap with exact lines: triple-nested subscribes; awaited toPromise; the `@Input({ alias })` options form; `globalThis.fetch`; `.update` inside computed; `CanActivateChild`; single-entry `styleUrls`; an untyped `post` with a body; `inject()` inside a subscribe callback in `ngOnInit`; aliased or re-exported HttpClient modules; and `.update()` inside `effect()`. Pass guards cover the nearby safe shapes: lone subscribes, `firstValueFrom`/`lastValueFrom`, plain `@Input()`/`@Output()`, typed HttpClient calls, pure computeds, functional guards, singular `styleUrl`, field and constructor injection, explicit `DestroyRef`/`Injector` arguments, `provideHttpClient()`, and non-signal effects.
+`pregate rules test packs/angular` runs **67** real fixtures. Every check has a failing trap with exact lines: triple-nested subscribes; awaited toPromise; the `@Input({ alias })` options form; `globalThis.fetch`; `.update` inside computed; `CanActivateChild`; single-entry `styleUrls`; an untyped `post` with a body; `inject()` inside a subscribe callback in `ngOnInit`; aliased or re-exported HttpClient modules; and `.update()` inside `effect()`. Pass guards cover the nearby safe shapes: lone subscribes, `firstValueFrom`/`lastValueFrom`, plain `@Input()`/`@Output()`, typed HttpClient calls, pure computeds, functional guards, singular `styleUrl`, field and constructor injection, explicit `DestroyRef`/`Injector` arguments, `provideHttpClient()`, and non-signal effects.
 
 <!-- BEGIN generated reference -->
 

@@ -1,0 +1,7 @@
+import { inject } from "./container";
+
+export class Panel {
+  ngOnInit(): void {
+    inject("clock");
+  }
+}

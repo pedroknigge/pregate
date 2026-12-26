@@ -14,7 +14,7 @@ import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, pars
 export const VERIFIED = "2.2.7";
 // 2.3.1 gave each nested call its own id. 2.4.0 added `codemode` on execute.before. Both are
 // required before a script can be treated as a no-op, so this stays separate from VERIFIED:
-// doctor still accepts the 2.2.7 deny-all contract.
+// doctor still accepts 2.2.7, where every script gets a note.
 export const CODEMODE_SINCE = "2.4.0";
 // Latest CLI exercised by the 2026-12-08 macOS capture: a code-mode child shell with only
 // `command`, and `cwd` as an alias of `workdir` (anomalyco/opencode#68184).
@@ -96,7 +96,7 @@ function fileKey(input: Payload): "filePath" | "path" | null {
 }
 
 // The script is a no-op only when this OpenCode reports child calls. A missing version, a version
-// below CODEMODE_SINCE, or a missing boolean `codemode` keeps the old deny: the script is opaque.
+// below CODEMODE_SINCE, or a missing boolean `codemode` leaves the script opaque: it gets a note.
 function childrenHooked(p: Payload, input: Payload): boolean {
   const version = p.opencode_version;
   return typeof version === "string"
@@ -137,7 +137,7 @@ function tool(p: Payload, session: Session, cwd: string, env: HookEnv): HookEven
       return patched(p, base, input.patchText, cwd, env);
     case "execute":
       // From 2.4.0 the script's tool calls arrive as their own execute.before events. The script
-      // itself changes nothing. Below that, the nested calls are invisible, so the script is refused.
+      // itself changes nothing. Below that, the nested calls are invisible, so the script gets a note.
       if (childrenHooked(p, input)) return null;
       return { ...refuse("pre", p, env), cause: "cannot-reconstruct" };
     case "automation_create":
@@ -168,8 +168,8 @@ function change(base: { session: Session; callId: string; tool: string }, path: 
 }
 
 // OpenCode's patch tool takes the same `*** Begin Patch` grammar as Codex, plus an optional
-// `*** Environment ID:` header line that carries no file operation. What does not parse exactly is
-// refused (fail closed), never read another way.
+// `*** Environment ID:` header line that carries no file operation. What does not parse exactly
+// gets a note and is never read another way.
 function patched(p: Payload, base: { session: Session; callId: string; tool: string }, text: string, cwd: string, env: HookEnv): HookEvent | Rejected {
   const ops = patch(text);
   if (ops !== null && ops.length > 0) return { kind: "pre-edit", changes: ops.map((o): ProposedChange => ({ ...base, ...o })) };

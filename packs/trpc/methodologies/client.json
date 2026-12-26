@@ -29,7 +29,7 @@
         {
           "with": "typescript/TS-THROW-001",
           "kind": "contradicts",
-          "why": "TRPC-ERR-001 tells procedures to throw a TRPCError, and TS-THROW-001 denies every throw inside an exported function; routers are exported, so following one fix violates the other.",
+          "why": "TRPC-ERR-001 tells procedures to throw a TRPCError, and TS-THROW-001 reports a throw inside an exported function; routers are exported, so following one fix violates the other.",
           "settle": "Exclude router files from TS-THROW-001 (for example **/routers/** or **/server/api/**): tRPC turns a thrown TRPCError into the typed failure the client branches on."
         }
       ],

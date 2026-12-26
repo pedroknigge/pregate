@@ -13,30 +13,261 @@
       "typescript": [
         {
           "id": "async-without-await",
-          "rule": {
-            "any": [
-              {
-                "kind": "function_declaration",
-                "regex": "^async\\b",
-                "not": {
+          "utils": {
+            "function": {
+              "any": [
+                {
+                  "kind": "function_declaration"
+                },
+                {
+                  "kind": "generator_function_declaration"
+                },
+                {
+                  "kind": "function_expression"
+                },
+                {
+                  "kind": "generator_function"
+                },
+                {
+                  "kind": "arrow_function"
+                },
+                {
+                  "kind": "method_definition"
+                }
+              ]
+            },
+            "needs-async": {
+              "any": [
+                {
                   "has": {
                     "stopBy": "end",
                     "kind": "await_expression"
                   }
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "kind": "for_in_statement",
+                    "regex": "^for\\s+await\\b"
+                  }
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "kind": "lexical_declaration",
+                    "regex": "^await\\b"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": {
+                        "matches": "function"
+                      },
+                      "kind": "throw_statement"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": {
+                        "matches": "function"
+                      },
+                      "kind": "return_statement",
+                      "has": {
+                        "stopBy": {
+                          "matches": "function"
+                        },
+                        "any": [
+                          {
+                            "matches": "maybe-promise"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "not": {
+                      "kind": "statement_block"
+                    },
+                    "any": [
+                      {
+                        "matches": "maybe-promise"
+                      },
+                      {
+                        "has": {
+                          "stopBy": {
+                            "matches": "function"
+                          },
+                          "any": [
+                            {
+                              "matches": "maybe-promise"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "kind": "statement_block",
+                    "not": {
+                      "has": {
+                        "not": {
+                          "any": [
+                            {
+                              "regex": "^[{};]$"
+                            },
+                            {
+                              "kind": "comment"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "server-action": {
+              "any": [
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "kind": "expression_statement",
+                      "regex": "^['\"]use server['\"]"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "kind": "expression_statement",
+                      "regex": "^['\"]use server['\"]"
+                    }
+                  }
+                }
+              ]
+            },
+            "in-test": {
+              "inside": {
+                "stopBy": "end",
+                "kind": "call_expression",
+                "has": {
+                  "field": "function",
+                  "regex": "^(it|test|specify|describe|suite)\\b"
+                }
+              }
+            },
+            "maybe-promise": {
+              "any": [
+                {
+                  "kind": "new_expression"
+                },
+                {
+                  "kind": "call_expression",
+                  "not": {
+                    "has": {
+                      "field": "function",
+                      "regex": "^(Math\\.\\w+|Object\\.(keys|values|entries)|Array\\.isArray|Date\\.now|String|Number|Boolean|parseInt|parseFloat)$|\\.(reduce|join|trim|toFixed|toUpperCase|toLowerCase|toISOString|startsWith|endsWith|padStart|padEnd)$"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "rule": {
+            "regex": "^async\\b",
+            "any": [
+              {
+                "kind": "function_declaration",
+                "not": {
+                  "matches": "in-test"
                 }
               },
               {
                 "kind": "arrow_function",
-                "regex": "^async\\b",
+                "inside": {
+                  "kind": "variable_declarator",
+                  "not": {
+                    "has": {
+                      "field": "type",
+                      "kind": "type_annotation"
+                    }
+                  }
+                },
                 "not": {
-                  "has": {
-                    "stopBy": "end",
-                    "kind": "await_expression"
+                  "matches": "in-test"
+                }
+              },
+              {
+                "any": [
+                  {
+                    "kind": "arrow_function"
+                  },
+                  {
+                    "kind": "function_expression"
+                  }
+                ],
+                "inside": {
+                  "kind": "arguments",
+                  "inside": {
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^(it|test|specify)(\\.(only|skip|concurrent|sequential|serial|failing|fails))?(\\.(only|skip|concurrent|sequential|serial|failing|fails))?$"
+                    }
+                  }
+                }
+              },
+              {
+                "any": [
+                  {
+                    "kind": "arrow_function"
+                  },
+                  {
+                    "kind": "function_expression"
+                  }
+                ],
+                "inside": {
+                  "kind": "arguments",
+                  "inside": {
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "kind": "member_expression",
+                      "has": {
+                        "field": "property",
+                        "regex": "^(on|once|addListener|prependListener|prependOnceListener|addEventListener)$"
+                      }
+                    }
                   }
                 }
               }
-            ]
-          }
+            ],
+            "not": {
+              "any": [
+                {
+                  "matches": "needs-async"
+                },
+                {
+                  "matches": "server-action"
+                }
+              ]
+            }
+          },
+          "x-note": "A function that a caller receives (an argument, a property, a typed variable) can owe a promise to that caller, so only a function declaration, an untyped variable and the callback of a test are read. Async also has an effect when the function throws, or returns a call that can be a promise; Math.max, Object.keys, join and similar built-in calls cannot be one. An event registration (on, once, addListener, prependListener, addEventListener) is the exception: an emitter ignores what a listener returns, so an async listener owes no promise."
         }
       ]
     }

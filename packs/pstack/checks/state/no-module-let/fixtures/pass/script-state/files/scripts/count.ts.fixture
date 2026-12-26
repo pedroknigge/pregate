@@ -1,0 +1,4 @@
+let paid = 0;
+for (const invoice of invoices) if (invoice.paid) paid += 1;
+report(() => { paid = 0; });
+console.log(paid);

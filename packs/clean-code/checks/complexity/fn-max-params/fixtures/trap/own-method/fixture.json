@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 3,
+    "exempt": [
+      "constructor",
+      "<callback>"
+    ]
+  },
+  "target": "src/schema/help.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      },
+      {
+        "line": 8
+      },
+      {
+        "line": 13
+      }
+    ]
+  },
+  "trap": {
+    "family": "own-method",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A private method, a class without a base and an untyped variable own their parameters."
+  }
+}

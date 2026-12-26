@@ -14,32 +14,37 @@
         {
           "id": "unfiltered-channel",
           "rule": {
-            "kind": "expression_statement",
-            "regex": "\\.channel\\s*\\(",
-            "not": {
-              "regex": "\\.on\\s*\\("
-            }
+            "all": [
+              { "kind": "expression_statement", "regex": "\\.channel\\s*\\(", "not": { "regex": "\\.on\\s*\\(" } },
+              { "regex": "\\.subscribe\\s*\\(" },
+              {
+                "any": [
+                  { "regex": "(?i)supabase\\w*\\s*(\\([^)]*\\))?\\s*\\.channel\\s*\\(" },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@supabase/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
+              }
+            ]
           }
         },
         {
           "id": "assigned-channel",
           "rule": {
-            "kind": "variable_declarator",
-            "regex": "\\.channel\\s*\\(",
-            "not": {
-              "regex": "\\.on\\s*\\("
-            }
+            "all": [
+              { "kind": "variable_declarator", "regex": "\\.channel\\s*\\(", "not": { "regex": "\\.on\\s*\\(" } },
+              { "regex": "\\.subscribe\\s*\\(" },
+              {
+                "any": [
+                  { "regex": "(?i)supabase\\w*\\s*(\\([^)]*\\))?\\s*\\.channel\\s*\\(" },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@supabase/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} subscribes to a channel with no .on() filter in the same statement. Add an .on() handler with event and table scope so the client does not stream everything."
   }

@@ -2,7 +2,7 @@
   "$schema": "../../../../../../../schema/fixture.v1.json",
   "language": "typescript",
   "params": {},
-  "target": "src/legacy/anon-async.ts",
+  "target": "src/legacy/anon-async.tsx",
   "before": null,
   "expect": {
     "verdict": "fail",
@@ -13,9 +13,9 @@
     ]
   },
   "trap": {
-    "family": "async-anonymous-default",
+    "family": "async-arrow",
     "origin": "forge",
-    "discovered": "2026-10-03",
-    "note": "async does not name the function; the default export is still anonymous and breaks stack traces and fast refresh."
+    "discovered": "2026-12-25",
+    "note": "async does not give the component a name."
   }
 }

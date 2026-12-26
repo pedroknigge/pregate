@@ -1,0 +1,3 @@
+import { ref } from "./registry-core";
+
+export const empty = ref(null);

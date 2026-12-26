@@ -1,0 +1,3 @@
+import { bot } from "./discord";
+
+export const room = bot.channel("general");

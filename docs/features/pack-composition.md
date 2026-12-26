@@ -63,7 +63,7 @@ proposal, but it does not change the project's preset, lock or local consent.
 An already registered namespace is rejected rather than overwritten. Adding a
 source alone does not activate its methodologies.
 
-Read the displayed diff, then run its exact command in a separate terminal:
+Read the displayed diff, then run its exact command, in a terminal or on a harness `!` line:
 
 ```text
 pregate approve <displayed code>
@@ -92,8 +92,8 @@ Without `--only`, enabling a methodology preserves its existing overrides. It
 does not erase custom limits or previously disabled optional rules. All core rules
 activate automatically; removing a core methodology selection does not disable it.
 Core enable restores explicitly disabled aliases, and --only proposes individual
-selection through off overrides. Core enforces unless explicitly disabled in a
-reviewed contract; its builtin source cannot be removed.
+selection through off overrides. In a `shadow` or `enforce` contract core enforces unless explicitly
+disabled in review, and in an `advisor` one it informs; its builtin source cannot be removed.
 
 Every candidate is compiled before approval. Conflicting singleton check
 parameters or severities are reported with the compiler's `resolve`/override
@@ -158,4 +158,5 @@ approval are revalidated; a changed candidate is rejected.
 All modifying commands retain a direct human terminal prompt when `--preview` is
 omitted. A human can use `--yes` for automation. `--yes` and `--preview` cannot be
 combined. Agents can inspect and prepare literal `--preview` commands through the
-shell guard; ordinary agent shell calls cannot apply or self-approve the contract.
+shell guard. The guard does not deny the approving forms, so the agent must leave them to
+the human; the approval log records a confirmation given without a terminal.

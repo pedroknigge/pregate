@@ -1,0 +1,5 @@
+import EventEmitter from "events";
+import { useState } from "react";
+
+export const emitter = new EventEmitter();
+export const useFeed = () => useState(emitter);

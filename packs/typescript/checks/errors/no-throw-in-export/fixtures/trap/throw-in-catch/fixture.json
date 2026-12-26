@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/wrap.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "throw-in-catch",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A throw in the catch block leaves the function. Only a throw in the try body is caught."
+  }
+}

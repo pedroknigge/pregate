@@ -16,9 +16,9 @@ rule. Scope coverage, rule coverage and verified behavior are different facts.
 
 Coverage also reports `sourceLikeInventoried`, unsupported source-like
 paths and advisory role groups: production candidates, tests, examples, fixtures
-and vendor/generated conventions. Unsupported `.astro`, `.vue`, `.svelte` and other
-source-like files remain visible even though their bodies have no parser analysis.
-`.astro` is inventoried and is not parsed.
+and vendor/generated conventions. `.astro` and other source-like files with no
+parser stay visible as unsupported. In a `.vue` or `.svelte` file the `<script>` blocks
+are parsed and checked; the template markup is not.
 Each role reports parser-supported, in-scope, outside-scope, excluded and unsupported
 counts. Role labels come from path conventions; they do not exclude files or
 certify that a file is production code. A monorepo cannot claim whole-project
@@ -73,8 +73,8 @@ exclusions. It never broadens a TypeScript annotation rule into JS/MJS.
 Existing user-authored rule paths, exclusions or `within` are preserved.
 Exact `vue` declarations in dependencies, devDependencies, and peer dependencies
 recommend Vue methodologies in their owning package. A `.vue` file also recommends
-Vue; that file does not add a package owner. This does not add a Vue SFC parser;
-`.vue` bodies remain visibly unsupported. A similarly named dependency does
+Vue; that file does not add a package owner. This does not add a Vue template
+parser; only the `<script>` blocks of a `.vue` file are checked. A similarly named dependency does
 not count as a declaration of Vue. A `.vue` file or `vue` declaration that appears
 only under a docs site, examples tree, fixtures tree, or website folder does not
 recommend Vue. The same evidence in primary source still does.
@@ -147,7 +147,9 @@ See [layers with evidence](agent-proposed-contract.md#layers-with-evidence).
 
 ## Folders left out of analysis
 
-`pregate enable` reads the tree before it turns protection on. It proposes
+In a project that already has a contract, `pregate enable` reads the tree before it
+turns protection on. The first `enable`, which creates the contract, does not; run
+`pregate audit` after it. The scan proposes
 folders that usually produce false positives: `vendor/`, `third_party/`,
 `external/`, generated output (`dist/`, `build/`, `out/`, `.next/`,
 `coverage/`, `generated/`, a `*_pb` directory, and a codegen directory whose
@@ -172,8 +174,7 @@ a folder out of analysis is not permission to hide an edit in it.
 `pregate audit` runs the same scan. It prints only candidates that are not
 already excluded, and prepares a review the harness can accept with
 `pregate approve --yes --digest <sha>`. It does not write the preset or the
-lock. `pregate enable` and `pregate disable` stay on a separate terminal, so
-audit does not ask for `pregate enable`.
+lock.
 
 An informational `UNVERIFIED` Stop notice does not prevent editing. The engine
 records it once per session unless the coverage notice changes. A harness can

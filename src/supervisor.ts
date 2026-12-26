@@ -75,7 +75,7 @@ function startupCheckpoint(file: string): boolean {
 }
 
 // Output goes to files: a surviving grandchild cannot keep the harness's pipes open past the
-// deadline. The deadline races process exit. On expiry the engine is killed and the deny is
+// deadline. The deadline races process exit. On expiry the engine is killed and the answer is
 // returned only after that process has exited, so a caller that ignores SIGTERM cannot outlive it.
 // Reading stdin stays inside the original deadline, and a child that never prints a checkpoint is
 // still killed there. The first input or admission line means the engine is executing, so a cold

@@ -1,0 +1,11 @@
+import { Controller, Get } from "routing-controllers";
+import { UserRepository } from "./user.repository";
+
+@Controller("/users")
+export class UserController {
+  @Get("/")
+  createList(res: { status(code: number): void }) {
+    res.status(200);
+    return new UserRepository();
+  }
+}

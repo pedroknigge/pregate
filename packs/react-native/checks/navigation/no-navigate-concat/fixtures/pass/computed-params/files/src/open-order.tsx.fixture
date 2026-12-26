@@ -1,0 +1,3 @@
+export function openOrder(navigation: { navigate: (r: string, p: object) => void }, name: string, page: number): void {
+  navigation.navigate("Order", { title: `Order of ${name}`, page: page + 1 });
+}

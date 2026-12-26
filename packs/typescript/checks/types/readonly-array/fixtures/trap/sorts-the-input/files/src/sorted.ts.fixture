@@ -1,0 +1,4 @@
+export function sorted(items: number[]): number[] {
+  return items.sort();
+}
+export const newestFirst = (items: string[]): string[] => items.reverse();

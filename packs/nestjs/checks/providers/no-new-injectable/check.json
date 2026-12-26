@@ -1,1 +1,29 @@
-{"$schema": "../../../../../schema/check.v1.json", "area": "providers", "cardinality": "singleton", "dimension": "nestjs.new-provider", "feedback": {"message": "{symbol} constructs a provider with new. Let the injector build it and inject it instead."}, "id": "nestjs/providers/no-new-injectable", "impl": {"kind": "pattern", "patterns": {"typescript": [{"id": "provider-new", "rule": {"kind": "new_expression", "regex": "\\bnew\\s+\\w*(Service|Repository|Provider)\\s*\\("}}]}}, "minSeverity": null, "params": {}, "phase": ["pre", "stop", "commit", "ci"], "version": "1.0.0"}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "area": "providers",
+  "cardinality": "singleton",
+  "dimension": "nestjs.new-provider",
+  "feedback": { "message": "{symbol} constructs a provider with new. Let the injector build it and inject it instead." },
+  "id": "nestjs/providers/no-new-injectable",
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "provider-new",
+          "rule": {
+            "all": [
+              { "kind": "new_expression", "regex": "\\bnew\\s+\\w*(Service|Repository|Provider)\\s*\\(" },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@nestjs/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
+          },
+          "ignores": ["**/*.{test,spec,e2e-spec,test-d}.*", "**/{test,tests,__tests__}/**"]
+        }
+      ]
+    }
+  },
+  "minSeverity": null,
+  "params": {},
+  "phase": ["pre", "stop", "commit", "ci"],
+  "version": "1.0.0"
+}

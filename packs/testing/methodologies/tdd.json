@@ -95,7 +95,7 @@
       },
       "why": "When a test wraps an operation in try/catch and asserts inside the catch block, a regression where the operation stops throwing skips the catch block and lets the test pass silently.",
       "fixHint": "Use `expect(() => fn()).toThrow(...)` for synchronous throws or `await expect(promise).rejects.toThrow(...)` for async rejections.",
-      "avoid": "try/finally blocks without a catch clause (used for resource teardown) pass. Only try statements with a catch clause inside test() or it() callbacks are flagged.",
+      "avoid": "Only a try statement inside test() or it() whose catch clause has an assertion is reported. A catch that ignores the error, stores it for a later assertion or rejects a promise passes, and so does try/finally without a catch. A try that fails when nothing is thrown passes: it has a throw or a fail call, a throw or a fail call follows it, the test declares expect.assertions(n), or the catch sets a variable and the next statement is an assertion. A throw inside a nested callback does not count.",
       "examples": {
         "pass": "pass/expect-to-throw",
         "fail": "fail/manual-try-catch-in-test"

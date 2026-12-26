@@ -1,0 +1,7 @@
+export async function save(rows: Row[]) {
+  await db.transaction(async (tx) => {
+    for (const row of rows) {
+      await tx.insert(orders).values(row);
+    }
+  });
+}

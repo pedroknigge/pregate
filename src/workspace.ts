@@ -13,7 +13,8 @@ import type { BaselineRead, Cause, Read, Snapshot } from "./types.ts";
 const SKIP = new Set([".git", ".pregate", "node_modules", ".claude", ".cursor", ".codex", ".grok", ".gemini", "dist", "build", ".venv", "venv", "__pycache__"]);
 
 // base: what the edit window is measured against (Pre: the file on disk; Stop and check: before).
-export interface FileState { rel: string; base: string | null; before: string | null; after: string | null }
+// `from`: the path a renamed file had, when its "before" must be judged there.
+export interface FileState { rel: string; base: string | null; before: string | null; after: string | null; from?: string }
 // What a call's other files will hold (null: deleted), by lowercased absolute path (A26, MH-09).
 export type Overlay = Map<string, string | null>;
 export type StagedOrBaseMode = { kind: "staged" } | { kind: "base"; sha: string };
@@ -274,13 +275,21 @@ export function changes(root: string, m: StagedOrBaseMode): FileState[] | Cause 
   const fresh = m.kind === "staged" ? [] : changed(root, ["ls-files", "--others", "--exclude-standard", "-z", "--", "."]);
   if (listed === null || fresh === null) return gitFailure();
   const rels = owned(root, [...new Set([...listed, ...fresh])].sort(), tracked);
-  const befores = base === null ? [] : rels.map((rel) => `${base}:./${rel}`);
+  // A renamed file is not a new one: it keeps the text of its source, and an absent source is not a
+  // deletion. The review judges that text at the old path, so a move into a rule's scope still counts.
+  const moved = base === null ? new Map<string, string>() : renames(root, [...(m.kind === "staged" ? ["--cached"] : []), base]);
+  const sourceOf = (rel: string): string => moved.get(rel) ?? rel;
+  const befores = base === null ? [] : rels.map((rel) => `${base}:./${sourceOf(rel)}`);
   const texts = catFileBatch(root, [...befores, ...(m.kind === "staged" ? rels.map((rel) => `:./${rel}`) : [])]);
   if (texts === null) return gitFailure();
-  return rels.map((rel, k) => {
+  const reviewed = new Set(rels);
+  const gone = new Set([...moved].filter(([rel]) => reviewed.has(rel)).map(([, source]) => source));
+  return rels.flatMap((rel, k) => {
     const before = base === null ? null : texts[k] ?? null;
     const after = m.kind === "staged" ? texts[befores.length + k] ?? null : readText(join(root, rel));
-    return { rel, base: before, before, after: textOf(after) };
+    if (after === null && gone.has(rel)) return [];
+    const from = moved.get(rel);
+    return [{ rel, base: before, before, after: textOf(after), ...(from === undefined ? {} : { from }) }];
   });
 }
 
@@ -387,8 +396,11 @@ export function snapshotReader(sid: string, snap: Snapshot): BaselineRead {
 
 // Destination → source for every rename Git detects between the snapshot's HEAD and the tree.
 function renamedSince(snap: Snapshot): Map<string, string> {
-  if (snap.head === null) return new Map();
-  const fields = changed(snap.root, ["diff", "--name-status", "--relative", "-M", "-z", snap.head, "--", "."]) ?? [];
+  return snap.head === null ? new Map() : renames(snap.root, [snap.head]);
+}
+
+function renames(root: string, revs: string[]): Map<string, string> {
+  const fields = changed(root, ["diff", "--name-status", "--relative", "-M", "-z", ...revs, "--", "."]) ?? [];
   const out = new Map<string, string>();
   // Each entry is a status, then one path, or source and destination for a rename or copy.
   for (let i = 0; i < fields.length;) {

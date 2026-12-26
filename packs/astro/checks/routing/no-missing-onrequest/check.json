@@ -13,47 +13,20 @@
       "typescript": [
         {
           "id": "no-missing-onrequest",
+          "since": { "dependencies": ["astro"], "version": "0.0.0" },
           "rule": {
             "kind": "program",
             "not": {
               "has": {
                 "stopBy": "end",
                 "any": [
-                  {
-                    "kind": "export_statement",
-                    "regex": "export\\s+(async\\s+)?function\\s+onRequest\\b"
-                  },
-                  {
-                    "kind": "export_statement",
-                    "regex": "export\\s+(const|let|var)\\s+onRequest\\b"
-                  },
+                  { "kind": "export_statement", "regex": "export\\s+(async\\s+)?function\\s+onRequest\\b" },
+                  { "kind": "export_statement", "regex": "export\\s+(const|let|var)\\s+onRequest\\b" },
                   {
                     "kind": "export_specifier",
                     "any": [
-                      {
-                        "has": {
-                          "field": "alias",
-                          "regex": "^onRequest$"
-                        }
-                      },
-                      {
-                        "all": [
-                          {
-                            "not": {
-                              "has": {
-                                "field": "alias",
-                                "regex": "."
-                              }
-                            }
-                          },
-                          {
-                            "has": {
-                              "field": "name",
-                              "regex": "^onRequest$"
-                            }
-                          }
-                        ]
-                      }
+                      { "has": { "field": "alias", "regex": "^onRequest$" } },
+                      { "all": [{ "not": { "has": { "field": "alias", "regex": "." } } }, { "has": { "field": "name", "regex": "^onRequest$" } }] }
                     ]
                   }
                 ]
@@ -78,13 +51,6 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} does not export a named onRequest. Astro reads that export from src/middleware; a default export is ignored."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} does not export a named onRequest. Astro reads that export from src/middleware; a default export is ignored." }
 }

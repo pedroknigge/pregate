@@ -14,54 +14,36 @@
         {
           "id": "empty-deletemany-filter",
           "rule": {
-            "kind": "call_expression",
             "all": [
               {
-                "has": {
-                  "field": "function",
-                  "kind": "member_expression",
-                  "has": {
-                    "field": "property",
-                    "regex": "^deleteMany$"
-                  }
-                }
-              },
-              {
-                "has": {
-                  "field": "arguments",
-                  "any": [
-                    {
-                      "regex": "^\\(\\s*\\)$"
-                    },
-                    {
-                      "has": {
-                        "nthChild": {
-                          "position": 1,
-                          "ofRule": {
-                            "not": {
-                              "kind": "comment"
-                            }
+                "kind": "call_expression",
+                "all": [
+                  { "has": { "field": "function", "kind": "member_expression", "has": { "field": "property", "regex": "^deleteMany$" } } },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "any": [
+                        { "regex": "^\\(\\s*\\)$" },
+                        {
+                          "has": {
+                            "nthChild": { "position": 1, "ofRule": { "not": { "kind": "comment" } } },
+                            "kind": "object",
+                            "regex": "^\\{\\s*\\}$"
                           }
-                        },
-                        "kind": "object",
-                        "regex": "^\\{\\s*\\}$"
-                      }
+                        }
+                      ]
                     }
-                  ]
-                }
-              }
+                  }
+                ]
+              },
+              { "not": { "has": { "field": "function", "has": { "field": "object", "regex": "(?i)prisma|(^|\\.)(db|tx|trx)\\s*\\.\\s*\\w+$" } } } }
             ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} calls deleteMany with no filter or an empty {} filter, wiping the entire collection. Pass an explicit document filter."
   }

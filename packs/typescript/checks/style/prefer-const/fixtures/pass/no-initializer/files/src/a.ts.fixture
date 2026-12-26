@@ -1,0 +1,2 @@
+let key: string;
+export const read = () => key;

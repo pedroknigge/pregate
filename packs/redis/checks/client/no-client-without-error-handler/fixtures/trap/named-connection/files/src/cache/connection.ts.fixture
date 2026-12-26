@@ -1,0 +1,4 @@
+import Redis from "ioredis";
+
+const bullConnection = new Redis({ maxRetriesPerRequest: null });
+bullConnection.on("error", () => {});

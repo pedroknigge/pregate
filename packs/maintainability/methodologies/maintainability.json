@@ -17,15 +17,15 @@
       ],
       "check": "maintainability/control/no-deep-nesting",
       "defaults": { "max": 2 },
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "One Hundred Invariants for Code Maintainable by Future Humans",
         "locator": "FH Rule 24 / SE Rule 40",
         "paraphrase": "Control-flow nesting never exceeds two levels; deeper decisions are named functions."
       },
-      "why": "Deeply nested control structures strain working memory and obscure intent for future readers. An if whose body is only a return, continue, break, or throw is a guard clause and does not add a level.",
+      "why": "Deeply nested control structures strain working memory and obscure intent for future readers. An if whose body is only a return, continue, break, or throw is a guard clause and does not add a level. How deep is too deep is a project budget, so the default contract advises.",
       "fixHint": "Extract inner conditionals into small, well-named helper functions or use early return guard clauses.",
-      "avoid": "Hiding deep nesting in loops, switch branches, try blocks, or mixed control structures.",
+      "avoid": "Hiding deep nesting in loops, switch branches, try blocks, or mixed control structures. An else-if chain is reported once, at its first if. Inside another branch, an exit with no code after it is the last level of the nesting, not a guard clause.",
       "examples": {
         "pass": "pass/shallow-if",
         "fail": "fail/three-nested-if"
@@ -144,8 +144,8 @@
         {
           "with": "pstack/PS-COMMENT-001",
           "kind": "duplicates",
-          "why": "PS-COMMENT-001 reports every comment that carries @deprecated, so a bare @deprecated is reported by both rules, and a written notice is still reported by PS-COMMENT-001.",
-          "settle": "Migrating the callers and deleting the deprecated API satisfies both. Teams that keep deprecated surfaces exclude the files that carry them from PS-COMMENT-001."
+          "why": "PS-COMMENT-001 reports a @deprecated tag with no text after it, so a bare @deprecated is reported by both rules. A written notice is not reported by PS-COMMENT-001.",
+          "settle": "Migrating the callers and deleting the deprecated API satisfies both. A team that keeps a deprecated API writes the notice MAINT-DEPR-001 asks for."
         }
       ],
       "check": "maintainability/contracts/deprecation-notice",

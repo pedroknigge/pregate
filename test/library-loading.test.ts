@@ -28,7 +28,7 @@ console.log(JSON.stringify({ observed, sources: sources.length, fixtures: Object
       .map(pair => pair.parent()!);
     expect(literals).toHaveLength(2);
     const edits = literals.map(literal => {
-      const counter = literal.text().includes("/fixtures/") ? "fixtureConstructions" : "policyConstructions";
+      const counter = literal.text().includes("/fixtures/pass/") ? "fixtureConstructions" : "policyConstructions";
       return literal.replace(`(globalThis.${counter} = (globalThis.${counter} ?? 0) + 1, ${literal.text()})`);
     });
     const executable = join(area, "observed.js");

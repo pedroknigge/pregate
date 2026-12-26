@@ -33,9 +33,9 @@
         "locator": "let that is never reassigned",
         "paraphrase": "If a binding is never assigned again, const says so. let promises a later assignment that does not exist."
       },
-      "why": "Fidelity: same-file. A let with no assignment, update, or destructuring assignment in this file should be const. Mutation such as push is not a reassignment, so the binding is still const. var and parameter mutation belong to senior, not this rule.",
+      "why": "Fidelity: same-file. A let with an initial value and no assignment, compound assignment, update, loop-header or destructuring assignment in this file should be const. Mutation such as push is not a reassignment, so the binding is still const. var and parameter mutation belong to senior, not this rule.",
       "fixHint": "Change the let to const. If the binding is assigned later in this file, keep let.",
-      "avoid": "A for-loop i++ is a reassignment. An inner let is a different binding from an outer one with the same name. An assignment in another file, including to an export, is invisible. declare let is skipped. push, index writes, and property writes do not count as reassignment.",
+      "avoid": "A for-loop i++ is a reassignment, and it keeps the other names of that loop header. A let with no initial value and a .vue or .svelte script, whose template can assign the binding, are skipped. An inner let is a different binding from an outer one with the same name. An assignment in another file, including to an export, is invisible. declare let is skipped. push, index writes, and property writes do not count as reassignment.",
       "examples": {
         "pass": "pass/reassigned",
         "fail": "fail/never-reassigned"
@@ -89,7 +89,7 @@
       },
       "why": "The outermost array of a directly exported function or arrow parameter, and of a property on a directly exported interface or type alias, must be readonly T[] or ReadonlyArray<T>. The same applies to an array property inside the type of such a parameter. TS-READONLY-001 is a different, opt-in rule about every public property.",
       "fixHint": "Write readonly string[] or ReadonlyArray<string>. Copy before sorting. A readonly modifier on the property does not make the array readonly.",
-      "avoid": "Nested arrays inside an outer ReadonlyArray are not walked. Class methods are not included. A function that is only re-exported by export { load } is not seen. A local function is not included.",
+      "avoid": "Nested arrays inside an outer ReadonlyArray are not walked. A property of a nested object, and an array inside a type argument or a function type, are not included. A rest parameter, and a parameter that the function itself writes to (push, splice, an index), cannot be readonly and are not reported. A parameter that the function sorts or reverses is reported: copy it, or use toSorted or toReversed. Class methods are not included. A function that is only re-exported by export { load } is not seen. A local function is not included.",
       "examples": {
         "pass": "pass/readonly-param",
         "fail": "fail/param"

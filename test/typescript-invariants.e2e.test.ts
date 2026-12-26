@@ -228,12 +228,13 @@ test("the hook allows and denies the new TypeScript rules only after they are en
     expect(checked.text).not.toContain(rule);
   }
 
-  const params = "export function save(draft: boolean, notify: boolean): void {\n  return;\n}\n";
+  const params = "export function save(draft: boolean, notify: boolean): void {\n  if (draft) return;\n  if (notify) announce();\n}\n";
   const paramHook = p.hook(sid, "src/params.ts", params);
-  denied(paramHook, "senior/SR-FLAG-001");
+  warned(paramHook, "senior/SR-FLAG-001");
   expect(paramHook.text).not.toContain("senior/SR-FLAG-002");
   const paramCheck = p.run(["check", "--stdin", "--path", "src/params.ts"], params);
-  expect(paramCheck.code, paramCheck.text + paramCheck.error).toBe(1);
+  expect(paramCheck.code, paramCheck.text + paramCheck.error).toBe(0);
+  expect(paramCheck.text).toContain("PREGATE WARN");
   expect(paramCheck.text).toContain("senior/SR-FLAG-001");
   expect(paramCheck.text).not.toContain("senior/SR-FLAG-002");
 });

@@ -12,6 +12,8 @@ pregate audit --repo /path/to/project --json
 pregate audit --incremental --plan --json
 pregate audit --fresh --json
 pregate audit --incremental --jsonl > audit.jsonl
+pregate audit --sarif > audit.sarif
+pregate audit --strict
 ```
 
 Default text shows totals, live policy, analysis and
@@ -25,8 +27,9 @@ assertion. When the project has bound no verifier at all, the compact view
 prints one line in their place, `Project verification: not adopted`, with the
 count; `--full` and the machine outputs still list every requirement. Adopted
 assertions with failed or missing evidence remain visible.
-Use `pregate audit --full` for the complete human view, or `--json`/`--jsonl` for
-all machine evidence. These output formats are mutually exclusive.
+Use `pregate audit --full` for the complete human view, `--json`/`--jsonl` for
+all machine evidence, or `--sarif` for a SARIF 2.1.0 report that GitHub Code
+Scanning reads. These output formats are mutually exclusive.
 The compact presentation does not reduce analysis, change verdicts or impose a
 total output-byte budget: an individual message can still be long. `--plan`
 explicitly appends the complete advisory plan even to the compact view.
@@ -36,12 +39,12 @@ exclusions, check versions, lock/content hashes, scanned-file hashes, analysis
 errors and elapsed time. Findings are independent of the live enforcement policy:
 a shadow or warning policy does not make existing debt disappear.
 
-All 68 core defaults are active in core 0.0.1.
+All 68 core defaults are active.
 The 64 software and maintainability obligations appear in
 the separate `fitness` array, evaluated once per project rather than once per
 file. Each entry includes its exact English `statement`, `fixHint`, status and
-evidence reason. Missing or stale verification is `unverified` and makes the
-audit incomplete; it is not a counted static violation or a passing requirement.
+evidence reason. Missing or stale verification is `unverified` and is
+listed; an adopted assertion without current passing evidence gives exit 1. It is not a counted static violation or a passing requirement.
 See [project fitness](project-fitness.md) to bind and run reviewed assertions.
 
 Static pattern, metric and import rules are evaluated regardless of their
@@ -61,8 +64,8 @@ static checks are supported (see
 [language boundaries](language-analysis.md)). `fileCoverage` lists the selected
 static rules applying to every parsed file. Parsed Python/Go/Rust files without an
 applicable language policy appear as `uncovered`; they do not pass silently.
-Unsupported source files in scope and syntax/import failures are visible and make the result
-incomplete. Nested projects with their own presets are excluded from the parent's
+Unsupported source files in scope are listed. Syntax and import failures make the
+result incomplete (exit 2). Nested projects with their own presets are excluded from the parent's
 contract; audit each one separately. Engine/state, dependency/build folders and
 symlinks are not traversed. Git-tracked regular authored files under a folder
 named `build/` are inventoried; that folder name alone does not prove generated
@@ -86,13 +89,17 @@ carry no such line; use the process exit code and `errors` there.
 
 Exit codes:
 
-- `0`: no static violations, failed/unverified fitness requirements or unresolved
-  analysis in the audited scope.
-- `1`: static violations exist, including shadow observations and warnings, or
-  a current project fitness verification failed.
-- `2`: invalid contract/input, unsupported or uncovered source files, analysis failure or
-  detected changes during the audit, or unverified fitness requirements; partial
-  findings remain useful evidence. Incompleteness takes precedence over static debt.
+- `0`: nothing blocks under the live policy. Advisor, shadow and warning findings,
+  coverage gaps and unbound requirements can still be listed.
+- `1`: a finding of a rule that enforces with severity `deny` or `ask` exists (the
+  no-new ratchet is not applied), or an adopted assertion failed or has no current
+  passing evidence, in any mode.
+- `2`: invalid arguments, contract or input, analysis failure, or changes detected
+  during the audit; partial findings remain useful evidence. This takes precedence
+  over 1.
+
+`--strict` asks for complete compliance: any finding gives 1, also shadow, advisor and
+warning ones, and unsupported or uncovered files or unverified requirements give 2.
 
 Rules needing changes may still be skipped on exit 0; always read the coverage
 inventory. Syntax failures cannot establish other rules on that file. Independent
@@ -186,8 +193,8 @@ All records have `schemaVersion: 1` and a `type`:
   An unexpected failure after `start` has no `end` record.
 
 An `end` record means evaluation finished, not that compliance passed. Exit 2
-still reports unverified fitness, unsupported/uncovered files, analysis errors
-or changes detected by the final content/contract check. Each earlier finding
+reports analysis errors or changes detected by the final content/contract check, and
+with `--strict` also unverified fitness and unsupported or uncovered files. Each earlier finding
 is provisional until that check. A stream without `end` is interrupted or failed;
 do not treat its partial count as a complete inventory. A broken output stops
 the audit; it cannot emit a successful final record to that destination.
@@ -210,8 +217,8 @@ asserted the full violation count and no analysis/stability failures.
 
 Run the current benchmark from the repository root with `bun run scripts/bench-audit.ts`.
 It preserves all default core rules and currently expects 64 unverified requirements, so
-the synthetic tree's audit is explicitly incomplete (exit 2) alongside its
-10,000 static violations. It does not provide project verification bindings.
+the synthetic tree's `audit --strict` is explicitly incomplete (exit 2) alongside its
+10,000 static violations. Without `--strict`, unverified requirements do not change the exit code. It does not provide project verification bindings.
 The timing above records the earlier Bun 1.3.14 run; new runs print their own
 timings and incomplete state. This is
 a generated scale fixture, not a pilot on a real dependency graph, a universal

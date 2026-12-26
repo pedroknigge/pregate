@@ -14,12 +14,313 @@
         {
           "id": "process-exit",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "^process\\.exit$"
+            "all": [
+              {
+                "kind": "call_expression",
+                "has": {
+                  "field": "function",
+                  "regex": "^process\\.exit$"
+                }
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "kind": "program",
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "export_statement"
+                      },
+                      {
+                        "kind": "assignment_expression",
+                        "has": {
+                          "field": "left",
+                          "regex": "^(module\\.)?exports\\b"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "not": {
+              "any": [
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "hash_bang_line"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "import_statement",
+                          "has": {
+                            "field": "source",
+                            "regex": "^.(commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg|@clack/prompts|@inquirer/prompts|inquirer|enquirer|prompts|ora|listr2|@oclif/core).$"
+                          }
+                        },
+                        {
+                          "kind": "call_expression",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^require$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "arguments",
+                                "has": {
+                                  "kind": "string",
+                                  "regex": "^.(commander|yargs|yargs/yargs|cac|meow|minimist|sade|citty|clipanion|mri|arg|@clack/prompts|@inquirer/prompts|inquirer|enquirer|prompts|ora|listr2|@oclif/core).$"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "expression_statement",
+                    "inside": {
+                      "kind": "program"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "function",
+                          "any": [
+                            {
+                              "kind": "parenthesized_expression"
+                            },
+                            {
+                              "kind": "member_expression",
+                              "has": {
+                                "field": "property",
+                                "regex": "^(then|catch|finally)$"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "inside": {
+                          "any": [
+                            {
+                              "kind": "expression_statement",
+                              "inside": {
+                                "kind": "program"
+                              }
+                            },
+                            {
+                              "any": [
+                                {
+                                  "kind": "await_expression"
+                                },
+                                {
+                                  "kind": "unary_expression"
+                                }
+                              ],
+                              "inside": {
+                                "kind": "expression_statement",
+                                "inside": {
+                                  "kind": "program"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "function_declaration"
+                      },
+                      {
+                        "kind": "variable_declarator"
+                      }
+                    ],
+                    "has": {
+                      "field": "name",
+                      "regex": "^(main|bootstrap|start|startServer|terminate|\\w*[sS]hutdown\\w*)$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^process\\.(on|once|addListener)$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "if_statement",
+                    "has": {
+                      "field": "condition",
+                      "regex": "require\\.main\\b|import\\.meta\\.main\\b|process\\.argv\\[1\\]"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "all": [
+                      {
+                        "has": {
+                          "stopBy": "end",
+                          "any": [
+                            {
+                              "kind": "identifier",
+                              "regex": "^parentPort$"
+                            },
+                            {
+                              "kind": "call_expression",
+                              "has": {
+                                "field": "function",
+                                "regex": "^process\\.send(\\?\\.|!)?$"
+                              }
+                            },
+                            {
+                              "kind": "call_expression",
+                              "all": [
+                                {
+                                  "has": {
+                                    "field": "function",
+                                    "regex": "^process\\.(on|once|addListener)$"
+                                  }
+                                },
+                                {
+                                  "has": {
+                                    "field": "arguments",
+                                    "has": {
+                                      "kind": "string",
+                                      "regex": "^.message.$"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "has": {
+                            "stopBy": "end",
+                            "kind": "call_expression",
+                            "has": {
+                              "field": "function",
+                              "regex": "(^|\\.)(listen\\w*|create\\w*Server|serve|(start|run|launch)\\w*Server)$|[sS]erver\\.start$"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
             }
-          }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
+            "**/test.*",
+            "**/bench/**",
+            "**/benches/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*",
+            "tools/**",
+            "**/scripts/**",
+            "**/script/**",
+            "**/bin/**",
+            "**/cli/**",
+            "**/cli.*",
+            "**/*.config.*",
+            "**/gulpfile.*",
+            "**/gruntfile.*",
+            "**/seed.*",
+            "**/seeds/**",
+            "**/*.setup.*",
+            "**/setupTests.*",
+            "**/setup-tests.*",
+            "**/test-utils/**",
+            "**/test-utils.*",
+            "**/cypress/**",
+            "**/playwright/**",
+            "docs/**",
+            "examples/**",
+            "example/**",
+            "playground/**",
+            "playgrounds/**",
+            "sandbox/**",
+            "demo/**",
+            "demos/**",
+            "fixtures/**",
+            "packages/*/docs/**",
+            "packages/*/examples/**",
+            "packages/*/example/**",
+            "packages/*/playground/**",
+            "packages/*/playgrounds/**",
+            "packages/*/sandbox/**",
+            "packages/*/demo/**",
+            "packages/*/demos/**",
+            "packages/*/fixtures/**",
+            "**/__fixtures__/**",
+            "**/.vitepress/**",
+            "**/.vuepress/**",
+            "**/.docusaurus/**",
+            "**/.storybook/**",
+            "{example,playground,sandbox,demo}.*",
+            "{build,watch,copy,prebuild,postbuild,preinstall,install,postinstall}.{js,cjs,mjs,ts,cts,mts}",
+            "remix.init/**",
+            "**/{child,worker}-{process,processor}.*",
+            "**/{child,worker}{Process,Processor}.*",
+            "**/{Child,Worker}{Process,Processor}.*",
+            "**/.agents/**",
+            "**/.claude/**"
+          ]
         }
       ]
     }

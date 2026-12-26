@@ -14,48 +14,48 @@
         {
           "id": "inject-in-lifecycle-hook",
           "rule": {
-            "kind": "call_expression",
-            "any": [
-              { "has": { "field": "function", "regex": "^inject$" } },
+            "all": [
               {
-                "all": [
-                  { "has": { "field": "function", "regex": "^takeUntilDestroyed$" } },
-                  { "has": { "field": "arguments", "regex": "^\\(\\s*\\)$" } }
-                ]
-              },
-              {
-                "all": [
-                  { "has": { "field": "function", "regex": "^effect$" } },
-                  { "not": { "has": { "field": "arguments", "regex": "\\binjector\\b" } } }
-                ]
-              }
-            ],
-            "inside": {
-              "stopBy": "end",
-              "kind": "method_definition",
-              "has": {
-                "field": "name",
-                "regex": "^ng(OnInit|OnChanges|DoCheck|AfterContentInit|AfterContentChecked|AfterViewInit|AfterViewChecked|OnDestroy)$"
-              }
-            },
-            "not": {
-              "inside": {
-                "stopBy": "end",
                 "kind": "call_expression",
-                "has": { "field": "function", "regex": "(^|\\.)(runInInjectionContext|runInContext)$" }
-              }
-            }
+                "any": [
+                  { "has": { "field": "function", "regex": "^inject$" } },
+                  {
+                    "all": [
+                      { "has": { "field": "function", "regex": "^takeUntilDestroyed$" } },
+                      { "has": { "field": "arguments", "regex": "^\\(\\s*\\)$" } }
+                    ]
+                  },
+                  {
+                    "all": [
+                      { "has": { "field": "function", "regex": "^effect$" } },
+                      { "not": { "has": { "field": "arguments", "regex": "\\binjector\\b" } } }
+                    ]
+                  }
+                ],
+                "inside": {
+                  "stopBy": "end",
+                  "kind": "method_definition",
+                  "has": {
+                    "field": "name",
+                    "regex": "^ng(OnInit|OnChanges|DoCheck|AfterContentInit|AfterContentChecked|AfterViewInit|AfterViewChecked|OnDestroy)$"
+                  }
+                },
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": { "field": "function", "regex": "(^|\\.)(runInInjectionContext|runInContext)$" }
+                  }
+                }
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@angular/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} needs an injection context but runs inside a lifecycle hook. Move it to a field initializer or the constructor, or pass a DestroyRef or Injector explicitly."
   }

@@ -1,0 +1,7 @@
+<script lang="ts">
+  import { LL, Formatter } from "./i18n";
+  const title = $LL.header.title();
+  const total = $Formatter(12);
+</script>
+
+<h1>{title} {total}</h1>

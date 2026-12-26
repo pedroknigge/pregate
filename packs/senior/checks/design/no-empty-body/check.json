@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "senior/design/no-empty-body",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "area": "design",
   "cardinality": "singleton",
   "dimension": "design.empty-body",
@@ -34,13 +34,257 @@
               ]
             },
             "not": {
-              "inside": {
-                "stopBy": "neighbor",
-                "kind": "method_definition",
-                "regex": "^constructor\\b"
-              }
+              "any": [
+                {
+                  "inside": {
+                    "kind": "method_definition",
+                    "has": {
+                      "field": "name",
+                      "regex": "^constructor$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "any": [
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "function_expression"
+                      }
+                    ],
+                    "not": {
+                      "inside": {
+                        "any": [
+                          {
+                            "kind": "variable_declarator"
+                          },
+                          {
+                            "kind": "pair"
+                          },
+                          {
+                            "kind": "public_field_definition"
+                          },
+                          {
+                            "kind": "assignment_expression"
+                          },
+                          {
+                            "kind": "export_statement"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "any": [
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "function_expression"
+                      }
+                    ],
+                    "inside": {
+                      "any": [
+                        {
+                          "kind": "variable_declarator",
+                          "has": {
+                            "field": "name",
+                            "regex": "^_?(no_?[oO]p|ignore|swallow|suppress|discard|doNothing|nothing|empty)([A-Z_][\\w$]*)?$"
+                          }
+                        },
+                        {
+                          "kind": "pair",
+                          "has": {
+                            "field": "key",
+                            "regex": "^_?(no_?[oO]p|ignore|swallow|suppress|discard|doNothing|nothing|empty)([A-Z_][\\w$]*)?$"
+                          }
+                        },
+                        {
+                          "kind": "public_field_definition",
+                          "has": {
+                            "field": "name",
+                            "regex": "^_?(no_?[oO]p|ignore|swallow|suppress|discard|doNothing|nothing|empty)([A-Z_][\\w$]*)?$"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "any": [
+                      {
+                        "kind": "function_declaration"
+                      },
+                      {
+                        "kind": "method_definition"
+                      }
+                    ],
+                    "has": {
+                      "field": "name",
+                      "any": [
+                        {
+                          "regex": "^_?(no_?[oO]p|ignore|swallow|suppress|discard|doNothing|nothing|empty)([A-Z_][\\w$]*)?$"
+                        },
+                        {
+                          "regex": "^[A-Z][\\w$]*$"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "regex": "(?i)\\b(no-?op|(do|does) nothing|nothing to|intentional(ly)?|deliberate(ly)?|on purpose|by design|not needed|empty)\\b"
+                },
+                {
+                  "inside": {
+                    "has": {
+                      "field": "return_type",
+                      "kind": "asserts_annotation"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "any": [
+                      {
+                        "has": {
+                          "field": "parameter",
+                          "regex": "^_"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "parameters",
+                          "has": {
+                            "regex": "^_"
+                          },
+                          "not": {
+                            "has": {
+                              "any": [
+                                {
+                                  "kind": "required_parameter"
+                                },
+                                {
+                                  "kind": "optional_parameter"
+                                },
+                                {
+                                  "kind": "identifier"
+                                },
+                                {
+                                  "kind": "assignment_pattern"
+                                },
+                                {
+                                  "kind": "object_pattern"
+                                },
+                                {
+                                  "kind": "array_pattern"
+                                },
+                                {
+                                  "kind": "rest_pattern"
+                                }
+                              ],
+                              "not": {
+                                "regex": "^(\\.\\.\\.)?_"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "any": [
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "function_expression"
+                      }
+                    ],
+                    "inside": {
+                      "kind": "pair"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "method_definition",
+                    "inside": {
+                      "kind": "object"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "any": [
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "function_expression"
+                      }
+                    ],
+                    "inside": {
+                      "kind": "assignment_expression",
+                      "has": {
+                        "field": "left",
+                        "kind": "member_expression",
+                        "not": {
+                          "regex": "^(module\\.)?exports\\b|\\.prototype\\."
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "method_definition",
+                    "any": [
+                      {
+                        "has": {
+                          "kind": "override_modifier"
+                        }
+                      },
+                      {
+                        "inside": {
+                          "kind": "class_body",
+                          "inside": {
+                            "any": [
+                              {
+                                "kind": "abstract_class_declaration"
+                              },
+                              {
+                                "has": {
+                                  "field": "name",
+                                  "regex": "^(No_?[oO]p|Null|Silent|Dummy|Fake|Mock|Stub|Empty)|(No_?[oO]p|Null|Silent|Dummy|Fake|Mock|Stub|Base)$"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
             }
-          }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test.{js,jsx,mjs,cjs,ts,tsx}",
+            "**/*.test-d.*"
+          ]
         }
       ]
     }

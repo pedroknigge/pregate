@@ -1,0 +1,44 @@
+export async function load(users, client, seen) {
+  const pages = new Map();
+  await other.query("BEGIN");
+  for (const user of users) {
+    pages.set(user.id, await fetchPage(user.id));
+  }
+  for (const user of users) {
+    await client.query(user.id);
+  }
+  while (users.length > 0) {
+    const user = users.pop();
+    user.page = await fetchPage(user.id);
+  }
+  for (const user of users) {
+    let cursor;
+    do {
+      cursor = await fetchNext(user, cursor);
+    } while (cursor);
+  }
+}
+
+export async function commitFirst(client, rows) {
+  await client.query("BEGIN");
+  await client.query("COMMIT");
+  for (const row of rows) {
+    await client.query(row.text);
+  }
+}
+export async function settle(transactions, pipelines, txs, rows) {
+  for (const transaction of transactions) {
+    await notify(transaction);
+  }
+  for (const [id, tx] of txs) {
+    await tx.confirm(id);
+  }
+  for (let i = 0; i < txs.length; i++) {
+    const tx = txs[i];
+    await broadcast(tx);
+  }
+  const prices = new Map(rows);
+  for (const pipeline of pipelines) {
+    await bill(pipeline.id, prices);
+  }
+}

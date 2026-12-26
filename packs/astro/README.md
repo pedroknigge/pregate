@@ -2,7 +2,7 @@
 
 Astro checks for the TypeScript and JavaScript files Astro reads outside a template: `astro.config.*`, content collection config, `src/middleware`, `src/pages` endpoints, and `src/actions`. [Astro's content collections](https://docs.astro.build/en/guides/content-collections/) take a Zod schema, and [environment variables](https://docs.astro.build/en/guides/environment-variables/) cannot be both client and secret.
 
-The engine does not parse `.astro` files, the same limit as `.vue` and `.svelte`. `client:*` islands and `server:defer` are in `BACKLOG.md`. Fixtures are `.ts` and `.js` files.
+The engine does not parse `.astro` files. In `.vue` and `.svelte` files it parses only the `<script>` blocks. `client:*` islands and `server:defer` are in `BACKLOG.md`. Fixtures are `.ts` and `.js` files.
 
 ## Rules
 
@@ -15,6 +15,10 @@ The engine does not parse `.astro` files, the same limit as `.vue` and `.svelte`
 | `ASTRO-MW-001` | `src/middleware.ts` or `src/middleware/index.ts` with no named `onRequest` export. | Astro ignores a default export and does not run the middleware. | deny |
 | `ASTRO-ROUTE-001` | A lowercase `get`, `post`, `put`, `patch`, `options`, `head`, or `all` export from `src/pages`. | Only the uppercase method names are handlers. `_` files are not routes. | deny |
 | `ASTRO-ACTION-001` | `defineAction` in `src/actions` with a closed object and no `handler`. | The handler is the server function. `input` may be omitted. | deny |
+
+## File evidence
+
+`ASTRO-MW-001` and `ASTRO-ROUTE-001` read files that need no Astro import, so they apply only when a `package.json` above the file names `astro`. `ASTRO-SCHEMA-001` and `ASTRO-ADAPTER-001` need an import from `astro:content` or `astro/*`.
 
 ## Methodologies
 

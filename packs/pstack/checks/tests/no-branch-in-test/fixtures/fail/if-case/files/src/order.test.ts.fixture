@@ -1,3 +1,4 @@
-test("discount", () => {
-  if (vip) expect(price()).toBe(10);
+test("discount", async () => {
+  const order = await load("vip");
+  if (order.vip) expect(order.total).toBe(10);
 });

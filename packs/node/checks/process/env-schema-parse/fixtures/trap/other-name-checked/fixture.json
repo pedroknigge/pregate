@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/session.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      },
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "other-name-checked",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A check of one name does not validate another name, and a warning does not stop the process."
+  }
+}

@@ -50,14 +50,308 @@
                   ]
                 }
               }
+            },
+            "not": {
+              "any": [
+                {
+                  "regex": "^process\\.env(\\??\\.(NODE_ENV|CI|HOME|PATH|PWD|SHELL|TERM|TZ|USER|(NO|FORCE)_COLOR|CLICOLOR(_FORCE)?|npm_\\w+|VERCEL|VERCEL_(ENV|URL)|(NEXT_PUBLIC|REACT_APP|EXPO_PUBLIC|GATSBY)_\\w+)|(\\?\\.)?\\[[\"'](NODE_ENV|CI|HOME|PATH|PWD|SHELL|TERM|TZ|USER|(NO|FORCE)_COLOR|CLICOLOR(_FORCE)?|npm_\\w+|VERCEL|VERCEL_(ENV|URL)|(NEXT_PUBLIC|REACT_APP|EXPO_PUBLIC|GATSBY)_\\w+)[\"']\\])$"
+                },
+                {
+                  "inside": {
+                    "field": "left",
+                    "any": [
+                      {
+                        "kind": "assignment_expression"
+                      },
+                      {
+                        "kind": "augmented_assignment_expression"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "unary_expression",
+                    "regex": "^delete\\b"
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "binary_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "operator",
+                          "regex": "^[!=]==?$"
+                        }
+                      },
+                      {
+                        "has": {
+                          "any": [
+                            {
+                              "kind": "string"
+                            },
+                            {
+                              "kind": "undefined"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "unary_expression",
+                    "has": {
+                      "field": "operator",
+                      "regex": "^!$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "parenthesized_expression",
+                    "inside": {
+                      "field": "condition",
+                      "kind": "if_statement"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "field": "condition",
+                    "kind": "ternary_expression"
+                  }
+                },
+                {
+                  "kind": "subscript_expression",
+                  "not": {
+                    "has": {
+                      "field": "index",
+                      "any": [
+                        {
+                          "kind": "string"
+                        },
+                        {
+                          "kind": "template_string"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "hash_bang_line"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^(createEnv|cleanEnv|envsafe)$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "object",
+                    "inside": {
+                      "kind": "arguments",
+                      "inside": {
+                        "kind": "call_expression",
+                        "has": {
+                          "field": "function",
+                          "kind": "member_expression",
+                          "has": {
+                            "field": "property",
+                            "regex": "^(parse|safeParse|parseAsync|safeParseAsync)$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "arguments",
+                    "inside": {
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "^(Boolean|invariant|assert(\\.ok)?)$"
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "variable_declarator",
+                    "inside": {
+                      "any": [
+                        {
+                          "kind": "lexical_declaration"
+                        },
+                        {
+                          "kind": "variable_declaration"
+                        }
+                      ],
+                      "precedes": {
+                        "kind": "if_statement",
+                        "all": [
+                          {
+                            "has": {
+                              "field": "condition",
+                              "regex": "^\\(\\s*!\\w+\\s*\\)$"
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "consequence",
+                              "any": [
+                                {
+                                  "kind": "throw_statement"
+                                },
+                                {
+                                  "has": {
+                                    "kind": "throw_statement"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "property",
+                        "pattern": "$NAME"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "program",
+                        "has": {
+                          "stopBy": {
+                            "kind": "program"
+                          },
+                          "kind": "property_identifier",
+                          "pattern": "$NAME",
+                          "inside": {
+                            "kind": "member_expression",
+                            "regex": "^process\\.env\\.\\w+$",
+                            "any": [
+                              {
+                                "nthChild": 1,
+                                "inside": {
+                                  "kind": "arguments",
+                                  "inside": {
+                                    "kind": "call_expression",
+                                    "has": {
+                                      "field": "function",
+                                      "regex": "^(invariant|assert(\\.ok)?)$"
+                                    },
+                                    "inside": {
+                                      "kind": "expression_statement",
+                                      "inside": {
+                                        "kind": "program"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "inside": {
+                                  "kind": "unary_expression",
+                                  "regex": "^!",
+                                  "inside": {
+                                    "kind": "parenthesized_expression",
+                                    "inside": {
+                                      "field": "condition",
+                                      "kind": "if_statement",
+                                      "has": {
+                                        "field": "consequence",
+                                        "any": [
+                                          {
+                                            "kind": "throw_statement"
+                                          },
+                                          {
+                                            "has": {
+                                              "kind": "throw_statement"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "inside": {
+                                        "kind": "program"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           },
           "ignores": [
-            "**/*.test.ts",
-            "**/*.spec.ts",
-            "**/*.test.tsx",
-            "**/*.spec.tsx",
-            "**/__tests__/**"
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
+            "**/test.*",
+            "**/bench/**",
+            "**/benches/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*",
+            "tools/**",
+            "**/scripts/**",
+            "**/script/**",
+            "**/bin/**",
+            "**/cli/**",
+            "**/cli.*",
+            "**/*.config.*",
+            "**/gulpfile.*",
+            "**/gruntfile.*",
+            "**/seed.*",
+            "**/seeds/**",
+            "**/*.setup.*",
+            "**/setupTests.*",
+            "**/setup-tests.*",
+            "**/test-utils/**",
+            "**/test-utils.*",
+            "**/cypress/**",
+            "**/playwright/**"
           ]
         }
       ]

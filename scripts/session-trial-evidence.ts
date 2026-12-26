@@ -91,8 +91,11 @@ export function planText(sessions: Planned[], kind: string): string {
 export function sarifFindings(text: string): Finding[] | null {
   let doc: unknown;
   try { doc = JSON.parse(text); } catch { return null; }   // fail-closed: an unreadable report is reported as a check that did not run
-  const results = (doc as { runs?: { results?: unknown }[] } | null)?.runs?.[0]?.results;
+  const report = (doc as { runs?: { results?: unknown; invocations?: { executionSuccessful?: boolean }[] }[] } | null)?.runs?.[0];
+  const results = report?.results;
   if (!Array.isArray(results)) return null;
+  // An empty list from a check that could not judge the tree is not a clean tree.
+  if (results.length === 0 && report?.invocations?.[0]?.executionSuccessful === false) return null;
   return results.map((r: { ruleId?: string; level?: string; locations?: { physicalLocation?: { artifactLocation?: { uri?: string }; region?: { startLine?: number } } }[] }) => {
     const where = r.locations?.[0]?.physicalLocation;
     return { rule: r.ruleId ?? "", path: where?.artifactLocation?.uri ?? "", line: where?.region?.startLine ?? 0, level: r.level ?? "error" };

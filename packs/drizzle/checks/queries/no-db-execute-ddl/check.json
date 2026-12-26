@@ -14,19 +14,19 @@
         {
           "id": "execute-ddl",
           "rule": {
-            "kind": "call_expression",
             "all": [
               {
-                "has": {
-                  "field": "function",
-                  "regex": "\\.execute$"
-                }
+                "kind": "call_expression",
+                "all": [
+                  { "has": { "field": "function", "regex": "\\.execute$" } },
+                  { "has": { "field": "arguments", "regex": "(?i)\\b(CREATE|DROP|ALTER|TRUNCATE)\\b" } }
+                ]
               },
               {
-                "has": {
-                  "field": "arguments",
-                  "regex": "(?i)\\b(CREATE|DROP|ALTER|TRUNCATE)\\b"
-                }
+                "any": [
+                  { "has": { "field": "arguments", "regex": "^\\(\\s*sql(\\s*\\.\\s*raw)?\\b" } },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^drizzle-orm(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
               }
             ]
           }
@@ -34,13 +34,6 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} executes DDL at runtime. Change the schema through a drizzle-kit migration instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} executes DDL at runtime. Change the schema through a drizzle-kit migration instead." }
 }

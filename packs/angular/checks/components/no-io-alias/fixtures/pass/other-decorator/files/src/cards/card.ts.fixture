@@ -1,0 +1,5 @@
+import { Input } from "./decorators";
+
+export class Card {
+  @Input("label") label = "";
+}

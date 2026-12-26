@@ -81,6 +81,8 @@ test("mattpocock methodologies compile as optional warnings with test-only scope
   p.sources = [{ ns: "core", kind: "builtin", version: VERSIONS.core }, { ns: "mattpocock", kind: "library", version: "1.1.1" }];
   p.methodologies = ["mattpocock/testing", "mattpocock/design", "mattpocock/diagnosis"];
   p.enforcement = "enforce";
+  expect(compiled(p).rules.some((r) => r.id === "mattpocock/MP-CALLS-001")).toBe(false);   // off by default
+  p.overrides = { "mattpocock/MP-CALLS-001": "warn" };
   const lock = compiled(p);
   const code = 'vi.mock("./pricing");\nconst fn = vi.fn(x => x ? 1 : 0);\nexpect(value).toBe(value);\nexpect(fn).toHaveBeenCalledTimes(1);\nconsole.log("[DEBUG-probe] temporary");\nfunction wide(a, b, c, d, e) { return e; }\n';
   const review = (path: string) => {
@@ -99,6 +101,7 @@ test("mattpocock methodologies compile as optional warnings with test-only scope
     "mattpocock/MP-DEBUG-001", "mattpocock/MP-PARAMS-001",
   ]);
   p.methodologies = ["mattpocock/diagnosis"];
+  p.overrides = {};
   expect(compiled(p).rules.filter((r) => r.id.startsWith("mattpocock/")).map((r) => r.id))
     .toEqual(["mattpocock/MP-DEBUG-001"]);
 });
@@ -145,6 +148,10 @@ test("React preset denies Hooks in iterator callbacks but allows component callb
   expect(review("const Row = memo(function Row() { return useState(0); });")).not.toContain("react/REACT-CALLBACK-001");
 });
 
+// A rule for a framework that its files do not import asks the manifest for that framework.
+const manifestOf = (ns: string) => (rel: string): string | null =>
+  rel === "package.json" ? JSON.stringify({ dependencies: { [ns === "nextjs" ? "next" : ns]: "*" } }) : null;
+
 test.each([
   ["nextjs/NEXT-HEAD-001", { ns: "nextjs", method: "rendering", alias: "NEXT-HEAD-001", path: "src/app/layout.ts", valid: 'import { headers } from "next/headers";', invalid: 'import Head from "next/head";' }],
   ["authjs/AUTH-SERVER-001", { ns: "authjs", method: "session", alias: "AUTH-SERVER-001", path: "src/app/account/page.tsx", valid: '"use client"; import { signOut } from "next-auth/react"; export default function Page() { return <button onClick={() => signOut()}>Exit</button>; }', invalid: 'import { getSession } from "next-auth/react";' }],
@@ -166,7 +173,7 @@ test.each([
   p.overrides[`${ns}/${alias}`] = { enforcement: "enforce", severity: "deny" };
   const lock = compiled(p);
   const review = (code: string) => {
-    const out = analyze(lock, "pre", path, code, { read: () => null, now: clock });
+    const out = analyze(lock, "pre", path, code, { read: manifestOf(ns), now: clock });
     if ("cause" in out) throw new Error(out.cause);
     return blocking(lock, out.violations, null).violations.map((v) => v.rule);
   };
@@ -192,7 +199,7 @@ test.each([
   const p = preset();
   p.sources = [{ ns: "core", kind: "builtin", version: VERSIONS.core }, { ns, kind: "library", version: JSON.parse(librarySource(ns)!["source.json"]!).version }];
   p.methodologies = [`${ns}/${method}`]; p.enforcement = "enforce";
-  const lock = compiled(p), out = analyze(lock, "pre", path, code, { read: () => null, now: clock });
+  const lock = compiled(p), out = analyze(lock, "pre", path, code, { read: manifestOf(ns), now: clock });
   if ("cause" in out) throw new Error(out.cause);
   expect(blocking(lock, out.violations, null).violations).toEqual([]);
 });
@@ -216,7 +223,7 @@ test("Solana's bounded syntax warnings preserve literal import denials", () => {
 test.each(["enforce", "shadow"] as const)("per-rule overrides reverse the %s default across gate and check phases", (mode) => {
   const p = preset();
   p.enforcement = mode;
-  p.overrides = { "typescript/TS-THROW-001": { enforcement: mode === "enforce" ? "shadow" : "enforce" } };
+  p.overrides = { "typescript/TS-THROW-001": { severity: "deny", enforcement: mode === "enforce" ? "shadow" : "enforce" } };
   const lock = compiled(p);
   const vs = findings(lock);
   expect(vs.map((v) => v.rule).sort()).toEqual(["typescript/TS-DEFAULT-001", "typescript/TS-THROW-001"]);
@@ -261,6 +268,7 @@ test("warn and off remain independent of enforcement; shadow weakens an approval
 
 test("a shadow finding on a denied call never consumes that rule's later denial budget", () => {
   const p = preset(); p.enforcement = "enforce";
+  p.overrides = { "typescript/TS-THROW-001": { severity: "deny" } };
   const lock = compiled(p);
   const vs = findings(lock);
   const hit = vs.find((v) => v.rule === "typescript/TS-THROW-001")!;
@@ -301,4 +309,12 @@ test.each(["python", "go"])("invalid %s syntax cannot count as a passing pack fi
   const result = testCheck(files, ns + "/complexity/fn-max-params", clock);
   expect(result.ok).toBe(false);
   expect(result.lines.join("\n")).toContain("Invalid " + ns + " fixture syntax");
+});
+
+test("a comment or a callee longer than the regex limit does not void the typescript checks", () => {
+  const lock = compiled({ ...preset(), methodologies: ["core/pregate-integrity", "typescript/discipline", "typescript/anti-evasion"] });
+  const text = `// @ts-ignore\nexport const a: number = load();\n(function () {\n${"f(1234567890);\n".repeat(5000)}})(async () => { cb(); });\n//# sourceMappingURL=data:${"QUJD".repeat(20000)}\n`;
+  const result = analyze(lock, "pre", "src/built.ts", text, { read: () => null, now: clock });
+  if ("cause" in result) throw new Error(result.cause);
+  expect(result.violations.map((v) => `${v.rule}:${v.line}`)).toContain("typescript/TS-IGNORE-001:1");
 });

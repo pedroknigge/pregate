@@ -20,7 +20,51 @@
                 "has": {
                   "stopBy": "end",
                   "kind": "call_expression",
-                  "regex": "createServer|\\.listen\\s*\\("
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "has": {
+                          "field": "property",
+                          "regex": "^listen$"
+                        },
+                        "not": {
+                          "has": {
+                            "field": "object",
+                            "regex": "[hH]istory$"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "not": {
+                        "has": {
+                          "field": "arguments",
+                          "has": {
+                            "nthChild": 1,
+                            "any": [
+                              {
+                                "kind": "arrow_function"
+                              },
+                              {
+                                "kind": "function_expression"
+                              },
+                              {
+                                "kind": "string",
+                                "not": {
+                                  "regex": "^.\\d+.$"
+                                }
+                              },
+                              {
+                                "kind": "template_string"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               },
               {
@@ -61,14 +105,132 @@
                   }
                 ]
               }
-            ]
+            ],
+            "not": {
+              "any": [
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "^(net|tls)\\.createServer$"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "import_statement"
+                      },
+                      {
+                        "kind": "call_expression",
+                        "has": {
+                          "field": "function",
+                          "regex": "^(require|import)$"
+                        }
+                      }
+                    ],
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "string",
+                      "regex": "^[\"'](\\.{1,2}/.*[A-Za-z]|@/|~/|#)"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "kind": "string",
+                    "regex": "^[\"']msw/(node|native)[\"']$",
+                    "inside": {
+                      "any": [
+                        {
+                          "kind": "import_statement"
+                        },
+                        {
+                          "kind": "arguments",
+                          "inside": {
+                            "kind": "call_expression",
+                            "has": {
+                              "field": "function",
+                              "regex": "^require$"
+                            },
+                            "inside": {
+                              "kind": "variable_declarator",
+                              "inside": {
+                                "any": [
+                                  {
+                                    "kind": "lexical_declaration"
+                                  },
+                                  {
+                                    "kind": "variable_declaration"
+                                  }
+                                ],
+                                "inside": {
+                                  "kind": "program"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
           },
           "ignores": [
-            "**/*.test.ts",
-            "**/*.spec.ts",
-            "**/*.test.tsx",
-            "**/*.spec.tsx",
-            "**/__tests__/**"
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.e2e.*",
+            "**/*.e2e-spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**",
+            "**/test-d/**",
+            "**/e2e/**",
+            "**/test.*",
+            "**/bench/**",
+            "**/benches/**",
+            "**/benchmark/**",
+            "**/benchmarks/**",
+            "**/*.bench.*",
+            "**/scripts/**",
+            "**/script/**",
+            "docs/**",
+            "examples/**",
+            "example/**",
+            "playground/**",
+            "playgrounds/**",
+            "sandbox/**",
+            "demo/**",
+            "demos/**",
+            "fixtures/**",
+            "packages/*/docs/**",
+            "packages/*/examples/**",
+            "packages/*/example/**",
+            "packages/*/playground/**",
+            "packages/*/playgrounds/**",
+            "packages/*/sandbox/**",
+            "packages/*/demo/**",
+            "packages/*/demos/**",
+            "packages/*/fixtures/**",
+            "**/__fixtures__/**",
+            "**/.vitepress/**",
+            "**/.vuepress/**",
+            "**/.docusaurus/**",
+            "**/.storybook/**",
+            "{example,playground,sandbox,demo}.*",
+            "{build,watch,copy,prebuild,postbuild,preinstall,install,postinstall}.{js,cjs,mjs,ts,cts,mts}",
+            "remix.init/**",
+            "**/.agents/**",
+            "**/.claude/**"
           ]
         }
       ]

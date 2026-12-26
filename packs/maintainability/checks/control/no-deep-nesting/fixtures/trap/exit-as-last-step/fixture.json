@@ -1,0 +1,23 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "max": 2
+  },
+  "target": "src/billing/last.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "exit-as-last-step",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "An exit with no code after it is the last step of its branch, with or without braces, so it is the deepest level and not a guard clause."
+  }
+}

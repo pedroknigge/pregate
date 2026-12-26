@@ -1,0 +1,9 @@
+export function open(invoice: { init(id: string): void }, id: string): void {
+  // invoice.init(id);
+  invoice.init(id);
+}
+
+export interface Line {
+  // total?: number;
+  totals: number[];
+}

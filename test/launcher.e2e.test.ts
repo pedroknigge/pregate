@@ -321,6 +321,28 @@ test("a pinned engine that hangs is an engine failure also when the session star
   }
 });
 
+test("an edit of a file in an enabled project reaches the engine from a session in a folder with no consent", () => {
+  const outside = join(tmpdir(), `pregate-launcher-file-${process.pid}`);
+  mkdirSync(outside, { recursive: true });
+  try {
+    const aimed = JSON.parse(payload(HARNESSES["claude-code"].pre)) as { cwd: string; tool_input: { file_path: string } };
+    aimed.cwd = outside;
+    // Only the edited file names the project. Neither it nor its folder needs to exist yet.
+    for (const sh of SHELLS) for (const path of [join(REPO, "new.ts"), join(REPO, "new/deep/x.ts")]) {
+      const i = install({ [VERSION]: RECORD });
+      aimed.tool_input.file_path = path;
+      expect(run(hook(sh, i, "pre", HARNESSES["claude-code"]), JSON.stringify(aimed), {}, outside)).toMatchObject({ code: 0, stdout: "" });
+      expect(recorded(i, VERSION, "stdin")).toBe(JSON.stringify(aimed));
+    }
+    const other = install({ [VERSION]: RECORD });
+    aimed.tool_input.file_path = join(outside, "new/x.ts");
+    run(hook(SHELLS[0]!, other, "pre", HARNESSES["claude-code"]), JSON.stringify(aimed), {}, outside);
+    expect(existsSync(`${other.engine(VERSION)}.stdin`)).toBe(false);
+  } finally {
+    removeTree(outside);
+  }
+});
+
 test("exit 3 to a missing engine, to an invalid version or twice is an engine failure: a note, or a deny where uncertainty is closed", () => {
   const absent = install({ [VERSION]: redirect(PINNED) });
   const empty = install({ [VERSION]: redirect(PINNED), [PINNED]: null });

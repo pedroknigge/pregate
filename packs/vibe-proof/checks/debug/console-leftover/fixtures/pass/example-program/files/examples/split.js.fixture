@@ -1,0 +1,4 @@
+import { program } from "commander";
+
+program.parse();
+console.log(program.args[0].split(","));

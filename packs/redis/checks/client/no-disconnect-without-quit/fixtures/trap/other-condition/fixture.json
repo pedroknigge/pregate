@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/cache.setup.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      },
+      {
+        "line": 7
+      }
+    ]
+  },
+  "trap": {
+    "family": "other-condition",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "enforceTls is not a force flag, and !noWait is the branch that waits."
+  }
+}

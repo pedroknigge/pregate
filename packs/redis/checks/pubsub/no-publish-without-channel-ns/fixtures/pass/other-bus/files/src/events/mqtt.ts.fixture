@@ -1,0 +1,4 @@
+import { connect } from "mqtt";
+
+const client = connect("mqtt://broker");
+client.publish("updates", "ready");

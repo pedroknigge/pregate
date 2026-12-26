@@ -1,0 +1,33 @@
+export async function owner(id: string): Promise<User> {
+  let user;
+  try {
+    user = await fetchUser(id);
+  } catch {}
+  return user;
+}
+
+export async function charge(order?: Order): Promise<void> {
+  try {
+    if (!order) return;
+    await pay(order);
+  } catch (error) {
+    console.error(error);
+  }
+  await sendReceipt(order);
+}
+
+export async function saveAll(orders: Order[]): Promise<void> {
+  try {
+    for (const order of orders) {
+      if (order.last) break;
+      await save(order);
+    }
+  } catch {}
+  await notifyDone();
+}
+
+export async function unsubscribe(id: string): Promise<void> {
+  try {
+    await stripe.subscriptions.cancel(id);
+  } catch {}
+}

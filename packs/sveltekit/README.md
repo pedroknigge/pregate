@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `sveltekit/SK-PAGE-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -26,7 +26,7 @@ Ready-made combinations live in `packs/presets/`.
 | `SK-TRY-001` | `redirect()` inside a `try` block whose `catch` neither checks `isRedirect()` nor rethrows the caught value. | `redirect()` throws, so the catch swallows it and the user never moves. | deny |
 | `SK-METHOD-001` | Lowercase `get`, `post`, `put`, `patch`, `del`, `options`, or `head` exports from `+server.ts`. | Only uppercase verb exports are valid; SvelteKit throws `Invalid export`. | deny |
 | `SK-ENV-001` | A `$env/static/private` or `$env/dynamic/private` import (static or dynamic) in `+page.ts` / `+layout.ts`. | Universal load imports ship to the browser, publishing the secret. | deny |
-| `SK-FETCH-001` | An absolute `http(s)` URL in a route `fetch()` call. | A hardcoded origin breaks previews and failover; same-app data uses a relative path. | deny |
+| `SK-FETCH-001` | An absolute `http(s)` URL in a `fetch()` call of a `+` route file. | A hardcoded origin breaks previews and failover; same-app data uses a relative path. A third-party API looks the same, so the default is a warning. | warn |
 | `SK-SECRET-001` | A secret-shaped value (`SECRET`, `PRIVATE_KEY`, `SERVICE_ROLE`, `TOKEN`, `PASSWORD`, and lowercase forms) in a load `return`. | Load data is serialized to the client by design. | deny |
 | `SK-ERROR-001` | `error()` whose message reads `.message` off a caught error. | Raw internal messages map the backend for an attacker; log server-side, throw static. | deny |
 | `SK-COOKIE-001` | Calling `cookies.set(...)` or `cookies.delete(...)` (including `event.cookies.*`) in universal `+page.ts` / `+layout.ts` files. | Universal `load` functions have no access to HTTP response headers or server `cookies`; mutate cookies in `+page.server.ts`, `+layout.server.ts`, or `+server.ts`. | deny |

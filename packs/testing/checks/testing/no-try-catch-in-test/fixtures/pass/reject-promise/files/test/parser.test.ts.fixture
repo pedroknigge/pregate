@@ -1,0 +1,12 @@
+import { expect, test } from "vitest";
+
+test("answers", () => new Promise((resolve, reject) => {
+  request((response) => {
+    try {
+      expect(response.statusCode).toBe(200);
+      resolve();
+    } catch (error) {
+      reject(error);
+    }
+  });
+}));

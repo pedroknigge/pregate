@@ -1,0 +1,3 @@
+import { client } from "./vector";
+
+export const setup = () => client.createIndex({ name: "docs", dimension: 1536 });

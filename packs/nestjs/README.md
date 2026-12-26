@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `nestjs/NEST-CTRL-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -19,11 +19,11 @@ Ready-made combinations live in `packs/presets/`.
 | ID | Forbids | Why | Default severity |
 | --- | --- | --- | --- |
 | `NEST-CTRL-001` | `new XService` / `new XRepository` / `new XUseCase` inside an `@Controller` class. | A manually constructed provider skips scope, lifecycle hooks, and test doubles. | deny |
-| `NEST-VERB-001` | A `@Get` handler whose method name starts with create, update, delete, or remove. | A GET handler named create lies in logs and clients; reviewers approve a read that writes. | deny |
+| `NEST-VERB-001` | A `@Get` handler whose method name starts with the word create, update, delete, or remove. `updates` and `deletedItems` pass. | A GET handler named create lies in logs and clients; reviewers approve a read that writes. | deny |
 | `NEST-CODE-001` | `res.status(NNN)` with a numeric code inside an `@Controller` class. | A bare number hides intent and locks the handler to Express instead of the framework reply. | deny |
 | `NEST-GUARD-001` | `@UseGuards()` with no arguments, including `@UseGuards(...[])`. | An empty guard decorator reads as protected in review while enforcing nothing. | deny |
 | `NEST-PARSE-001` | `@Param("key")` / `@Query("key")` with a key but no pipe. | String-valued route parameters are valid; a parser is needed only when the target type requires it. | off |
-| `NEST-INJ-001` | `new` on any `*Service`, `*Repository`, or `*Provider`, anywhere in the file. | A new-built provider duplicates singleton state and cannot be substituted in tests. | deny |
+| `NEST-INJ-001` | `new` on any `*Service`, `*Repository`, or `*Provider` in a file that imports `@nestjs/*`, outside test files. | A new-built provider duplicates singleton state and cannot be substituted in tests. | deny |
 | `NEST-SCOPE-001` | `@Injectable({ ... Scope.REQUEST ... })`. | Request scope is supported for request-specific state; review its cost. | warn |
 | `NEST-PIPE-001` | `new ValidationPipe(...)` without `whitelist` or `forbidNonWhitelisted`. | Without whitelist an attacker sets flags and ids that no DTO decorator mentions. | deny |
 | `NEST-SYNC-001` | `synchronize: true` inside `TypeOrmModule.forRoot` or `forRootAsync`, outside test files. | Schema sync at startup can drop production columns and their data. | warn |
@@ -31,6 +31,10 @@ Ready-made combinations live in `packs/presets/`.
 | `NEST-DECORATOR-001` | A class implementing `CanActivate`, `NestInterceptor`, `PipeTransform`, or `ExceptionFilter` without `@Injectable()` or `@Catch()`. | Without `@Injectable()`, TypeScript omits constructor metadata and Nest DI cannot inject dependencies. | deny |
 | `NEST-LIMIT-001` | A NestJS 12.5 limit raised above its default, or set to the value that lifts it (`maxPayload: 0`, TCP `maxConcurrentMessages: 0`, `Infinity`, and the related caps). | One client can hold a large payload or an unbounded queue. Keep the default or set a bounded value on the adapter, gateway, or transport options. | deny |
 | `NEST-TCP-001` | A TCP transport on NestJS 12.5 or newer whose host is empty, comes from an unset env or config read, or is omitted in a file that looks meant for other hosts. | An empty host now means localhost, so a service that expected other hosts never receives them. Set `host` explicitly. | warn |
+
+## File evidence
+
+`NEST-CTRL-001`, `NEST-VERB-001`, `NEST-CODE-001`, `NEST-INJ-001`, `NEST-DECORATOR-001` and `NEST-PASSTHROUGH-001` need an import from `@nestjs/*` in the file. `NEST-INJ-001` does not read test files, where a unit test builds the service itself.
 
 ## Methodologies
 

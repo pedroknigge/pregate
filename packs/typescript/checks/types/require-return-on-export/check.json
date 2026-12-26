@@ -13,77 +13,165 @@
       "typescript": [
         {
           "id": "export-without-return",
-          "files": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
+          "files": [
+            "**/*.ts",
+            "**/*.tsx",
+            "**/*.mts",
+            "**/*.cts"
+          ],
           "rule": {
             "any": [
               {
                 "kind": "function_declaration",
-                "not": {
-                  "any": [
-                    {
+                "inside": {
+                  "kind": "export_statement",
+                  "not": {
+                    "follows": {
+                      "stopBy": {
+                        "not": {
+                          "kind": "comment"
+                        }
+                      },
+                      "kind": "export_statement",
                       "has": {
-                        "field": "return_type",
-                        "kind": "type_annotation"
-                      }
-                    },
-                    {
-                      "inside": {
-                        "stopBy": "end",
-                        "any": [
-                          {
-                            "kind": "function_declaration"
-                          },
-                          {
-                            "kind": "arrow_function"
-                          },
-                          {
-                            "kind": "function_expression"
-                          }
-                        ]
+                        "kind": "function_signature"
                       }
                     }
-                  ]
+                  }
                 },
+                "not": {
+                  "has": {
+                    "field": "name",
+                    "regex": "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|generateMetadata|generateStaticParams|generateViewport|getServerSideProps|getStaticProps|getStaticPaths|loader|action|clientLoader|clientAction|[A-Z][a-z]\\w*)$"
+                  }
+                }
+              },
+              {
+                "kind": "arrow_function",
                 "inside": {
-                  "stopBy": "end",
                   "kind": "export_statement"
                 }
               },
               {
                 "kind": "arrow_function",
-                "not": {
-                  "any": [
-                    {
-                      "has": {
-                        "field": "return_type",
-                        "kind": "type_annotation"
+                "inside": {
+                  "kind": "variable_declarator",
+                  "not": {
+                    "any": [
+                      {
+                        "has": {
+                          "field": "type",
+                          "kind": "type_annotation"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "name",
+                          "regex": "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|generateMetadata|generateStaticParams|generateViewport|getServerSideProps|getStaticProps|getStaticPaths|loader|action|clientLoader|clientAction|[A-Z][a-z]\\w*)$"
+                        }
                       }
-                    },
-                    {
-                      "inside": {
-                        "stopBy": "end",
+                    ]
+                  },
+                  "inside": {
+                    "kind": "lexical_declaration",
+                    "inside": {
+                      "kind": "export_statement"
+                    }
+                  }
+                }
+              }
+            ],
+            "not": {
+              "any": [
+                {
+                  "has": {
+                    "field": "return_type",
+                    "regex": "^:"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "kind": "as_expression"
+                  }
+                },
+                {
+                  "matches": "markup"
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "kind": "arrow_function",
+                    "has": {
+                      "field": "return_type",
+                      "regex": "^:"
+                    }
+                  }
+                },
+                {
+                  "has": {
+                    "field": "body",
+                    "regex": "^\\{\\s*\\}$"
+                  }
+                }
+              ]
+            }
+          },
+          "ignores": [
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/*.test-d.*",
+            "**/__tests__/**",
+            "**/__mocks__/**",
+            "**/test/**",
+            "**/tests/**"
+          ],
+          "utils": {
+            "markup": {
+              "any": [
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "return_statement"
+                      },
+                      {
+                        "kind": "parenthesized_expression"
+                      },
+                      {
+                        "kind": "ternary_expression"
+                      },
+                      {
+                        "kind": "arrow_function"
+                      }
+                    ],
+                    "has": {
+                      "regex": "^<[\\s\\S]*>$",
+                      "not": {
                         "any": [
                           {
-                            "kind": "function_declaration"
+                            "kind": "type_arguments"
                           },
                           {
-                            "kind": "arrow_function"
-                          },
-                          {
-                            "kind": "function_expression"
+                            "kind": "type_parameters"
                           }
                         ]
                       }
                     }
-                  ]
+                  }
                 },
-                "inside": {
-                  "stopBy": "end",
-                  "kind": "export_statement"
+                {
+                  "kind": "arrow_function",
+                  "has": {
+                    "field": "body",
+                    "regex": "^<[\\s\\S]*>$"
+                  }
                 }
-              }
-            ]
-          }
+              ]
+            }
+          },
+          "x-note": "Only the exported signature itself. A method, a callback and a function in an object or a class are not exported. An overload implementation is hidden behind its signatures. A component returns markup, and a framework entry has no importer that reads its type."
         }
       ]
     }

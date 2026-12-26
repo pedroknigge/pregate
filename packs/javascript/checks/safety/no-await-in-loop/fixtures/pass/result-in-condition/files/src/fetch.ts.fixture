@@ -1,0 +1,24 @@
+export async function run(worker, queue) {
+  while (worker.running && !worker.paused) {
+    let job;
+    do {
+      job = await queue.fetch();
+    } while (!job && queue.size > 0);
+    worker.start(job);
+  }
+}
+
+export async function drain(queue) {
+  let job = await queue.next();
+  while (job && queue.open) {
+    await handle(job);
+    job = await queue.take();
+  }
+}
+
+export async function includes(pattern, text) {
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    await include(match[1]);
+  }
+}

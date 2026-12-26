@@ -1,0 +1,1 @@
+export const Hero = () => <img src="/hero.svg" className="h-8 w-8 md:h-96 md:w-96" alt="Hero" />;

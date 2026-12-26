@@ -245,7 +245,11 @@ if [ "$hook_event" = pre ]; then
     [ -n "$workspace" ] && printf '%s\n' "$workspace" >>"$pre_candidates"
     grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$pre_flat" 2>/dev/null \
       | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$pre_candidates"
+    # An edit names a file, which may not exist yet: its nearest existing folder decides.
     while IFS= read -r candidate; do
+      while [ -n "$candidate" ] && [ ! -d "$candidate" ]; do
+        case $candidate in /?*/*) candidate=${candidate%/*} ;; *) candidate= ;; esac
+      done
       [ -n "$candidate" ] && consent_enforced "$candidate" && enforced=1 && break
     done <"$pre_candidates"
     rm -f "$pre_candidates" "$pre_flat"

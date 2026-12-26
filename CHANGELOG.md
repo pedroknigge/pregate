@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.30] - 2026-12-26
+
+Patch release with far fewer false notices. On 37 public repositories that no rule author had seen, findings went from 73,279 to 24,896, and findings of a blocking rule from 35,159 to 5,611. No project needs a step, but 33 rules have a lower default severity; an explicit severity in your preset does not change.
+
+### Rules
+
+- **Fewer false notices.** The packs were compared with real code, and 134 checks changed. A framework or vendor rule now needs evidence of its framework: an import, a client that the file declares, or a `package.json` that names the package. Many rules no longer read tests, benchmarks, repository scripts, examples, seeds and documentation tools when their reason does not apply there.
+- **32 rules no longer block by default.** 30 went from `deny` to `warn`: `ARCH-FILE-001`, `DRIZ-DELETE-001`, `JS-REQ-001`, `MAINT-NEST-001`, `MUSK-FAST-001`, `MUSK-REQ-001`, `NODE-ENV-001`, `NODE-EXIT-001`, `NODE-PREFIX-001`, `NODE-SYNC-001`, `NUXT-CTX-001`, `NUXT-FETCH-001`, `NUXT-HYDR-001`, `NUXT-URL-001`, `PG-ROWS-001`, `PRISMA-TAKE-001`, `PS-EXPECT-001`, `PS-LET-001`, `PS-WEAK-001`, `SK-FETCH-001`, `SR-BRACE-001`, `SR-EMPTY-001`, `SR-FLAG-001`, `SR-NEST-001`, `SR-VAR-001`, `TS-AWAIT-001`, `TS-LEGACY-003`, `TS-RET-001`, `TS-STAR-001` and `VP-CONSOLE-001`. `SR-CHAIN-001` and `TS-THROW-001` went from `deny` to `off`.
+- **`MP-CALLS-001`** went from `warn` to `off`.
+- **`javascript` pack status.** Its three methodologies went from `complete` to `preview`, because most of its measured correct labels were valid CommonJS code. `pregate pack add javascript` no longer selects them; name them with `pregate pack enable`. Presets that select them do not change.
+- **Speed.** `DRIZ-LIMIT-001`, `PG-RELEASE-001` and nested pattern searches no longer take quadratic time on large files.
+
+### Hooks and checks
+
+- **Shell writes are judged before they run** when the command writes literal text to a file, such as a heredoc or `echo ... > file`. Other shell writes are still judged at Stop. Windows does not have this check yet.
+- **Reading the contract is not refused.** A shell command that only reads may name `.pregate/` or the installed skill in any usual form: `cat ~/.agents/skills/pregate/SKILL.md | head -50`, `git show HEAD:.pregate/preset.json`, `find .pregate`, `grep x .pregate*`. Before the release, 24 real sessions of Claude Code and Codex had five such reads refused; those five forms now pass.
+- **A file outside the scope is not forbidden**, and the text that the agent receives now says so. In those sessions, one Codex session put its files in another folder because it read the scope as a limit.
+- **Claude Code `MultiEdit`** is rebuilt and judged as one edit. When an edit cannot be rebuilt, as with some notebook edits, there is a note only if a rule reads that file.
+- **An edit is judged by the project of its file.** In 0.0.29 and earlier, an edit from a session that was started outside the project was not judged at all.
+- **Grok Build 2.0.25 `Delete`** is recognized. Before, it could delete a protected contract file.
+- **A renamed file keeps its old findings** in `check --staged` and `check --base`. Before, every old finding of the file counted as new.
+- **`pregate dispute --rule <id>`** also works for a finding that only informed. `pregate report` shows the outcome of each rule and names the noisy ones, and a noisy rule is not proposed for promotion.
+
+### CI
+
+- **Fitness has its own job.** `pregate check --no-fitness` and `pregate fitness run --all` split the work, and the GitHub template now has two jobs, `pregate` and `pregate-fitness`. Make both required checks. An installed workflow does not change until you run `pregate install --ci github`.
+- **`fitness run --all`** exits 0 when no verifier is bound.
+- **SARIF.** `audit --sarif` is new, and a check that cannot judge the project writes a valid SARIF report with the reason.
+- **Precision ratchet.** The repository CI fails when a resolved false notice returns or a correct one is lost.
+
+### Documentation
+
+- The skill, the command help, the guarantees and the guides were checked against the code. Among the corrections: the `EVA-*` rules and `TDD-DEL-001` compare before and after an edit, so they run in the agent session and in `check --stdin`, and not in pre-commit or CI.
+
 ## [0.0.29] - 2026-12-24
 
 Patch release that reuses the validated compiled-lock cache in tree checks, cutting warm `check --all` CPU and memory past 10x against the original baseline. No project needs a step, and no contract or lock migration is required.

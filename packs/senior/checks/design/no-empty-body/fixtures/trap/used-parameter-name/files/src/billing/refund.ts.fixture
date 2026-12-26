@@ -1,0 +1,2 @@
+export function refund(_tenant: string, order: Order): void {}
+exports.capture = function (order) {};

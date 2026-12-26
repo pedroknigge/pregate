@@ -1,0 +1,4 @@
+export function withKey(props: Record<string, unknown>, key: string) {
+  props.key = key;
+  return props;
+}

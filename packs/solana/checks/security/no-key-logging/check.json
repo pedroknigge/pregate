@@ -16,10 +16,15 @@
           "rule": {
             "kind": "call_expression",
             "all": [
+              { "has": { "field": "arguments", "regex": "mnemonic|secretKey|seedPhrase|privateKey" } },
               {
                 "has": {
                   "field": "arguments",
-                  "regex": "mnemonic|secretKey|seedPhrase|privateKey"
+                  "has": {
+                    "stopBy": "end",
+                    "any": [{ "kind": "identifier" }, { "kind": "property_identifier" }, { "kind": "shorthand_property_identifier" }],
+                    "regex": "mnemonic|secretKey|seedPhrase|privateKey"
+                  }
                 }
               },
               {
@@ -32,29 +37,11 @@
                   },
                   {
                     "all": [
-                      {
-                        "pattern": "$RECEIVER.$METHOD($$$ARGS)"
-                      },
+                      { "pattern": "$RECEIVER.$METHOD($$$ARGS)" },
                       {
                         "inside": {
-                          "any": [
-                            {
-                              "kind": "program"
-                            },
-                            {
-                              "kind": "statement_block"
-                            }
-                          ],
-                          "stopBy": {
-                            "any": [
-                              {
-                                "kind": "program"
-                              },
-                              {
-                                "kind": "statement_block"
-                              }
-                            ]
-                          },
+                          "any": [{ "kind": "program" }, { "kind": "statement_block" }],
+                          "stopBy": { "any": [{ "kind": "program" }, { "kind": "statement_block" }] },
                           "has": {
                             "kind": "lexical_declaration",
                             "regex": "^const\\b",
@@ -63,18 +50,8 @@
                                 {
                                   "kind": "variable_declarator",
                                   "all": [
-                                    {
-                                      "has": {
-                                        "field": "name",
-                                        "pattern": "$RECEIVER"
-                                      }
-                                    },
-                                    {
-                                      "has": {
-                                        "field": "value",
-                                        "pattern": "$SOURCE"
-                                      }
-                                    }
+                                    { "has": { "field": "name", "pattern": "$RECEIVER" } },
+                                    { "has": { "field": "value", "pattern": "$SOURCE" } }
                                   ]
                                 }
                               ]
@@ -89,24 +66,13 @@
             ]
           },
           "constraints": {
-            "METHOD": {
-              "regex": "^(log|info|debug|warn|error)$"
-            },
-            "SOURCE": {
-              "regex": "^(?:(?:globalThis|window)\\.)?(console)$"
-            }
+            "METHOD": { "regex": "^(log|info|debug|warn|error)$" },
+            "SOURCE": { "regex": "^(?:(?:globalThis|window)\\.)?(console)$" }
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} logs key material. Keys never leave the wallet: never ask for, log, or store seed phrases or keypairs."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} logs key material. Keys never leave the wallet: never ask for, log, or store seed phrases or keypairs." }
 }

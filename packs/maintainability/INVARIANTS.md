@@ -188,7 +188,7 @@ Every rule is tracked with its enforcement mechanism: whether it is an automated
 - **SE-45:** Every high-level module depends on abstractions it owns, never on infrastructure concretions. *(Enforced: `architecture/HEX-PORT-001`)*
 - **SE-46:** Every module has high cohesion: its parts change for the same reason. Coupling between modules is explicit and minimal. *(Enforced: `architecture/MOD-SHARED-001`)*
 - **SE-47:** Every “has-a” relation is modelled by composition; inheritance is used only when substitutability holds. *(Composition over inheritance)*
-- **SE-48:** No method navigates more than one level of indirection over objects it did not create, receive, or own. *(Enforced: `senior/SR-CHAIN-001`)*
+- **SE-48:** No method navigates more than one level of indirection over objects it did not create, receive, or own. *(AST slice, off by default: `senior/SR-CHAIN-001`)*
 - **SE-49:** Every decision that depends on an object's state is taken by that object. *(Tell, don't ask)*
 - **SE-50:** Every point of variation lies behind a stable boundary. *(Protected variation)*
 - **SE-51:** Construction of the object graph is separated from its use. *(Dependency injection / composition root)*

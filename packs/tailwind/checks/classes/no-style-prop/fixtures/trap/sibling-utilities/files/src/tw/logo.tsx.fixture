@@ -1,0 +1,7 @@
+export function Logo({ src, wide }: { src: string; wide: number }) {
+  return (
+    <p className="text-sm text-gray-500">
+      <img src={src} style={{ width: wide, height: "auto" }} />
+    </p>
+  );
+}

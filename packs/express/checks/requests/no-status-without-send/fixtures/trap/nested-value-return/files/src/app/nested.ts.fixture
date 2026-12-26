@@ -1,0 +1,7 @@
+import type { NextFunction, Request, Response } from "express";
+
+export function hang(req: Request, res: Response): void {
+  res.status(400);
+  const ids = [1].map((id) => { return id; });
+  record(ids);
+}

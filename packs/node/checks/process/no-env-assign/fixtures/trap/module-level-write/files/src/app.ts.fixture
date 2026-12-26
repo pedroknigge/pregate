@@ -1,0 +1,4 @@
+import { start } from "./start.ts";
+
+process.env.API_URL = "http://localhost";
+start();

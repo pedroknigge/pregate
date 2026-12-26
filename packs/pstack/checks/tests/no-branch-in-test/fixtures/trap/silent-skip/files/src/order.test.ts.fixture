@@ -1,0 +1,11 @@
+test("reports the reason", () => {
+  const result = parseTotal(-1);
+  if (!result.success) {
+    expect(result.error.message).toBe("negative");
+  }
+});
+test("matches the rule of production", () => {
+  for (const vip of [true, false]) {
+    expect(price(vip)).toEqual({ total: vip ? 10 : 20 });
+  }
+});

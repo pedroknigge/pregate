@@ -10,12 +10,12 @@ import { openDependencyCache } from "./dependency-cache.ts";
 import { scriptControlCause } from "./control.ts";
 import { acceptedByEnvironment, loosening, looseningText } from "./loosening.ts";
 import { canonical, escapedRoot, findRoot, readTree, samePlace } from "./disk.ts";
-import { analyze, placement } from "./evaluate.ts";
+import { analyze, placement, readsText } from "./evaluate.ts";
 import { forgetPatternTree } from "./match.ts";
 import { cachedReview, openCheckCache, rememberReview, saveCheckCache, type CheckCache } from "./check-cache.ts";
 import { causeFix } from "./fix.ts";
 import { ruleEnforcements } from "./enforcement.ts";
-import { fitnessViolations, projectFitness } from "./fitness-command.ts";
+import { adoptedFitness, fitnessViolations, projectFitness } from "./fitness-command.ts";
 import { catFileBytesBatch, git } from "./git.ts";
 import { type Call, clock, isCause, json, launcher, LOCK, NOTHING, PRESET, PROTECTED, readText, type Rooted, told, VERSIONS, within } from "./admission.ts";
 import { grammarOf } from "./languages.ts";
@@ -30,12 +30,12 @@ import { commitCounts, worktreePaths } from "./proxy-diff.ts";
 import { comparedLock, introduced } from "./ratchet.ts";
 import { apply, normalize, window } from "./reconstruct.ts";
 import type { Recorded } from "./report.ts";
-import { sarifReport } from "./sarif.ts";
+import { sarifFailure, sarifReport } from "./sarif.ts";
 import { validate } from "./schema.ts";
 import * as state from "./state.ts";
-import { eventFiles, sha256, stateDir } from "./state.ts";
+import { eventFiles, sha256 } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
-import type { Analysis, BaselineRead, CallEvent, Cause, Decision, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
+import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
 import { accepted, changed, changes, contextFile, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
 
 export interface Finding { id: string; session: string; folder: string; event: CallEvent }
@@ -49,21 +49,21 @@ export function unifyRoot(records: Recorded[], root: string): Recorded[] {
     return { ...record, event: { ...record.event, root } };
   });
 }
-export type CheckMode = { kind: "stdin"; path: string; text: string } | { kind: "staged" } | { kind: "base"; sha: string; ratchet?: boolean } | { kind: "tree" };
+export type CheckMode = { kind: "stdin"; path: string; text: string } | { kind: "staged" } | { kind: "base"; sha: string; ratchet?: boolean; noFitness?: boolean } | { kind: "tree"; noFitness?: boolean };
 export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[] }
 export type JudgedFile = Omit<FileState, "before"> & { before: string | null | BaselineRead };
 export interface Review { violations: Violation[]; form: Form | null; astHash: string | null; before?: string | null }
 interface Planned { c: ProposedChange; abs: string; disk: string | null; current: string | null; r: ReturnType<typeof apply> }
-interface DependencyAdmission { contract: Loaded | Cause; importsOf: ImportMemo }
+interface Output { format: "agent" | "sarif"; refused: string | null; notes: string[] }
+interface Placed extends Planned { beside: boolean }   // a file of a call, and whether an earlier one already has a note
+interface DependencyAdmission { contract: Loaded | Cause; importsOf: ImportMemo; beside: boolean }
 
 export const CLEAN: Review = { violations: [], form: null, astHash: null };
 
-// Reports and feedback share the same dated selection and legacy root inference.
-export function records(since = 0): Recorded[] {
-  const dir = join(stateDir(), "sessions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((session) => {
-    const folder = join(dir, session);
+// Reports and feedback share the same dated selection and legacy root inference. A session of this
+// project can hold events of others: the caller still selects by root.
+export function records(root: string, since = 0): Recorded[] {
+  return state.projectSessions(root).flatMap(({ session, folder }) => {
     if (!existsSync(join(folder, "events"))) return [];
     let roots: string[] | undefined;
     const legacyRoots = () => roots ??= readdirSync(folder).filter((d) => existsSync(join(folder, d, "snapshot.json")))
@@ -77,12 +77,15 @@ export function records(since = 0): Recorded[] {
   });
 }
 
+// The findings a human disputed since `since`, one per call and rule.
+export function disputes(root: string, since = 0): DisputeMark[] {
+  return state.projectSessions(root).flatMap(({ folder }) => state.disputeMarks(folder))
+    .filter((mark) => mark.at >= since && (mark.root === root || samePlace(mark.root, root)));
+}
+
 export function findings(root: string): Finding[] {
-  const dir = join(stateDir(), "sessions");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((session) => {
-    const folder = join(dir, session), events = join(folder, "events");
-    if (!existsSync(events)) return [];
+  return state.projectSessions(root).flatMap(({ session, folder }) => {
+    if (!existsSync(join(folder, "events"))) return [];
     return eventFiles(folder).flatMap((file) => {
       const event = JSON.parse(readFileSync(file, "utf8")) as CallEvent;
       return event.root === root && (event.form !== null || event.violations.length > 0)
@@ -102,8 +105,8 @@ export function findingContent(finding: Finding, hash: string): string {
 
 // Placement (no parse) and, in scope, the ratcheted rules. An unchanged file introduces nothing.
 export function review(lock: Lock, phase: Phase, f: FileState, read: Read, beforeRead: Read = read, extra: Omit<JudgeContext, "beforeRead"> = {}): Review {
-  if (f.after !== null && f.before !== null && normalize(f.before) === f.after) return CLEAN;
-  const placed = f.after === null ? [] : placement(lock, phase, f.rel, f.base === null, f.base);
+  if (f.from === undefined && f.after !== null && f.before !== null && normalize(f.before) === f.after) return CLEAN;
+  const placed = f.after === null ? [] : placement(lock, phase, f.rel, f.base === null || f.from !== undefined, f.base);
   if (!inScope(lock, f.rel)) return { ...CLEAN, violations: placed };
   const j = judge(lock, phase, f, read, { beforeRead, ...extra });
   return { ...j, violations: [...placed, ...j.violations] };
@@ -133,10 +136,11 @@ function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context
   if (deferred && isCause(beforeText)) return { ...CLEAN, form: form(beforeText) };
   if (after === null) return { ...CLEAN, form: { cause: "syntax", line } };
   if ("cause" in after) return { ...CLEAN, form: after };
-  const baseline = beforeText === null ? null : grammarOf(f.rel) === null ? normalize(beforeText) : parse(f.rel, normalize(beforeText));
+  const was = f.from ?? f.rel;
+  const baseline = beforeText === null ? null : grammarOf(was) === null ? normalize(beforeText) : parse(was, normalize(beforeText));
   try {
     if (baseline !== null && typeof baseline !== "string") importsOf?.remember(baseline);
-    const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, f.rel, baseline, { read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
+    const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, was, baseline, { read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
     // A "before" that cannot be analyzed counts as absent: all of `after` is new (strict), which the
     // agent can still clear, unlike a deny over text it cannot change.
     const base: Analysis | null = before === null || "cause" in before ? null : before;
@@ -218,16 +222,17 @@ function checkEvaluator(): string {
   return evaluatorId ??= (require("./embedded.ts") as typeof import("./embedded.ts")).evaluator();
 }
 
-// Same evaluation and the same `blocking` as the hook, without session state or counters;
+// Same evaluation as the hook, without session state or counters, but every cause `blocking` keeps fails;
 // whole-tree checks may reuse the disposable per-file result cache in the engine state dir.
 export async function check(root: string, m: CheckMode, format: "agent" | "sarif" = "agent"): Promise<{ code: 0 | 1; text: string }> {
   root = canonical(root);
+  const failed = (text: string): { code: 1; text: string } => ({ code: 1, text: format === "sarif" ? sarifFailure(VERSIONS.engine, text) : text });
   const loaded = m.kind === "stdin" ? fromDisk(root) : recompiled(root, m.kind === "staged");
-  if ("errors" in loaded) return { code: 1, text: loaded.errors.join("\n") };
+  if ("errors" in loaded) return failed(loaded.errors.join("\n"));
   if (m.kind === "tree") Bun.gc(true);
   const files = m.kind === "stdin" ? stdinFile(root, m.path, m.text) : m.kind === "tree"
     ? treeFiles(root, loaded.lock) : changes(root, m);
-  if (isCause(files)) return { code: 1, text: formText(form(files), null).full };
+  if (isCause(files)) return failed(formText(form(files), null).full);
   const phase: Phase = m.kind === "stdin" ? "pre" : m.kind === "staged" ? "commit" : "ci";
   const disk = reader(root, m.kind === "staged");
   const read: Read = m.kind === "stdin" ? (rel) => rel === m.path ? normalize(m.text) : disk(rel) : disk;
@@ -236,7 +241,7 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   // Non-stdin contract bytes were already compared with the compiler's complete output.
   // They are policy data, not source containing the suppression strings that policy defines.
   const wantsAdr = usesPrimitive(loaded.lock, "adr-touch");
-  const diff = !wantsAdr || m.kind === "tree" ? undefined : m.kind === "stdin" ? worktreePaths(root) : files.map((f) => f.rel);
+  const diff = !wantsAdr || m.kind === "tree" ? undefined : m.kind === "stdin" ? worktreePaths(root) : files.flatMap((f) => f.from === undefined ? [f.rel] : [f.rel, f.from]);
   const diffPaths = diff === undefined || diff === null ? undefined : [...new Set([...diff, ...files.map((f) => f.rel)])];
   const commits = usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(root) : undefined;
   const judged = m.kind === "tree" ? withNodePins(root, loaded.lock, withDependencyPins(root, loaded.lock, withForbidden(root, loaded.lock, files))) : files;
@@ -304,7 +309,11 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
         cache: openDependencyCache(root), ...evaluationProgress(),
         ...(m.kind === "staged" ? {} : { identity: (rel: string) => relative(root, canonical(join(root, rel))) }) })));
   }
-  const fitness = phase === "pre" ? [] : projectFitness(root, loaded.lock, phase,
+  // Evidence lives in local state, which a fresh CI runner does not have. The job that made it runs
+  // project code, so it cannot be this one: `--no-fitness` says what it leaves there and judges the rest.
+  const separate = (m.kind === "base" || m.kind === "tree") && m.noFitness === true;
+  const deferred = separate ? adoptedFitness(loaded.lock, phase) : 0;
+  const fitness = phase === "pre" || separate ? [] : projectFitness(root, loaded.lock, phase,
     m.kind === "staged" ? (rel) => catFileBytesBatch(root, [`:./${rel}`])?.[0] ?? null : undefined, m.kind === "staged" ? paths : undefined);
   reviews.push({ rel: ".pregate/preset.json", ...CLEAN, violations: fitnessViolations(loaded.lock, fitness) });
   // A looser contract fails the check against the base revision only: that is the pull request,
@@ -313,8 +322,9 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   // `check` and the pre-commit check say it in a note and judge the rules.
   const ratchet = m.kind === "base" && m.ratchet === true;
   const contract = m.kind === "staged" || m.kind === "base" ? refusedLoosening(root, ratchet ? "base" : "staged", loaded, before, read) : null;
-  const result = report(loaded, reviews, phase, format, ratchet ? contract : null);
-  return !ratchet && contract !== null && format === "agent" ? { code: result.code, text: `${result.text}${result.text === "" ? "" : "\n\n"}${contract}` } : result;
+  const notes = [...(ratchet || contract === null ? [] : [contract]),
+    ...(deferred === 0 ? [] : [`PREGATE NOTE fitness: ${deferred} adopted assertion${deferred === 1 ? "" : "s"} not judged here (--no-fitness); left to the separate job that runs \`pregate fitness run --all\`.`])];
+  return report(loaded, reviews, phase, { format, refused: ratchet ? contract : null, notes });
 }
 
 // A contract loosened since the last commit (staged) or the base revision (CI), unless the exact
@@ -331,9 +341,9 @@ function refusedLoosening(root: string, where: "staged" | "base", loaded: Loaded
 }
 
 // Exit 1 for anything blocking: a kept form cause, a blocking violation or a refused loosening;
-// advisor and warn only inform.
-function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Phase, format: "agent" | "sarif", contract: string | null = null): { code: 0 | 1; text: string } {
-  const forms = [...(contract === null ? [] : [contract]),
+// advisor and warn only inform. `notes` are said and never change the exit code.
+function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Phase, out: Output): { code: 0 | 1; text: string } {
+  const forms = [...(out.refused === null ? [] : [out.refused]),
     ...reviews.flatMap((r) => (r.form !== null && blocking(loaded.lock, [], r.form.cause, { rel: r.rel, phase }).cause !== null ? [formText(r.form, r.rel).full] : []))];
   const found = reviews.flatMap((r) => r.violations);
   const blocked = blocking(loaded.lock, found, null).violations;
@@ -344,7 +354,10 @@ function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Ph
     return [cause.cause === "syntax" ? syntaxAdvisory(cause, r.rel).full : unresolvedAdvisory(cause, r.rel).full];
   });
   const code = forms.length > 0 || blocked.length > 0 ? 1 : 0;
-  if (format === "sarif") return { code, text: sarifReport(loaded.lock, found, forms.length === 0 && held.length === 0) };
+  if (out.format === "sarif") return { code, text: sarifReport(loaded.lock, found, forms.length === 0 && held.length === 0, [
+    ...forms.map((text) => ({ level: "error" as const, text })), ...held.map((text) => ({ level: "warning" as const, text })),
+    ...out.notes.map((text) => ({ level: "note" as const, text })),
+  ]) };
   const policies = ruleEnforcements(loaded.lock);
   const advised = found.filter((v) => (policies[v.rule] ?? loaded.lock.enforcement) === "advisor");
   // The CLI pre-check is where "+N more" points, so it lists every finding (rule lines stay capped).
@@ -356,7 +369,7 @@ function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Ph
     adviseText(advised, loaded.lock, ctx, forms.length > 0 || blocked.length > 0).full,
     warnText(found.filter((v) => v.severity === "warn" && (policies[v.rule] ?? loaded.lock.enforcement) !== "advisor"), loaded.lock).full,
   ].filter((t) => t !== "");
-  return { code, text: text.length === 0 ? "PREGATE: no introduced violations." : text.join("\n\n") };
+  return { code, text: [...(text.length === 0 ? ["PREGATE: no introduced violations."] : text), ...out.notes].join("\n\n") };
 }
 
 // Directories that show this hook was started for an enabled project, even when the edited
@@ -372,7 +385,7 @@ function invocationRoots(session: Session): string[] {
       }
     } catch (error) {
       // A path with no existing ancestor is not a project. A symlink loop or any other
-      // failure stays a failure: canonical() denies those on purpose.
+      // failure stays a failure: canonical() throws them on purpose.
       if (error instanceof Error && error.message.endsWith(": no existing ancestor")) continue;
       throw error;
     }
@@ -466,15 +479,17 @@ export async function onPreEdit(changes: ProposedChange[]): Promise<Decision> {
   };
   const ds: Decision[] = [];
   const importsOf = memoizedImports();
-  for (const p of planned) ds.push(await preEdit(p, overlay, startedAt, load, importsOf));
+  for (const p of planned) ds.push(await preEdit({ ...p, beside: noted(ds) }, overlay, startedAt, load, importsOf));
   for (const root of [...new Set(planned.map((p) => findRoot(dirname(p.abs), enabled)).filter((r): r is string => r !== null))]) {
-    ds.push(...await preDependencies(root, planned, overlay, startedAt, { contract: load(root), importsOf }));
+    ds.push(...await preDependencies(root, planned, overlay, startedAt, { contract: load(root), importsOf, beside: noted(ds) }));
   }
   return merge(ds);
 }
 
+const noted = (ds: Decision[]) => ds.some((d) => d.full !== "");
+
 async function preDependencies(root: string, planned: Planned[], overlay: Overlay, startedAt: number, admission: DependencyAdmission): Promise<Decision[]> {
-  const { contract, importsOf } = admission;
+  const { contract, importsOf, beside } = admission;
   const members = planned.filter((p) => within(root, p.abs));
   if (members.length === 0) return [];
   const c = members[0]!.c;
@@ -502,10 +517,12 @@ async function preDependencies(root: string, planned: Planned[], overlay: Overla
   const reviews = importReviewProgress(dependencyRules(loaded.lock, "pre").map(rule => rule.id), () =>
     dependencyReviews(() => owned(root, workspacePaths(root), accepted(sid)), { lock: loaded.lock, phase: "pre", changed, read, before, now: clock, importsOf, cache: openDependencyCache(root), ...evaluationProgress(),
       identity: rel => relative(root, canonical(join(root, rel))) }));
-  return reviews.filter((r) => r.form !== null || r.violations.length > 0).map((r) => settle(
-    { session: c.session, callId: c.callId, kind: "pre-edit", abs: join(root, r.rel), root, rel: r.rel, startedAt },
-    { ...NOTHING, lock: loaded.lock, lockHash: loaded.hash, introduced: r.violations, form: r.form, astHash: r.astHash, after: read(r.rel), before: r.form === null ? before(r.rel) : null },
+  const ds: Decision[] = [];
+  for (const r of reviews.filter((r) => r.form !== null || r.violations.length > 0)) ds.push(settle(
+    { session: c.session, callId: c.callId, kind: "pre-edit", abs: join(root, r.rel), root, rel: r.rel, startedAt, beside: beside || noted(ds) },
+    { ...NOTHING, lock: loaded.lock, lockHash: loaded.hash, introduced: r.violations, form: r.form, astHash: r.astHash, after: read(r.rel), before: r.form === null ? before(r.rel) : null, importsOnly: true },
   ));
+  return ds;
 }
 
 async function contractEdit(planned: Planned[], overlay: Overlay, startedAt: number): Promise<Decision | null> {
@@ -561,13 +578,13 @@ function plan(c: ProposedChange, abs: string): Planned {
   return { c, abs, disk, current, r: apply(current, c.edit) };
 }
 
-async function preEdit(planned: Planned, overlay: Overlay, startedAt: number, load: (root: string) => Loaded | Cause, importsOf: ImportMemo): Promise<Decision> {
-  const { c, abs, disk, current, r } = planned;
+async function preEdit(planned: Placed, overlay: Overlay, startedAt: number, load: (root: string) => Loaded | Cause, importsOf: ImportMemo): Promise<Decision> {
+  const { c, abs, disk, current, r, beside } = planned;
   const sid = state.key(c.session);
   const located = locate(sid, dirname(abs));
   const root = isCause(located) ? null : located;
   const rel = root === null ? null : relative(root, abs);
-  const call: Call = { session: c.session, kind: "pre-edit", callId: c.callId, abs, root, rel, startedAt };
+  const call: Call = { session: c.session, kind: "pre-edit", callId: c.callId, abs, root, rel, startedAt, beside };
   if (isCause(located)) return settle(call, { ...NOTHING, form: locatedForm(sid, located, dirname(abs)) });
   // MH-17: a session that reached no root has only the machine's files guarded, and writes nothing.
   if (root === null && state.roots(sid).filter((r) => enabled(r)).length === 0) return told(null);
@@ -593,6 +610,11 @@ async function preEdit(planned: Planned, overlay: Overlay, startedAt: number, lo
   return edit({ ...call, root, rel }, loaded, { disk, current, r }, overlaid(root, overlay), importsOf);
 }
 
+// Whether a rule would read the text this edit leaves, on the file itself or through an importer.
+function reads(lock: Lock, rel: string): boolean {
+  return readsText(lock, "pre", rel) || (contextFile(rel) && needsDependencyReview(lock, "pre", new Set([rel])));
+}
+
 // §4.1 steps 6 to 15, for a path below an accepted root.
 async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c" | "abs">, read: Read, importsOf: ImportMemo): Promise<Decision> {
   const sid = state.key(call.session);
@@ -605,7 +627,11 @@ async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c
   if (marked && (scoped || !excluded)) await grammars();
   const placed = placement(loaded.lock, "pre", call.rel, f.disk === null, f.disk);
   if (!scoped) return settle(call, { ...known, introduced: placed, after: f.r.after });
-  if (f.r.after === null) return settle(call, { ...known, form: form(f.r.status === "tool-will-fail" ? "tool-will-fail" : "cannot-reconstruct") });
+  if (f.r.after === null && (f.r.status === "tool-will-fail" || reads(loaded.lock, call.rel))) {
+    return settle(call, { ...known, form: form(f.r.status === "tool-will-fail" ? "tool-will-fail" : "cannot-reconstruct") });
+  }
+  // The result is unknown and no rule reads it: the path rules are the whole answer for any text.
+  const after = f.r.after ?? normalize(f.current ?? "");
   const snap = state.ensureSnapshot(sid, call.root, null);
   if (isCause(snap)) return settle(call, { ...known, form: form(snap) });
   const before = snapshotReader(sid, snap);
@@ -614,7 +640,7 @@ async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c
   const touched = usesPrimitive(loaded.lock, "adr-touch") ? worktreePaths(call.root) : undefined;
   let listed: readonly string[] | undefined;
   const list = () => listed ??= workspacePaths(call.root);
-  const j = judge(loaded.lock, "pre", { rel: call.rel, base: f.current, before, after: f.r.after }, read, { beforeRead: before, importsOf: memo, list,
+  const j = judge(loaded.lock, "pre", { rel: call.rel, base: f.current, before, after }, read, { beforeRead: before, importsOf: memo, list,
     changed: touched === undefined || touched === null ? undefined : [...new Set([...touched, call.rel])],
     commits: usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(call.root) : undefined });
   return settle(call, { ...known, introduced: [...placed, ...j.violations], form: j.form, astHash: j.astHash, after: f.r.after, before: j.before ?? null });

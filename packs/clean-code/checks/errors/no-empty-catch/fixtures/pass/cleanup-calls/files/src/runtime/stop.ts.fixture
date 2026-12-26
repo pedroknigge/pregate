@@ -1,0 +1,22 @@
+export async function stop(raw: Client, pool: Pool, iterator: AsyncIterator<string>): Promise<void> {
+  try {
+    raw.quit().catch(() => {});
+  } catch {}
+  const connection = await pool.connect();
+  connection.release().catch(() => {});
+  try {
+    Promise.resolve(iterator.return?.()).catch(() => {});
+  } catch {}
+}
+
+export class Listener {
+  pending?: Promise<Client>;
+  async close(): Promise<void> {
+    const client = await this.pending?.catch((): Client | undefined => undefined);
+    client?.destroy();
+  }
+}
+export async function free(lock: Lock, file: string): Promise<void> {
+  await lock.unlock().catch(() => {});
+  await unlock(file).catch(() => {});
+}

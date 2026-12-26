@@ -1,0 +1,20 @@
+export function listen(socket: Socket): void {
+  const ignoreError = () => {};
+  socket.on("error", ignoreError);
+}
+
+export const anyProcessor = (_schema: unknown, _json: unknown): void => {
+  // an open schema has no key
+};
+
+export function flush(): void {
+  // intentionally does nothing: the store writes through
+}
+
+export class MemoryStore extends Store {
+  override close(): void {}
+}
+
+export class NoopLogger {
+  info(text: string): void {}
+}

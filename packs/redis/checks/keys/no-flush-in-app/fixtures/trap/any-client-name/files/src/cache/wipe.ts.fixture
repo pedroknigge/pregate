@@ -1,0 +1,7 @@
+import { createClient } from "redis";
+
+const conn = createClient();
+
+export async function wipe(): Promise<void> {
+  await conn.flushAll();
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "pstack/comments/no-commented-code",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "area": "comments",
   "cardinality": "singleton",
   "dimension": "comments.dead-code",
@@ -15,9 +15,47 @@
           "id": "commented-code",
           "rule": {
             "kind": "comment",
-            "regex": "^\\s*(//|/\\*)\\s*(const|let|function|class|import|return|if)\\b",
+            "any": [
+              {
+                "regex": "^\\s*(//|/\\*)\\s*(const|let)\\s+([\\w$]+\\s*(=|;|:[^=\\n]+=)|[{\\[][^\\n]*=)"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*function\\b\\s*\\*?\\s*[\\w$]*\\s*\\([^\\n]*\\)[^\\n]*\\{"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*class\\s+[A-Z][\\w$]*[^\\n]*\\{"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*import\\s*([\"'(]|[^\\n]*\\bfrom\\s*[\"'])"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*return\\s*(;|\\*/|$)"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*return\\s[^\\n]*(;\\s*(//[^\\n]*|\\*/)?$|[\\w$)\\]]\\()"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*return\\s+[\\w$.()]+\\s+([+*%<>]|&&|\\|\\||\\?\\?|[=!]==?)\\s"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*return\\s+[\\w$.()]+\\s+[-/]\\s+[\\w$.()]+\\s*(\\*/)?$"
+              },
+              {
+                "regex": "^\\s*(//|/\\*)\\s*if\\s*\\([^\\n]*\\)\\s*(\\{|[^\\n]*;\\s*(\\*/)?$|$|(return|throw|continue|break)\\b)"
+              }
+            ],
             "not": {
-              "regex": "(?i)\\b(TODO|FIXME)\\("
+              "any": [
+                {
+                  "regex": "(?i)\\b(TODO|FIXME)\\("
+                },
+                {
+                  "regex": "^\\s*(//|/\\*)\\s*return\\s[^\\n]*\\b[a-z]+\\(e?s\\)(\\s+\\w|$)"
+                },
+                {
+                  "regex": "^\\s*(//|/\\*)\\s*if\\s*\\(\\s*([a-z]+ ){3,}[^\\n=<>&|!.(]*\\)"
+                }
+              ]
             }
           }
         }

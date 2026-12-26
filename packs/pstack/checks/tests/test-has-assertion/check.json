@@ -15,19 +15,93 @@
           "id": "test-body",
           "rule": {
             "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "^(it|test)$"
-            },
-            "not": {
-              "has": {
-                "stopBy": "end",
-                "kind": "call_expression",
+            "all": [
+              {
                 "has": {
                   "field": "function",
-                  "regex": "^(expect|assert)(\\.|$)"
+                  "regex": "^(it|test)$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "any": [
+                      {
+                        "kind": "arrow_function"
+                      },
+                      {
+                        "kind": "function_expression"
+                      }
+                    ],
+                    "not": {
+                      "any": [
+                        {
+                          "has": {
+                            "field": "parameter",
+                            "regex": "^(done|cb|next)$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "parameters",
+                            "has": {
+                              "regex": "^(done|cb|next)\\b"
+                            }
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "body",
+                            "any": [
+                              {
+                                "has": {
+                                  "stopBy": {
+                                    "matches": "fn"
+                                  },
+                                  "kind": "throw_statement"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
                 }
               }
+            ],
+            "not": {
+              "any": [
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "matches": "asserting"
+                  }
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "matches": "provenByHelper"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "arguments",
+                    "has": {
+                      "any": [
+                        {
+                          "kind": "string"
+                        },
+                        {
+                          "kind": "template_string"
+                        }
+                      ],
+                      "regex": "(?i)\\b(not|never|without|no)\\s+([\\w-]+\\s+)?(throw|crash|fail|error|reject|warn)(s|es|ing|ings)?\\b|n't\\s+(throw|crash|fail|reject|warn)\\b"
+                    }
+                  }
+                }
+              ]
             }
           },
           "files": [
@@ -36,7 +110,211 @@
             "**/*.test.tsx",
             "**/*.spec.tsx",
             "**/__tests__/**"
-          ]
+          ],
+          "utils": {
+            "fn": {
+              "any": [
+                {
+                  "kind": "arrow_function"
+                },
+                {
+                  "kind": "function_expression"
+                },
+                {
+                  "kind": "function_declaration"
+                },
+                {
+                  "kind": "method_definition"
+                },
+                {
+                  "kind": "generator_function"
+                },
+                {
+                  "kind": "generator_function_declaration"
+                }
+              ]
+            },
+            "asserting": {
+              "any": [
+                {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "any": [
+                      {
+                        "kind": "identifier",
+                        "regex": "^((expect|assert|should|fail)([A-Z_][\\w$]*)?|(get|find)(All)?By[A-Z][\\w$]*|waitFor[\\w$]*|equal|strictEqual|deepEqual|deepStrictEqual|notEqual|notStrictEqual|throws|rejects|doesNotThrow|doesNotReject)$"
+                      },
+                      {
+                        "kind": "member_expression",
+                        "any": [
+                          {
+                            "regex": "^(expect|assert)\\b"
+                          },
+                          {
+                            "regex": "^t\\.(assert\\.)?(is|isNot|not|like|ok|notOk|pass|fail|true|false|truthy|falsy|equals|same|match|regex|snapshot|matchSnapshot|notThrows|notThrowsAsync|throwsAsync|plan|equal|strictEqual|deepEqual|deepStrictEqual|notEqual|notStrictEqual|throws|rejects|doesNotThrow|doesNotReject)$"
+                          },
+                          {
+                            "has": {
+                              "field": "property",
+                              "regex": "^((expect|assert|should)([A-Z_][\\w$]*)?|(get|find)(All)?By(Role|Text|LabelText|PlaceholderText|AltText|Title|TestId|DisplayValue)|waitFor[\\w$]*)$",
+                              "not": {
+                                "regex": "^waitForTimeout$"
+                              }
+                            }
+                          },
+                          {
+                            "regex": "^[\\w$.]+\\.(expect|assert)\\."
+                          },
+                          {
+                            "regex": "^verify\\([\\s\\S]*\\)\\.(once|twice|times|called|never|atLeast(Once)?|atMost)$"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind": "call_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "has": {
+                          "field": "property",
+                          "regex": "^(verify|verifyAll|done)$"
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "regex": "^\\(\\s*\\)$"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "call_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "identifier",
+                        "regex": "^(reject|rej)$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "kind": "new_expression"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "member_expression",
+                  "has": {
+                    "field": "property",
+                    "regex": "^should$"
+                  }
+                },
+                {
+                  "kind": "type_identifier",
+                  "regex": "^(Expect|Assert)([A-Z_][\\w$]*)?$"
+                },
+                {
+                  "kind": "satisfies_expression"
+                },
+                {
+                  "kind": "comment",
+                  "regex": "@ts-expect-error"
+                }
+              ]
+            },
+            "helperDefinition": {
+              "any": [
+                {
+                  "kind": "function_declaration",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "name",
+                        "pattern": "$F"
+                      }
+                    },
+                    {
+                      "has": {
+                        "stopBy": "end",
+                        "any": [
+                          {
+                            "matches": "asserting"
+                          },
+                          {
+                            "kind": "throw_statement"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "lexical_declaration",
+                  "has": {
+                    "kind": "variable_declarator",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "name",
+                          "pattern": "$F"
+                        }
+                      },
+                      {
+                        "has": {
+                          "stopBy": "end",
+                          "any": [
+                            {
+                              "matches": "asserting"
+                            },
+                            {
+                              "kind": "throw_statement"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "provenByHelper": {
+              "kind": "call_expression",
+              "all": [
+                {
+                  "has": {
+                    "field": "function",
+                    "kind": "identifier",
+                    "pattern": "$F"
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "stopBy": {
+                        "kind": "program"
+                      },
+                      "matches": "helperDefinition"
+                    }
+                  }
+                }
+              ]
+            }
+          }
         }
       ]
     }
@@ -48,6 +326,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} is a test with no expect or assert call. A test that cannot fail does not prove the behavior."
+    "message": "{symbol} is a test with no assertion that this file shows. A test that cannot fail does not prove the behavior."
   }
 }

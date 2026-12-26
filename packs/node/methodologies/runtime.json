@@ -9,7 +9,7 @@
       "id": "NODE-SYNC-001",
       "check": "node/io/no-sync-io",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Node.js documentation, blocking versus non-blocking calls",
         "locator": "overview of blocking code",
@@ -17,7 +17,7 @@
       },
       "why": "A sync call stops every request on that process while the disk or child answers.",
       "fixHint": "Use the promises variant and await it, or move the work off the request path.",
-      "avoid": "Destructuring the function off its module still blocks. A helper whose name ends in Sync is still this call.",
+      "avoid": "Only a call inside a function of application or library code is reported, because a call at the top of a module runs once at startup. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored, and so is a program: a file with a #! line, a file that imports a command-line parser or prompt library, or a file that exports nothing and imports a Node.js builtin. A file that starts a server, a timer loop, a schedule, a queue worker or a message handler is a service and not a program. A subscription to a file watcher does not make a service. Documentation tools (docs/, .vitepress/, .docusaurus/, .vuepress/, .storybook/), and examples, playground, sandbox, demo and fixtures folders in the repository root or in packages/*, are ignored too, and so are build, watch, copy and install scripts in the repository root and the remix.init/ folder of a project template. The same folder name in src/ is application code. A call directly in a constructor is ignored, because it runs once for each object, but not when the constructor takes a request or response. A read (readFileSync, existsSync, statSync) in a function that loads certificates or configuration, such as certificates, loadTls or loadConfig, is ignored when no enclosing function takes a request, response, context, event, job, message or socket, or the id of a user, tenant, account, customer, organization or session. The syntax does not show whether a request reaches the function, so the default is warn. Destructuring the function off its module still blocks.",
       "examples": {
         "pass": "pass/async-read",
         "fail": "fail/member-sync"
@@ -27,7 +27,7 @@
       "id": "NODE-EXIT-001",
       "check": "node/process/no-process-exit",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Node.js documentation, process exit codes",
         "locator": "process.exitCode versus exit",
@@ -35,7 +35,7 @@
       },
       "why": "A library that exits kills the host CLI, test runner, or server without cleanup.",
       "fixHint": "Throw, return a failure, or set process.exitCode and return.",
-      "avoid": "Reading the exit code first does not excuse calling exit. A branch around the call is still a call.",
+      "avoid": "Only a file that exports something is reported: a file with no export is an entry point, and it decides when the process ends. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored, and so are a file with a #! line, a call in a process.on handler, a call under require.main or import.meta.main, and a top-level call such as main().catch(...). A file that imports a command-line parser or prompt library, and a function whose name says that it starts or stops the process (main, start, startServer, bootstrap, terminate or a name with shutdown), are ignored too. Documentation tools (docs/, .vitepress/, .docusaurus/, .vuepress/, .storybook/), and examples, playground, sandbox, demo and fixtures folders in the repository root or in packages/*, are ignored too, and so are build, watch, copy and install scripts in the repository root and the remix.init/ folder of a project template. The same folder name in src/ is application code. A child process must stop by itself, so these are ignored: a file named child-process, child-processor, worker-process or worker-processor, and a file that uses parentPort, process.send or a process message handler and starts no server, also not with a helper such as startServer(). An exit in a route or event callback is still reported. Reading the exit code first does not excuse calling exit. A branch around the call is still a call.",
       "examples": {
         "pass": "pass/throw-error",
         "fail": "fail/direct-exit"
@@ -45,15 +45,15 @@
       "id": "NODE-ENV-001",
       "check": "node/process/no-env-assign",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Node.js documentation, process.env",
         "locator": "environment mutation",
         "paraphrase": "The environment is input to the process. Code reads it at startup and never rewrites it at runtime."
       },
-      "why": "A write changes every module in the process and leaks between tests.",
-      "fixHint": "Read the value into a local and pass it down. Keep test overrides in the test setup.",
-      "avoid": "Bracket access is the same write. A defaulting operator still assigns.",
+      "why": "A write changes the environment of every module in the process, and a module that already read the value keeps the old one.",
+      "fixHint": "Read the value into a local and pass it down. For a child process, pass an env object to spawn.",
+      "avoid": "Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored, and so is a file with a #! line: a test must write the variable that the code under test reads. Bracket access is the same write. A defaulting operator still assigns.",
       "examples": {
         "pass": "pass/env-read",
         "fail": "fail/env-write"
@@ -63,15 +63,15 @@
       "id": "NODE-PREFIX-001",
       "check": "node/modules/prefer-node-prefix",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Node.js documentation, builtin modules",
         "locator": "node: prefix",
-        "paraphrase": "Builtin imports carry the node: prefix so they cannot be confused with packages on disk."
+        "paraphrase": "A specifier with the node: prefix always names a builtin, bypasses the require cache, and is the only form that the newer builtins accept."
       },
-      "why": "A bare specifier resolves against packages first, so a new dependency can shadow the builtin.",
+      "why": "The prefix shows that the module is a builtin and not a package. Builtins such as node:test and node:sqlite load only with it, so one spelling for all builtins is the clear one.",
       "fixHint": "Write the specifier with the node: prefix, including subpaths.",
-      "avoid": "A dynamic import needs the prefix too. A similarly named package is not the builtin.",
+      "avoid": "This is a naming convention, not a defect: Node.js resolves fs to the builtin even when a package has that name. A name that bundlers polyfill, such as events or path, is not reported in a file that imports a user interface library, because a browser build can reject the prefix. Ignore the notice when the project supports a Node.js version before 14.18. A dynamic import needs the prefix too. A similarly named package, such as buffer/ with a slash, is not the builtin.",
       "examples": {
         "pass": "pass/node-prefix",
         "fail": "fail/bare-fs"
@@ -116,7 +116,9 @@
     {
       "id": "NODE-HEADER-001",
       "check": "node/api/no-write-header",
-      "defaults": { "minNode": 26 },
+      "defaults": {
+        "minNode": 26
+      },
       "severity": "deny",
       "source": {
         "work": "Node.js 26.0.0 release notes and deprecated APIs",

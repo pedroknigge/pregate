@@ -14,17 +14,158 @@
         {
           "id": "no-try-catch-in-test",
           "rule": {
-            "kind": "try_statement",
-            "has": {
-              "kind": "catch_clause"
-            },
-            "inside": {
-              "stopBy": "end",
-              "kind": "call_expression",
-              "has": {
-                "field": "function",
-                "regex": "^(test|it)(\\.(concurrent|sequential|each|for).*|)$"
+            "all": [
+              {
+                "kind": "try_statement"
+              },
+              {
+                "has": {
+                  "kind": "catch_clause",
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "^(expect|assert)\\b|^t\\.\\w+$"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "inside": {
+                  "stopBy": "end",
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "regex": "^(test|it)(\\.(concurrent|sequential|each|for).*|)$"
+                  }
+                }
               }
+            ],
+            "not": {
+              "any": [
+                {
+                  "has": {
+                    "field": "body",
+                    "has": {
+                      "stopBy": {
+                        "any": [
+                          {
+                            "kind": "function_declaration"
+                          },
+                          {
+                            "kind": "function_expression"
+                          },
+                          {
+                            "kind": "arrow_function"
+                          },
+                          {
+                            "kind": "generator_function"
+                          },
+                          {
+                            "kind": "generator_function_declaration"
+                          },
+                          {
+                            "kind": "method_definition"
+                          }
+                        ]
+                      },
+                      "any": [
+                        {
+                          "kind": "throw_statement"
+                        },
+                        {
+                          "kind": "call_expression",
+                          "has": {
+                            "field": "function",
+                            "regex": "^(fail|(expect|assert|t)\\.(fail|unreachable)|done\\.fail)$"
+                          }
+                        },
+                        {
+                          "kind": "call_expression",
+                          "regex": "^(expect\\((true|false)\\)|assert(\\.ok)?\\((false|0)\\b)"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "precedes": {
+                    "any": [
+                      {
+                        "kind": "throw_statement"
+                      },
+                      {
+                        "kind": "expression_statement",
+                        "has": {
+                          "kind": "call_expression",
+                          "has": {
+                            "field": "function",
+                            "regex": "^(fail|(expect|assert|t)\\.(fail|unreachable)|done\\.fail)$"
+                          }
+                        }
+                      },
+                      {
+                        "kind": "expression_statement",
+                        "has": {
+                          "kind": "call_expression",
+                          "regex": "^(expect\\((true|false)\\)|assert(\\.ok)?\\((false|0)\\b)"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": {
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "^(test|it)\\b"
+                      }
+                    },
+                    "kind": "statement_block",
+                    "has": {
+                      "kind": "expression_statement",
+                      "regex": "^(expect\\.(assertions|hasAssertions)|t\\.plan)\\("
+                    }
+                  }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "kind": "catch_clause",
+                        "has": {
+                          "field": "body",
+                          "has": {
+                            "kind": "expression_statement",
+                            "has": {
+                              "kind": "assignment_expression"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "precedes": {
+                        "kind": "expression_statement",
+                        "has": {
+                          "stopBy": "end",
+                          "kind": "call_expression",
+                          "has": {
+                            "field": "function",
+                            "regex": "^(expect|assert(\\.\\w+)?|t\\.\\w+)$"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           }
         }

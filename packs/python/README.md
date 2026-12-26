@@ -1,6 +1,6 @@
 # Python starter policies
 
-Version 1.0.0. Data-only policies authored for PREGATE; no official language-provider endorsement.
+Data-only policies authored for PREGATE; no official language-provider endorsement.
 
 - quality: function parameters/size and mixed-control nesting, declared public methods and bare-except warnings, plus mutable default arguments, `is` against a literal (deny) and wildcard imports outside package `__init__.py`.
 - legacy: standard-library APIs removed in Python 3.15, and APIs scheduled for removal in 3.16 and 3.17. Optional. Init does not select it.

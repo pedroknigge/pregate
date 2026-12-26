@@ -1,0 +1,19 @@
+import { expect, test } from "vitest";
+
+test("throws in the try", () => {
+  try {
+    parse("");
+    throw new Error("should not reach here");
+  } catch (error) {
+    expect(error.message).toBe("empty");
+  }
+});
+
+test("counts assertions", () => {
+  expect.assertions(1);
+  try {
+    parse("");
+  } catch (error) {
+    expect(error.message).toBe("empty");
+  }
+});

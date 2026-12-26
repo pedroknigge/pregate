@@ -48,7 +48,8 @@ test("a contract file left with git conflict markers names the merge and the hum
   const conflicted = `<<<<<<< HEAD\n${lock}=======\n${lock}>>>>>>> dev\n`;
   for (const text of [diagnose(preset, conflicted), diagnose(conflicted, lock)]) {
     expect(text).toStartWith("Merge conflict: git left");
-    expect(text).toContain("every edit and Stop stays denied");
+    expect(text).toContain("`pregate check` fails until it is resolved");
+    expect(text).not.toContain("stays denied");
     expect(text).not.toContain("every agent call");
     expect(text).toContain("then conclude the merge, rebase or cherry-pick (`git commit`, or `git rebase --continue`");
     expect(text).toContain("pregate session rebase` is unavailable");

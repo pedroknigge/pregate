@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/components/release.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "dotted-query",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A dot in the query is not a file extension, so the path is still a page."
+  }
+}

@@ -110,7 +110,7 @@
     },
     {
       "id": "dispute",
-      "summary": "Drafts a fixture from a recorded denial, or says this repository has none. The active contract stays unchanged. A directory with no preset is not disputed.",
+      "summary": "Drafts a fixture from a recorded finding the agent was told about, blocked or not, or says this repository has none. The active contract stays unchanged. A directory with no preset is not disputed.",
       "cli": "dispute",
       "scenario": "Dispute"
     },

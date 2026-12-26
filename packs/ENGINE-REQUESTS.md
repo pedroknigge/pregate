@@ -6,9 +6,9 @@ Evaluation of the gaps found while building this library, current as of the 0.0.
 ## 1. Per-rule shadow
 
 **Implemented.** `preset.enforcement` is the default; an override can set
-`enforcement: "enforce"` or `"shadow"` for an active alias or check. Severity stays
-independent (`deny`, `ask`, `warn`, `off`). Integrity always enforces and an
-integrity shadow override fails compilation. Example:
+`enforcement: "enforce"`, `"shadow"` or `"advisor"` for an active alias or check. Severity stays
+independent (`deny`, `ask`, `warn`, `off`). Integrity rules enforce unless
+the preset default is `advisor`, and an integrity shadow override fails compilation. Example:
 
 ```json
 "overrides": {
@@ -25,7 +25,7 @@ presets now use shadow instead of the earlier warn/off workarounds.
 ## 2. Same dimension, different checks
 
 **Implemented.** Checks and packs declare explicit rule interactions
-(`contradicts`, `complements`, `supersedes`). When a preset activates two checks
+(`contradicts`, `duplicates`, `idiom`). When a preset activates two checks
 that contradict each other on overlapping file globs, compilation fails until
 `resolve` selects a winner or an override (`paths` / `exclude`) separates their
 file scopes (as `packs/presets/framework-app.json` does for
@@ -77,5 +77,5 @@ methods remain open and stay in the pack backlogs until they have the same traps
 
 **Open.** Found when the maintainer-labeled sample in [rule precision](../docs/guides/rule-precision.md) showed false positives in `redis` and `pstack`. No engine feature was added; each rule was narrowed with the existing vocabulary and the remainder is recorded here.
 
-- **A comment compared with the code after it.** `pstack/PS-COMMENT-001` states "a comment that restates the next line". A rule matches one node by kind, text and position. It cannot take the words of a comment and ask whether the following statement already says them. The rule therefore exempts shapes (markers, JSDoc blocks, URLs, license names, reason words) and reports every other comment, with default severity `warn`. A matcher for word overlap between a comment and its next sibling would need a defined tokenization and its own traps before it could be admitted.
+- **A comment compared with the code after it.** Done. `pstack/PS-COMMENT-001` uses the `comment-narration` value of the `typescript-fact` primitive. It splits names at case changes, drops filler words, and compares the words of a comment with the code on its line or in the statement below it. It does not read meaning: a paraphrase in other words is not reported.
 - **The type or origin of a call receiver.** `redis/REDIS-KEY-001` and `redis/REDIS-SCAN-001` need "this receiver is a Redis client". Patterns have no types and no binding flow across statements, so the rules read the receiver's name and the file's imports. A bounded "this name was assigned from a call of X in this file" matcher, the same shape as the one-hop alias request in section 6, would replace the name list.

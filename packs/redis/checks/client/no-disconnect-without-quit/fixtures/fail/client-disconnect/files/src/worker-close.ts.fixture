@@ -1,4 +1,4 @@
-declare const client: { disconnect(): Promise<void> };
+import { client } from "./redis";
 export async function closeClient(): Promise<void> {
   await client.disconnect();
 }

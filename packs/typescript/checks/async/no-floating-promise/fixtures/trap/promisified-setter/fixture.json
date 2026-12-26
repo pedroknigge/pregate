@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/cache/warm.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      },
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "promisified-setter",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Only a flag setter such as setAsync(true) is synchronous. A promisified client method with the same name is a promise."
+  }
+}

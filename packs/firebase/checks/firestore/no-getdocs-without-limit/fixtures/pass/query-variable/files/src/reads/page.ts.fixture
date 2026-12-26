@@ -1,0 +1,6 @@
+import { collection, getDocs, limit, query } from "firebase/firestore";
+
+export async function page(db: Firestore) {
+  const recent = query(collection(db, "orders"), limit(20));
+  return (await getDocs(recent)).docs;
+}

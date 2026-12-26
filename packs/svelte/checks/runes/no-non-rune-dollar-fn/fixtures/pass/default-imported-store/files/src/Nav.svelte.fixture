@@ -1,0 +1,6 @@
+<script lang="ts">
+  import LL from "$i18n/i18n-svelte";
+  const home = $LL.nav.home();
+</script>
+
+<a href="/">{home}</a>

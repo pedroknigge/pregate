@@ -41,26 +41,6 @@
       "symbol": "<module>",
       "verdict": "true-positive",
       "note": "if (err) assigns res.locals.message with no braces around the branch."
-    },
-    {
-      "corpus": "classnames",
-      "pack": "senior",
-      "rule": "senior/SR-CHAIN-001",
-      "path": "bind.js",
-      "line": 29,
-      "symbol": "parseValue",
-      "verdict": "true-positive",
-      "note": "arg.toString.toString().includes walks three member or call hops, which is the chain this rule rejects."
-    },
-    {
-      "corpus": "express",
-      "pack": "senior",
-      "rule": "senior/SR-CHAIN-001",
-      "path": "examples/downloads/index.js",
-      "line": 27,
-      "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "req.params.file.join walks params, file, and join. That is three member hops."
     }
   ]
 }

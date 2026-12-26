@@ -9,7 +9,7 @@ import { importCycles } from "./import-cycles.ts";
 import { astHash, classes, fileMeasure, functions, grammarOf, imports, nestings, type Node, type Parsed, parse, publicExports, suggestFunctionSplit, suggestNestingFix, symbolBodies, symbolOf, symbols } from "./ts.ts";
 import type { Analysis, Form, Grammar, Host, Impl, Lock, LockRule, PatternConfig, Phase, Placement, Read, Severity, Violation } from "./types.ts";
 import { languageApplies } from "./languages.ts";
-import { markerLocations } from "./markers.ts";
+import { markerLocations, markersRead } from "./markers.ts";
 import { unboundedDrizzleSelects } from "./drizzle-query.ts";
 import { intervalsWithoutCleanup } from "./interval-cleanup.ts";
 import { reactIndexKeys } from "./react-index-key.ts";
@@ -147,7 +147,7 @@ function measureRule(rule: LockRule, parsed: Parsed, host: Host, measurements: M
       const found = publicExports(parsed);
       metric(rule, [{ symbol: MODULE, line: found.line, measured: found.count, own: null }], report);
     } else if (impl.metric === "heritage.depth") metric(rule, heritageDepths(parsed, host.read), report);
-    else metric(rule, owned(measurements.functions ??= functions(parsed)).map(f => ({ ...f, measured: impl.metric === "fn.lines" ? f.lines : f.params })), report, impl.metric === "fn.lines" ? (line, max) => suggestFunctionSplit(parsed, line, max) : undefined);
+    else metric(rule, owned(measurements.functions ??= functions(parsed)).filter((f) => impl.metric === "fn.lines" ? !f.test : !(f.callback && exemptsCallbacks(rule))).map(f => ({ ...f, measured: impl.metric === "fn.lines" ? f.lines : countsNamedOnce(rule) ? f.named ?? f.params : f.params })), report, impl.metric === "fn.lines" ? (line, max) => suggestFunctionSplit(parsed, line, max) : undefined);
     return;
   }
   if (impl.primitive === "python-legacy") {
@@ -228,6 +228,14 @@ function analyzedRules(lock: Lock): LockRule[] {
     ANALYZED_RULES.set(lock, rules);
   }
   return rules;
+}
+
+// Whether a rule of this phase can read the text of `rel`. The other rules judge the path alone, so
+// an edit whose result is unknown still gets their complete answer.
+const PATH_ONLY: ReadonlySet<string> = new Set(["forbidden-path", "sibling-test"]);
+export function readsText(lock: Lock, phase: Phase, rel: string): boolean {
+  return running(lock, phase, rel, analyzedRules(lock)).some(({ impl }) => impl.kind === "pattern"
+    || (impl.primitive === "diff" && impl.count === "markers" ? markersRead(rel) : !PATH_ONLY.has(impl.primitive)));
 }
 
 // params.minNode is the first Node.js major a removal or deprecation applies to. The rule stays
@@ -330,6 +338,16 @@ function metric(r: LockRule, items: { symbol: string; line: number; measured: nu
   }
 }
 
+// `<callback>` is not a name a function can have: it stands for every function whose parameters another contract fixes.
+function exemptsCallbacks(rule: LockRule): boolean {
+  return Array.isArray(rule.params.exempt) && rule.params.exempt.includes("<callback>");
+}
+
+// `<named-fields>` stands for the fields of an object parameter: the object then counts as one input.
+function countsNamedOnce(rule: LockRule): boolean {
+  return Array.isArray(rule.params.exempt) && rule.params.exempt.includes("<named-fields>");
+}
+
 function owned<T extends { symbol: string }>(fns: T[]): (T & { own: string | null })[] {
   const seen = new Set<string>();
   return fns.map((f) => {
@@ -340,7 +358,7 @@ function owned<T extends { symbol: string }>(fns: T[]): (T & { own: string | nul
 }
 
 // layer-edge and banned-import share one resolution per import, re-export chains included. In a
-// restricted layer (mayImport ≠ ["*"]) an import that cannot be resolved denies by form (§7.2 #12).
+// restricted layer (mayImport ≠ ["*"]) an import that cannot be resolved is `unresolvable-import` (§7.2 #12).
 function checkImports(lock: Lock, p: Parsed, rules: LockRule[], host: Host, report: Report): Form | null {
   const { read } = host;
   const rel = p.rel;

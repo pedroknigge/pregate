@@ -6,6 +6,10 @@ import type { Lock, LockRule, Violation } from "./types.ts";
 const SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json";
 const REPO_URI = "https://github.com/pedroknigge/pregate";
 
+// What the text report says outside its findings: a cause, a refused loosening or a note. SARIF
+// carries it as a notification of the invocation, so the file never hides why a check failed.
+interface SarifNotice { level: "error" | "warning" | "note"; text: string }
+
 function sarifLevel(lock: Lock, rule: LockRule | undefined, v: Violation): "error" | "warning" | "note" {
   const enforcement = rule ? enforcementOf(lock, rule) : lock.enforcement;
   if (enforcement === "shadow") return "note";
@@ -27,7 +31,7 @@ function descriptor(lock: Lock, rule: LockRule) {
   };
 }
 
-export function sarifReport(lock: Lock, violations: Violation[], executionSuccessful = true): string {
+export function sarifReport(lock: Lock, violations: Violation[], executionSuccessful = true, notices: SarifNotice[] = []): string {
   const byId = new Map(lock.rules.map((r) => [r.id, r]));
   const results = violations.map((v) => {
     const rule = byId.get(v.rule);
@@ -45,6 +49,16 @@ export function sarifReport(lock: Lock, violations: Violation[], executionSucces
       }],
     };
   });
+  return sarifLog({ version: lock.engine, rules: lock.rules.map((r) => descriptor(lock, r)) }, results, executionSuccessful, notices);
+}
+
+// A check that could not judge the project (invalid contract, stale lock, Git failure) has no rules
+// and no results. The report is still valid SARIF: the reason is its error notification.
+export function sarifFailure(engine: string, text: string): string {
+  return sarifLog({ version: engine, rules: [] }, [], false, [{ level: "error", text }]);
+}
+
+function sarifLog(driver: { version: string; rules: object[] }, results: object[], executionSuccessful: boolean, notices: SarifNotice[]): string {
   return JSON.stringify({
     $schema: SARIF_SCHEMA,
     version: "2.1.0",
@@ -52,12 +66,15 @@ export function sarifReport(lock: Lock, violations: Violation[], executionSucces
       tool: {
         driver: {
           name: "PREGATE",
-          version: lock.engine,
+          version: driver.version,
           informationUri: REPO_URI,
-          rules: lock.rules.map((r) => descriptor(lock, r)),
+          rules: driver.rules,
         },
       },
-      invocations: [{ executionSuccessful }],
+      invocations: [{
+        executionSuccessful,
+        ...(notices.length === 0 ? {} : { toolExecutionNotifications: notices.map((n) => ({ level: n.level, message: { text: n.text } })) }),
+      }],
       results,
     }],
   }, null, 2);

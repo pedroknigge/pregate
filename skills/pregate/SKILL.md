@@ -1,6 +1,6 @@
 ---
 name: pregate
-description: "0.0.29 — PREGATE: set a project up, read its status, check changes, explain a rule, and fix or report a finding"
+description: "0.0.30 — PREGATE: set a project up, read its status, check changes, explain a rule, and fix or report a finding"
 ---
 
 # PREGATE
@@ -11,7 +11,7 @@ yourself, answer in the user's language, and give one next action. Keep a
 summary under eight lines. Say "rule", "informs" and "blocks"; leave out lock,
 digest, ratchet and pack unless the user asks how it works.
 
-Skill version: 0.0.29.
+Skill version: 0.0.30.
 
 ## What blocks
 
@@ -20,9 +20,9 @@ In a project, a hook blocks two things and nothing else:
 1. An edit that breaks a rule the project set to **enforce**. The message names
    the rule, the line and the fix. Fix the code and resend the edit.
 2. The agent acting on Pregate itself: `pregate enable` or `pregate disable`,
-   approving for the human, changing a harness's hooks, or writing inside
-   `.pregate/`. Do not look for another way. Tell the user what you wanted to
-   change and why.
+   setting a variable that answers an approval, changing a harness's hooks, or
+   writing inside `.pregate/`. Do not look for another way. Tell the user what
+   you wanted to change and why.
 
 Everything else is one line that starts with `PREGATE NOTE` or `PREGATE
 ADVISOR`, and the call goes through. A project starts in **advisor** mode: every
@@ -31,14 +31,24 @@ read it, revise the code or keep it, and tell the user which you chose. A note
 means Pregate could not check something. It is never a reason to stop the
 user's task.
 
-Reading is always allowed: `git status -- .pregate`, `cat .pregate/preset.json`,
-`pregate status`, `pregate explain <rule>`, `pregate check`.
+A shell command that spells out a complete file (`cat > file <<'EOF'`) is judged
+like an edit. Do not use one to get past a rule.
+
+A file outside `scope.include` is not checked. It is not forbidden: create it
+where the task needs it, and do not ask for a wider scope to do so.
+
+To read the contract or this file use an ordinary reader: `cat`, `head`,
+`sed -n 1,40p`, `grep`, `jq`, `find`, `git diff`, `git show`, in a pipe or not.
+The guard refuses what it cannot tell from a write (`less`, a `python3 -c` or
+`node -e` program). Always allowed: `pregate status`, `pregate explain <rule>`,
+`pregate check`.
 
 Git is yours to run. Commit, merge, pull, push and switch branches yourself,
-as in any project. That includes `git add` and `git commit` of `.pregate/`
-files the user changed or approved: staging and committing them is not editing
-them. Do not hand a command to the user because it only names `.pregate/`.
-Hand it over when a hook denied it, and say which hook message you got.
+as in any project. That includes `.pregate/` files the user changed or
+approved: stage them with `git add -A`, or name `.pregate/preset.json` and
+`.pregate/pregate.lock.json`. `git add .pregate` is refused.
+Do not hand a command to the user because it only names `.pregate/`. Hand it
+over when a hook denied it, and say which hook message you got.
 
 ## The six things people ask for
 
@@ -63,17 +73,22 @@ for it.
 **Change the rules.** The contract is `.pregate/preset.json`, committed with
 the project. The agent does not edit it. Describe the change to the user
 (switch a rule off, exclude a folder, make a rule block), or write it as a
-request in `.pregate/requests/<name>.json` (`pregate preset request-schema`
-prints the format) and run `pregate preset apply <request.json> --preview`.
-The user applies the review with `pregate approve --yes`. A change that makes the contract looser is reviewed like any other
+request in `.pregate/requests/<name>.json` with the edit tool, not the shell
+(`pregate preset request-schema` prints the format) and run `pregate preset apply <request.json> --preview`.
+The user applies the review with `pregate approve --yes`. No hook stops you from
+running it, so do not: only propose it where the harness asks the user first
+(Claude Code, agy). A change that makes the contract looser is reviewed like any other
 code: it goes in the pull request, and `pregate check --ratchet` in CI holds
 it until a maintainer accepts it.
 
 **Update or switch off.** `pregate update` installs the newest engine. Projects
-need nothing after it: any engine version reads any project's contract. The
+need nothing after it: any engine version reads any project's contract. Only the
+`pregate pack` commands can answer `does not match this binary`; then the user runs
+`pregate update --project` first. The
 user runs `pregate disable` to switch Pregate off for a checkout, or `pregate
 disable --project` for every checkout of the repository. `disable` asks for
-`y` on a terminal: it is the one command that needs one.
+`y` on a terminal. So does an `enable --yes` that would exclude more folders.
+With `--yes`, no other command needs one.
 
 ## Branches, worktrees, subagents and teammates
 
@@ -87,6 +102,9 @@ with another engine version is judged from the same preset.
 
 Tell the user which rule, which file and why it does not apply. With their
 agreement, `pregate issue draft --last` prepares a report without source code.
+`pregate dispute --last --rule <id>` prepares a local regression case for one
+advisory or denial. `pregate report` counts what happened after each rule spoke
+and names the noisy ones; use it when the user asks which rules to switch off.
 The user reads the latest draft with `pregate issue show` and sends it with
 `pregate issue submit`. To silence a rule in this
 project, the user changes the preset as described above.

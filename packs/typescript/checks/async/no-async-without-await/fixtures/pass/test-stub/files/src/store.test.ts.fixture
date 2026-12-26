@@ -1,0 +1,7 @@
+it("loads", async () => {
+  const fetcher = async () => "value";
+  async function other() {
+    return 1;
+  }
+  expect(await load(fetcher, other)).toBe("value");
+});

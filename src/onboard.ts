@@ -283,7 +283,7 @@ function targetsOf(parsed: Parsed, ts: ReturnType<typeof loadTsPaths>, read: Rea
   finally { parsed.root.tree.delete(); }
 }
 
-// In Python, Go and Rust a restricted layer denies a computed import by form, as the engine does.
+// In Python, Go and Rust a computed import in a restricted layer is unresolved, as in the engine.
 function importTargets(parsed: Parsed, ts: ReturnType<typeof loadTsPaths>, read: Read): string[] {
   const computedDenies = ["python", "go", "rust"].includes(grammarOf(parsed.rel) ?? "");
   return imports(parsed).flatMap(imp => {

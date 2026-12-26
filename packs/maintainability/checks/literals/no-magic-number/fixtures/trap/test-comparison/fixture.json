@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "test/verify.js",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "test-exemption",
+    "origin": "corpus",
+    "discovered": "2026-12-25",
+    "note": "A test compares with a character code. The reader still has to look the value up."
+  }
+}

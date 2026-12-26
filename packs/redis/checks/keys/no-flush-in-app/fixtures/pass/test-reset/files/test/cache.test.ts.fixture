@@ -1,0 +1,5 @@
+import { redis } from "../src/cache/client";
+
+afterEach(async () => {
+  await redis.flushall();
+});

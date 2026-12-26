@@ -16,7 +16,7 @@ export function projectLauncherRel(windows = WINDOWS): string[] {
   return windows ? [".pregate/bin/project-launcher.ps1", ".pregate/bin/pregate.cmd"] : [".pregate/bin/pregate"];
 }
 
-// The command Claude runs. A missing launcher denies. It does not exec `pregate` from PATH.
+// The command Claude runs. A missing launcher denies Pre only if uncertainty is "closed". It never uses PATH.
 export function projectHookCommand(sub: Sub, windows = WINDOWS): string {
   if (windows) return windowsProjectHook(sub);
   const run = `export PREGATE_PROJECT_HOOK=1; f="\${CLAUDE_PROJECT_DIR:-$PWD}/.pregate/bin/pregate"; [ -x "$f" ] && [ -s "$f" ] && exec "$f" hook ${sub} --harness claude-code; `;

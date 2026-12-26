@@ -1,0 +1,5 @@
+export class Order extends Entity {
+  static create(id: string, sku: string, amount: number, currency: string): Order {
+    return new Order({ id, sku, amount, currency });
+  }
+}

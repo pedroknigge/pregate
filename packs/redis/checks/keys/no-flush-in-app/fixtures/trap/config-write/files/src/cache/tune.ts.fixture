@@ -1,0 +1,7 @@
+import { createClient } from "redis";
+
+const client = createClient();
+
+export async function tune(): Promise<void> {
+  await client.configSet("maxmemory-policy", "allkeys-lru");
+}

@@ -17,7 +17,390 @@
             "kind": "call_expression",
             "has": {
               "field": "function",
-              "regex": "\\.(toBeDefined|toBeTruthy|toBeFalsy|toBeUndefined|toHaveBeenCalled|toHaveBeenCalledTimes)$"
+              "kind": "member_expression",
+              "regex": "^expect\\b",
+              "any": [
+                {
+                  "has": {
+                    "field": "property",
+                    "regex": "^(toBeDefined|toBeTruthy|toBeFalsy|toHaveBeenCalled)$"
+                  }
+                },
+                {
+                  "regex": "\\.not\\.toBeUndefined$"
+                }
+              ]
+            },
+            "not": {
+              "any": [
+                {
+                  "has": {
+                    "field": "function",
+                    "regex": "\\.not\\.(toBeDefined|toHaveBeenCalled)$"
+                  }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "property",
+                          "regex": "^(toBeTruthy|toBeFalsy)$"
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "object",
+                          "stopBy": "end",
+                          "kind": "call_expression",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^expect(\\.soft)?$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "arguments",
+                                "has": {
+                                  "any": [
+                                    {
+                                      "matches": "exact"
+                                    },
+                                    {
+                                      "any": [
+                                        {
+                                          "kind": "await_expression"
+                                        },
+                                        {
+                                          "kind": "parenthesized_expression"
+                                        }
+                                      ],
+                                      "has": {
+                                        "matches": "exact"
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "has": {
+                    "field": "function",
+                    "has": {
+                      "field": "object",
+                      "stopBy": "end",
+                      "kind": "call_expression",
+                      "all": [
+                        {
+                          "has": {
+                            "field": "function",
+                            "regex": "^expect(\\.soft)?$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "arguments",
+                            "has": {
+                              "any": [
+                                {
+                                  "matches": "found"
+                                },
+                                {
+                                  "kind": "await_expression",
+                                  "has": {
+                                    "matches": "found"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "object",
+                          "stopBy": "end",
+                          "kind": "call_expression",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^expect(\\.soft)?$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "arguments",
+                                "has": {
+                                  "stopBy": "end",
+                                  "kind": "identifier",
+                                  "pattern": "$R"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "object",
+                          "stopBy": "end",
+                          "kind": "call_expression",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^expect(\\.soft)?$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "arguments",
+                                "has": {
+                                  "any": [
+                                    {
+                                      "kind": "identifier"
+                                    },
+                                    {
+                                      "kind": "member_expression"
+                                    },
+                                    {
+                                      "kind": "non_null_expression"
+                                    },
+                                    {
+                                      "kind": "subscript_expression"
+                                    },
+                                    {
+                                      "kind": "call_expression"
+                                    }
+                                  ],
+                                  "pattern": "$S"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": {
+                          "kind": "expression_statement"
+                        },
+                        "kind": "expression_statement",
+                        "precedes": {
+                          "stopBy": "end",
+                          "all": [
+                            {
+                              "has": {
+                                "stopBy": "end",
+                                "pattern": "$R"
+                              }
+                            },
+                            {
+                              "has": {
+                                "stopBy": "end",
+                                "pattern": "$S"
+                              }
+                            },
+                            {
+                              "any": [
+                                {
+                                  "has": {
+                                    "stopBy": "end",
+                                    "kind": "call_expression",
+                                    "has": {
+                                      "field": "function",
+                                      "regex": "^expect(\\.soft)?$"
+                                    },
+                                    "not": {
+                                      "inside": {
+                                        "stopBy": {
+                                          "kind": "expression_statement"
+                                        },
+                                        "kind": "member_expression",
+                                        "any": [
+                                          {
+                                            "has": {
+                                              "field": "property",
+                                              "regex": "^(toBeTruthy|toBeFalsy)$"
+                                            }
+                                          },
+                                          {
+                                            "regex": "\\)(\\.(resolves|rejects))?\\.(toBeDefined|not\\.(toBeUndefined|toBeNull)|toHaveBeenCalled)$"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "kind": "lexical_declaration"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "object",
+                          "stopBy": "end",
+                          "kind": "call_expression",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^expect(\\.soft)?$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "arguments",
+                                "has": {
+                                  "stopBy": "end",
+                                  "kind": "identifier",
+                                  "pattern": "$R"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "function",
+                        "has": {
+                          "field": "object",
+                          "stopBy": "end",
+                          "kind": "call_expression",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "function",
+                                "regex": "^expect(\\.soft)?$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "arguments",
+                                "has": {
+                                  "any": [
+                                    {
+                                      "kind": "identifier"
+                                    },
+                                    {
+                                      "kind": "member_expression"
+                                    },
+                                    {
+                                      "kind": "non_null_expression"
+                                    },
+                                    {
+                                      "kind": "subscript_expression"
+                                    },
+                                    {
+                                      "kind": "call_expression"
+                                    }
+                                  ],
+                                  "pattern": "$S"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": {
+                          "kind": "expression_statement"
+                        },
+                        "kind": "expression_statement",
+                        "follows": {
+                          "stopBy": "end",
+                          "all": [
+                            {
+                              "has": {
+                                "stopBy": "end",
+                                "pattern": "$R"
+                              }
+                            },
+                            {
+                              "has": {
+                                "stopBy": "end",
+                                "pattern": "$S"
+                              }
+                            },
+                            {
+                              "any": [
+                                {
+                                  "has": {
+                                    "stopBy": "end",
+                                    "kind": "call_expression",
+                                    "has": {
+                                      "field": "function",
+                                      "regex": "^expect(\\.soft)?$"
+                                    },
+                                    "not": {
+                                      "inside": {
+                                        "stopBy": {
+                                          "kind": "expression_statement"
+                                        },
+                                        "kind": "member_expression",
+                                        "any": [
+                                          {
+                                            "has": {
+                                              "field": "property",
+                                              "regex": "^(toBeTruthy|toBeFalsy)$"
+                                            }
+                                          },
+                                          {
+                                            "regex": "\\)(\\.(resolves|rejects))?\\.(toBeDefined|not\\.(toBeUndefined|toBeNull)|toHaveBeenCalled)$"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           },
           "files": [
@@ -26,7 +409,82 @@
             "**/*.test.tsx",
             "**/*.spec.tsx",
             "**/__tests__/**"
-          ]
+          ],
+          "utils": {
+            "exact": {
+              "any": [
+                {
+                  "kind": "unary_expression",
+                  "regex": "^!"
+                },
+                {
+                  "kind": "binary_expression",
+                  "has": {
+                    "field": "operator",
+                    "regex": "^(===?|!==?|<=?|>=?|in|instanceof)$"
+                  }
+                },
+                {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "any": [
+                      {
+                        "kind": "identifier",
+                        "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|every|some|includes|has|startsWith|endsWith|test|contains|matches|equals|equal|exists|existsSync)$"
+                      },
+                      {
+                        "kind": "identifier",
+                        "regex": "^(get|find|query)(All)?By[A-Z][\\w$]*$"
+                      },
+                      {
+                        "has": {
+                          "field": "property",
+                          "any": [
+                            {
+                              "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|every|some|includes|has|startsWith|endsWith|test|contains|matches|equals|equal|exists|existsSync)$"
+                            },
+                            {
+                              "regex": "^(get|find|query)(All)?By[A-Z][\\w$]*$"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind": "identifier",
+                  "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|ok|success|valid|exists|enabled|disabled|visible|hidden|checked|selected|open|closed|done|loading|loaded|ready|active|connected|aborted|destroyed)$"
+                },
+                {
+                  "kind": "member_expression",
+                  "has": {
+                    "field": "property",
+                    "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|ok|success|valid|exists|enabled|disabled|visible|hidden|checked|selected|open|closed|done|loading|loaded|ready|active|connected|aborted|destroyed)$"
+                  }
+                }
+              ]
+            },
+            "found": {
+              "kind": "call_expression",
+              "has": {
+                "field": "function",
+                "any": [
+                  {
+                    "kind": "identifier",
+                    "regex": "^(get|find)(All)?By[A-Z][\\w$]*$"
+                  },
+                  {
+                    "has": {
+                      "field": "property",
+                      "regex": "^(get|find)(All)?By[A-Z][\\w$]*$"
+                    }
+                  }
+                ]
+              }
+            }
+          }
         }
       ]
     }
@@ -38,6 +496,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} asserts presence, truthiness, or that a call happened. Assert the value the caller observes."
+    "message": "{symbol} asserts only presence, truthiness, or that some call happened. Assert the value or the arguments the caller observes."
   }
 }

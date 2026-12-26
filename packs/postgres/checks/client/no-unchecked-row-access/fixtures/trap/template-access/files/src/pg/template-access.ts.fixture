@@ -1,6 +1,6 @@
 
-interface Res { rows: Array<{ email: string }> }
+import type { QueryResult } from "pg";
 
-export function labelOf(res: Res): string {
+export function labelOf(res: QueryResult): string {
   return `email: ${res.rows[0].email}`;
 }

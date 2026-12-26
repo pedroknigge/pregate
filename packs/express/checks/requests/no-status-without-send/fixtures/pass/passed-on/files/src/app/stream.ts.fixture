@@ -1,0 +1,21 @@
+import type { NextFunction, Request, Response } from "express";
+
+export function stream(req: Request, res: Response): void {
+  res.status(206);
+  openFile(req.path).pipe(res);
+}
+
+export function fail(req: Request, res: Response): void {
+  res.status(500);
+  reportFailure({ req, res });
+}
+
+export function events(req: Request, res: Response): void {
+  res.status(200);
+  subscribe(new EventWriter(res));
+}
+
+export function count(req: Request, res: Response, done: NextFunction): void {
+  res.status(200);
+  done();
+}

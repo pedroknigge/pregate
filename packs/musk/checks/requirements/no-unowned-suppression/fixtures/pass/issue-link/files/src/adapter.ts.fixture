@@ -1,0 +1,4 @@
+// @ts-expect-error https://github.com/acme/adapter/issues/7
+export const first = adapter.first;
+// @ts-ignore https://gitlab.com/acme/adapter/-/merge_requests/12
+export const second = adapter.second;

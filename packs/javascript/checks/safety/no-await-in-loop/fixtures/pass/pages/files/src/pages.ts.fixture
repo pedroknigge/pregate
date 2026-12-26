@@ -1,0 +1,10 @@
+export async function all(list) {
+  const out = [];
+  let cursor;
+  do {
+    const page = await list(cursor);
+    out.push(...page.items);
+    cursor = page.next;
+  } while (cursor);
+  return out;
+}

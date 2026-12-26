@@ -1,0 +1,10 @@
+export function reply(res: Reply, body: string): void {
+  res.status(205).set("Transfer-Encoding", "chunked").send(body);
+}
+
+export function label(user: User): string {
+  return user.name.trim().toLowerCase();
+}
+
+interface Reply { status(code: number): Reply; set(key: string, value: string): Reply; send(body: string): void }
+interface User { name: string }

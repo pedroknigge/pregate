@@ -1,0 +1,3 @@
+export function firstCells(table: HTMLTableElement): number {
+  return table.rows[0].cells.length;
+}

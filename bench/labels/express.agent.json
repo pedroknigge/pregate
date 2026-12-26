@@ -39,8 +39,8 @@
       "path": "test/app.route.js",
       "line": 101,
       "symbol": "handleError",
-      "verdict": "true-positive",
-      "note": "res.status(500) is a statement with no chained sender, which is the stated condition. res.send follows on the next line, so the request does not stay open."
+      "verdict": "false-positive",
+      "note": "res.send follows on the next line, so the request does not stay open. The rule reports a request that hangs."
     },
     {
       "corpus": "express",
@@ -49,8 +49,8 @@
       "path": "test/express.urlencoded.js",
       "line": 635,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "res.status(err.status || 500) is a statement with no chained sender, which is the stated condition. res.send follows on the next line."
+      "verdict": "false-positive",
+      "note": "res.send follows on the next line, so the request does not stay open. The rule reports a request that hangs."
     }
   ]
 }

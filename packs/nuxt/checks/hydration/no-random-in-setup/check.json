@@ -13,23 +13,46 @@
       "typescript": [
         {
           "id": "random-in-setup",
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
             "any": [
-              {
-                "kind": "call_expression",
-                "has": {
-                  "field": "function",
-                  "regex": "^Math\\.random$"
+              { "kind": "call_expression", "has": { "field": "function", "regex": "^Math\\.random$" } },
+              { "kind": "call_expression", "has": { "field": "function", "regex": "^Date\\.now$" } }
+            ],
+            "not": {
+              "any": [
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "call_expression",
+                    "has": {
+                      "field": "function",
+                      "regex": "(^|\\.)(on(BeforeMount|Mounted|BeforeUpdate|Updated|BeforeUnmount|Unmounted|NuxtReady)|setTimeout|setInterval|requestAnimationFrame|addEventListener)$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "any": [
+                      { "kind": "function_declaration", "has": { "field": "name", "regex": "^(on|handle)[A-Z]" } },
+                      {
+                        "kind": "variable_declarator",
+                        "all": [{ "has": { "field": "name", "regex": "^(on|handle)[A-Z]" } }, { "has": { "field": "value", "kind": "@fn" } }]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": { "kind": "@fn" },
+                    "kind": "@fn",
+                    "any": [{ "kind": "function_declaration" }, { "inside": { "kind": "variable_declarator" } }],
+                    "inside": { "stopBy": "end", "kind": "@fn" }
+                  }
                 }
-              },
-              {
-                "kind": "call_expression",
-                "has": {
-                  "field": "function",
-                  "regex": "^Date\\.now$"
-                }
-              }
-            ]
+              ]
+            }
           },
           "files": [
             "pages/**",
@@ -41,20 +64,12 @@
             "src/composables/**",
             "src/app/**"
           ],
-          "ignores": [
-            "**/server/**",
-            "server/**"
-          ]
+          "ignores": ["**/server/**", "server/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} computes a nondeterministic value in app setup code. Compute it on the server or after mount so SSR and client agree."
   }

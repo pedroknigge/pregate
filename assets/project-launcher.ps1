@@ -111,8 +111,10 @@ function Test-Candidate([string]$candidate) {
     if ([string]::IsNullOrWhiteSpace($candidate)) { return 'no' }
     $dir = $candidate
     try {
+        # An edit names a file, which may not exist yet: its nearest existing folder decides.
+        while ($candidate -and -not (Test-Path -LiteralPath $candidate -PathType Container)) { $candidate = [IO.Path]::GetDirectoryName($candidate) }
+        if (-not $candidate) { return 'no' }
         $item = Get-Item -LiteralPath $candidate -Force -ErrorAction Stop
-        if (-not $item.PSIsContainer) { return 'no' }
         $dir = $item.FullName
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
             $quoted = '"' + ($item.FullName -replace '"', '""') + '"'

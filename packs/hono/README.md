@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `hono/HONO-CTRL-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -20,8 +20,8 @@ Ready-made combinations live in `packs/presets/`.
 | --- | --- | --- | --- |
 | `HONO-CTRL-001` | A route verb on a Hono app whose handler is an identifier or a method, and a class named `*Controller` with a `Context` parameter. | The handler loses the path-parameter type. `factory.createHandlers()` and an inline handler keep it. `app.route()` is how a sub-app is mounted. | deny |
 | `HONO-HEAD-001` | `app.head(...)` or `app.on('HEAD', ...)` on a Hono app. | Hono turns HEAD into GET and never calls that handler, so its headers are not sent. | deny |
-| `HONO-NEXT-001` | `next()` inside middleware whose parameters are `(c, next)` or `(_, next)`, when the call is not awaited. | Code after `next()` runs before the rest of the chain finishes. | deny |
-| `HONO-MW-001` | A `(c, next)` or `(_, next)` function declared outside `createMiddleware`, `createHandlers`, `app.use`, or a route verb. | Reused middleware without `createMiddleware` drops the `Env` type. `createFactory` is the way to share that type with `createApp`. | deny |
+| `HONO-NEXT-001` | `next()` inside middleware whose parameters are `(c, next)` or `(_, next)`, when the call is neither awaited nor returned. A saved promise that the same block awaits passes. | Code after `next()` runs before the rest of the chain finishes. | deny |
+| `HONO-MW-001` | A `(c, next)` or `(_, next)` function declared outside `createMiddleware`, `createHandlers`, `app.use`, or a route verb. A declaration with a `MiddlewareHandler` type passes. | Reused middleware without `createMiddleware` drops the `Env` type. `createFactory` is the way to share that type with `createApp`. | deny |
 
 ## Methodologies
 

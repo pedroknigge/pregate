@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app/page.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "server-component-fs",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A browser bundle has no fs, so this file runs in Node.js and the prefix is safe."
+  }
+}

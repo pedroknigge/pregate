@@ -3,25 +3,26 @@ import { dirname, join, resolve } from "node:path";
 import { agyNativeAsk, finishContract } from "./approval.ts";
 import { disabledNotice, enabled, enforcedHere, explicitlyDisabled } from "./consent.ts";
 import { delegate, form, globsOf, grammars, inputOf, type Loaded, locate, locatedForm, lockOf, machine, onSessionStart, pinned, redirect, rejected, settle, sourceDirs, sourcesOf, verify } from "./contract-diagnostic.ts";
-import { decide } from "./decide.ts";
+import { decide, merge } from "./decide.ts";
 import { canonical, escapedRoot, findRoot } from "./disk.ts";
 import { type Call, clock, commandGuarded, ENGINE_VERSION, engineHome, FLOOR, isCause, LAUNCHER, launcher, LOCK, NOTHING, PRESET, readText, REDIRECT, told, VERSIONS, within } from "./admission.ts";
 import { harnessConfigFiles, inScope, matches, pathKey, protects, relativePath as relative, slash } from "./paths.ts";
 import { approvalAskReview, literalPregate } from "./pending-review.ts";
-import { homeDir } from "./platform.ts";
+import { homeDir, WINDOWS } from "./platform.ts";
 import type { CheckMode } from "./recorded.ts";
 import { commandOnPath, controlInFile, readScriptFile } from "./control-file.ts";
 import { gitChanges, pregateGitHook } from "./git-changes.ts";
-import { directApprovalArgv, guard, type GuardContext } from "./shell.ts";
+import { directApprovalArgv, guard, type GuardContext, literalWrites } from "./shell.ts";
 import { skillFiles } from "./skill.ts";
 import * as state from "./state.ts";
 import { causeFix, unknownFix } from "./fix.ts";
 import { blockAt } from "./harness/wire.ts";
+import { shellWriteText } from "./message.ts";
 import type { Cause, Decision, HookEvent, Lock, ProposedChange, ProposedCommand, Session } from "./types.ts";
 
 // The imperative shell around the pure core (ARCHITECTURE §4): one function per hook event, plus
 // `check` for the pre-check, pre-commit and CI. Every known cause goes through decide; anything
-// unforeseen throws, exits 1, and the launcher denies (A6).
+// unforeseen throws and exits 1: the launcher gives a note, or a deny if uncertainty is "closed" (A6).
 
 export { ENGINE_VERSION, FLOOR, LAUNCHER, LOCK, PRESET, REDIRECT, VERSIONS, clock, delegate, engineHome, launcher, pinned, readText, redirect, rejected, within };
 export { grammars, lockOf, onSessionStart, sourceDirs, sourcesOf };
@@ -47,11 +48,9 @@ async function promotionLine(cwd: string): Promise<string | null> {
   mkdirSync(dirname(marker), { recursive: true });
   writeFileSync(marker, "");
   try {
-    const [{ records, unifyRoot }, { promotionReady, promotionText }, { applicable }] = await Promise.all([import("./recorded.ts"), import("./report.ts"), import("./report-command.ts")]);
-    const now = Date.now();
-    const ready = promotionReady(unifyRoot(records(now - 14 * 86_400_000), root), root, now);
-    const rules = applicable(root, ready.rules);
-    return rules.length === 0 ? null : promotionText({ rules, edits: ready.edits });
+    const [{ promotionText }, { readyToPromote }] = await Promise.all([import("./report.ts"), import("./report-command.ts")]);
+    const ready = readyToPromote(root);
+    return ready.rules.length === 0 ? null : promotionText(ready);
   } catch {
     // fail-closed: an unreadable event history omits this optional line only. The briefing and every
     // check are unchanged, and pregate report names the failure.
@@ -95,6 +94,48 @@ export function onPreCommand(c: ProposedCommand): Decision {
   const d = approvalCommandAsk(c, askAboutApproval(evaluatePreCommand(c), c));
   if (c.session.harness === "agy") state.queuePostInvocation(state.key(c.session), d);
   return d;
+}
+
+// The whole command hook. The guard answers first and its answer stands when it blocks, asks or could
+// not check the call. After a clean one, the files whose result the command spells out are judged as
+// the same change through an edit tool. Only such a command loads the edit gate.
+export async function onCommand(c: ProposedCommand): Promise<Decision> {
+  const guarded = onPreCommand(c);
+  const changes = guarded.verdict === "none" && guarded.cause === null ? literalChanges(c) : [];
+  if (changes.length === 0) return guarded;
+  const d = await onPreEdit(changes);
+  const judged = d.verdict === "deny" ? { ...d, full: shellWriteText(d.full, d.cause) } : d;
+  return blockAt(merge([judged, guarded]), findRoot(dirname(changes[0]!.path), enabled));
+}
+
+// The literal writes of a command that land in an enabled root: any one when the command runs in an
+// enabled project, else (a disabled checkout, a plain directory) only one this session reached.
+// Everything the text does not settle is left to Stop: a missing folder, a target that is not a
+// regular file, two spellings of one file, a link out of every root. PowerShell and a Windows shell
+// read the same text in another way.
+function literalChanges(c: ProposedCommand): ProposedChange[] {
+  if (WINDOWS || c.tool.toLowerCase() === "powershell") return [];
+  const cwd = canonical(c.cwd);
+  const found = literalWrites(c.command, cwd);
+  if (found === null || found.writes.length === 0) return [];
+  const anywhere = enforcedHere(cwd);
+  const reached = anywhere ? [] : state.roots(state.key(c.session));
+  try {
+    if (!found.needs.every((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory())) return [];
+    const changes = found.writes.flatMap(({ path, edit }): ProposedChange[] => {
+      const abs = canonical(path);
+      const root = findRoot(dirname(abs), enabled);
+      if (root === null || !(anywhere || reached.includes(root))) return [];
+      return [{ session: c.session, callId: c.callId, tool: c.tool, path: abs, edit, from: null }];
+    });
+    const regular = changes.every(({ path }) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? true);
+    return regular && new Set(changes.map(({ path }) => pathKey(path))).size === changes.length ? changes : [];
+  } catch (error) {
+    // A path the file system refuses (a loop, a name too long, a file used as a folder) is not
+    // written by the command either. Stop judges the tree.
+    if (typeof (error as { code?: unknown }).code === "string" || (error instanceof Error && error.message.endsWith(": too many symbolic links"))) return [];
+    throw error;
+  }
 }
 
 // Same session as nativeApproval() in recorded.ts. That module is the edit gate; importing it
@@ -232,8 +273,8 @@ function enforcedElsewhere(own: string, others: string[], p: string): boolean {
 
 // What the guard asks about a path, answered on its canonical form by the root that holds it: a
 // command run from one root can write into a sibling or a nested one. Any root counts, accepted or
-// not, and without a valid lock every path below it is in scope (inScope(null, …)): both err
-// towards deny. `machineOnly`: a path is guarded beyond the machine's files only by the root it
+// not. The guard does not use the inScope answer: asking registers the root for Stop.
+// `machineOnly`: a path is guarded beyond the machine's files only by the root it
 // reaches, and reaching one is what `touched` reports.
 function shellContext(sid: string, root: string | null, load: () => Loaded | Cause, machineOnly: boolean): GuardContext & { failure: () => Cause | null } {
   // Valid compiled sourceDirs come directly from the preset's path sources.
@@ -263,7 +304,7 @@ function shellContext(sid: string, root: string | null, load: () => Loaded | Cau
     return escapedRoot(p, abs, enabled) === null ? abs : slash(resolve(p));
   };
   return {
-    launcher: launcher(), engines: engineHome(), touched: () => touched, failure: () => failure,
+    launcher: launcher(), home: homeDir(), engines: engineHome(), touched: () => touched, failure: () => failure,
     policyRead: (p, kind) => policyRead(sid, root, p, kind, load),
     configurationRead: (p) => configurationRead(sid, root, p, false), skillRead: (p) => configurationRead(sid, root, p, true),
     readControlFile: controlInFile, readScriptFile, commandPath: commandOnPath, gitChanges, pregateGitHook,

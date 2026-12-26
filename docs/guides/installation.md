@@ -1,6 +1,6 @@
 # Install, update and remove PREGATE
 
-PREGATE 0.0.29 distributes standalone engines for macOS ARM64, Linux x64/ARM64 and Windows
+PREGATE 0.0.30 distributes standalone engines for macOS ARM64, Linux x64/ARM64 and Windows
 x64. macOS ARM64 is the stable platform. Linux and Windows are experimental
 test builds, not supported for production until native release validation passes.
 Focused source verification does not admit a final platform release.
@@ -30,7 +30,7 @@ npm i -g pregate
 npx pregate doctor
 ```
 
-The npm tarball ships only the launcher (`bin/pregate.mjs`) plus `install.sh` / `install.ps1`. The first successful command for a version downloads the matching GitHub release archive (about 55 MB for 0.0.29), verifies it against `SHA256SUMS`, verifies Sigstore bundles when `cosign` is on `PATH` and bundles exist, and fails when `PREGATE_REQUIRE_SIGNATURE=1` and a bundle is missing or invalid. It then runs the same setup path as the shell installers: engine under the user data directory, launcher on `PATH`, harness hook registration, and the `/pregate` companion skill. Later invocations call the cached engine directly.
+The npm tarball ships only the launcher (`bin/pregate.mjs`) plus `install.sh` / `install.ps1`. The first successful command for a version downloads the matching GitHub release archive (about 55 MB for 0.0.30), verifies it against `SHA256SUMS`, verifies Sigstore bundles when `cosign` is on `PATH` and bundles exist, and fails when `PREGATE_REQUIRE_SIGNATURE=1` and a bundle is missing or invalid. It then runs the same setup path as the shell installers: engine under the user data directory, launcher on `PATH`, harness hook registration, and the `/pregate` companion skill. Later invocations call the cached engine directly.
 
 Older public tags (0.0.1 through 0.0.3) were never published to npm; use the GitHub release installers for those versions.
 
@@ -43,17 +43,17 @@ npx skills add pedroknigge/pregate
 ## Manual checksum verification (macOS and Linux)
 
 Download the selected tag's installer and checksum manifest into an empty directory.
-The examples select 0.0.29 for macOS ARM64. Install a tag that has actually been published.
+The examples select 0.0.30 for macOS ARM64. Install a tag that has actually been published.
 
 ```sh
-gh release download v0.0.29 --repo pedroknigge/pregate --pattern install.sh --pattern SHA256SUMS
+gh release download v0.0.30 --repo pedroknigge/pregate --pattern install.sh --pattern SHA256SUMS
 ```
 
 Verify the installer before running it. On macOS:
 
 ```sh
 shasum -a 256 -c SHA256SUMS --ignore-missing
-sh install.sh --version 0.0.29
+sh install.sh --version 0.0.30
 ```
 
 On Linux, use `sha256sum -c SHA256SUMS --ignore-missing`, then the same installer
@@ -69,8 +69,8 @@ The release workflow signs every archive (`*.tar.gz`, `*.zip`) and `SHA256SUMS` 
 Use the published tag you are installing. The sample tag matches the checksum section above. Signature bundles are produced by the signing workflow; a historical tag that only published `SHA256SUMS` still installs on the checksum check.
 
 ```sh
-tag=v0.0.29
-asset=pregate-0.0.29-darwin-arm64.tar.gz
+tag=v0.0.30
+asset=pregate-0.0.30-darwin-arm64.tar.gz
 gh release download "$tag" --repo pedroknigge/pregate \
   --pattern "$asset" --pattern "$asset.bundle" \
   --pattern SHA256SUMS --pattern SHA256SUMS.bundle
@@ -101,11 +101,11 @@ cosign verify-blob --bundle "$dir\SHA256SUMS.bundle" `
   --certificate-identity-regexp '^https://github\.com/pedroknigge/pregate/\.github/workflows/release\.yml@refs/tags/v' `
   --certificate-oidc-issuer https://token.actions.githubusercontent.com `
   "$dir\SHA256SUMS"
-cosign verify-blob --bundle "$dir\pregate-0.0.29-windows-x64.zip.bundle" `
+cosign verify-blob --bundle "$dir\pregate-0.0.30-windows-x64.zip.bundle" `
   --certificate-identity-regexp '^https://github\.com/pedroknigge/pregate/\.github/workflows/release\.yml@refs/tags/v' `
   --certificate-oidc-issuer https://token.actions.githubusercontent.com `
-  "$dir\pregate-0.0.29-windows-x64.zip"
-gh attestation verify "$dir\pregate-0.0.29-windows-x64.zip" --repo pedroknigge/pregate `
+  "$dir\pregate-0.0.30-windows-x64.zip"
+gh attestation verify "$dir\pregate-0.0.30-windows-x64.zip" --repo pedroknigge/pregate `
   --signer-workflow pedroknigge/pregate/.github/workflows/release.yml
 ```
 
@@ -113,17 +113,17 @@ gh attestation verify "$dir\pregate-0.0.29-windows-x64.zip" --repo pedroknigge/p
 
 Use PowerShell (Windows PowerShell 5.1 or newer):
 
-These commands select the 0.0.29 experimental Windows archive;
+These commands select the 0.0.30 experimental Windows archive;
 they do not establish native admission. See the [Windows retry](windows-verification.md).
 
 ```powershell
 $dir = Join-Path $env:TEMP ('pregate-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $dir | Out-Null
-gh release download v0.0.29 --repo pedroknigge/pregate --pattern install.ps1 --pattern SHA256SUMS --dir $dir
+gh release download v0.0.30 --repo pedroknigge/pregate --pattern install.ps1 --pattern SHA256SUMS --dir $dir
 if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
 $sum = Get-Content "$dir/SHA256SUMS" | Where-Object { $_ -match '  install.ps1$' } | Select-Object -First 1
 if (!$sum -or (Get-FileHash "$dir/install.ps1" -Algorithm SHA256).Hash -ine $sum.Substring(0,64)) { throw 'Installer checksum mismatch' }
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$dir/install.ps1" -Version 0.0.29
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$dir/install.ps1" -Version 0.0.30
 Remove-Item $dir -Recurse -Force
 ```
 
@@ -160,8 +160,9 @@ that `guide --preview` proposes, prints a short summary (scope, packs, rules,
 mode) and applies it when you answer `y` or pass `--yes`. In advisor mode every
 rule informs and none blocks. In a project that already has a contract (a clone,
 or a disabled checkout), `pregate enable` turns it on after you type `y` in a
-terminal. There `--yes` does not skip the question unless
-`PREGATE_UNATTENDED_APPROVAL=1` is already set. A committed preset does not grant
+terminal or pass `--yes`. When it finds new folders to leave out of analysis,
+`--yes` alone does not accept them: answer in a terminal, or set
+`PREGATE_UNATTENDED_APPROVAL=1` first. A committed preset does not grant
 consent by itself. A human runs `pregate enable`; a hook denies it when an agent
 runs it.
 
@@ -194,6 +195,14 @@ are outside the change under review; the workflow file is not, so protect
 `.pregate/` and `.github/workflows/` with CODEOWNERS and required reviews.
 This CI check is the only place that holds a loosened contract. Locally a
 loosening is a note, and a commit is not refused for it.
+
+The workflow has two jobs. `pregate` checks the contract and the rules and runs no
+project code. `pregate-fitness` runs `pregate fitness run --all`: the
+[fitness assertions](../features/project-fitness.md#evidence-in-ci) that the preset
+adopts. It passes when there are none. Require both checks in the branch protection.
+If the verifiers need dependencies, add the setup steps between the `project setup`
+marks; running the install command again keeps them. A workflow installed before
+0.0.30 keeps its one job until you run `pregate install --ci github` again.
 
 The same gate can run inside the Vercel build, with or without that workflow:
 
@@ -231,7 +240,7 @@ pregate enable                                         # local consent, by the h
 - **With a global setup.** If `pregate setup` also registered Claude Code, Claude Code runs both registrations and every tool call is evaluated twice. `pregate doctor --verbose` reports the scope as project-local only, global only, both or neither, and `pregate status` names the project-local and the double case. In a project-local setup with no other harness, `doctor --verbose` states the missing global launcher, skills and PATH entry as information, not as errors. It checks the files; it runs no canary for the project hooks.
 - **Removal.** Delete the Pregate groups from `.claude/settings.json`, or revert the commit that added them. `pregate setup`, `pregate uninstall` and `pregate install` do not change this registration or the launcher.
 
-OpenCode has no committed project hook file: its plugin is registered globally once with `pregate setup`, and the plugin resolves each project's `.pregate/bin/pregate` first. Grok Build reads the same project `.claude/settings.json` as Claude Code; Cursor reads it too and has a native project registration below. No other harness needs a machine registration for this project once its project hooks above are installed.
+OpenCode has no committed project hook file: its plugin is registered globally once with `pregate setup`, and the plugin resolves each project's `.pregate/bin/pregate` first. Grok Build reads the same project `.claude/settings.json` as Claude Code, and `pregate project hooks --harness grok [--preview|--yes]` writes that same registration; Cursor reads it too and has a native project registration below. No other harness needs a machine registration for this project once its project hooks above are installed.
 
 A live run on 2026-11-11 with Claude Code 2.1.322 on macOS (`scripts/e2e-real.ts --project-hooks-only claude-code`, headless, isolated home, no global installation) loaded the hooks from the project file, allowed a clean write and denied a forbidden one. Workspace trust was accepted in `~/.claude.json` before that run, so the interactive trust prompt is not established. The automated tests run the registered command as a shell command with the payload on stdin. The Windows form is not validated in a real Claude Code session. Grok Build 2.0.15 reads this project file and honors `failClosed` on its PreToolUse handler. Cursor 2026.11.11 runs that file too, and on 2.0.15 Cursor is the same binary as Grok (see [project-local Cursor hooks](#project-local-cursor-hooks)).
 
@@ -285,7 +294,7 @@ pregate enable                                    # local consent, by the human
 
 - **What it writes.** `version: 1` and three entries: `preToolUse` with the matcher `^(Write|Delete|Shell)$|^MCP:` (timeout 120, `failClosed: true`), `stop` (timeout 60, `loop_limit: null`) and `sessionStart` (timeout 15). The commands find the launcher through `$CURSOR_PROJECT_DIR` and hold no path of this machine, so the file can be committed. They run the engine the lock pins. They do not fall back to a global launcher or to `pregate` on PATH. Other entries and unknown keys stay, and a second run changes no byte.
 - **Native preToolUse.** A judged call answers with Cursor's permission object: `{"permission":"allow"}` when Pregate has no objection, and `{"permission":"deny","user_message","agent_message"}` when it blocks. An empty reply is not an allow. `sessionStart` is for the local IDE. A write is judged on `preToolUse` alone, which is what a cloud agent runs. Cloud agents do not run `sessionStart`.
-- **MCP tools.** Every `MCP:` tool reaches the gate. A call that names no local absolute path is not judged and answers `{"permission":"allow"}`; a call that names a protected file or a file in the contract's scope is denied, and the agent is told to write the file with its file tool instead.
+- **MCP tools.** Every `MCP:` tool reaches the gate. A call that names no local absolute path is not judged and answers `{"permission":"allow"}`; a call that names a protected file is denied. A call that names a file in the contract's scope is allowed and not checked, because Pregate cannot read what the tool will write; Stop, pre-commit and CI judge that file.
 - **Missing runtime.** `failClosed` is set on `preToolUse`. On Cursor versions that honor it, a crash, a timeout, a non-zero exit or an empty reply blocks the tool. A missing or empty pinned engine prints `{"permission":"allow"}` by default. It exits 2 and names `pregate prepare` when the preset sets `"uncertainty": "closed"`. Prepare the pin with `pregate prepare` before the hooks run, or nothing is checked.
 - **Trust.** Cursor runs project hooks only in a trusted workspace. Pregate does not read that record. Without policy consent (`pregate enable`) the native hook prints `{"permission":"allow"}`.
 - **Cloud agents.** Cursor's cloud agents load `.cursor/hooks.json` from the repository and never the user's home. On a cloud machine the hooks check nothing until the pinned engine is cached (`pregate prepare` in the environment's setup), and they enforce nothing there without a local consent record. The gate does not wait for `sessionStart`. Cloud agents were not exercised.
@@ -323,11 +332,11 @@ leave the committed locks as they are.
 the running engine. `doctor` reports missing or stale skills in one line;
 `setup` repairs every copy.
 
-Refreshing the committed lock is optional. To update the global engine to 0.0.29
+Refreshing the committed lock is optional. To update the global engine to 0.0.30
 and review one or several project contracts together:
 
 ```sh
-pregate update --version 0.0.29
+pregate update --version 0.0.30
 pregate guide --projects "/path/project-a" "/path/project-b"
 ```
 
@@ -357,11 +366,12 @@ the guide inspects the complete installed catalog and offers a grouped pack/audi
 choice when it finds missing recommendations. Otherwise it prints the audit
 command. The catalog includes the optional Rust pack; check the
 [v0.0.1 release notes](../releases/0.0.1.md) for what the first public tag verified
-and the [changelog](../../CHANGELOG.md) for 0.0.29.
+and the [changelog](../../CHANGELOG.md) for 0.0.30.
 
 `disable` revokes consent for the current worktree. `uninstall` removes owned global
 registrations and installation files; `uninstall --purge` also removes local state.
-Both ask the human for `y` on the terminal (`--yes` skips that only when `PREGATE_UNATTENDED_APPROVAL=1` is already set).
+Both ask the human for `y` on the terminal. `uninstall --yes` skips that question;
+`disable --yes` skips it only when `PREGATE_UNATTENDED_APPROVAL=1` is already set.
 Repository contracts and pre-install backups remain. Windows removes a running
 engine after its process exits.
 
@@ -397,8 +407,8 @@ packaged smoke tests establish and what still needs actual harness testing.
 
 ## Release line
 
-This guide describes 0.0.29. Public releases use the 0.0.x line. `pregate demo`,
+This guide describes 0.0.30. Public releases use the 0.0.x line. `pregate demo`,
 `update --projects <path...> --preview`, the optional Rust pack, and the download
-limits above (`curl -q`, TLS 1.2, redirect and size budgets) are what 0.0.29
+limits above (`curl -q`, TLS 1.2, redirect and size budgets) are what 0.0.30
 installs. See the [v0.0.1 release notes](../releases/0.0.1.md) for what the first
-public tag verified and the [changelog](../../CHANGELOG.md) for 0.0.29.
+public tag verified and the [changelog](../../CHANGELOG.md) for 0.0.30.

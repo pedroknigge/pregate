@@ -75,7 +75,7 @@ and compatibility obligations explicitly.
 Run adopted verifiers, inspect failed assertions and fix behavior. Changed source
 invalidates receipts; changed verifier definitions need review before execution.
 An enforcing failed/unverified binding blocks check and Stop. Other requirements
-remain unverified until evidence exists, so audit can correctly return incomplete.
+remain unverified until evidence exists, so `audit --strict` returns 2 for them.
 The [bounded isolation example](../examples/readiness-verification/README.md)
 demonstrates actual cross-tenant/user failure and repair. It is not a calibrated
 enterprise, consumer or Next.js deployment and proves only its named paths.

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/tw/logo.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "sibling-utilities",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A run-time value beside a fixed value does not make the fixed value dynamic."
+  }
+}

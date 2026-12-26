@@ -1,4 +1,4 @@
-export interface NestInterceptor { intercept(ctx: unknown, next: unknown): unknown; }
+import type { NestInterceptor } from "@nestjs/common";
 class TimingInterceptor implements NestInterceptor {
   intercept(_ctx: unknown, next: unknown): unknown {
     return next;

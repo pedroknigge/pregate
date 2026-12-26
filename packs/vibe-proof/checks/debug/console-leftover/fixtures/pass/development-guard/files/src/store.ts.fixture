@@ -1,0 +1,6 @@
+export function commit(state: State): void {
+  if (process.env.NODE_ENV !== "production") {
+    console.log(state);
+  }
+  if (import.meta.env.DEV) console.debug(state);
+}

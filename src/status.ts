@@ -83,6 +83,7 @@ function backstops(root: string) {
   const top = repository ? git(root, ["rev-parse", "--show-toplevel"])?.trim() : undefined;
   return { repository, available, baseline: repository ? "CLI: Git HEAD/index/merge-base; Stop: retained session snapshot (pregate report --json)" : "filesystem snapshot; check --all scans the complete tree",
     preCommitConfigured: hook !== undefined && present(resolve(root, hook)) && (text(resolve(root, hook)) ?? "").includes("check --staged"),
+    ciRunsFitness: top !== undefined && /^[^#\n]*(?:\bfitness run --all\b|\bmode:\s*["']?fitness\b)/m.test(text(join(top, ".github/workflows/pregate.yml")) ?? ""),
     ciTemplatePresent: top !== undefined && existsSync(join(top, ".github/workflows/pregate.yml")),
     ciProviders: detectProviders(root).map((provider) => ({ id: provider.id, detail: provider.detail, checks: provider.checks })) };
 }
@@ -351,6 +352,8 @@ function verboseStatus(s: Status): string {
     ...(s.uncoveredInScope.length === 0 ? [] : [`Parsed files without an applicable language policy: ${s.uncoveredInScope.join(", ")}. Add and select a language pack.`]),
     "Harness configuration:", ...s.harnesses.map((h) => `  ${h.id}: ${h.configured ? "configured" : "missing/disabled/untrusted"}; native approval: ${h.nativeApproval ?? "human command route"}; warning channel: ${h.warnings ? "yes" : "no"}.`),
     ...(s.git === null ? [] : [`Baseline: ${s.git.baseline}. Pre-commit configured: ${s.git.preCommitConfigured}. CI template present: ${s.git.ciTemplatePresent}. ${providerLine(s.git.ciProviders)}`]),
+    ...(s.git?.ciTemplatePresent && !s.git.ciRunsFitness && s.fitnessCoverage.adopted
+      ? ["The CI template here has no job that runs the adopted fitness assertions, so a fresh runner reports them as unverified. pregate install --ci github writes the current template."] : []),
     ...s.limits, "Next: pregate doctor checks the installation and runtime canaries; pregate status --json shows each effective rule.",
   ].join("\n");
 }

@@ -14,7 +14,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `javascript/JS-REQ-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -22,12 +22,12 @@ Ready-made combinations live in `packs/presets/`.
 
 | ID | Forbids | Why | Default severity |
 | --- | --- | --- | --- |
-| `JS-REQ-001` | A require(...) call, including one through another object. | A require call hides the dependency from static analysis, so bundlers and the checker cannot see the edge. | deny |
-| `JS-CJS-001` | Assignment to module.exports or exports.x. | A CommonJS export in an ES module file splits the public surface across two module systems, and importers read a different shape. | deny |
+| `JS-REQ-001` | A require(...) call in a file with an import or export statement, including one through globalThis or module. Not in CommonJS files, tests, or after createRequire. Not a package loaded in a try with a catch, or a call behind a typeof require test. | In an ES module, a require call hides the dependency from static analysis, so bundlers and the checker cannot see the edge. | warn |
+| `JS-CJS-001` | Assignment to module.exports or exports.x in a file with an import or export statement. | A CommonJS export in an ES module file splits the public surface across two module systems, and importers read a different shape. | deny |
 | `JS-PROTO-001` | The __proto__ name in code. | Writing the prototype changes behavior for every object that shares it, and reading it mistakes shared behavior for own data. | deny |
 | `JS-EVAL-001` | An eval(...) call, new Function(...), a member call whose property is eval, a bracket call of the string eval on window, globalThis, self, or global, a comma expression such as (0, eval)(...), and a later call of a local initialized to the eval identifier. | A string that reaches eval becomes code with full access, so any injection in the string is an injection in the program. | deny |
 | `JS-ASYNC-001` | An async function passed to the Promise constructor. | A rejection inside an async executor settles the invisible promise, so the constructed promise never settles and the error is lost. | deny |
-| `JS-AWAIT-001` | A direct await inside a for, for-in, for-of, while, or do loop, stopping at nested function/method boundaries. | Serial work may be intentional for ordering or backpressure; use bounded parallel work only when operations are independent. | warn |
+| `JS-AWAIT-001` | An awaited call in the body of a for, for-in, for-of, or while loop, stopping at nested function/method boundaries. Not in a loop with its own break, return or delay, not on a cursor, a flag or a condition that reads the awaited result, not Promise.all, a stream read, a transaction or a shared Map or Set that starts empty, nor in tests, benchmarks and scripts. | Serial work may be intentional for ordering or backpressure; use bounded parallel work only when operations are independent. | warn |
 | `JS-THROW-001` | A throw of a string, number, or template literal. | A thrown literal gives the catcher no stack and no type, so every catch falls back to comparing raw values. | deny |
 | `JS-WRAP-001` | new String(...), new Number(...), and new Boolean(...). | A wrapper object is always truthy and never equals its primitive, so equality checks and branches silently change meaning. | deny |
 | `JS-NAN-001` | A comparison (`==`, `===`, `!=`, `!==`, `<`, `>`, `<=`, `>=`) with `NaN` or `Number.NaN`. | NaN is unequal to every value, so the guard never fires. | deny |
@@ -39,11 +39,13 @@ Ready-made combinations live in `packs/presets/`.
 | `JS-LEGACY-003` | delete on a bare name, and delete on an arguments element. | Deleting a plain identifier removes nothing while reading as cleanup, so the binding stays live and later code trusts the removal. | deny |
 | `JS-LEGACY-004` | A labeled statement. | A labeled jump exits or restarts an outer loop from deep inside, so the reader must hold every nesting level to know where execution resumes. | deny |
 | `JS-LEGACY-005` | arguments.callee and arguments.caller. | The callee and caller links are deprecated and forbidden in strict code, and a function reaching itself through arguments cannot be traced like a plain call. | deny |
+| `JS-SELF-001` | A comparison of a value with itself (`x === x`). | Comparing an identifier or member expression to itself is tautological (or always false for inequality), and indicates a typo or broken logic. | deny |
+| `JS-NEG-001` | `!key in obj` and `!x instanceof C`, where `!` binds to the left operand. | In JavaScript, !key in obj parses as (!key) in obj, evaluating key to a boolean and checking if 'true' or 'false' exists on obj. | deny |
 
 ## Methodologies
 
 - `javascript/esm` — JS-REQ-001, JS-CJS-001
-- `javascript/safety` — JS-PROTO-001, JS-EVAL-001, JS-ASYNC-001, JS-AWAIT-001, JS-THROW-001, JS-WRAP-001, JS-NAN-001, JS-TYPEOF-001, JS-FOREACH-001, JS-FINALLY-001
+- `javascript/safety` — JS-PROTO-001, JS-EVAL-001, JS-ASYNC-001, JS-AWAIT-001, JS-THROW-001, JS-WRAP-001, JS-NAN-001, JS-TYPEOF-001, JS-FOREACH-001, JS-FINALLY-001, JS-SELF-001, JS-NEG-001
 - `javascript/legacy` — JS-LEGACY-001, JS-LEGACY-002, JS-LEGACY-003, JS-LEGACY-004, JS-LEGACY-005
 
 Non-decidable practices from the same sources are in `BACKLOG.md`.
@@ -61,7 +63,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 Category: **language**. Version: `1.2.2`. 19 distinct check IDs.
 
-Methodologies: `javascript/esm` (complete), `javascript/legacy` (complete), `javascript/safety` (complete).
+Methodologies: `javascript/esm` (preview), `javascript/legacy` (preview), `javascript/safety` (preview).
 
 Run `pregate pack show --library javascript --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

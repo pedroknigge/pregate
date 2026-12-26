@@ -47,7 +47,7 @@
         {
           "with": "typescript/TS-THROW-001",
           "kind": "contradicts",
-          "why": "SK-FORM-001 tells form actions to throw error() for unexpected failures, and TS-THROW-001 denies that throw inside the exported actions object.",
+          "why": "SK-FORM-001 tells form actions to throw error() for unexpected failures, and TS-THROW-001 reports that throw inside the exported actions object.",
           "settle": "On SvelteKit 2 call error(...) without the throw keyword: it throws itself and no throw statement remains. On SvelteKit 1, exclude **/+page.server.ts and **/+server.ts from TS-THROW-001."
         }
       ],

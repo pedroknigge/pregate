@@ -1,0 +1,6 @@
+import { runTransaction } from "./kv";
+
+export const swap = (db: object) => runTransaction(db, async (tx: Map<string, number>) => {
+  tx.set("a", 1);
+  tx.get("a");
+});

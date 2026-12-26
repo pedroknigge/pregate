@@ -74,11 +74,11 @@
       "url": "https://github.com/microsoft/tslib.git"
     }
   ],
-  "engine": "0.0.21",
+  "engine": "0.0.30",
   "labels": {
-    "agent": 186,
-    "maintainer": 17,
-    "resolved": 35
+    "agent": 98,
+    "maintainer": 9,
+    "resolved": 125
   },
   "limits": [
     "Sample precision is true positives divided by true positives plus false positives of that pack. Uncertain labels and unlabeled findings are not in the denominator and have no precision.",
@@ -89,70 +89,40 @@
     "A resolved false positive says the rule no longer reports that site. It is not evidence about the findings that remain.",
     "A label is not a judgment that a project should adopt the rule. A rule that states a project choice, such as no var or no require, is correct where the code has that construct.",
     "The labels were written under two bars. The maintainer labels and the agent labels in the `.agent.json` files say whether the finding matches the rule's stated condition. The agent labels in the `.agent-2.json` files are stricter: true-positive only when the rule's stated reason applies to that line. A pack fraction can mix both.",
-    "The corpus is the pinned commits in the manifest. It is not a random sample of public code.",
+    "The corpus is the pinned commits in the manifest. It is not a random sample of public code. The rules were tuned on it, so this precision is a regression guard and not an estimate for another project. The blind test in this guide used other repositories.",
     "The audit records static matches in the checked-out tree. It is not the no-new ratchet used on an edit, and it does not run fitness, diff, or placement checks.",
     "Vue and Svelte single-file components use the TypeScript grammar. This corpus has no .vue or .svelte file, so a zero there is not evidence about those rules.",
     "Tracked files under node_modules, vendor, dist, build, coverage, .next, or target are not scanned. Symlinks are not followed."
   ],
   "packs": [
     {
-      "falsePositives": 3,
-      "findings": 3420,
-      "labeled": 17,
+      "falsePositives": 0,
+      "findings": 2381,
+      "labeled": 11,
       "pack": "senior",
-      "precision": 0.8125,
+      "precision": 1,
       "status": "validated",
-      "truePositives": 13,
-      "uncertain": 1
-    },
-    {
-      "falsePositives": 1,
-      "findings": 565,
-      "labeled": 16,
-      "pack": "clean-code",
-      "precision": 0.875,
-      "status": "validated",
-      "truePositives": 7,
-      "uncertain": 8
-    },
-    {
-      "falsePositives": 12,
-      "findings": 516,
-      "labeled": 17,
-      "pack": "pstack",
-      "precision": 0.29411764705882354,
-      "status": "low-precision",
-      "truePositives": 5,
+      "truePositives": 11,
       "uncertain": 0
     },
     {
-      "falsePositives": 1,
-      "findings": 512,
-      "labeled": 17,
-      "pack": "javascript",
-      "precision": 0.9411764705882353,
-      "status": "validated",
-      "truePositives": 16,
-      "uncertain": 0
-    },
-    {
-      "falsePositives": 3,
-      "findings": 358,
-      "labeled": 17,
+      "falsePositives": 0,
+      "findings": 175,
+      "labeled": 10,
       "pack": "maintainability",
-      "precision": 0.7692307692307693,
+      "precision": 1,
       "status": "validated",
       "truePositives": 10,
-      "uncertain": 4
+      "uncertain": 0
     },
     {
-      "falsePositives": 2,
-      "findings": 191,
-      "labeled": 15,
+      "falsePositives": 0,
+      "findings": 130,
+      "labeled": 11,
       "pack": "node",
-      "precision": 0.8666666666666667,
+      "precision": 1,
       "status": "validated",
-      "truePositives": 13,
+      "truePositives": 11,
       "uncertain": 0
     },
     {
@@ -166,43 +136,43 @@
       "uncertain": 0
     },
     {
-      "falsePositives": 9,
-      "findings": 97,
-      "labeled": 16,
-      "pack": "typescript",
-      "precision": 0.4375,
-      "status": "low-precision",
-      "truePositives": 7,
-      "uncertain": 0
-    },
-    {
-      "falsePositives": 9,
-      "findings": 56,
-      "labeled": 14,
-      "pack": "express",
-      "precision": 0.35714285714285715,
-      "status": "low-precision",
-      "truePositives": 5,
-      "uncertain": 0
-    },
-    {
-      "falsePositives": 9,
-      "findings": 55,
-      "labeled": 15,
-      "pack": "vibe-proof",
-      "precision": 0.4,
-      "status": "low-precision",
+      "falsePositives": 0,
+      "findings": 86,
+      "labeled": 6,
+      "pack": "clean-code",
+      "precision": 1,
+      "status": "validated",
       "truePositives": 6,
       "uncertain": 0
     },
     {
       "falsePositives": 0,
-      "findings": 40,
-      "labeled": 15,
+      "findings": 52,
+      "labeled": 5,
+      "pack": "pstack",
+      "precision": 1,
+      "status": "small-sample",
+      "truePositives": 5,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 38,
+      "labeled": 14,
       "pack": "musk",
       "precision": 1,
       "status": "validated",
-      "truePositives": 15,
+      "truePositives": 14,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 33,
+      "labeled": 4,
+      "pack": "typescript",
+      "precision": 1,
+      "status": "small-sample",
+      "truePositives": 4,
       "uncertain": 0
     },
     {
@@ -217,6 +187,16 @@
     },
     {
       "falsePositives": 0,
+      "findings": 14,
+      "labeled": 3,
+      "pack": "express",
+      "precision": 1,
+      "status": "small-sample",
+      "truePositives": 3,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
       "findings": 12,
       "labeled": 12,
       "pack": "mattpocock",
@@ -227,22 +207,22 @@
     },
     {
       "falsePositives": 0,
+      "findings": 6,
+      "labeled": 0,
+      "pack": "javascript",
+      "precision": null,
+      "status": "unmeasured",
+      "truePositives": 0,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
       "findings": 3,
       "labeled": 3,
       "pack": "python",
       "precision": 1,
       "status": "small-sample",
       "truePositives": 3,
-      "uncertain": 0
-    },
-    {
-      "falsePositives": 0,
-      "findings": 1,
-      "labeled": 1,
-      "pack": "react-native",
-      "precision": 1,
-      "status": "small-sample",
-      "truePositives": 1,
       "uncertain": 0
     },
     {
@@ -459,6 +439,16 @@
       "falsePositives": 0,
       "findings": 0,
       "labeled": 0,
+      "pack": "react-native",
+      "precision": null,
+      "status": "unmeasured",
+      "truePositives": 0,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 0,
+      "labeled": 0,
       "pack": "redis",
       "precision": null,
       "status": "unmeasured",
@@ -579,6 +569,16 @@
       "falsePositives": 0,
       "findings": 0,
       "labeled": 0,
+      "pack": "vibe-proof",
+      "precision": null,
+      "status": "unmeasured",
+      "truePositives": 0,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 0,
+      "labeled": 0,
       "pack": "vue",
       "precision": null,
       "status": "unmeasured",
@@ -587,6 +587,39 @@
     }
   ],
   "resolved": [
+    {
+      "corpus": "classnames",
+      "labeler": "maintainer",
+      "line": 16,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "tests/bind.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "classnames",
+      "labeler": "agent",
+      "line": 47,
+      "note": "The loop runs one benchmark at a time on purpose. Running them together would spoil the timings, so the work could not run together.",
+      "pack": "javascript",
+      "path": "benchmarks/benchmarks.js",
+      "rule": "javascript/JS-AWAIT-001",
+      "symbol": "runBenchmarks.bench",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "classnames",
+      "labeler": "agent",
+      "line": 38,
+      "note": "bound(42) passes an arbitrary number to show that a number is rejected by the types. The value has no unit and no reason to name.",
+      "pack": "maintainability",
+      "path": "tests/bind.test-d.ts",
+      "rule": "maintainability/MAINT-MAGIC-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
     {
       "corpus": "classnames",
       "labeler": "maintainer",
@@ -644,6 +677,17 @@
     },
     {
       "corpus": "classnames",
+      "labeler": "agent",
+      "line": 2,
+      "note": "The comment is an empty // line inside the license banner. It has no words, so it does not restate the Copyright line after it.",
+      "pack": "pstack",
+      "path": "index.d.ts",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "classnames",
       "labeler": "maintainer",
       "line": 72,
       "note": "Object.keys lists the columns of a benchmark row. It is not the Redis KEYS command.",
@@ -684,6 +728,28 @@
       "path": "index.js",
       "rule": "tailwind/TW-DYN-001",
       "symbol": "appendClass",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "classnames",
+      "labeler": "agent",
+      "line": 9,
+      "note": "let classes = '' is assigned again with classes += on line 13. It cannot be const.",
+      "pack": "typescript",
+      "path": "dedupe.js",
+      "rule": "typescript/TS-CONST-001",
+      "symbol": "classNames.classes",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "classnames",
+      "labeler": "agent",
+      "line": 46,
+      "note": "This is the output of a benchmark program.",
+      "pack": "vibe-proof",
+      "path": "benchmarks/benchmarks.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "runBenchmarks",
       "verdict": "false-positive"
     },
     {
@@ -755,6 +821,105 @@
     {
       "corpus": "express",
       "labeler": "agent",
+      "line": 8,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/acceptance/auth.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 397,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/app.render.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 7,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/app.routes.error.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 17,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/express.static.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 6,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/req.acceptsEncodings.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 6,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/req.stale.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 7,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/res.links.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 951,
+      "note": "A describe callback is a list of cases, not a long function.",
+      "pack": "clean-code",
+      "path": "test/res.sendFile.js",
+      "rule": "clean-code/CC-FN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 144,
+      "note": "Express fixes the app.param callback signature as (req, res, next, value). The author cannot remove a parameter, so no unnamed concept hides in the list.",
+      "pack": "clean-code",
+      "path": "test/app.param.js",
+      "rule": "clean-code/CC-FN-002",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
       "line": 294,
       "note": "Line 294 is the it(...) call of a test. The next('route') call is seven lines below, inside its callback, so the reported line is not the call the rule names.",
       "pack": "express",
@@ -777,6 +942,336 @@
     {
       "corpus": "express",
       "labeler": "agent",
+      "line": 64,
+      "note": "res.status(404) is followed by res.format(...), whose branches render or send. The response is sent.",
+      "pack": "express",
+      "path": "examples/error-pages/index.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 78,
+      "note": "Line 78 is the app.use(...) call. Inside it, res.status(500).render('5xx') sends the response. render is not in the rule's sender list, and the rule reports the enclosing statement.",
+      "pack": "express",
+      "path": "examples/mvc/index.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 109,
+      "note": "res.send(...) is the next statement. The request does not stay open.",
+      "pack": "express",
+      "path": "examples/web-service/index.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 101,
+      "note": "res.send follows on the next line, so the request does not stay open. The rule reports a request that hangs.",
+      "pack": "express",
+      "path": "test/app.route.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "handleError",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 182,
+      "note": "res.send(...) is the next statement. The request does not stay open.",
+      "pack": "express",
+      "path": "test/app.route.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "handleError",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 357,
+      "note": "res.send(...) is the next statement. The request does not stay open.",
+      "pack": "express",
+      "path": "test/express.raw.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 756,
+      "note": "The middleware sets 501 and calls next(), and express.static then sends the file. The test is about that hand-over.",
+      "pack": "express",
+      "path": "test/express.static.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 635,
+      "note": "res.send follows on the next line, so the request does not stay open. The rule reports a request that hangs.",
+      "pack": "express",
+      "path": "test/express.urlencoded.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 109,
+      "note": "res.send(...) is the next statement. The request does not stay open.",
+      "pack": "express",
+      "path": "test/res.format.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 75,
+      "note": "res.send(...) is the next statement. The request does not stay open.",
+      "pack": "express",
+      "path": "test/res.format.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 15,
+      "note": "Line 15 is the describe('res', ...) call that wraps the whole test file. It is not a handler that sets a status.",
+      "pack": "express",
+      "path": "test/res.sendFile.js",
+      "rule": "express/EX-STATUS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "maintainer",
+      "line": 9,
+      "note": "This is a CommonJS file: exports is its public surface, so there is no defect.",
+      "pack": "javascript",
+      "path": "examples/content-negotiation/db.js",
+      "rule": "javascript/JS-CJS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "maintainer",
+      "line": 11,
+      "note": "This is a CommonJS file: exports is its public surface, so there is no defect.",
+      "pack": "javascript",
+      "path": "examples/content-negotiation/users.js",
+      "rule": "javascript/JS-CJS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 3,
+      "note": "This is a CommonJS file: exports is its public surface, so there is no defect.",
+      "pack": "javascript",
+      "path": "examples/route-separation/site.js",
+      "rule": "javascript/JS-CJS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 18,
+      "note": "This is a CommonJS file: exports is its public surface, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/support/utils.js",
+      "rule": "javascript/JS-CJS-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "maintainer",
+      "line": 10,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "examples/auth/index.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "session",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "maintainer",
+      "line": 9,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "examples/auth/index.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "path",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 8,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "examples/mvc/index.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "logger",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 9,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "examples/view-constructor/index.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "md",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 25,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "lib/response.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "statuses",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 3,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/acceptance/error-pages.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "request",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 3,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/app.param.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "express",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 8,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/express.raw.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 4,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/req.ip.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "request",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 3,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/res.download.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "after",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 13,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/res.sendFile.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "utils",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 508,
+      "note": "42 stands for any value that is not a function in a test of the argument check. A name would add nothing.",
+      "pack": "maintainability",
+      "path": "test/Router.js",
+      "rule": "maintainability/MAINT-MAGIC-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 401,
+      "note": "parameterLimit: 10.1 is named by its property key, and the test title says it is a floating point limit.",
+      "pack": "maintainability",
+      "path": "test/express.urlencoded.js",
+      "rule": "maintainability/MAINT-MAGIC-001",
+      "symbol": "parameterLimit",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 185,
+      "note": "Buffer.alloc(999, ...) is a test body size. The expected ETag two lines below depends on it, but the size itself is arbitrary. Reviewed 2026-12-25: false, because the number is sample data that the expected value already pins.",
+      "pack": "maintainability",
+      "path": "test/res.send.js",
+      "rule": "maintainability/MAINT-MAGIC-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 679,
+      "note": "A guard clause inside a branch with more code after it.",
+      "pack": "maintainability",
+      "path": "lib/response.js",
+      "rule": "maintainability/MAINT-NEST-001",
+      "symbol": "header",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
       "line": 33,
       "note": "db is the Redis client from redis.createClient(). db.connect() is not a MongoDB connection, so maxPoolSize does not apply to it.",
       "pack": "mongodb",
@@ -794,6 +1289,149 @@
       "path": "test/express.json.js",
       "rule": "mongodb/MONGO-SCHEMA-001",
       "symbol": "strict",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 97,
+      "note": "The write restores the variable after a test.",
+      "pack": "node",
+      "path": "test/app.js",
+      "rule": "node/NODE-ENV-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 113,
+      "note": "process.env.NODE_ENV = this.env is a write that restores the variable after a test. The rule is about a scattered read of the environment.",
+      "pack": "node",
+      "path": "test/app.js",
+      "rule": "node/NODE-ENVPARSE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 1,
+      "note": "This is a mocha test file. Its app.listen() calls start short-lived servers inside test cases, which no platform probes.",
+      "pack": "node",
+      "path": "test/res.sendFile.js",
+      "rule": "node/NODE-ROUTE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 14,
+      "note": "The block explains why Express error middleware takes four arguments. The code after it does not say that.",
+      "pack": "pstack",
+      "path": "examples/error/index.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 3,
+      "note": "faux database says the module is a stand-in for a real store. The next statement, var pets = exports.pets = [], does not say that.",
+      "pack": "pstack",
+      "path": "examples/mvc/db.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 33,
+      "note": "\"reserved\" exports gives the meaning of the name list in the next line. The code does not say the names are reserved.",
+      "pack": "pstack",
+      "path": "examples/mvc/lib/boot.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 3,
+      "note": "install redis first: is a setup instruction for the reader of the example.",
+      "pack": "pstack",
+      "path": "examples/search/index.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 11,
+      "note": "The block comment tells the reader which lines to add to /etc/hosts before the example runs. It does not restate the code after it.",
+      "pack": "pstack",
+      "path": "examples/vhost/index.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 26,
+      "note": "The comment says the views value is a GitHub repository. app.set('views', 'expressjs/express') does not say that.",
+      "pack": "pstack",
+      "path": "examples/view-constructor/index.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 107,
+      "note": "The block explains why the 404 middleware is registered last. It does not restate the code.",
+      "pack": "pstack",
+      "path": "examples/web-service/index.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 220,
+      "note": "non-express app gives the meaning of the duck-type test !fn || !fn.handle || !fn.set. The condition does not say that.",
+      "pack": "pstack",
+      "path": "lib/application.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "use",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 373,
+      "note": "trust proxy inherit back-compat gives the purpose of the Object.defineProperty call that follows. The call itself does not name back-compat.",
+      "pack": "pstack",
+      "path": "lib/application.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "set",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 726,
+      "note": "The line is an empty // that opens a NOTE block. It has no words.",
+      "pack": "pstack",
+      "path": "test/express.static.js",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
       "verdict": "false-positive"
     },
     {
@@ -854,6 +1492,39 @@
     {
       "corpus": "express",
       "labeler": "agent",
+      "line": 99,
+      "note": "request(app).get(...).expect(...).expect(...) is the supertest fluent builder. Each call returns the same test object, so the caller does not walk through objects it does not own.",
+      "pack": "senior",
+      "path": "test/acceptance/web-service.js",
+      "rule": "senior/SR-CHAIN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 667,
+      "note": "request(this.app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters.",
+      "pack": "senior",
+      "path": "test/express.static.js",
+      "rule": "senior/SR-CHAIN-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 208,
+      "note": "request(app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters.",
+      "pack": "senior",
+      "path": "test/res.format.js",
+      "rule": "senior/SR-CHAIN-001",
+      "symbol": "test",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
       "line": 31,
       "note": "throw new Error('something broke!') is in an Express route handler. The file defines no tRPC procedure, so it is not a procedure file.",
       "pack": "trpc",
@@ -909,6 +1580,94 @@
     {
       "corpus": "express",
       "labeler": "agent",
+      "line": 56,
+      "note": "console.log('Express started on port 3000') is the intended start message of the example, not a leftover debug print.",
+      "pack": "vibe-proof",
+      "path": "examples/ejs/index.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 52,
+      "note": "The start message of a runnable example server is its terminal output, not a leftover debug call.",
+      "pack": "vibe-proof",
+      "path": "examples/error/index.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 43,
+      "note": "The line is the intended start message of the example.",
+      "pack": "vibe-proof",
+      "path": "examples/markdown/index.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 76,
+      "note": "verbose && console.log(...) is output the caller asks for with the verbose option.",
+      "pack": "vibe-proof",
+      "path": "examples/mvc/lib/boot.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 36,
+      "note": "The line is the intended start message of the example.",
+      "pack": "vibe-proof",
+      "path": "examples/session/index.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 42,
+      "note": "The line is part of the usage text the example prints at start.",
+      "pack": "vibe-proof",
+      "path": "examples/static-files/index.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 43,
+      "note": "The start message of a runnable example server is its terminal output, not a leftover debug call.",
+      "pack": "vibe-proof",
+      "path": "examples/static-files/index.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
+      "line": 47,
+      "note": "The line is the intended start message of the example.",
+      "pack": "vibe-proof",
+      "path": "examples/view-constructor/index.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "agent",
       "line": 3,
       "note": "document.querySelector('[type=search]') is at the top of a plain browser script. The file has no Vue component, so there is no setup to run before mount.",
       "pack": "vue",
@@ -951,6 +1710,39 @@
       "verdict": "false-positive"
     },
     {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 24,
+      "note": "export default config is the form Jest reads from a TypeScript config file. No importer renames it.",
+      "pack": "typescript",
+      "path": "jest.config.ts",
+      "rule": "typescript/TS-DEFAULT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "react-markdown",
+      "labeler": "agent",
+      "line": 1129,
+      "note": "Note: hooks are not supported on the server. states a limit that the test below does not say.",
+      "pack": "pstack",
+      "path": "test.jsx",
+      "rule": "pstack/PS-COMMENT-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "react-markdown",
+      "labeler": "agent",
+      "line": 537,
+      "note": "react-markdown is a web library and the file renders to static markup, so a DOM tag is correct.",
+      "pack": "react-native",
+      "path": "test.jsx",
+      "rule": "react-native/RN-PLAT-001",
+      "symbol": "p",
+      "verdict": "false-positive"
+    },
+    {
       "corpus": "react-markdown",
       "labeler": "agent",
       "line": 298,
@@ -971,6 +1763,204 @@
       "rule": "tailwind/TW-DYN-001",
       "symbol": "post",
       "verdict": "false-positive"
+    },
+    {
+      "corpus": "react-markdown",
+      "labeler": "agent",
+      "line": 43,
+      "note": "console.log(warning.location) reports a build warning from a loader script. That is the purpose of the lines.",
+      "pack": "vibe-proof",
+      "path": "script/load-jsx.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "createLoader.load",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "react-markdown",
+      "labeler": "agent",
+      "line": 98,
+      "note": "This is the output of a repository script, the same shape as line 43 of this file.",
+      "pack": "vibe-proof",
+      "path": "script/load-jsx.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "createLoader.transformSource",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "react-markdown",
+      "labeler": "agent",
+      "line": 1205,
+      "note": "console.info(...) tells the person who runs the tests that the next error is expected. test.jsx is a test file.",
+      "pack": "vibe-proof",
+      "path": "test.jsx",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "maintainer",
+      "line": 2,
+      "note": "This is a CommonJS file: require is its module system, so there is no defect.",
+      "pack": "javascript",
+      "path": "test/runTests.js",
+      "rule": "javascript/JS-REQ-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 132,
+      "note": "A guard clause inside a branch with more code after it.",
+      "pack": "maintainability",
+      "path": "tslib.es6.js",
+      "rule": "maintainability/MAINT-NEST-001",
+      "symbol": "__generator.step",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 132,
+      "note": "A guard clause inside a branch with more code after it.",
+      "pack": "maintainability",
+      "path": "tslib.es6.mjs",
+      "rule": "maintainability/MAINT-NEST-001",
+      "symbol": "__generator.step",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 217,
+      "note": "Array.prototype.slice.call walks three members, which is the counted shape. It is a standard idiom on a builtin, not the layout of an object the caller does not own. Reviewed 2026-12-25: false, because no owner can offer the method the rule asks for.",
+      "pack": "senior",
+      "path": "tslib.es6.js",
+      "rule": "senior/SR-CHAIN-001",
+      "symbol": "__spreadArray",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 252,
+      "note": "Promise.resolve(v).then(onFulfilled, reject) passes reject as the rejection handler. The rejection is handled.",
+      "pack": "typescript",
+      "path": "tslib.es6.js",
+      "rule": "typescript/TS-FLOAT-001",
+      "symbol": "__asyncValues.settle",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 130,
+      "note": "Generator is already executing. is a re-entrancy defect in a runtime helper, and the rule reserves throw for defects. The throw is in the nested step function.",
+      "pack": "typescript",
+      "path": "tslib.es6.js",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__generator.step",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 178,
+      "note": "The TypeError reports a wrong argument to a compiler runtime helper, not an expected failure that a caller handles.",
+      "pack": "typescript",
+      "path": "tslib.es6.js",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__values",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 288,
+      "note": "The helper must throw the TypeError that the language defines for a private accessor without a getter. It cannot return a value in its place.",
+      "pack": "typescript",
+      "path": "tslib.es6.js",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__classPrivateFieldGet",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 314,
+      "note": "Symbol.dispose is not defined. reports a missing runtime feature. That is a defect, not an expected failure.",
+      "pack": "typescript",
+      "path": "tslib.es6.js",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__addDisposableResource",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 76,
+      "note": "The TypeError reports a call after decoration ended in a compiler runtime helper, not an expected failure that a caller handles.",
+      "pack": "typescript",
+      "path": "tslib.es6.js",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__esDecorate",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 149,
+      "note": "throw op[1] passes the error of the generator body on to the caller. The generator protocol needs that throw.",
+      "pack": "typescript",
+      "path": "tslib.es6.mjs",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__generator.step",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 289,
+      "note": "The helper must throw the TypeError that the language defines for a private member read on the wrong object.",
+      "pack": "typescript",
+      "path": "tslib.es6.mjs",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__classPrivateFieldGet",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 310,
+      "note": "The TypeError reports a missing platform symbol in a compiler runtime helper, not an expected failure that a caller handles.",
+      "pack": "typescript",
+      "path": "tslib.es6.mjs",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__addDisposableResource",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 318,
+      "note": "Object not disposable. is the TypeError the using declaration defines. The helper cannot return a value in its place.",
+      "pack": "typescript",
+      "path": "tslib.es6.mjs",
+      "rule": "typescript/TS-THROW-001",
+      "symbol": "__addDisposableResource",
+      "verdict": "false-positive"
+    },
+    {
+      "corpus": "tslib",
+      "labeler": "agent",
+      "line": 31,
+      "note": "console.log(\"Skipping\") is the progress output of a command-line test runner.",
+      "pack": "vibe-proof",
+      "path": "test/runTests.js",
+      "rule": "vibe-proof/VP-CONSOLE-001",
+      "symbol": "<module>",
+      "verdict": "false-positive"
     }
   ],
   "sample": [
@@ -987,39 +1977,6 @@
     },
     {
       "corpus": "classnames",
-      "labeler": "maintainer",
-      "line": 16,
-      "note": "The describe callback starts at line 16 and still contains further tests past line 35, so it is over the 20-line limit.",
-      "pack": "clean-code",
-      "path": "tests/bind.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "classnames",
-      "labeler": "agent",
-      "line": 47,
-      "note": "The loop runs one benchmark at a time on purpose. Running them together would spoil the timings, so the work could not run together.",
-      "pack": "javascript",
-      "path": "benchmarks/benchmarks.js",
-      "rule": "javascript/JS-AWAIT-001",
-      "symbol": "runBenchmarks.bench",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "classnames",
-      "labeler": "agent",
-      "line": 38,
-      "note": "bound(42) passes an arbitrary number to show that a number is rejected by the types. The value has no unit and no reason to name.",
-      "pack": "maintainability",
-      "path": "tests/bind.test-d.ts",
-      "rule": "maintainability/MAINT-MAGIC-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "classnames",
       "labeler": "agent",
       "line": 113,
       "note": "vm.runInContext(code, context) evaluates a string in a vm context, which is the call this rule names. The string is a fixed literal in a test.",
@@ -1031,17 +1988,6 @@
     },
     {
       "corpus": "classnames",
-      "labeler": "agent",
-      "line": 2,
-      "note": "The comment is an empty // line inside the license banner. It has no words, so it does not restate the Copyright line after it.",
-      "pack": "pstack",
-      "path": "index.d.ts",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "classnames",
       "labeler": "maintainer",
       "line": 21,
       "note": "if (!arg) return has no braces. The rule requires braces on an if.",
@@ -1050,28 +1996,6 @@
       "rule": "senior/SR-BRACE-001",
       "symbol": "appendValue",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "classnames",
-      "labeler": "maintainer",
-      "line": 29,
-      "note": "arg.toString.toString().includes walks three member or call hops, which is the chain this rule rejects.",
-      "pack": "senior",
-      "path": "bind.js",
-      "rule": "senior/SR-CHAIN-001",
-      "symbol": "parseValue",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "classnames",
-      "labeler": "agent",
-      "line": 9,
-      "note": "let classes = '' is assigned again with classes += on line 13. It cannot be const.",
-      "pack": "typescript",
-      "path": "dedupe.js",
-      "rule": "typescript/TS-CONST-001",
-      "symbol": "classNames.classes",
-      "verdict": "false-positive"
     },
     {
       "corpus": "classnames",
@@ -1093,17 +2017,6 @@
       "path": "tests/bind.test-d.ts",
       "rule": "typescript/TS-INAME-001",
       "symbol": "IFoo",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "classnames",
-      "labeler": "agent",
-      "line": 46,
-      "note": "console.log prints the benchmark name. The file is a benchmark script, not a test file, so the stated condition holds.",
-      "pack": "vibe-proof",
-      "path": "benchmarks/benchmarks.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "runBenchmarks",
       "verdict": "true-positive"
     },
     {
@@ -1240,94 +2153,6 @@
     },
     {
       "corpus": "express",
-      "labeler": "agent",
-      "line": 8,
-      "note": "The describe callback runs from line 8 to line 117, over the limit of 20. It is a test suite container with no steps of its own, so the stated reason, mixed levels of abstraction, is doubtful. The maintainer labeled the same shape true-positive.",
-      "pack": "clean-code",
-      "path": "test/acceptance/auth.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 397,
-      "note": "The describe callback runs from line 397 to line 477. It only groups it() cases, so it is a long function by count and not by the stated reason.",
-      "pack": "clean-code",
-      "path": "test/app.render.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 7,
-      "note": "The describe callback spans the whole 62-line file. It only groups test cases.",
-      "pack": "clean-code",
-      "path": "test/app.routes.error.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 17,
-      "note": "The describe callback runs from line 17 to line 135. It only groups test cases.",
-      "pack": "clean-code",
-      "path": "test/express.static.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 6,
-      "note": "The describe callback spans the 39-line file. It only groups test cases.",
-      "pack": "clean-code",
-      "path": "test/req.acceptsEncodings.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 6,
-      "note": "The describe callback spans the 50-line file. It only groups test cases.",
-      "pack": "clean-code",
-      "path": "test/req.stale.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 7,
-      "note": "The describe callback runs from line 7 to line 64. It only groups test cases.",
-      "pack": "clean-code",
-      "path": "test/res.links.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 951,
-      "note": "The describe callback runs from line 951 to line 1007. It only groups test cases.",
-      "pack": "clean-code",
-      "path": "test/res.sendFile.js",
-      "rule": "clean-code/CC-FN-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
       "labeler": "maintainer",
       "line": 20,
       "note": "error takes err, req, res, and next. Express uses that arity for error middleware, and the function is still four parameters over the limit of three.",
@@ -1336,17 +2161,6 @@
       "rule": "clean-code/CC-FN-002",
       "symbol": "error",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 144,
-      "note": "Express fixes the app.param callback signature as (req, res, next, value). The author cannot remove a parameter, so no unnamed concept hides in the list.",
-      "pack": "clean-code",
-      "path": "test/app.param.js",
-      "rule": "clean-code/CC-FN-002",
-      "symbol": "<module>",
-      "verdict": "false-positive"
     },
     {
       "corpus": "express",
@@ -1395,292 +2209,6 @@
     {
       "corpus": "express",
       "labeler": "agent",
-      "line": 64,
-      "note": "res.status(404) is followed by res.format(...), whose branches render or send. The response is sent.",
-      "pack": "express",
-      "path": "examples/error-pages/index.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 78,
-      "note": "Line 78 is the app.use(...) call. Inside it, res.status(500).render('5xx') sends the response. render is not in the rule's sender list, and the rule reports the enclosing statement.",
-      "pack": "express",
-      "path": "examples/mvc/index.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 109,
-      "note": "res.send(...) is the next statement. The request does not stay open.",
-      "pack": "express",
-      "path": "examples/web-service/index.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 101,
-      "note": "res.status(500) is a statement with no chained sender, which is the stated condition. res.send follows on the next line, so the request does not stay open.",
-      "pack": "express",
-      "path": "test/app.route.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "handleError",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 182,
-      "note": "res.send(...) is the next statement. The request does not stay open.",
-      "pack": "express",
-      "path": "test/app.route.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "handleError",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 357,
-      "note": "res.send(...) is the next statement. The request does not stay open.",
-      "pack": "express",
-      "path": "test/express.raw.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 756,
-      "note": "The middleware sets 501 and calls next(), and express.static then sends the file. The test is about that hand-over.",
-      "pack": "express",
-      "path": "test/express.static.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 635,
-      "note": "res.status(err.status || 500) is a statement with no chained sender, which is the stated condition. res.send follows on the next line.",
-      "pack": "express",
-      "path": "test/express.urlencoded.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 109,
-      "note": "res.send(...) is the next statement. The request does not stay open.",
-      "pack": "express",
-      "path": "test/res.format.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 75,
-      "note": "res.send(...) is the next statement. The request does not stay open.",
-      "pack": "express",
-      "path": "test/res.format.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 15,
-      "note": "Line 15 is the describe('res', ...) call that wraps the whole test file. It is not a handler that sets a status.",
-      "pack": "express",
-      "path": "test/res.sendFile.js",
-      "rule": "express/EX-STATUS-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "maintainer",
-      "line": 9,
-      "note": "module.exports = users publishes the array through CommonJS, which is the export this rule names.",
-      "pack": "javascript",
-      "path": "examples/content-negotiation/db.js",
-      "rule": "javascript/JS-CJS-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "maintainer",
-      "line": 11,
-      "note": "exports.text assigns a CommonJS export. The rule asks for an export statement.",
-      "pack": "javascript",
-      "path": "examples/content-negotiation/users.js",
-      "rule": "javascript/JS-CJS-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 3,
-      "note": "exports.index = function ... publishes through the CommonJS exports object. Express is a CommonJS package; the label does not judge that choice.",
-      "pack": "javascript",
-      "path": "examples/route-separation/site.js",
-      "rule": "javascript/JS-CJS-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 18,
-      "note": "exports.shouldNotHaveHeader = ... is a CommonJS export.",
-      "pack": "javascript",
-      "path": "test/support/utils.js",
-      "rule": "javascript/JS-CJS-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "maintainer",
-      "line": 10,
-      "note": "require('express-session') loads that module with require, which is the call this rule names.",
-      "pack": "javascript",
-      "path": "examples/auth/index.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "session",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "maintainer",
-      "line": 9,
-      "note": "require('node:path') is a require call. The rule asks for an import statement.",
-      "pack": "javascript",
-      "path": "examples/auth/index.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "path",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 8,
-      "note": "require('morgan') is a require call.",
-      "pack": "javascript",
-      "path": "examples/mvc/index.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "logger",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 9,
-      "note": "require('marked') is a require call.",
-      "pack": "javascript",
-      "path": "examples/view-constructor/index.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "md",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 25,
-      "note": "require('statuses') is a require call in library code.",
-      "pack": "javascript",
-      "path": "lib/response.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "statuses",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 3,
-      "note": "require('supertest') is a require call.",
-      "pack": "javascript",
-      "path": "test/acceptance/error-pages.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "request",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 3,
-      "note": "require('../') is a require call.",
-      "pack": "javascript",
-      "path": "test/app.param.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "express",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 8,
-      "note": "require('node:buffer') is a require call.",
-      "pack": "javascript",
-      "path": "test/express.raw.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 4,
-      "note": "require('supertest') is a require call.",
-      "pack": "javascript",
-      "path": "test/req.ip.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "request",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 3,
-      "note": "require('after') is a require call.",
-      "pack": "javascript",
-      "path": "test/res.download.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "after",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 13,
-      "note": "require('./support/utils') is a require call.",
-      "pack": "javascript",
-      "path": "test/res.sendFile.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "utils",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
       "line": 53,
       "note": "app.listen(3000) uses a bare port number. A named port constant is what the rule asks for.",
       "pack": "maintainability",
@@ -1688,17 +2216,6 @@
       "rule": "maintainability/MAINT-MAGIC-001",
       "symbol": "<module>",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 508,
-      "note": "42 stands for any value that is not a function in a test of the argument check. A name would add nothing.",
-      "pack": "maintainability",
-      "path": "test/Router.js",
-      "rule": "maintainability/MAINT-MAGIC-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
     },
     {
       "corpus": "express",
@@ -1725,28 +2242,6 @@
     {
       "corpus": "express",
       "labeler": "agent",
-      "line": 401,
-      "note": "parameterLimit: 10.1 is named by its property key, and the test title says it is a floating point limit.",
-      "pack": "maintainability",
-      "path": "test/express.urlencoded.js",
-      "rule": "maintainability/MAINT-MAGIC-001",
-      "symbol": "parameterLimit",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 185,
-      "note": "Buffer.alloc(999, ...) is a test body size. The expected ETag two lines below depends on it, so a name could help, but the size itself is arbitrary.",
-      "pack": "maintainability",
-      "path": "test/res.send.js",
-      "rule": "maintainability/MAINT-MAGIC-001",
-      "symbol": "<module>",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
       "line": 24,
       "note": "if (verbose) is inside a switch, which is inside a for-in loop. That is a third level and the limit is two.",
       "pack": "maintainability",
@@ -1754,17 +2249,6 @@
       "rule": "maintainability/MAINT-NEST-001",
       "symbol": "<module>",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 679,
-      "note": "The if on line 679 is at a third level, and its body is only a throw. The rule text says such a guard clause does not add a level. The engine exempts a guard only directly under a function or a loop, not under another if.",
-      "pack": "maintainability",
-      "path": "lib/response.js",
-      "rule": "maintainability/MAINT-NEST-001",
-      "symbol": "header",
-      "verdict": "uncertain"
     },
     {
       "corpus": "express",
@@ -1798,39 +2282,6 @@
       "rule": "mattpocock/MP-PARAMS-001",
       "symbol": "testRequestedRedirect",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 14,
-      "note": "fs.readdirSync(dir) is a synchronous filesystem call, and boot.js is not a test file.",
-      "pack": "musk",
-      "path": "examples/mvc/lib/boot.js",
-      "rule": "musk/MUSK-FAST-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 97,
-      "note": "process.env.NODE_ENV = this.env assigns to the environment at runtime. The assignment restores the value after a test.",
-      "pack": "node",
-      "path": "test/app.js",
-      "rule": "node/NODE-ENV-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 113,
-      "note": "process.env.NODE_ENV = this.env is a write that restores the variable after a test. The rule is about a scattered read of the environment.",
-      "pack": "node",
-      "path": "test/app.js",
-      "rule": "node/NODE-ENVPARSE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
     },
     {
       "corpus": "express",
@@ -1875,28 +2326,6 @@
       "rule": "node/NODE-OBSERVE-001",
       "symbol": "<module>",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 1,
-      "note": "The file starts a server with app.listen(3000) and registers neither /health nor /ready. It is an example server.",
-      "pack": "node",
-      "path": "examples/online/index.js",
-      "rule": "node/NODE-ROUTE-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 1,
-      "note": "This is a mocha test file. Its app.listen() calls start short-lived servers inside test cases, which no platform probes.",
-      "pack": "node",
-      "path": "test/res.sendFile.js",
-      "rule": "node/NODE-ROUTE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
     },
     {
       "corpus": "express",
@@ -1967,105 +2396,6 @@
     {
       "corpus": "express",
       "labeler": "agent",
-      "line": 14,
-      "note": "The block explains why Express error middleware takes four arguments. The code after it does not say that.",
-      "pack": "pstack",
-      "path": "examples/error/index.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 3,
-      "note": "faux database says the module is a stand-in for a real store. The next statement, var pets = exports.pets = [], does not say that.",
-      "pack": "pstack",
-      "path": "examples/mvc/db.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 33,
-      "note": "\"reserved\" exports gives the meaning of the name list in the next line. The code does not say the names are reserved.",
-      "pack": "pstack",
-      "path": "examples/mvc/lib/boot.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 3,
-      "note": "install redis first: is a setup instruction for the reader of the example.",
-      "pack": "pstack",
-      "path": "examples/search/index.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 11,
-      "note": "The block comment tells the reader which lines to add to /etc/hosts before the example runs. It does not restate the code after it.",
-      "pack": "pstack",
-      "path": "examples/vhost/index.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 26,
-      "note": "The comment says the views value is a GitHub repository. app.set('views', 'expressjs/express') does not say that.",
-      "pack": "pstack",
-      "path": "examples/view-constructor/index.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 107,
-      "note": "The block explains why the 404 middleware is registered last. It does not restate the code.",
-      "pack": "pstack",
-      "path": "examples/web-service/index.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 220,
-      "note": "non-express app gives the meaning of the duck-type test !fn || !fn.handle || !fn.set. The condition does not say that.",
-      "pack": "pstack",
-      "path": "lib/application.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "use",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 373,
-      "note": "trust proxy inherit back-compat gives the purpose of the Object.defineProperty call that follows. The call itself does not name back-compat.",
-      "pack": "pstack",
-      "path": "lib/application.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "set",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
       "line": 195,
       "note": "freshness repeats req.fresh in the next line.",
       "pack": "pstack",
@@ -2098,17 +2428,6 @@
     },
     {
       "corpus": "express",
-      "labeler": "agent",
-      "line": 726,
-      "note": "The line is an empty // that opens a NOTE block. It has no words.",
-      "pack": "pstack",
-      "path": "test/express.static.js",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
       "labeler": "maintainer",
       "line": 36,
       "note": "if (err) assigns res.locals.message with no braces around the branch.",
@@ -2117,50 +2436,6 @@
       "rule": "senior/SR-BRACE-001",
       "symbol": "<module>",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "maintainer",
-      "line": 27,
-      "note": "req.params.file.join walks params, file, and join. That is three member hops.",
-      "pack": "senior",
-      "path": "examples/downloads/index.js",
-      "rule": "senior/SR-CHAIN-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 99,
-      "note": "request(app).get(...).expect(...).expect(...) is the supertest fluent builder. Each call returns the same test object, so the caller does not walk through objects it does not own.",
-      "pack": "senior",
-      "path": "test/acceptance/web-service.js",
-      "rule": "senior/SR-CHAIN-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 667,
-      "note": "request(this.app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters.",
-      "pack": "senior",
-      "path": "test/express.static.js",
-      "rule": "senior/SR-CHAIN-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 208,
-      "note": "request(app).get(...).set(...).expect(...) is the supertest fluent builder, not a chain of getters.",
-      "pack": "senior",
-      "path": "test/res.format.js",
-      "rule": "senior/SR-CHAIN-001",
-      "symbol": "test",
-      "verdict": "false-positive"
     },
     {
       "corpus": "express",
@@ -2260,116 +2535,6 @@
       "rule": "senior/SR-VAR-001",
       "symbol": "<module>",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 61,
-      "note": "console.log('authenticating %s:%s', name, pass) prints the user name and the password.",
-      "pack": "vibe-proof",
-      "path": "examples/auth/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "authenticate",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 56,
-      "note": "console.log('Express started on port 3000') is the intended start message of the example, not a leftover debug print.",
-      "pack": "vibe-proof",
-      "path": "examples/ejs/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 52,
-      "note": "console.log('Express started on port 3000') is a console.log call in an example server, not in a test file.",
-      "pack": "vibe-proof",
-      "path": "examples/error/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 43,
-      "note": "The line is the intended start message of the example.",
-      "pack": "vibe-proof",
-      "path": "examples/markdown/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 76,
-      "note": "verbose && console.log(...) is output the caller asks for with the verbose option.",
-      "pack": "vibe-proof",
-      "path": "examples/mvc/lib/boot.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 24,
-      "note": "if (verbose) console.log('%s %s', key, route) is a console.log call outside a test file. The verbose guard does not change the call.",
-      "pack": "vibe-proof",
-      "path": "examples/route-map/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 36,
-      "note": "The line is the intended start message of the example.",
-      "pack": "vibe-proof",
-      "path": "examples/session/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 42,
-      "note": "The line is part of the usage text the example prints at start.",
-      "pack": "vibe-proof",
-      "path": "examples/static-files/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 43,
-      "note": "console.log('  GET /css/style.css') is a console.log call in an example server, not in a test file.",
-      "pack": "vibe-proof",
-      "path": "examples/static-files/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 47,
-      "note": "The line is the intended start message of the example.",
-      "pack": "vibe-proof",
-      "path": "examples/view-constructor/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
     },
     {
       "corpus": "markupsafe",
@@ -2570,39 +2735,6 @@
       "verdict": "true-positive"
     },
     {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 24,
-      "note": "export default config is the form Jest reads from a TypeScript config file. No importer renames it.",
-      "pack": "typescript",
-      "path": "jest.config.ts",
-      "rule": "typescript/TS-DEFAULT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "react-markdown",
-      "labeler": "agent",
-      "line": 1129,
-      "note": "Note: hooks are not supported on the server. states a limit that the test below does not say.",
-      "pack": "pstack",
-      "path": "test.jsx",
-      "rule": "pstack/PS-COMMENT-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "react-markdown",
-      "labeler": "agent",
-      "line": 537,
-      "note": "return <div {...rest} /> returns a DOM tag, which is the stated condition. react-markdown renders to the web, so the pack does not fit this repository; the label does not judge that.",
-      "pack": "react-native",
-      "path": "test.jsx",
-      "rule": "react-native/RN-PLAT-001",
-      "symbol": "p",
-      "verdict": "true-positive"
-    },
-    {
       "corpus": "react-markdown",
       "labeler": "agent",
       "line": 10,
@@ -2612,39 +2744,6 @@
       "rule": "typescript/TS-DEFAULT-001",
       "symbol": "<module>",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "react-markdown",
-      "labeler": "agent",
-      "line": 43,
-      "note": "console.log(warning.location) reports a build warning from a loader script. That is the purpose of the lines.",
-      "pack": "vibe-proof",
-      "path": "script/load-jsx.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "createLoader.load",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "react-markdown",
-      "labeler": "agent",
-      "line": 98,
-      "note": "console.log(warning.text) prints a build warning from a loader script. The file is not a test file.",
-      "pack": "vibe-proof",
-      "path": "script/load-jsx.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "createLoader.transformSource",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "react-markdown",
-      "labeler": "agent",
-      "line": 1205,
-      "note": "console.info(...) tells the person who runs the tests that the next error is expected. test.jsx is a test file.",
-      "pack": "vibe-proof",
-      "path": "test.jsx",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
     },
     {
       "corpus": "toml",
@@ -2846,17 +2945,6 @@
     },
     {
       "corpus": "tslib",
-      "labeler": "maintainer",
-      "line": 2,
-      "note": "require(\"child_process\") is a require call in the test runner.",
-      "pack": "javascript",
-      "path": "test/runTests.js",
-      "rule": "javascript/JS-REQ-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "tslib",
       "labeler": "agent",
       "line": 234,
       "note": "q[0][3] reads the reject callback by its position in a four-item tuple. The index 3 has no name.",
@@ -2865,17 +2953,6 @@
       "rule": "maintainability/MAINT-MAGIC-001",
       "symbol": "__asyncGenerator.resume",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 132,
-      "note": "The if on line 132 is inside a try, inside a while loop, and its body is only return t. By the rule text a guard clause does not add a level; the engine counts this one because its parent is a try.",
-      "pack": "maintainability",
-      "path": "tslib.es6.js",
-      "rule": "maintainability/MAINT-NEST-001",
-      "symbol": "__generator.step",
-      "verdict": "uncertain"
     },
     {
       "corpus": "tslib",
@@ -2898,17 +2975,6 @@
       "rule": "maintainability/MAINT-NEST-001",
       "symbol": "__esDecorate",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 132,
-      "note": "Same shape as tslib.es6.js:132: an if with only a return, inside a try, inside a while loop.",
-      "pack": "maintainability",
-      "path": "tslib.es6.mjs",
-      "rule": "maintainability/MAINT-NEST-001",
-      "symbol": "__generator.step",
-      "verdict": "uncertain"
     },
     {
       "corpus": "tslib",
@@ -3067,127 +3133,6 @@
     {
       "corpus": "tslib",
       "labeler": "agent",
-      "line": 217,
-      "note": "Array.prototype.slice.call walks three members, which is the counted shape. It is a standard idiom on a builtin, not the layout of an object the caller does not own.",
-      "pack": "senior",
-      "path": "tslib.es6.js",
-      "rule": "senior/SR-CHAIN-001",
-      "symbol": "__spreadArray",
-      "verdict": "uncertain"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 252,
-      "note": "Promise.resolve(v).then(onFulfilled, reject) passes reject as the rejection handler. The rejection is handled.",
-      "pack": "typescript",
-      "path": "tslib.es6.js",
-      "rule": "typescript/TS-FLOAT-001",
-      "symbol": "__asyncValues.settle",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 130,
-      "note": "Generator is already executing. is a re-entrancy defect in a runtime helper, and the rule reserves throw for defects. The throw is in the nested step function.",
-      "pack": "typescript",
-      "path": "tslib.es6.js",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__generator.step",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 178,
-      "note": "throw new TypeError(...) is the last statement of export function __values.",
-      "pack": "typescript",
-      "path": "tslib.es6.js",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__values",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 288,
-      "note": "The helper must throw the TypeError that the language defines for a private accessor without a getter. It cannot return a value in its place.",
-      "pack": "typescript",
-      "path": "tslib.es6.js",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__classPrivateFieldGet",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 314,
-      "note": "Symbol.dispose is not defined. reports a missing runtime feature. That is a defect, not an expected failure.",
-      "pack": "typescript",
-      "path": "tslib.es6.js",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__addDisposableResource",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 76,
-      "note": "The throw is in the addInitializer function expression, which is declared inside export function __esDecorate.",
-      "pack": "typescript",
-      "path": "tslib.es6.js",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__esDecorate",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 149,
-      "note": "throw op[1] passes the error of the generator body on to the caller. The generator protocol needs that throw.",
-      "pack": "typescript",
-      "path": "tslib.es6.mjs",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__generator.step",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 289,
-      "note": "The helper must throw the TypeError that the language defines for a private member read on the wrong object.",
-      "pack": "typescript",
-      "path": "tslib.es6.mjs",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__classPrivateFieldGet",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 310,
-      "note": "throw new TypeError(\"Symbol.asyncDispose is not defined.\") is in the body of export function __addDisposableResource.",
-      "pack": "typescript",
-      "path": "tslib.es6.mjs",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__addDisposableResource",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 318,
-      "note": "Object not disposable. is the TypeError the using declaration defines. The helper cannot return a value in its place.",
-      "pack": "typescript",
-      "path": "tslib.es6.mjs",
-      "rule": "typescript/TS-THROW-001",
-      "symbol": "__addDisposableResource",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
       "line": 185,
       "note": "generator: Function uses the Function type.",
       "pack": "typescript",
@@ -3195,17 +3140,6 @@
       "rule": "typescript/TS-WRAPPER-001",
       "symbol": "<module>",
       "verdict": "true-positive"
-    },
-    {
-      "corpus": "tslib",
-      "labeler": "agent",
-      "line": 31,
-      "note": "console.log(\"Skipping\") is the progress output of a command-line test runner.",
-      "pack": "vibe-proof",
-      "path": "test/runTests.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
     }
   ],
   "schemaVersion": 3
