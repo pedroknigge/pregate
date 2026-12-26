@@ -2,20 +2,20 @@
   "$schema": "../../../../../../../schema/fixture.v1.json",
   "language": "typescript",
   "params": {},
-  "target": "examples/online/index.js",
+  "target": "src/live.ts",
   "before": null,
   "expect": {
     "verdict": "fail",
     "violations": [
       {
-        "line": 1
+        "line": 6
       }
     ]
   },
   "trap": {
-    "family": "example-server",
+    "family": "constructor-callback",
     "origin": "forge",
     "discovered": "2026-12-25",
-    "note": "An example server is the code that a reader copies. Only benchmarks, scripts and tests are left alone."
+    "note": "A callback that the constructor registers runs for each request, not once."
   }
 }

@@ -1,8 +1,10 @@
 import { beforeAll, expect, test } from "bun:test";
 import { fixtureLock } from "../src/compile.ts";
+import { unboundedDrizzleSelects } from "../src/drizzle-query.ts";
 import { analyze } from "../src/evaluate.ts";
 import { clock, grammars } from "../src/gate.ts";
 import { librarySource } from "../src/library.ts";
+import { type Node, parse } from "../src/ts.ts";
 import type { Check, Files } from "../src/types.ts";
 
 beforeAll(grammars);
@@ -112,4 +114,30 @@ test("changing the schema source changes the bound without cached passing verdic
 
 test("cyclic scalar aliases do not recurse indefinitely", () => {
   expect(findings(imports + 'const a = b; const b = a; const rows = db.select().from(users).where(eq(users.id, a));')).toHaveLength(1);
+});
+
+test("the number of tree walks and file reads does not grow with the number of queries", () => {
+  const work = (queries: number) => {
+    const body = Array.from({ length: queries }, (_, i) => `export async function q${i}(ids: string[], id: string) {
+  if (ids.length > 50) throw new Error("many");
+  return db.select().from(users).where(${["eq(users.id, id)", "eq(users.name, id)", "inArray(users.id, ids)"][i % 3]});
+}
+`).join("");
+    const parsed = parse("src/query.ts", imports + body), node = Object.getPrototypeOf(parsed.root) as Node, walk = node.descendantsOfType;
+    let walks = 0, reads = 0;
+    node.descendantsOfType = function (this: Node, ...types) {
+      if (this.type === "program") walks++;
+      return walk.apply(this, types);
+    };
+    try {
+      const found = unboundedDrizzleSelects(parsed, { now: clock, read: rel => { reads++; return rel === "src/schema.ts" ? schema : null; } });
+      return { walks, reads, found: found.map(n => n.startPosition.row) };
+    } finally {
+      node.descendantsOfType = walk;
+      parsed.root.tree.delete();
+    }
+  };
+  const few = work(6), many = work(300);
+  expect(many.found).toEqual(Array.from({ length: 100 }, (_, i) => 2 + (3 * i + 1) * 4 + 2));
+  expect({ walks: many.walks, reads: many.reads }).toEqual({ walks: few.walks, reads: few.reads });
 });

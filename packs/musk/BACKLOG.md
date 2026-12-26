@@ -9,3 +9,4 @@ Heuristics and practices from Elon Musk's 5-step engineering algorithm that cann
 - **Continuous Integration Pipeline Automation**: Measuring test coverage completeness, pipeline flakiness, and CD deployment automation belongs to deployment infrastructure and workflow definitions.
 - **Owner or Reason**: `MUSK-REQ-001` accepts any word after the separator. Whether `eslint-disable -- legacy` names a person needs the team directory, not the comment.
 - **Request Path of a Blocking Call**: `MUSK-FAST-001` sees that a call is in a function, not that a hot path reaches it.
+- **Repeated Configuration Reads**: `MUSK-FAST-001` leaves constructors and functions such as `loadConfig` alone. A request handler can still reach them for each request; one file does not show it.

@@ -61,8 +61,125 @@
                   ]
                 }
               ]
+            },
+            "not": {
+              "any": [
+                {
+                  "all": [
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "any": [
+                          {
+                            "any": [{ "kind": "function_declaration" }, { "kind": "method_definition" }],
+                            "has": { "field": "name", "regex": "(?i)^(disconnect|reconnect|close)$" }
+                          },
+                          {
+                            "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }],
+                            "inside": {
+                              "any": [
+                                {
+                                  "any": [{ "kind": "variable_declarator" }, { "kind": "public_field_definition" }],
+                                  "has": { "field": "name", "regex": "(?i)^(disconnect|reconnect|close)$" }
+                                },
+                                { "kind": "pair", "has": { "field": "key", "regex": "(?i)^(disconnect|reconnect|close)$" } }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "any": [
+                        {
+                          "inside": {
+                            "stopBy": "end",
+                            "field": "consequence",
+                            "kind": "if_statement",
+                            "has": {
+                              "field": "condition",
+                              "regex": "^\\(\\s*(!\\s*([\\w$]+\\.)*(wait|graceful|(is|should|do|must|will)Wait|\\w*Graceful)\\w*|([\\w$]+\\.)*(force|immediate|noWait|\\w*(Force|Immediate))\\w*)\\s*\\)$"
+                            }
+                          }
+                        },
+                        {
+                          "inside": {
+                            "stopBy": "end",
+                            "field": "alternative",
+                            "kind": "if_statement",
+                            "has": {
+                              "field": "condition",
+                              "regex": "^\\(\\s*(([\\w$]+\\.)*(wait|graceful|(is|should|do|must|will)Wait|\\w*Graceful)\\w*|!\\s*([\\w$]+\\.)*(force|immediate|noWait|\\w*(Force|Immediate))\\w*)\\s*\\)$"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "all": [
+                      {
+                        "any": [
+                          {
+                            "any": [{ "kind": "function_declaration" }, { "kind": "method_definition" }],
+                            "has": { "field": "name", "regex": "(?i)^(disconnect|reconnect)$" }
+                          },
+                          {
+                            "any": [{ "kind": "arrow_function" }, { "kind": "function_expression" }],
+                            "inside": {
+                              "any": [
+                                {
+                                  "any": [{ "kind": "variable_declarator" }, { "kind": "public_field_definition" }],
+                                  "has": { "field": "name", "regex": "(?i)^(disconnect|reconnect)$" }
+                                },
+                                { "kind": "pair", "has": { "field": "key", "regex": "(?i)^(disconnect|reconnect)$" } }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "has": {
+                          "stopBy": "end",
+                          "kind": "if_statement",
+                          "has": {
+                            "field": "condition",
+                            "regex": "^\\(\\s*(!\\s*([\\w$]+\\.)*(wait|graceful|(is|should|do|must|will)Wait|\\w*Graceful)\\w*|([\\w$]+\\.)*(force|immediate|noWait|\\w*(Force|Immediate))\\w*)\\s*\\)$"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "all": [
+                    { "has": { "field": "function", "has": { "field": "object", "pattern": "$CLIENT" } } },
+                    {
+                      "inside": {
+                        "stopBy": { "kind": "statement_block" },
+                        "kind": "expression_statement",
+                        "precedes": {
+                          "stopBy": {
+                            "has": { "stopBy": "end", "kind": "call_expression", "has": { "field": "function", "regex": "\\.disconnect$" } }
+                          },
+                          "has": { "stopBy": "end", "kind": "call_expression", "has": { "field": "function", "pattern": "$CLIENT.connect" } }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
             }
-          }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/{jest,vitest,mocha,playwright,cypress,test,tests,e2e}.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         }
       ]
     }

@@ -21,13 +21,13 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | ID | Flags | Why | Default severity |
 | --- | --- | --- | --- |
 | `NUXT-SERVER-001` | Importing `~/server/...` (also `@/`, relative) from app code, static and runtime loaders. | Bundles server-only code into the client. | deny |
-| `NUXT-FETCH-001` | Bare `fetch(...)` (also `globalThis.fetch`) in pages/components/composables/app. | Double-fires across SSR and skips payload dedupe. | deny |
+| `NUXT-FETCH-001` | Bare `fetch(...)` (also `globalThis.fetch`) in pages/components/composables/app. | Double-fires across SSR and skips payload dedupe. A fetch in an event handler is correct, and the syntax does not separate the two. | warn |
 | `NUXT-ENV-001` | `process.env` reads (dot and bracket) in app code. | Leaks secrets or yields undefined in the client bundle. | deny |
 | `NUXT-STATE-001` | `useState()` with no key, including generic-only forms. | Merges every instance into one shared slot. | deny |
 | `NUXT-VALID-001` | `readBody(event)` in `server/` without schema validation. | Unshaped payloads reach writes and business logic. | deny |
 | `NUXT-HYDR-001` | `Math.random()` / `Date.now()` in app setup code. Mount hooks, timers, `onX`/`handleX` functions and actions inside a composable pass. | Server and client render different values; hydration mismatches. | warn |
 | `NUXT-URL-001` | Absolute `http(s)` URLs in app `fetch`/`useFetch`/`useAsyncData`/`$fetch`. | Pins an origin and bypasses the Nitro proxy. A third-party API looks the same, so the default is a warning. | warn |
-| `NUXT-CTX-001` | Exporting a binding named `event` or `context` from `server/` files. A parameter with that name passes. | Leaks request scope across requests. | deny |
+| `NUXT-CTX-001` | Exporting a binding named `event` or `context` from `server/` files. A parameter with that name passes. | Leaks request scope across requests. | warn |
 | `NUXT-NAV-001` | A `navigateTo(...)` or `abortNavigation(...)` statement that is neither awaited nor returned. | Middleware only redirects or cancels when the result is returned; a floating call lets the guarded page render. | deny |
 | `NUXT-ASYNC-001` | A block-bodied `useAsyncData`/`useLazyAsyncData` handler with no valued `return`. | The handler must return a truthy value, or the client refetches during hydration. | deny |
 | `NUXT-META-001` | `process.browser/client/dev/server/test` in app code. | Soft-deprecated since Nuxt 3.12; use the `import.meta` flags. | warn |

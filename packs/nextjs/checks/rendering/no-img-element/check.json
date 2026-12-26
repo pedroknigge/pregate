@@ -20,8 +20,49 @@
               {
                 "not": { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next/og|@vercel/og|satori|@react-email)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
               },
+              { "not": { "any": [{ "inside": { "regex": "^<picture\\b" } }, { "has": { "regex": "^src\\s*=\\s*\\{?\\s*[\"'`](data|blob):" } }] } },
               {
-                "not": { "any": [{ "inside": { "regex": "^<picture\\b" } }, { "has": { "regex": "^src\\s*=\\s*\\{?\\s*[\"'`](data|blob):" } }] }
+                "not": {
+                  "all": [
+                    { "has": { "regex": "^src\\s*=\\s*\\{?\\s*[\"'][^\"'?#]+\\.svg([?#][^\"']*)?[\"']" } },
+                    {
+                      "not": {
+                        "has": {
+                          "regex": "^className\\s*=[\\s\\S]*:(size|h|w)-(\\[|full|screen|auto|3[3-9]|[4-9]\\d|\\d{3})"
+                        }
+                      }
+                    },
+                    {
+                      "any": [
+                        {
+                          "all": [
+                            {
+                              "has": {
+                                "regex": "^width\\s*=\\s*(\\{\\s*(\\d{1,2}|1[01]\\d|12[0-8])\\s*\\}|[\"'](\\d{1,2}|1[01]\\d|12[0-8])(px)?[\"'])$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "regex": "^height\\s*=\\s*(\\{\\s*(\\d{1,2}|1[01]\\d|12[0-8])\\s*\\}|[\"'](\\d{1,2}|1[01]\\d|12[0-8])(px)?[\"'])$"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "any": [
+                            { "has": { "regex": "^className\\s*=\\s*\\{?\\s*[\"']([^\"']*\\s)?size-(\\d|[12]\\d|3[0-2])(\\.5)?[\\s\"']" } },
+                            {
+                              "all": [
+                                { "has": { "regex": "^className\\s*=\\s*\\{?\\s*[\"']([^\"']*\\s)?h-(\\d|[12]\\d|3[0-2])(\\.5)?[\\s\"']" } },
+                                { "has": { "regex": "^className\\s*=\\s*\\{?\\s*[\"']([^\"']*\\s)?w-(\\d|[12]\\d|3[0-2])(\\.5)?[\\s\"']" } }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ]
           }

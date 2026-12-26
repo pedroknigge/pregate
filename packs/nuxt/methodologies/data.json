@@ -9,7 +9,7 @@
       "id": "NUXT-FETCH-001",
       "check": "nuxt/data/no-bare-fetch-in-app",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Nuxt data fetching composables",
         "locator": "useFetch and useAsyncData SSR dedupe",
@@ -17,7 +17,7 @@
       },
       "why": "A bare fetch in pages, components, or composables double-fires across SSR and hydration and skips the shared payload cache.",
       "fixHint": "Replace fetch with useFetch or useAsyncData with a stable key so the server result replays on the client.",
-      "avoid": "Calling fetch through globalThis does not change the call. The receiver is not the rule; the fetch is.",
+      "avoid": "Calling fetch through globalThis does not change the call. The receiver is not the rule; the fetch is. The syntax does not show when the call runs. A fetch in an event handler runs only in the browser and is correct, so the default is warn.",
       "examples": {
         "pass": "pass/use-fetch",
         "fail": "fail/bare-fetch"

@@ -1,0 +1,9 @@
+import { createClient } from "redis";
+
+const client = createClient();
+
+export async function run(): Promise<void> {
+  await client.connect();
+  await client.set("job:last", "1");
+  await client.disconnect();
+}

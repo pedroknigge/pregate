@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/cache.controller.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      },
+      {
+        "line": 15
+      },
+      {
+        "line": 24
+      }
+    ]
+  },
+  "trap": {
+    "family": "controller-method",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A route method with the name of the command, or a method with another name, uses the command. It does not wrap the client."
+  }
+}

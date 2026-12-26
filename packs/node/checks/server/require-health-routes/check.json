@@ -139,6 +139,46 @@
                       "regex": "^[\"'](\\.{1,2}/.*[A-Za-z]|@/|~/|#)"
                     }
                   }
+                },
+                {
+                  "has": {
+                    "stopBy": "end",
+                    "kind": "string",
+                    "regex": "^[\"']msw/(node|native)[\"']$",
+                    "inside": {
+                      "any": [
+                        {
+                          "kind": "import_statement"
+                        },
+                        {
+                          "kind": "arguments",
+                          "inside": {
+                            "kind": "call_expression",
+                            "has": {
+                              "field": "function",
+                              "regex": "^require$"
+                            },
+                            "inside": {
+                              "kind": "variable_declarator",
+                              "inside": {
+                                "any": [
+                                  {
+                                    "kind": "lexical_declaration"
+                                  },
+                                  {
+                                    "kind": "variable_declaration"
+                                  }
+                                ],
+                                "inside": {
+                                  "kind": "program"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
                 }
               ]
             }
@@ -162,7 +202,33 @@
             "**/benchmarks/**",
             "**/*.bench.*",
             "**/scripts/**",
-            "**/script/**"
+            "**/script/**",
+            "docs/**",
+            "examples/**",
+            "example/**",
+            "playground/**",
+            "playgrounds/**",
+            "sandbox/**",
+            "demo/**",
+            "demos/**",
+            "fixtures/**",
+            "packages/*/docs/**",
+            "packages/*/examples/**",
+            "packages/*/example/**",
+            "packages/*/playground/**",
+            "packages/*/playgrounds/**",
+            "packages/*/sandbox/**",
+            "packages/*/demo/**",
+            "packages/*/demos/**",
+            "packages/*/fixtures/**",
+            "**/__fixtures__/**",
+            "**/.vitepress/**",
+            "**/.vuepress/**",
+            "**/.docusaurus/**",
+            "**/.storybook/**",
+            "{example,playground,sandbox,demo}.*",
+            "{build,watch,copy,prebuild,postbuild,preinstall,install,postinstall}.{js,cjs,mjs,ts,cts,mts}",
+            "remix.init/**"
           ]
         }
       ]

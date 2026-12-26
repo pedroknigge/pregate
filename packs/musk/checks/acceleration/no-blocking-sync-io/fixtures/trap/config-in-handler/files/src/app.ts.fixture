@@ -1,0 +1,13 @@
+import { readFileSync, writeFileSync } from "node:fs";
+
+export function routes(app: App): void {
+  app.get("/settings", (req, res) => res.json(JSON.parse(readFileSync("config.json", "utf8"))));
+}
+
+export function loadConfig(ctx: Context): Config {
+  return JSON.parse(readFileSync(ctx.tenant + "/config.json", "utf8"));
+}
+
+export function setupTls(file: string, key: string): void {
+  writeFileSync(file, key);
+}

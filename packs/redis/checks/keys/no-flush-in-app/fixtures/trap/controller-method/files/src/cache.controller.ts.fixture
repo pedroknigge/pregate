@@ -1,0 +1,26 @@
+import { redis } from "./redis";
+
+export class CacheController {
+  async flushAll(): Promise<void> {
+    await redis.flushAll();
+  }
+}
+
+@Controller("cache")
+export class AdminController {
+  @Get(":key") get(key: string) {
+    return redis.get(key);
+  }
+  @Delete() async flushAll(): Promise<void> {
+    await redis.flushAll();
+  }
+}
+
+export class Cache {
+  get(key: string) {
+    return redis.get(key);
+  }
+  async clear(): Promise<void> {
+    await redis.flushAll();
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/boot.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      }
+    ]
+  },
+  "trap": {
+    "family": "ready-signal-helper",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A server that a helper starts sends a ready signal to its process manager. It is not a child process worker."
+  }
+}

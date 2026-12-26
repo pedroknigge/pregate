@@ -1,0 +1,6 @@
+import { readFileSync } from "node:fs";
+import watcher from "@parcel/watcher";
+
+watcher.subscribe(process.cwd(), (error, events) => {
+  for (const event of events) report(readFileSync(event.path).length);
+});

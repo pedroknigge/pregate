@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/cache.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      },
+      {
+        "line": 8
+      },
+      {
+        "line": 12
+      }
+    ]
+  },
+  "trap": {
+    "family": "close-method",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "The name of the function alone does not make a forced disconnection. A shutdown with no branch for it drops the pending commands."
+  }
+}

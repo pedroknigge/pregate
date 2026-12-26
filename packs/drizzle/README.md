@@ -28,12 +28,12 @@ Ready-made combinations live in `packs/presets/`.
 | `DRIZ-TABLE-002` | `pgTable` with a serial or integer-family `id` column and no `primaryKey`. | Serial and identity columns generate values but add no primary key constraint. | warn |
 | `DRIZ-TZ-001` | `pgTable` with a `timestamp(` column and no `mode` or `withTimezone`. | A bare timestamp leaves the timezone to the driver, and events shift by hours. | deny |
 | `DRIZ-REL-002` | `relations` with `one(` but no `fields`. | A `one()` with no fields and references points nowhere and fails at query time. | deny |
-| `DRIZ-DELETE-001` | `db.delete(table)` or `tx.delete(table)` without a chained `.where(...)`. | Emits an unfiltered `DELETE FROM table` that wipes every row. | deny |
+| `DRIZ-DELETE-001` | `db.delete(table)` or `tx.delete(table)` without a chained `.where(...)`. | Emits an unfiltered `DELETE FROM table` that wipes every row. | warn |
 | `DRIZ-UPDATE-001` | `db.update(table).set(...)` or `tx.update(table).set(...)` without a chained `.where(...)`. | Emits an unfiltered `UPDATE table SET ...` that overwrites every row in the table. | deny |
 
 ## File evidence
 
-`DRIZ-SQL-001` needs a chain with a table object (`.from(users)`) or an import of `drizzle-orm`; Knex, Firestore and TypeORM builders accept a string. `DRIZ-MIG-001` needs the `sql` tag or the import. `DRIZ-DELETE-001` needs one table argument; a key (`db.delete(userKey)`) is a key-value store.
+`DRIZ-SQL-001` needs a chain with a table object (`.from(users)`) or an import of `drizzle-orm`; Knex, Firestore and TypeORM builders accept a string. `DRIZ-MIG-001` needs the `sql` tag or the import. `DRIZ-DELETE-001` needs one table argument; a key (`db.delete(userKey)`) is a key-value store. `tx.delete(entry)` can be either, so the rule warns.
 
 ## Methodologies
 

@@ -22,8 +22,34 @@
                   { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "any": [{ "kind": "string_fragment", "regex": "^postgres(ql)?://" }, { "kind": "pair", "regex": "^[\"']?(client|dialect|type)[\"']?\\s*:\\s*[\"'](pg|postgres|postgresql|cockroachdb)[\"']$" }] } } }
                 ]
               }
-            ]
-          }
+            ],
+            "not": {
+              "all": [
+                {
+                  "inside": {
+                    "kind": "object",
+                    "inside": {
+                      "kind": "variable_declarator",
+                      "has": { "field": "name", "regex": "^(defaults?|DEFAULTS?|default[A-Z_]\\w*|DEFAULT_\\w+)$" }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": { "stopBy": "end", "kind": "binary_expression", "regex": "^[\\w$.]+\\s*===?\\s*[\"']verify-(full|ca)[\"']$" }
+                  }
+                }
+              ]
+            }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/{jest,vitest,mocha,playwright,cypress,test,tests,e2e}.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         },
         {
           "id": "reject-unauthorized-false",
@@ -36,12 +62,40 @@
                   { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "any": [{ "kind": "string_fragment", "regex": "^postgres(ql)?://" }, { "kind": "pair", "regex": "^[\"']?(client|dialect|type)[\"']?\\s*:\\s*[\"'](pg|postgres|postgresql|cockroachdb)[\"']$" }] } } }
                 ]
               }
-            ]
-          }
+            ],
+            "not": {
+              "inside": {
+                "stopBy": {
+                  "any": [
+                    { "kind": "function_declaration" },
+                    { "kind": "function_expression" },
+                    { "kind": "arrow_function" },
+                    { "kind": "generator_function" },
+                    { "kind": "generator_function_declaration" },
+                    { "kind": "method_definition" }
+                  ]
+                },
+                "kind": "ternary_expression",
+                "has": { "stopBy": "end", "kind": "binary_expression", "regex": "^[\\w$.]+\\s*===?\\s*[\"']verify-(full|ca)[\"']$" }
+              }
+            }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/{jest,vitest,mocha,playwright,cypress,test,tests,e2e}.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         },
         {
           "id": "sslmode-url",
-          "rule": { "kind": "string", "regex": "sslmode\\s*=\\s*disable", "not": { "regex": "(@|//)(localhost|127\\.0\\.0\\.1|\\[::1\\])[:/]" } }
+          "rule": { "kind": "string", "regex": "sslmode\\s*=\\s*disable", "not": { "regex": "(@|//)(localhost|127\\.0\\.0\\.1|\\[::1\\])[:/]" } },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/{jest,vitest,mocha,playwright,cypress,test,tests,e2e}.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         },
         {
           "id": "sslmode-url-template",
@@ -49,7 +103,13 @@
             "kind": "template_string",
             "regex": "sslmode\\s*=\\s*disable",
             "not": { "regex": "(@|//)(localhost|127\\.0\\.0\\.1|\\[::1\\])[:/]" }
-          }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/{jest,vitest,mocha,playwright,cypress,test,tests,e2e}.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         }
       ]
     }

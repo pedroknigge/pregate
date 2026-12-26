@@ -67,7 +67,13 @@
               },
               { "has": { "field": "arguments", "regex": "^\\(\\s*[\"'][^\"':]+[\"']" } }
             ]
-          }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/{jest,vitest,mocha,playwright,cypress,test,tests,e2e}.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         },
         {
           "id": "bare-template-channel",
@@ -125,7 +131,13 @@
               },
               { "has": { "field": "arguments", "regex": "^\\(\\s*`[^`$:]+`" } }
             ]
-          }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/{jest,vitest,mocha,playwright,cypress,test,tests,e2e}.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         }
       ]
     }

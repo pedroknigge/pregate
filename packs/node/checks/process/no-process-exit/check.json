@@ -191,6 +191,64 @@
                       "regex": "require\\.main\\b|import\\.meta\\.main\\b|process\\.argv\\[1\\]"
                     }
                   }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "all": [
+                      {
+                        "has": {
+                          "stopBy": "end",
+                          "any": [
+                            {
+                              "kind": "identifier",
+                              "regex": "^parentPort$"
+                            },
+                            {
+                              "kind": "call_expression",
+                              "has": {
+                                "field": "function",
+                                "regex": "^process\\.send(\\?\\.|!)?$"
+                              }
+                            },
+                            {
+                              "kind": "call_expression",
+                              "all": [
+                                {
+                                  "has": {
+                                    "field": "function",
+                                    "regex": "^process\\.(on|once|addListener)$"
+                                  }
+                                },
+                                {
+                                  "has": {
+                                    "field": "arguments",
+                                    "has": {
+                                      "kind": "string",
+                                      "regex": "^.message.$"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "has": {
+                            "stopBy": "end",
+                            "kind": "call_expression",
+                            "has": {
+                              "field": "function",
+                              "regex": "(^|\\.)(listen\\w*|create\\w*Server|serve|(start|run|launch)\\w*Server)$|[sS]erver\\.start$"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
                 }
               ]
             }
@@ -230,7 +288,36 @@
             "**/test-utils/**",
             "**/test-utils.*",
             "**/cypress/**",
-            "**/playwright/**"
+            "**/playwright/**",
+            "docs/**",
+            "examples/**",
+            "example/**",
+            "playground/**",
+            "playgrounds/**",
+            "sandbox/**",
+            "demo/**",
+            "demos/**",
+            "fixtures/**",
+            "packages/*/docs/**",
+            "packages/*/examples/**",
+            "packages/*/example/**",
+            "packages/*/playground/**",
+            "packages/*/playgrounds/**",
+            "packages/*/sandbox/**",
+            "packages/*/demo/**",
+            "packages/*/demos/**",
+            "packages/*/fixtures/**",
+            "**/__fixtures__/**",
+            "**/.vitepress/**",
+            "**/.vuepress/**",
+            "**/.docusaurus/**",
+            "**/.storybook/**",
+            "{example,playground,sandbox,demo}.*",
+            "{build,watch,copy,prebuild,postbuild,preinstall,install,postinstall}.{js,cjs,mjs,ts,cts,mts}",
+            "remix.init/**",
+            "**/{child,worker}-{process,processor}.*",
+            "**/{child,worker}{Process,Processor}.*",
+            "**/{Child,Worker}{Process,Processor}.*"
           ]
         }
       ]
