@@ -63,7 +63,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 Category: **language**. Version: `1.2.2`. 19 distinct check IDs.
 
-Methodologies: `javascript/esm` (complete), `javascript/legacy` (complete), `javascript/safety` (complete).
+Methodologies: `javascript/esm` (preview), `javascript/legacy` (preview), `javascript/safety` (preview).
 
 Run `pregate pack show --library javascript --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

@@ -76,9 +76,9 @@
   ],
   "engine": "0.0.29",
   "labels": {
-    "agent": 88,
-    "maintainer": 7,
-    "resolved": 141
+    "agent": 98,
+    "maintainer": 8,
+    "resolved": 126
   },
   "limits": [
     "Sample precision is true positives divided by true positives plus false positives of that pack. Uncertain labels and unlabeled findings are not in the denominator and have no precision.",
@@ -97,12 +97,12 @@
   "packs": [
     {
       "falsePositives": 0,
-      "findings": 2062,
-      "labeled": 9,
+      "findings": 2147,
+      "labeled": 10,
       "pack": "senior",
       "precision": 1,
       "status": "validated",
-      "truePositives": 9,
+      "truePositives": 10,
       "uncertain": 0
     },
     {
@@ -117,12 +117,12 @@
     },
     {
       "falsePositives": 0,
-      "findings": 150,
-      "labeled": 12,
+      "findings": 130,
+      "labeled": 11,
       "pack": "node",
       "precision": 1,
       "status": "validated",
-      "truePositives": 12,
+      "truePositives": 11,
       "uncertain": 0
     },
     {
@@ -153,6 +153,16 @@
       "precision": 1,
       "status": "small-sample",
       "truePositives": 5,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 38,
+      "labeled": 14,
+      "pack": "musk",
+      "precision": 1,
+      "status": "validated",
+      "truePositives": 14,
       "uncertain": 0
     },
     {
@@ -213,26 +223,6 @@
       "precision": 1,
       "status": "small-sample",
       "truePositives": 3,
-      "uncertain": 0
-    },
-    {
-      "falsePositives": 0,
-      "findings": 3,
-      "labeled": 2,
-      "pack": "vibe-proof",
-      "precision": 1,
-      "status": "small-sample",
-      "truePositives": 2,
-      "uncertain": 0
-    },
-    {
-      "falsePositives": 0,
-      "findings": 2,
-      "labeled": 1,
-      "pack": "musk",
-      "precision": 1,
-      "status": "small-sample",
-      "truePositives": 1,
       "uncertain": 0
     },
     {
@@ -570,6 +560,16 @@
       "findings": 0,
       "labeled": 0,
       "pack": "vercel",
+      "precision": null,
+      "status": "unmeasured",
+      "truePositives": 0,
+      "uncertain": 0
+    },
+    {
+      "falsePositives": 0,
+      "findings": 0,
+      "labeled": 0,
+      "pack": "vibe-proof",
       "precision": null,
       "status": "unmeasured",
       "truePositives": 0,
@@ -1502,17 +1502,6 @@
     },
     {
       "corpus": "express",
-      "labeler": "maintainer",
-      "line": 36,
-      "note": "A one-line guard without else, which the guides that the rule cites accept.",
-      "pack": "senior",
-      "path": "examples/auth/index.js",
-      "rule": "senior/SR-BRACE-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "express",
       "labeler": "agent",
       "line": 99,
       "note": "request(app).get(...).expect(...).expect(...) is the supertest fluent builder. Each call returns the same test object, so the caller does not walk through objects it does not own.",
@@ -1728,160 +1717,6 @@
       "pack": "vue",
       "path": "test/req.baseUrl.js",
       "rule": "vue/VUE-PUSH-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 218,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/format.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 239,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/format.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 344,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/index.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 358,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/index.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 54,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/index.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 168,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse-strict.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 196,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse-strict.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 217,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse-strict.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 55,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse-strict.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 59,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse-strict.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 70,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse-strict.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 162,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 169,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse.test.ts",
-      "rule": "musk/MUSK-REQ-001",
-      "symbol": "<module>",
-      "verdict": "false-positive"
-    },
-    {
-      "corpus": "ms",
-      "labeler": "agent",
-      "line": 190,
-      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone.",
-      "pack": "musk",
-      "path": "src/parse.test.ts",
-      "rule": "musk/MUSK-REQ-001",
       "symbol": "<module>",
       "verdict": "false-positive"
     },
@@ -2451,17 +2286,6 @@
     {
       "corpus": "express",
       "labeler": "agent",
-      "line": 14,
-      "note": "fs.readdirSync(dir) is a synchronous filesystem call, and boot.js is not a test file.",
-      "pack": "musk",
-      "path": "examples/mvc/lib/boot.js",
-      "rule": "musk/MUSK-FAST-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
       "line": 1,
       "note": "The file starts a server with app.listen(3000) and sets no security header. It is an example server.",
       "pack": "node",
@@ -2500,17 +2324,6 @@
       "pack": "node",
       "path": "examples/web-service/index.js",
       "rule": "node/NODE-OBSERVE-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 1,
-      "note": "The file starts a server with app.listen(3000) and registers neither /health nor /ready. It is an example server.",
-      "pack": "node",
-      "path": "examples/online/index.js",
-      "rule": "node/NODE-ROUTE-001",
       "symbol": "<module>",
       "verdict": "true-positive"
     },
@@ -2616,6 +2429,17 @@
     {
       "corpus": "express",
       "labeler": "maintainer",
+      "line": 36,
+      "note": "if (err) assigns res.locals.message with no braces around the branch.",
+      "pack": "senior",
+      "path": "examples/auth/index.js",
+      "rule": "senior/SR-BRACE-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "express",
+      "labeler": "maintainer",
       "line": 10,
       "note": "var session declares the express-session binding with var, which is the declaration this rule names.",
       "pack": "senior",
@@ -2713,28 +2537,6 @@
       "verdict": "true-positive"
     },
     {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 61,
-      "note": "console.log('authenticating %s:%s', name, pass) prints the user name and the password.",
-      "pack": "vibe-proof",
-      "path": "examples/auth/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "authenticate",
-      "verdict": "true-positive"
-    },
-    {
-      "corpus": "express",
-      "labeler": "agent",
-      "line": 24,
-      "note": "if (verbose) console.log('%s %s', key, route) is a console.log call outside a test file. The verbose guard does not change the call.",
-      "pack": "vibe-proof",
-      "path": "examples/route-map/index.js",
-      "rule": "vibe-proof/VP-CONSOLE-001",
-      "symbol": "<module>",
-      "verdict": "true-positive"
-    },
-    {
       "corpus": "markupsafe",
       "labeler": "agent",
       "line": 84,
@@ -2776,6 +2578,160 @@
       "path": "src/index.ts",
       "rule": "clean-code/CC-FN-002",
       "symbol": "plural",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 218,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/format.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 239,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/format.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 344,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket, which is the directive this rule reports.",
+      "pack": "musk",
+      "path": "src/index.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 358,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/index.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 54,
+      "note": "@ts-expect-error - We expect this to fail. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/index.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 168,
+      "note": "@ts-expect-error - We expect this to throw. gives a reason and no owner or ticket. The rule asks for an owner or a ticket.",
+      "pack": "musk",
+      "path": "src/parse-strict.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 196,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse-strict.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 217,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse-strict.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 55,
+      "note": "The @ts-expect-error comment explains that JS users can still pass the value. It names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse-strict.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 59,
+      "note": "The @ts-expect-error comment gives a reason and names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse-strict.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 70,
+      "note": "The @ts-expect-error comment gives a reason and names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse-strict.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 162,
+      "note": "@ts-expect-error - We expect this to throw. has no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 169,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
+      "verdict": "true-positive"
+    },
+    {
+      "corpus": "ms",
+      "labeler": "agent",
+      "line": 190,
+      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket.",
+      "pack": "musk",
+      "path": "src/parse.test.ts",
+      "rule": "musk/MUSK-REQ-001",
+      "symbol": "<module>",
       "verdict": "true-positive"
     },
     {

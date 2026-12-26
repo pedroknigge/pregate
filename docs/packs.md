@@ -58,7 +58,7 @@ These are implementation counts, not a certified enforce-ready total. Prefer sta
 | [firebase](../packs/firebase/README.md) | library | 1.2.0 | 11 | no evidence | `firebase/auth` (preview), `firebase/firestore` (preview) |
 | [go](../packs/go/README.md) | language | 1.2.0 | 10 | measured 16/16 | `go/architecture` (complete), `go/effects` (complete), `go/quality` (complete) |
 | [hono](../packs/hono/README.md) | library | 1.0.0 | 4 | no evidence | `hono/middleware` (preview), `hono/routing` (preview) |
-| [javascript](../packs/javascript/README.md) | language | 1.2.2 | 19 | measured 16/17 | `javascript/esm` (complete), `javascript/legacy` (complete), `javascript/safety` (complete) |
+| [javascript](../packs/javascript/README.md) | language | 1.2.2 | 19 | measured 16/17 | `javascript/esm` (preview), `javascript/legacy` (preview), `javascript/safety` (preview) |
 | [maintainability](../packs/maintainability/README.md) | practice | 1.3.0 | 216 | measured 10/17 | `maintainability/engineering` (preview), `maintainability/future-humans` (preview), `maintainability/maintainability` (complete), `maintainability/proxies` (preview) |
 | [mattpocock](../packs/mattpocock/README.md) | practice | 1.1.1 | 7 | measured 11/12 | `mattpocock/design` (preview), `mattpocock/diagnosis` (preview), `mattpocock/testing` (preview) |
 | [mongodb](../packs/mongodb/README.md) | library | 1.3.1 | 12 | no evidence | `mongodb/models` (preview), `mongodb/queries` (preview) |

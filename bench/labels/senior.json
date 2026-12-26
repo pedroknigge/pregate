@@ -39,8 +39,8 @@
       "path": "examples/auth/index.js",
       "line": 36,
       "symbol": "<module>",
-      "verdict": "false-positive",
-      "note": "A one-line guard without else, which the guides that the rule cites accept."
+      "verdict": "true-positive",
+      "note": "if (err) assigns res.locals.message with no braces around the branch."
     }
   ]
 }

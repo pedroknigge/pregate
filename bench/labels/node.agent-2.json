@@ -56,16 +56,6 @@
       "corpus": "express",
       "pack": "node",
       "rule": "node/NODE-ROUTE-001",
-      "path": "examples/online/index.js",
-      "line": 1,
-      "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "The file starts a server with app.listen(3000) and registers neither /health nor /ready. It is an example server."
-    },
-    {
-      "corpus": "express",
-      "pack": "node",
-      "rule": "node/NODE-ROUTE-001",
       "path": "test/res.sendFile.js",
       "line": 1,
       "symbol": "<module>",

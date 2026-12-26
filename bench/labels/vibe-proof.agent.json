@@ -26,16 +26,6 @@
       "corpus": "express",
       "pack": "vibe-proof",
       "rule": "vibe-proof/VP-CONSOLE-001",
-      "path": "examples/route-map/index.js",
-      "line": 24,
-      "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "if (verbose) console.log('%s %s', key, route) is a console.log call outside a test file. The verbose guard does not change the call."
-    },
-    {
-      "corpus": "express",
-      "pack": "vibe-proof",
-      "rule": "vibe-proof/VP-CONSOLE-001",
       "path": "examples/static-files/index.js",
       "line": 43,
       "symbol": "<module>",

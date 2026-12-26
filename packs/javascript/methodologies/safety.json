@@ -2,7 +2,7 @@
   "$schema": "../../../schema/methodology.v1.json",
   "id": "javascript/safety",
   "version": "1.2.2",
-  "status": "complete",
+  "status": "preview",
   "conflicts": [],
   "invariants": [
     {
