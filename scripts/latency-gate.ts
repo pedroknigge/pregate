@@ -135,11 +135,14 @@ export function parseBaseline(value: unknown): GateBaseline {
   return { schemaVersion: 1, os: parsed };
 }
 
-export function decideGate(platform: string, arch: string, measured: Record<string, number>, baseline: GateBaseline): GateDecision {
+export function decideGate(platform: string, arch: string, measured: Record<string, number>, baseline: GateBaseline, only: string[] = []): GateDecision {
   const os = baseline.os[platform];
   if (!os) return { ok: false, reason: `no baseline for ${platform} (${arch})`, rows: [] };
   if (os.arch !== arch) return { ok: false, reason: `baseline arch ${os.arch} does not match runner arch ${arch}`, rows: [] };
-  const rows = Object.entries(os.p95Ms).map(([route, baselineMs]) => gateRow(route, baselineMs, measured[route]));
+  // `only` names the routes this run was asked to measure. Each must have a baseline and a measurement:
+  // a route that is missing from either one fails.
+  const judged = only.length === 0 ? Object.keys(os.p95Ms) : only;
+  const rows = judged.map((route) => gateRow(route, os.p95Ms[route] ?? Number.NaN, measured[route]));
   const ok = rows.every((row) => row.ok);
   const allowance = Math.round((REGRESSION - 1) * 100);
   const reason = ok ? `median p95 is within ${REGRESSION}× the ${platform} baseline` : `median p95 regressed more than ${allowance}% on ${platform}`;

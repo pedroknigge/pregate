@@ -52,7 +52,7 @@ function benchIn(work: string, options: BenchOptions): number {
     if (summary) appendFileSync(summary, markdown(stats, verdict));
     const label = options.againstLabel ?? options.against;
     const ratio = label === null ? 0 : applyRatioIfRequested(label, reportDifferential(series, label, options.ratio), options.ratio);
-    const gate = options.gate === null ? 0 : applyGate(stats, options.gate);
+    const gate = options.gate === null ? 0 : applyGate(stats, options.gate, options.only);
     return (over.length > 0 && !options.inform) || gate !== 0 || ratio !== 0 ? 1 : 0;
   } finally {
     rmSync(work, { recursive: true, force: true });
@@ -133,12 +133,12 @@ function budgetText(over: string[]): string {
     : `Over budget (p95 ${BUDGET_MS} ms, shell/no-preset p50 ${SHELL_P50_MS} ms): ${over.join(", ")}`;
 }
 
-function applyGate(stats: Stats[], path: string): number {
+function applyGate(stats: Stats[], path: string, only: string[]): number {
   const measured: Record<string, number> = {};
   const p50: Record<string, number> = {};
   for (const row of stats) { measured[row.name] = row.p95; p50[row.name] = row.p50; }
   console.log(JSON.stringify({ platform: process.platform, arch: process.arch, medianP50: p50, medianP95: measured }));
-  const decision = decideGate(process.platform, process.arch, measured, parseBaseline(JSON.parse(readFileSync(path, "utf8"))));
+  const decision = decideGate(process.platform, process.arch, measured, parseBaseline(JSON.parse(readFileSync(path, "utf8"))), only);
   console.log(formatGate(decision));
   return decision.ok ? 0 : 1;
 }
