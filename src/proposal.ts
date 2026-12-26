@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { dataHome } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
@@ -43,6 +43,7 @@ export function proposeContract(input: Omit<Proposal, "at" | "engine">, stable =
   const proposal = { ...input, root: slash(input.root), engine: engineStamp() };
   const file = proposalFile(proposal.root, dataHome());
   mkdirSync(dirname(file), { recursive: true });
+  pruneProposals(dataHome());
   const earlier = readProposal(proposal.root);
   // Stored paths use the same forward-slash form as the root on every platform.
   const writes = proposal.writes.map((w) => ({ ...w, path: slash(w.path) }));
@@ -68,6 +69,20 @@ export function readProposal(root: string, data = dataHome()): Proposal | null {
 }
 
 export function discardProposal(root: string, data = dataHome()): void { rmSync(proposalFile(root, data), { force: true }); }
+
+// Removes every review past its approval window, of any project: about 1 MB each, and nothing else
+// deletes the review of a project nobody opens again. A file is written after its `at`, so one whose
+// modification time is outside the window is expired without reading it.
+export function pruneProposals(data = dataHome()): void {
+  const directory = join(data, "proposals");
+  if (!existsSync(directory)) return;
+  for (const name of readdirSync(directory)) {
+    if (!name.endsWith(".json")) continue;
+    const path = join(directory, name);
+    const stat = statSync(path, { throwIfNoEntry: false });
+    if (stat?.isFile() && Date.now() - stat.mtimeMs > PENDING_MS) rmSync(path, { force: true });
+  }
+}
 
 // Initial review has no preset or consent. Keep this lookup independent of the compiler/catalog.
 export function pendingRoot(cwd: string, data = dataHome()): string | null {

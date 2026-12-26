@@ -1,9 +1,10 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ENGINE_VERSION, REDIRECT } from "../src/gate.ts";
 import { disable, disableProject, enable } from "../src/consent.ts";
+import { H } from "../src/state.ts";
 import type { HarnessId } from "../src/types.ts";
 import { DATA as FIXTURE_DATA, HOOK_COMMAND } from "./fixtures/hook-command.ts";
 import { removeTree } from "./remove-tree.ts";
@@ -802,3 +803,91 @@ test("approval deadline extends the launcher without treating SIGUSR2 as engine 
   expect(out.ms).toBeGreaterThan(5_000);
   expect(out.ms).toBeLessThan(10_000);
 });
+
+// ── The cost of a "no", and what must stay protected (#193) ────────────────────────────
+
+const PROJECT_LAUNCHER = readFileSync(join(import.meta.dir, "../assets/project-launcher.sh"), "utf8");
+const gitIn = (dir: string, ...args: string[]): void => {
+  const p = Bun.spawnSync(["git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { stderr: "pipe" });
+  if (p.exitCode !== 0) throw new Error(p.stderr.toString());
+};
+const review = (data: string, root: string, size = 0): void => {
+  mkdirSync(join(data, "proposals"), { recursive: true });
+  const file = join(data, "proposals", `${H(root)}.json`);
+  writeFileSync(file, `${JSON.stringify({ root, lockText: "" }).slice(0, -1)},`);
+  if (size > 0) truncateSync(file, size);
+};
+// Consent and reviews of projects that have nothing to do with the call.
+const strangers = (data: string, consents: number, reviews: number): void => {
+  mkdirSync(join(data, "consent"), { recursive: true });
+  for (let i = 0; i < consents; i++) writeFileSync(join(data, "consent", `${H(`other-${i}`)}.json`), `${JSON.stringify({ root: `/other/p${i}`, common: `/other/p${i}/.git` })}\n`);
+  for (let i = 0; i < reviews; i++) review(data, `/other/p${i}`, 1_000_000);
+};
+
+test("the two shell launchers share one consent lookup", () => {
+  const block = (text: string): string => text.slice(text.indexOf("# Whether a review waits"), text.indexOf("  settled=$settled$1$nl"));
+  expect(block(LAUNCHER).length).toBeGreaterThan(1000);
+  expect(block(PROJECT_LAUNCHER)).toBe(block(LAUNCHER));
+});
+
+test("a directory nobody enabled pays the same with 500 reviews of other projects as with none", () => {
+  const none = install({}), many = install({});
+  for (const [i, reviews] of [[none, 0], [many, 500]] as const) {
+    rmSync(join(i.data, "consent"), { recursive: true });
+    strangers(i.data, 300, reviews);
+  }
+  const main = join(TMP, "cost/main"), linked = join(TMP, "cost/linked"), plain = join(TMP, "cost/main/a/b");
+  mkdirSync(plain, { recursive: true });
+  gitIn(main, "init", "-q"); gitIn(main, "commit", "-q", "--allow-empty", "-m", "x"); gitIn(main, "worktree", "add", "-q", linked);
+  const median = (xs: number[]): number => xs.sort((a, b) => a - b)[xs.length >> 1]!;
+  for (const sh of SHELLS) {
+    for (const cwd of [main, linked, plain]) {
+      const input = JSON.stringify({ hook_event_name: "PreToolUse", session_id: "s", cwd, tool_name: "Write", tool_input: { file_path: join(cwd, "x.txt"), content: "x" } });
+      const cost = (i: Install): number => {
+        const o = run([sh, i.launcher, "hook", "pre", "--harness", "claude-code"], input, {}, cwd);
+        expect(o).toMatchObject({ code: 0, stdout: "", stderr: "" });
+        return o.ms;
+      };
+      // Interleaved, so machine load reaches both sides. Reading the reviews costs seconds.
+      const samples = Array.from({ length: 7 }, () => ({ none: cost(none), many: cost(many) }));
+      const extra = median(samples.map((s) => s.many - s.none));
+      console.log(JSON.stringify({ neverEnabled: { sh, cwd: cwd.slice(TMP.length), noneMs: median(samples.map((s) => s.none)), manyMs: median(samples.map((s) => s.many)) } }));
+      expect(extra, `${sh} ${cwd}`).toBeLessThan(50);
+    }
+  }
+}, 120_000);
+
+test("among many records an enabled project keeps its failure protection: root, subdirectory, worktree, quoted path and pending review", () => {
+  const closed = (dir: string): string => {
+    mkdirSync(join(dir, ".pregate"), { recursive: true });
+    mkdirSync(join(dir, "src/deep"), { recursive: true });
+    writeFileSync(join(dir, ".pregate/preset.json"), JSON.stringify({ uncertainty: "closed" }));
+    writeFileSync(join(dir, "src/deep/kept.ts"), "export {};\n");
+    gitIn(dir, "init", "-q"); gitIn(dir, "add", "-A"); gitIn(dir, "commit", "-q", "-m", "x");
+    return dir;
+  };
+  const area = join(TMP, "protect");
+  const main = closed(join(area, "main")), quoted = closed(join(area, 'quo"ted')), pending = closed(join(area, "pending"));
+  const off = closed(join(area, "off")), offProject = closed(join(area, "off-project")), never = closed(join(area, "never"));
+  const linked = join(area, "linked"), offLinked = join(area, "off-linked"), neverLinked = join(area, "never-linked");
+  gitIn(main, "worktree", "add", "-q", linked); gitIn(offProject, "worktree", "add", "-q", offLinked); gitIn(never, "worktree", "add", "-q", neverLinked);
+  const i = install({}), reached = install({ [VERSION]: "echo 'PREGATE DENY reached' >&2; exit 2" });
+  strangers(i.data, 40, 3); strangers(reached.data, 40, 3);
+  enable(main, i.data); enable(quoted, i.data); enable(main, reached.data);
+  enable(off, i.data); disable(off, i.data);
+  enable(offProject, i.data); disableProject(offProject, i.data);
+  review(i.data, pending);
+  const outside = join(TMP, "..");
+  for (const sh of SHELLS) {
+    const call = (cwd: string, file: string, on = i): Out => run([sh, on.launcher, "hook", "pre", "--harness", "claude-code"],
+      JSON.stringify({ hook_event_name: "PreToolUse", session_id: "s", cwd, tool_name: "Write", tool_input: { file_path: file, content: "x" } }), {}, cwd);
+    for (const root of [main, quoted, linked, pending]) {
+      for (const cwd of [root, join(root, "src/deep")]) expect(deniedPre(call(cwd, join(cwd, "x.ts"))), `${sh} ${cwd}`).toContain("is not installed");
+    }
+    // A session elsewhere that writes into the enabled project.
+    expect(call(realpathSync(outside), join(main, "src/new/x.ts"), reached), sh).toMatchObject({ code: 2, stdout: "", stderr: "PREGATE DENY reached\n" });
+    for (const root of [off, offProject, offLinked, never, neverLinked]) {
+      for (const cwd of [root, join(root, "src/deep")]) expect(call(cwd, join(cwd, "x.ts")), `${sh} ${cwd}`).toMatchObject({ code: 0, stdout: "", stderr: "" });
+    }
+  }
+}, 120_000);

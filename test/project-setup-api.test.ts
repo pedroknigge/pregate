@@ -1,5 +1,5 @@
 import { beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { applyPreset, applyReviewedProposal, approvePending, pendingReview, validateReviewedProposal } from "../src/approval-command.ts";
@@ -11,7 +11,7 @@ import { init } from "../src/init.ts";
 import { onboardingPreset } from "../src/onboard.ts";
 import { composePackPlan, projectUpdate } from "../src/pack-command.ts";
 import { packTemplate } from "../src/pack-template.ts";
-import { PENDING_MS, readProposal } from "../src/proposal.ts";
+import { PENDING_MS, proposeContract, readProposal } from "../src/proposal.ts";
 import { scan } from "../src/scan-command.ts";
 import { H, sha256 } from "../src/state.ts";
 import type { Preset } from "../src/types.ts";
@@ -300,3 +300,17 @@ test("scan inventories an explicit project without changing cwd, adding a contra
     expect(enabled(root)).toBe(false);
   });
 });
+
+test("a new review removes the expired reviews of every other project and keeps the current ones", () => project(async (root, area) => {
+  const input = (dir: string) => ({ root: dir, lockText: "{}", baseline: sha256(""), writes: [] });
+  const stored = (dir: string) => join(area, "data/pregate/proposals", `${H(dir)}.json`);
+  const age = (dir: string, ms: number) => { const at = new Date(Date.now() - ms); utimesSync(stored(dir), at, at); };
+  proposeContract(input("/gone/project")); proposeContract(input("/other/project"));
+  writeFileSync(join(area, "data/pregate/proposals/notes.txt"), "not a review");
+  age("/gone/project", PENDING_MS + 60_000); age("/other/project", PENDING_MS - 60_000);
+  proposeContract(input(root));
+  expect(existsSync(stored("/gone/project"))).toBe(false);
+  expect(readProposal("/other/project")).not.toBeNull();
+  expect(readProposal(root)).not.toBeNull();
+  expect(existsSync(join(area, "data/pregate/proposals/notes.txt"))).toBe(true);
+}));
