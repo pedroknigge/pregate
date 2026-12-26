@@ -383,7 +383,8 @@ function mutableArrays(root: Node): Node[] {
 }
 
 // A rest parameter is an array of its own, and an array that the function writes to is its output.
-const ARRAY_WRITES = new Set(["push", "unshift", "pop", "shift", "splice", "sort", "reverse", "fill", "copyWithin"]);
+// Not sort and reverse: they change the order of the caller's array, which is what readonly prevents.
+const ARRAY_WRITES = new Set(["push", "unshift", "pop", "shift", "splice", "fill", "copyWithin"]);
 function collects(param: Node): boolean {
   const pattern = param.childForFieldName("pattern");
   if (pattern?.type !== "identifier") return pattern?.type === "rest_pattern";

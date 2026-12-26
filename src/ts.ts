@@ -442,8 +442,8 @@ function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar, markupStarts: num
 function fixedSignature(fn: Rec, info: GrammarInfo, g: Grammar): boolean {
   let child = fn, parent = fn.parent;
   if (parent && recType(fn, info) === "method_definition" && recType(parent, info) === "class_body") {
-    const isPrivate = fn.children.some((c) => recType(c, info) === "private_property_identifier" || (recType(c, info) === "accessibility_modifier" && recText(c) === "private"));
-    return !isPrivate && parent.parent !== null && parent.parent.children.some((c) => recType(c, info) === "class_heritage");
+    const own = fn.children.some((c) => ["private_property_identifier", "static"].includes(recType(c, info)) || (recType(c, info) === "accessibility_modifier" && recText(c) === "private"));
+    return !own && parent.parent !== null && parent.parent.children.some((c) => recType(c, info) === "class_heritage");
   }
   while (parent && TRANSPARENT_KINDS.has(recType(parent, info))) { child = parent; parent = parent.parent; }
   if (!parent) return false;
@@ -461,11 +461,16 @@ function fixedSignature(fn: Rec, info: GrammarInfo, g: Grammar): boolean {
 const TRANSPARENT_KINDS = new Set(["pair", "object", "parenthesized_expression", "array"]);
 
 // `describe(…)`, `it.each(table)(…)`: a list of cases or one scenario, not a function that callers read.
-const TEST_CALL = /^(?:describe|context|suite|it|test|specify|bench|before|after|beforeEach|afterEach|beforeAll|afterAll|t\.test)(?:\.(?:only|skip|todo|concurrent|sequential|serial|parallel|failing|fails|each|for|runIf|skipIf|describe|step|before|after|beforeEach|afterEach|beforeAll|afterAll)\b)*\s*(?:$|[(`<])/;
-function testCallback(fn: Rec, info: GrammarInfo, g: Grammar): boolean {
+const TEST_CALL = /^(?:(?:Deno|QUnit|tap|t)\.test|(?:describe|it|test|specify)(?:\.\w+)*|(?:beforeEach|afterEach|beforeAll|afterAll))\s*(?:$|[(`<])/;
+// These names also belong to production code (after() of a web framework, a context() helper), so the path decides.
+const TEST_FILE_CALL = /^(?:context|suite|bench|before|after)(?:\.(?:only|skip|todo|concurrent|sequential|each))*\s*(?:$|[(`<])/;
+const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e|cypress|bench|benchmarks?)\/|(?:^|[./_-])(?:test|spec|cy|e2e|bench)\.[cm]?[jt]sx?$/;
+function testCallback(fn: Rec, info: GrammarInfo, g: Grammar, testFile: boolean): boolean {
   const call = fn.parent && recType(fn.parent, info) === "arguments" ? fn.parent.parent : null;
   const callee = call && recField(call, "function", g);
-  return !!callee && TEST_CALL.test(callee.src.slice(callee.start, Math.min(callee.end, callee.start + 80)));
+  if (!callee) return false;
+  const name = callee.src.slice(callee.start, Math.min(callee.end, callee.start + 80));
+  return TEST_CALL.test(name) || (testFile && TEST_FILE_CALL.test(name));
 }
 
 const MARKUP_KINDS = ["jsx_element", "jsx_self_closing_element"];
@@ -509,7 +514,7 @@ function onlyData(table: Rec, info: GrammarInfo, tables: Set<Rec>): boolean {
 
 function recFunctions(p: Parsed): FunctionFact[] {
   const scan = recScan(p), { g, info, starts, statements, functions } = scan;
-  const codeBefore = recCodeLinePrefix(p, scan);
+  const codeBefore = recCodeLinePrefix(p, scan), testFile = TEST_PATH.test(p.rel);
   const markup = recNodesOfKinds(scan.root, g, MARKUP_KINDS), markupStarts = markup.map((node) => node.start);
   const declared = declarativeRows(scan, markup), declaredBefore = [0];
   for (let row = 0; row < declared.length; row++) declaredBefore.push(declaredBefore[row]! + (declared[row] ? (codeBefore[row + 1] ?? 0) - (codeBefore[row] ?? 0) : 0));
@@ -518,7 +523,7 @@ function recFunctions(p: Parsed): FunctionFact[] {
     const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0) - (declaredBefore[endRow + 1] ?? 0) + (declaredBefore[startRow] ?? 0);
     const body = recField(fn, "body", g);
     const count = body ? firstAtOrAfter(statements, body.end) - firstAtOrAfter(statements, body.start) : 0;
-    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g, markupStarts), ...(fixedSignature(fn, info, g) ? { callback: true } : {}), ...(testCallback(fn, info, g) ? { test: true } : {}) };
+    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params: recParamCount(fn, info, g, markupStarts), ...(fixedSignature(fn, info, g) ? { callback: true } : {}), ...(testCallback(fn, info, g, testFile) ? { test: true } : {}) };
   });
 }
 // The "statement" supertype of the grammar, without blocks and empty statements.

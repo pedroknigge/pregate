@@ -303,3 +303,11 @@ test.each(["python", "go"])("invalid %s syntax cannot count as a passing pack fi
   expect(result.ok).toBe(false);
   expect(result.lines.join("\n")).toContain("Invalid " + ns + " fixture syntax");
 });
+
+test("a comment or a callee longer than the regex limit does not void the typescript checks", () => {
+  const lock = compiled({ ...preset(), methodologies: ["core/pregate-integrity", "typescript/discipline", "typescript/anti-evasion"] });
+  const text = `// @ts-ignore\nexport const a: number = load();\n(function () {\n${"f(1234567890);\n".repeat(5000)}})(async () => { cb(); });\n//# sourceMappingURL=data:${"QUJD".repeat(20000)}\n`;
+  const result = analyze(lock, "pre", "src/built.ts", text, { read: () => null, now: clock });
+  if ("cause" in result) throw new Error(result.cause);
+  expect(result.violations.map((v) => `${v.rule}:${v.line}`)).toContain("typescript/TS-IGNORE-001:1");
+});

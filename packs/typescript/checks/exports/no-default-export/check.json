@@ -127,7 +127,9 @@
             "**/*.svelte",
             "**/app/**/{page,layout,template,loading,error,global-error,not-found,default}.{js,jsx,ts,tsx}",
             "**/app/**/{sitemap,robots,manifest,icon,apple-icon,opengraph-image,twitter-image}.{js,jsx,ts,tsx}",
-            "**/.*rc.*"
+            "**/.*rc.*",
+            "**/app/routes/**/*.{jsx,tsx}",
+            "**/app/root.{jsx,tsx}"
           ]
         }
       ]

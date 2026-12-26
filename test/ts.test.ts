@@ -327,7 +327,7 @@ test("functions: symbol, line, lines = max(code lines, statements), params with 
     "function loop() { for (let i = 0; i < n; i++) x(); }",
   ].join("\n");
   expect(functions(parse("a.ts", text))).toEqual([
-    { symbol: "total", line: 1, lines: 4, params: 5 },
+    { symbol: "total", line: 1, lines: 4, params: 4 },
     { symbol: "pick", line: 6, lines: 1, params: 4 },
     { symbol: "Invoice.constructor", line: 8, lines: 1, params: 1 },
     { symbol: "Invoice.calculate", line: 9, lines: 3, params: 0 },
@@ -336,7 +336,7 @@ test("functions: symbol, line, lines = max(code lines, statements), params with 
     { symbol: "api.get", line: 14, lines: 1, params: 1 },
     { symbol: "<module>", line: 15, lines: 1, params: 0 },
     { symbol: "packed", line: 16, lines: 5, params: 0 },
-    { symbol: "nested", line: 17, lines: 1, params: 8 },
+    { symbol: "nested", line: 17, lines: 1, params: 7 },
     { symbol: "one", line: 18, lines: 1, params: 1 },
     { symbol: "wrapped", line: 19, lines: 1, params: 11 },
     { symbol: "loop", line: 20, lines: 2, params: 0 },

@@ -124,23 +124,98 @@
                 }
               ]
             },
+            "ends-with-outcome": {
+              "not": {
+                "precedes": {
+                  "stopBy": "end",
+                  "not": {
+                    "any": [
+                      {
+                        "regex": "^}$"
+                      },
+                      {
+                        "kind": "comment"
+                      }
+                    ]
+                  }
+                }
+              },
+              "any": [
+                {
+                  "kind": "return_statement",
+                  "not": {
+                    "regex": "^return\\s*;?$"
+                  }
+                },
+                {
+                  "kind": "break_statement"
+                },
+                {
+                  "has": {
+                    "stopBy": {
+                      "matches": "function"
+                    },
+                    "kind": "return_statement",
+                    "not": {
+                      "regex": "^return\\s*;?$"
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "any": [
+                      {
+                        "kind": "for_statement"
+                      },
+                      {
+                        "kind": "for_in_statement"
+                      },
+                      {
+                        "kind": "while_statement"
+                      },
+                      {
+                        "kind": "do_statement"
+                      },
+                      {
+                        "kind": "switch_statement"
+                      }
+                    ]
+                  },
+                  "has": {
+                    "stopBy": {
+                      "any": [
+                        {
+                          "matches": "function"
+                        },
+                        {
+                          "kind": "for_statement"
+                        },
+                        {
+                          "kind": "for_in_statement"
+                        },
+                        {
+                          "kind": "while_statement"
+                        },
+                        {
+                          "kind": "do_statement"
+                        },
+                        {
+                          "kind": "switch_statement"
+                        }
+                      ]
+                    },
+                    "kind": "break_statement"
+                  }
+                }
+              ]
+            },
             "fallback-follows": {
               "inside": {
                 "kind": "try_statement",
                 "has": {
                   "field": "body",
                   "has": {
-                    "stopBy": {
-                      "matches": "function"
-                    },
-                    "any": [
-                      {
-                        "kind": "return_statement"
-                      },
-                      {
-                        "kind": "break_statement"
-                      }
-                    ]
+                    "matches": "ends-with-outcome"
                   }
                 },
                 "any": [
@@ -209,7 +284,7 @@
                   "kind": "call_expression",
                   "has": {
                     "field": "function",
-                    "regex": "(^|\\.)(cancel|close|closeSync|destroy|abort|kill|terminate|dispose|end|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$"
+                    "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$"
                   }
                 },
                 {
@@ -218,7 +293,7 @@
                     "kind": "call_expression",
                     "has": {
                       "field": "function",
-                      "regex": "(^|\\.)(cancel|close|closeSync|destroy|abort|kill|terminate|dispose|end|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$"
+                      "regex": "(?i)(^|\\.)(close|closeSync|abort|kill|terminate|dispose|unref|disconnect|releaseLock|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync)$|(^|\\.)(req|res|db|sql)\\??\\.(cancel|destroy|end)$|(reader|writer|stream|body|socket|request|response|incoming|outgoing|writable|readable|controller|server|agent|client|connection|conn|pool|source|worker|process|proc|child|iterator|pipe)\\??\\.(cancel|destroy|end)$"
                     }
                   }
                 }
@@ -307,6 +382,91 @@
                 }
               }
             },
+            "unset-result": {
+              "kind": "try_statement",
+              "follows": {
+                "stopBy": {
+                  "not": {
+                    "any": [
+                      {
+                        "kind": "lexical_declaration"
+                      },
+                      {
+                        "kind": "comment"
+                      }
+                    ]
+                  }
+                },
+                "kind": "lexical_declaration",
+                "has": {
+                  "kind": "variable_declarator",
+                  "not": {
+                    "any": [
+                      {
+                        "has": {
+                          "field": "value",
+                          "regex": "."
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "type",
+                          "regex": "\\b(undefined|null)\\b"
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "has": {
+                "field": "body",
+                "has": {
+                  "kind": "expression_statement",
+                  "has": {
+                    "kind": "assignment_expression",
+                    "has": {
+                      "field": "right",
+                      "any": [
+                        {
+                          "matches": "awaited"
+                        },
+                        {
+                          "has": {
+                            "stopBy": {
+                              "matches": "function"
+                            },
+                            "matches": "awaited"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "not": {
+                "precedes": {
+                  "stopBy": {
+                    "not": {
+                      "kind": "comment"
+                    }
+                  },
+                  "any": [
+                    {
+                      "kind": "if_statement"
+                    },
+                    {
+                      "regex": "\\?\\.|\\?\\?|\\b(undefined|null)\\b"
+                    }
+                  ]
+                }
+              }
+            },
+            "awaited": {
+              "kind": "await_expression",
+              "not": {
+                "regex": "^await\\s+import\\b"
+              }
+            },
             "defined-outcome": {
               "any": [
                 {
@@ -325,6 +485,9 @@
                           "matches": "keeps-previous"
                         }
                       ]
+                    },
+                    "not": {
+                      "matches": "unset-result"
                     }
                   }
                 }
@@ -453,7 +616,7 @@
               }
             ]
           },
-          "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value. Not swallowed: a try that returns or breaks, with the fallback after it, unless that fallback is a made-up string, number or true, which looks like a real result; a try that only assigns, so the previous value stays; a cleanup call such as close or unlink; and promise.catch(() => {}) on a promise that another reference still owns. Tests and benchmarks cause errors on purpose.",
+          "x-note": "A handler that only logs, discards with void, holds comments or nested empty blocks, or returns undefined swallows the error; .catch(console.error) is the point-free form of the same thing. Returning null stays allowed: it is a declared fallback value. Not swallowed: a try whose last statement returns a value or breaks, with the fallback after it, unless that fallback is a made-up string, number or true, which looks like a real result; a try that only assigns, so the previous value stays (an awaited result into a variable that was never set has no previous value); a cleanup call such as close or unlink, or cancel, destroy and end on a stream or a connection; and promise.catch(() => {}) on a promise that another reference still owns. Tests and benchmarks cause errors on purpose.",
           "ignores": [
             "**/*.test.*",
             "**/*.spec.*",

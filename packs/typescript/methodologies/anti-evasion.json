@@ -57,7 +57,7 @@
       },
       "why": "A bare @ts-ignore hides every diagnostic on the next line, does not say which one, and stays after the error is gone. @ts-expect-error reports when the error is gone. A project that supports several compiler versions can need @ts-ignore, so the default contract advises. New suppressions are still denied by core/EVA-SUP-001.",
       "fixHint": "Replace @ts-ignore with @ts-expect-error and provide an issue URL or description, or fix the underlying type error.",
-      "avoid": "Words that only repeat the directive (\"suppress error\") are not a reason. A comment that names the diagnostic (TS6133) or gives a reason is not reported. The check does not judge the reason.",
+      "avoid": "Words that only repeat the directive (\"suppress error\"), or only postpone the work (\"TODO\", \"for now\"), are not a reason. A comment that names the diagnostic (TS6133) or gives a reason is not reported. The check does not judge the reason.",
       "examples": {
         "pass": "pass/expect-error",
         "fail": "fail/bare-ts-ignore"

@@ -68,9 +68,27 @@
                 },
                 {
                   "not": {
+                    "all": [
+                      {
+                        "has": {
+                          "field": "function",
+                          "regex": "(^|\\.)setAsync$"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "arguments",
+                          "regex": "^\\(\\s*(true|false)\\s*\\)$"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "not": {
                     "has": {
                       "field": "function",
-                      "regex": "(^|\\.)(throw|assert|is|has|set|use|mark|make|to|as)Async$"
+                      "regex": "(^|\\.)(throw|is|use|mark)Async$"
                     }
                   }
                 },

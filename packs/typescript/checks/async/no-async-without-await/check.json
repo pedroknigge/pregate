@@ -83,10 +83,7 @@
                         },
                         "any": [
                           {
-                            "kind": "call_expression"
-                          },
-                          {
-                            "kind": "new_expression"
+                            "matches": "maybe-promise"
                           }
                         ]
                       }
@@ -101,14 +98,7 @@
                     },
                     "any": [
                       {
-                        "any": [
-                          {
-                            "kind": "call_expression"
-                          },
-                          {
-                            "kind": "new_expression"
-                          }
-                        ]
+                        "matches": "maybe-promise"
                       },
                       {
                         "has": {
@@ -117,10 +107,7 @@
                           },
                           "any": [
                             {
-                              "kind": "call_expression"
-                            },
-                            {
-                              "kind": "new_expression"
+                              "matches": "maybe-promise"
                             }
                           ]
                         }
@@ -182,6 +169,22 @@
                   "regex": "^(it|test|specify|describe|suite)\\b"
                 }
               }
+            },
+            "maybe-promise": {
+              "any": [
+                {
+                  "kind": "new_expression"
+                },
+                {
+                  "kind": "call_expression",
+                  "not": {
+                    "has": {
+                      "field": "function",
+                      "regex": "^(Math\\.\\w+|Object\\.(keys|values|entries)|Array\\.isArray|Date\\.now|String|Number|Boolean|parseInt|parseFloat)$|\\.(reduce|join|trim|toFixed|toUpperCase|toLowerCase|toISOString|startsWith|endsWith|padStart|padEnd)$"
+                    }
+                  }
+                }
+              ]
             }
           },
           "rule": {
@@ -223,7 +226,7 @@
                     "kind": "call_expression",
                     "has": {
                       "field": "function",
-                      "regex": "^(it|test|specify)(\\.(only|skip|concurrent|sequential|serial|failing|fails))*$"
+                      "regex": "^(it|test|specify)(\\.(only|skip|concurrent|sequential|serial|failing|fails))?(\\.(only|skip|concurrent|sequential|serial|failing|fails))?$"
                     }
                   }
                 }
@@ -240,7 +243,7 @@
               ]
             }
           },
-          "x-note": "A function that a caller receives (an argument, a property, a typed variable) can owe a promise to that caller, so only a function declaration, an untyped variable and the callback of a test are read. Async also has an effect when the function throws, or returns a call that can be a promise."
+          "x-note": "A function that a caller receives (an argument, a property, a typed variable) can owe a promise to that caller, so only a function declaration, an untyped variable and the callback of a test are read. Async also has an effect when the function throws, or returns a call that can be a promise; Math.max, Object.keys, join and similar built-in calls cannot be one."
         }
       ]
     }
