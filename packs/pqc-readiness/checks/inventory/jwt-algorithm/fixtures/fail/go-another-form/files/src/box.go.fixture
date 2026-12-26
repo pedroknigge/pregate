@@ -1,0 +1,5 @@
+package box
+
+import "github.com/golang-jwt/jwt/v5"
+
+func f(t *jwt.Token) bool { return t.Method == jwt.SigningMethodES256 }

@@ -1,0 +1,5 @@
+use ml_kem::{KemCore, MlKem768};
+
+fn key() {
+    let _ = MlKem768::generate(&mut rand::thread_rng());
+}

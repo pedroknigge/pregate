@@ -1,0 +1,7 @@
+package kx
+
+import "crypto/ecdh"
+
+func parse(b []byte) (*ecdh.PublicKey, error) {
+	return ecdh.P384().NewPublicKey(b)
+}

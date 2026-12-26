@@ -1,0 +1,3 @@
+fn unwrap(k: &rsa::RsaPrivateKey, c: &[u8]) -> Vec<u8> {
+    k.decrypt(rsa::Pkcs1v15Encrypt, c).unwrap()
+}

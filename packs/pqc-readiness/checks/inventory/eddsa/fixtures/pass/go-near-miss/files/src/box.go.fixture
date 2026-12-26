@@ -1,0 +1,5 @@
+package box
+
+import "crypto/ed25519"
+
+const size = ed25519.PublicKeySize

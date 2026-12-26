@@ -1,0 +1,3 @@
+fn claims(t: &str) {
+    let _ = jsonwebtoken::dangerous_insecure_decode::<Claims>(t);
+}

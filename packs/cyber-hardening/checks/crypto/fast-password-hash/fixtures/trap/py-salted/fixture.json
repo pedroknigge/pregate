@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "fast-password-hash",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A salt and a from-import keep the same fast hash."
+  }
+}

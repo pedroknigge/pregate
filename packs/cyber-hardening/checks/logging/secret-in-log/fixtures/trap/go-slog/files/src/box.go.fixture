@@ -1,0 +1,7 @@
+package auth
+
+import "log/slog"
+
+func load(cfg Config) {
+	slog.Debug("config", "key", cfg.APIKey)
+}

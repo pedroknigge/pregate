@@ -1,0 +1,5 @@
+package keys
+
+import "crypto/sha256"
+
+var h = sha256.New()

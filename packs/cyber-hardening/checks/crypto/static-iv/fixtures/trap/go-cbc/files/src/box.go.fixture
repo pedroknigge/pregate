@@ -1,0 +1,7 @@
+package box
+
+import "crypto/cipher"
+
+func mode(b cipher.Block) cipher.BlockMode {
+	return cipher.NewCBCEncrypter(b, []byte("1234567890123456"))
+}

@@ -1,0 +1,206 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "pqc-readiness/inventory/jwt-algorithm",
+  "version": "1.0.0",
+  "area": "inventory",
+  "cardinality": "singleton",
+  "dimension": "pqc-readiness.inventory.jwt-algorithm",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go",
+    "rust"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "jwt-alg",
+          "rule": {
+            "kind": "pair",
+            "all": [
+              {
+                "has": {
+                  "field": "key",
+                  "regex": "^[\\\"']?(?:alg|algorithms?)[\\\"']?$"
+                }
+              },
+              {
+                "has": {
+                  "field": "value",
+                  "any": [
+                    {
+                      "kind": "string",
+                      "regex": "^.(?:(?:RS|PS|ES)(?:256|384|512)|EdDSA|ES256K).$"
+                    },
+                    {
+                      "kind": "array",
+                      "has": {
+                        "kind": "string",
+                        "regex": "^.(?:(?:RS|PS|ES)(?:256|384|512)|EdDSA|ES256K).$"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "jwt-alg",
+          "rule": {
+            "kind": "keyword_argument",
+            "all": [
+              {
+                "has": {
+                  "field": "name",
+                  "regex": "^algorithms?$"
+                }
+              },
+              {
+                "has": {
+                  "field": "value",
+                  "any": [
+                    {
+                      "kind": "string",
+                      "regex": "^.(?:(?:RS|PS|ES)(?:256|384|512)|EdDSA|ES256K).$"
+                    },
+                    {
+                      "kind": "list",
+                      "has": {
+                        "kind": "string",
+                        "regex": "^.(?:(?:RS|PS|ES)(?:256|384|512)|EdDSA|ES256K).$"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "jwt-alg",
+          "rule": {
+            "kind": "selector_expression",
+            "regex": "^jwt\\.SigningMethod(?:(?:RS|PS|ES)(?:256|384|512)|EdDSA)$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "rust": [
+        {
+          "id": "jwt-alg",
+          "rule": {
+            "all": [
+              {
+                "kind": "scoped_identifier",
+                "regex": "(?:^|::)Algorithm::(?:(?:RS|PS|ES)(?:256|384|512)|EdDSA|ES256K)$"
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} signs or verifies tokens with a quantum-vulnerable algorithm. Add it to the migration inventory."
+  }
+}

@@ -1,0 +1,3 @@
+import hashlib
+
+H = hashlib.sha224()

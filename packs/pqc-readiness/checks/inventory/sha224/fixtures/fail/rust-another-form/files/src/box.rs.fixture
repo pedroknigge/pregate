@@ -1,0 +1,5 @@
+use sha2::{Digest, Sha512_224};
+
+fn f() {
+    let _ = Sha512_224::new();
+}

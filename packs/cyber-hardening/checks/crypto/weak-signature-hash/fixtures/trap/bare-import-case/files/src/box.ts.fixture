@@ -1,0 +1,2 @@
+import { createSign } from "node:crypto";
+export const signer = createSign(`Sha1`);

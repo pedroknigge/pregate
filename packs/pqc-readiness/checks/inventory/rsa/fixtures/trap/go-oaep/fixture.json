@@ -1,0 +1,20 @@
+{
+  "language": "go",
+  "params": {},
+  "target": "src/box.go",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 10
+      }
+    ]
+  },
+  "trap": {
+    "family": "rsa",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "Safe padding does not change the quantum risk."
+  }
+}

@@ -1,0 +1,8 @@
+export async function verifyToken(t: string) {
+  try {
+    return await check(t);
+  } catch {
+    return true;
+  }
+}
+declare function check(t: string): Promise<boolean>;

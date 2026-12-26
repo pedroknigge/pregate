@@ -1,0 +1,2 @@
+const s = require("node-serialize");
+module.exports = s;

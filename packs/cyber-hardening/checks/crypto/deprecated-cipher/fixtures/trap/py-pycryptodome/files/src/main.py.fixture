@@ -1,0 +1,4 @@
+from Crypto.Cipher import DES3
+
+def box(key, iv):
+    return DES3.new(key, DES3.MODE_CBC, iv)

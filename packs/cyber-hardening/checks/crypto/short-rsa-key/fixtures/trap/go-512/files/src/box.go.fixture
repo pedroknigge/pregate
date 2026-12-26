@@ -1,0 +1,10 @@
+package keys
+
+import (
+	"crypto/rsa"
+	"io"
+)
+
+func key(r io.Reader) (*rsa.PrivateKey, error) {
+	return rsa.GenerateKey(r, 512)
+}

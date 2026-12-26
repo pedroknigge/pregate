@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.asymmetric.padding import PKCS1v15
+
+def unwrap(key, data):
+    return key.decrypt(data, PKCS1v15())

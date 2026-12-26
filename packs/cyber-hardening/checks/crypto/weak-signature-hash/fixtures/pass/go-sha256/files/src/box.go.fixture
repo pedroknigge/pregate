@@ -1,0 +1,5 @@
+package pki
+
+import "crypto/x509"
+
+var tpl = x509.Certificate{SignatureAlgorithm: x509.SHA256WithRSA}

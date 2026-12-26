@@ -1,0 +1,10 @@
+package pki
+
+import (
+	"crypto"
+	"crypto/rsa"
+)
+
+func sign(k *rsa.PrivateKey, d []byte) ([]byte, error) {
+	return rsa.SignPKCS1v15(nil, k, crypto.SHA1, d)
+}

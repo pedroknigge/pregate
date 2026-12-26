@@ -1,0 +1,20 @@
+{
+  "language": "rust",
+  "params": {},
+  "target": "src/box.rs",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "rsa",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A full path is the same call."
+  }
+}

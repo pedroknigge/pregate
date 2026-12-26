@@ -1,0 +1,2 @@
+export const pair = suite.ml_kem512;
+declare const suite: any;

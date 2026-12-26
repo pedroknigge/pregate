@@ -1,0 +1,2 @@
+POLICY = "script-src 'strict-dynamic' 'nonce-abc' 'unsafe-inline'"
+IMAGES = "default-src 'self'; img-src *"

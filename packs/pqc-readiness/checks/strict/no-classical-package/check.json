@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "pqc-readiness/strict/no-classical-package",
+  "version": "1.0.0",
+  "area": "strict",
+  "cardinality": "singleton",
+  "dimension": "pqc-readiness.strict.no-classical-package",
+  "minSeverity": null,
+  "params": {
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "impl": {
+    "kind": "primitive",
+    "primitive": "banned-import"
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} imports a package that has only classical public-key algorithms. Use a library with ML-KEM or ML-DSA."
+  }
+}

@@ -1,0 +1,2 @@
+def login(resp, sid):
+    resp.set_cookie("session", sid, httponly=False, secure=True)

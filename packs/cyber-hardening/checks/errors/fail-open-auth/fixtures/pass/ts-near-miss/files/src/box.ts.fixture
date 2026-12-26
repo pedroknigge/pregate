@@ -1,0 +1,4 @@
+export const isReady = () => {
+  try { return probe(); } catch { return true; }
+};
+declare function probe(): boolean;

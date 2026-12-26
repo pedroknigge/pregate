@@ -1,0 +1,3 @@
+fn client() -> reqwest::ClientBuilder {
+    reqwest::Client::builder().min_tls_version(reqwest::tls::Version::TLS_1_2)
+}

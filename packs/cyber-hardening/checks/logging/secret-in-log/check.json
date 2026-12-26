@@ -1,0 +1,153 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/logging/secret-in-log",
+  "version": "1.0.0",
+  "area": "logging",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.logging.secret-in-log",
+  "minSeverity": null,
+  "languages": [
+    "python",
+    "go"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "python": [
+        {
+          "id": "log-secret",
+          "rule": {
+            "kind": "call",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "^(?:self\\.)?_?(?:log|logger|logging|LOG|LOGGER)\\.(?:debug|info|warning|warn|error|exception|critical)$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "any": [
+                    {
+                      "has": {
+                        "any": [
+                          {
+                            "kind": "identifier"
+                          },
+                          {
+                            "kind": "attribute"
+                          }
+                        ],
+                        "regex": "(?i)^&?[\\w.]*(?:password|passwd|passphrase|secret|api_?key|private_?key|access_?token|refresh_?token|auth_?token)$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "kind": "string",
+                        "has": {
+                          "kind": "interpolation",
+                          "has": {
+                            "any": [
+                              {
+                                "kind": "identifier"
+                              },
+                              {
+                                "kind": "attribute"
+                              }
+                            ],
+                            "regex": "(?i)^&?[\\w.]*(?:password|passwd|passphrase|secret|api_?key|private_?key|access_?token|refresh_?token|auth_?token)$"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "log-secret",
+          "rule": {
+            "kind": "call_expression",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "^(?:\\w+\\.)?(?:log|slog|logger|Logger)\\.(?:Print|Info|Debug|Warn|Error|Fatal|Panic)\\w*$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "any": [
+                      {
+                        "kind": "identifier"
+                      },
+                      {
+                        "kind": "selector_expression"
+                      }
+                    ],
+                    "regex": "(?i)^&?[\\w.]*(?:password|passwd|passphrase|secret|api_?key|private_?key|access_?token|refresh_?token|auth_?token)$"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} writes a value named like a credential to the log. Log an identifier instead."
+  }
+}

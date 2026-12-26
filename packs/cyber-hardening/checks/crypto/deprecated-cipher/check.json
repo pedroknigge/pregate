@@ -1,0 +1,151 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/crypto/deprecated-cipher",
+  "version": "1.0.0",
+  "area": "crypto",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.crypto.deprecated-cipher",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "legacy-cipher",
+          "rule": {
+            "kind": "call_expression",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "(?:^|\\.)createCipheriv$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "nthChild": 1,
+                    "any": [
+                      {
+                        "kind": "string"
+                      },
+                      {
+                        "kind": "template_string"
+                      }
+                    ],
+                    "regex": "(?i)^[\"'`](?:des(?:-[a-z0-9-]+)?|des3|rc4(?:-[a-z0-9-]+)?|rc2(?:-[a-z0-9-]+)?|bf(?:-[a-z0-9-]+)?)[\"'`]$"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "legacy-cipher",
+          "rule": {
+            "kind": "call",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "^(?:algorithms\\.(?:TripleDES|ARC4|Blowfish)|(?:DES3?|ARC4|Blowfish)\\.new)$"
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "legacy-cipher",
+          "rule": {
+            "kind": "call_expression",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "^(?:des\\.New(?:TripleDES)?Cipher|rc4\\.NewCipher|blowfish\\.New(?:Salted)?Cipher)$"
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} uses DES, 3DES, RC4 or Blowfish. Use AES-GCM or ChaCha20-Poly1305."
+  }
+}

@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.ciphers import algorithms
+
+def alg(key):
+    return algorithms.AES(key)

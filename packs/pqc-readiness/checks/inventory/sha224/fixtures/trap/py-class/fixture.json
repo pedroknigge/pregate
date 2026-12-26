@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "sha224",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "SHA-3 does not raise the level of a 224-bit output."
+  }
+}

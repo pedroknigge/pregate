@@ -1,0 +1,5 @@
+use sha2::{Digest, Sha256};
+
+fn store(password: &str) -> Vec<u8> {
+    Sha256::digest(password.as_bytes()).to_vec()
+}

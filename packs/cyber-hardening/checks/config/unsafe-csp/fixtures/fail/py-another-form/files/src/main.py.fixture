@@ -1,0 +1,1 @@
+POLICY = "script-src 'self' 'unsafe-inline'; object-src 'none'"

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.31] - 2026-12-26
+
+Patch release that adds two optional preview packs, `cyber-hardening` and `pqc-readiness`. No project needs a step, and no existing rule changed.
+
+### Added
+
+- **`cyber-hardening` pack.** 20 static checks for cryptography, TLS versions, injection sinks, cookies, script policies, logs and secrets in TypeScript, Python, Go and Rust, and 7 evidence gates. It does not repeat the rules of `security-audit`, `node`, `express` and `vibe-proof`. All methodologies are `preview`.
+- **`pqc-readiness` pack.** 6 inventory checks for quantum-vulnerable algorithms, 5 strict checks for migrated modules and 5 evidence gates, from NIST IR 8547 (final), FIPS 203, 204 and 205. The inventory warns, and runs at commit and in CI only. All methodologies are `preview`.
+
 ## [0.0.30] - 2026-12-26
 
 Patch release with far fewer false notices. On 37 public repositories that no rule author had seen, findings went from 73,279 to 24,896, and findings of a blocking rule from 35,159 to 5,611. No project needs a step, but 33 rules have a lower default severity; an explicit severity in your preset does not change.

@@ -1,0 +1,2 @@
+import crypto from "node:crypto";
+crypto.generateKeyPair("dsa", { modulusLength: 3072, divisorLength: 256 }, () => {});

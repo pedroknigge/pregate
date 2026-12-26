@@ -1,0 +1,596 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "pqc-readiness/strict/no-classical-signature",
+  "version": "1.0.0",
+  "area": "strict",
+  "cardinality": "singleton",
+  "dimension": "pqc-readiness.strict.no-classical-signature",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go",
+    "rust"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "ec-key-pair",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "(?:^|\\.)generateKeyPair(?:Sync)?$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "has": {
+                        "nthChild": 1,
+                        "any": [
+                          {
+                            "kind": "string"
+                          },
+                          {
+                            "kind": "template_string"
+                          }
+                        ],
+                        "regex": "(?i)^[\"'`](?:ec|dsa)[\"'`]$"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "ecdsa-webcrypto",
+          "rule": {
+            "all": [
+              {
+                "kind": "pair",
+                "all": [
+                  {
+                    "has": {
+                      "field": "key",
+                      "regex": "^[\\\"']?name[\\\"']?$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "value",
+                      "any": [
+                        {
+                          "kind": "string"
+                        },
+                        {
+                          "kind": "template_string"
+                        }
+                      ],
+                      "regex": "(?i)^[\"'`](?:ECDSA)[\"'`]$"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "eddsa-key-pair",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "(?:^|\\.)generateKeyPair(?:Sync)?$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "has": {
+                        "nthChild": 1,
+                        "any": [
+                          {
+                            "kind": "string"
+                          },
+                          {
+                            "kind": "template_string"
+                          }
+                        ],
+                        "regex": "(?i)^[\"'`](?:ed25519|ed448)[\"'`]$"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "eddsa-webcrypto",
+          "rule": {
+            "all": [
+              {
+                "kind": "pair",
+                "all": [
+                  {
+                    "has": {
+                      "field": "key",
+                      "regex": "^[\\\"']?name[\\\"']?$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "value",
+                      "any": [
+                        {
+                          "kind": "string"
+                        },
+                        {
+                          "kind": "template_string"
+                        }
+                      ],
+                      "regex": "(?i)^[\"'`](?:Ed25519|Ed448)[\"'`]$"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "ec-key",
+          "rule": {
+            "all": [
+              {
+                "kind": "call",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "^(?:ec|dsa)\\.generate_private_key$"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "module",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "eddsa-key",
+          "rule": {
+            "all": [
+              {
+                "kind": "call",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "(?:^|\\.)Ed(?:25519|448)PrivateKey\\.(?:generate|from_private_bytes)$"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "module",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "ecdsa",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "^(?:ecdsa\\.(?:GenerateKey|Sign|SignASN1)|dsa\\.(?:GenerateKey|Sign))$"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "source_file",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "eddsa",
+          "rule": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "^ed25519\\.(?:GenerateKey|NewKeyFromSeed|Sign)$"
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "source_file",
+                    "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "rust": [
+        {
+          "id": "ecdsa",
+          "rule": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "kind": "scoped_identifier",
+                    "regex": "^(?:p256|p384|p521|k256)::ecdsa$|(?:^|::)signature::ECDSA_\\w+$"
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "source_file",
+                        "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        },
+        {
+          "id": "eddsa",
+          "rule": {
+            "all": [
+              {
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "any": [
+                          {
+                            "kind": "scoped_identifier"
+                          },
+                          {
+                            "kind": "scoped_type_identifier"
+                          }
+                        ],
+                        "regex": "^ed25519_dalek::\\w+$"
+                      },
+                      {
+                        "kind": "scoped_use_list",
+                        "has": {
+                          "field": "path",
+                          "regex": "^ed25519_dalek$"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "source_file",
+                        "regex": "(?i)(?:ml|slh)[-_]?dsa"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} adds a classical signature with no ML-DSA or SLH-DSA in this module. Use one, or sign with both."
+  }
+}

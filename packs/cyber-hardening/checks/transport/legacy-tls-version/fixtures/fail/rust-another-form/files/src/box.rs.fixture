@@ -1,0 +1,3 @@
+fn f(b: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    b.max_tls_version(reqwest::tls::Version::TLS_1_1)
+}

@@ -1,0 +1,5 @@
+package box
+
+import "golang.org/x/crypto/blowfish"
+
+func f(k []byte) (*blowfish.Cipher, error) { return blowfish.NewCipher(k) }

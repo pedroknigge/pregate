@@ -1,0 +1,5 @@
+package auth
+
+import "github.com/golang-jwt/jwt/v5"
+
+func issue(c jwt.Claims) *jwt.Token { return jwt.NewWithClaims(jwt.SigningMethodHS256, c) }

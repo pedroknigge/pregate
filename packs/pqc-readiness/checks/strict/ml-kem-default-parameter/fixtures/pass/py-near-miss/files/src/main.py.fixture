@@ -1,0 +1,3 @@
+from kyber_py.ml_kem import ML_KEM_1024
+
+TEXT = "ML-KEM-512 is not used here"

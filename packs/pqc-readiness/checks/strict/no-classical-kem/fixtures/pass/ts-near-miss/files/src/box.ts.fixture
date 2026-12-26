@@ -1,0 +1,2 @@
+export const cfg = { name: "AES-GCM" };
+export const text = "createECDH";

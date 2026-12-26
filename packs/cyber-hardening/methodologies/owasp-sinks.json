@@ -1,0 +1,175 @@
+{
+  "$schema": "../../../schema/methodology.v1.json",
+  "id": "cyber-hardening/owasp-sinks",
+  "version": "1.0.0",
+  "status": "preview",
+  "conflicts": [],
+  "invariants": [
+    {
+      "id": "CH-OWASP-001",
+      "check": "cyber-hardening/injection/xml-external-entities",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-611",
+        "locator": "https://top10.owasp.org/2025 — A05:2025 Injection; https://cwe.mitre.org/data/definitions/611.html",
+        "paraphrase": "An XML parser that resolves external entities reads files and URLs that the document names."
+      },
+      "why": "A document can then name a local file or an internal URL, and the parser puts the content in the result.",
+      "fixHint": "Remove the option, or set it to false. In Python, defusedxml rejects the construct.",
+      "avoid": "Detects noent: true in JavaScript, resolve_entities=True in lxml, and feature_external_ges set to True in xml.sax. The Python standard library parsers do not resolve external entities by default and are not reported. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/noent-false",
+        "fail": "fail/libxmljs-noent"
+      }
+    },
+    {
+      "id": "CH-OWASP-002",
+      "check": "cyber-hardening/injection/dynamic-template",
+      "defaults": {},
+      "severity": "ask",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-1336",
+        "locator": "https://top10.owasp.org/2025 — A05:2025 Injection; https://cwe.mitre.org/data/definitions/1336.html",
+        "paraphrase": "A template that is built from data executes the expressions in that data."
+      },
+      "why": "The template engine evaluates its input as code. Data in the template source, not in the context, can run on the server.",
+      "fixHint": "Keep the template fixed and pass the values as context variables.",
+      "avoid": "Detects an interpolated string, a concatenation or a direct request field as the template source. A template in a plain variable passes, because it usually comes from a file. In Python the file must name jinja2 or flask. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/context",
+        "fail": "fail/ejs-template"
+      }
+    },
+    {
+      "id": "CH-OWASP-003",
+      "check": "cyber-hardening/config/unsafe-session-cookie",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-614, CWE-1004",
+        "locator": "https://top10.owasp.org/2025 — A02:2025 Security Misconfiguration; https://cwe.mitre.org/data/definitions/614.html; https://cwe.mitre.org/data/definitions/1004.html",
+        "paraphrase": "A session cookie must have Secure and HttpOnly. A SameSite=None cookie must also have Secure."
+      },
+      "why": "Without HttpOnly a script can read the session. Without Secure the cookie travels in clear text, and browsers reject SameSite=None.",
+      "fixHint": "Set secure and httponly to true, and select SameSite=Lax unless a cross-site flow needs None.",
+      "avoid": "In Python, detects set_cookie with a literal name that contains session, auth, token, jwt or sid and a literal False; a CSRF cookie passes, because a script must read it. In TypeScript, detects only sameSite none with no secure key and no spread. Literal false values in Express are express/EX-COOKIE-001 and are not repeated. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/samesite-none-secure",
+        "fail": "fail/samesite-none"
+      }
+    },
+    {
+      "id": "CH-OWASP-004",
+      "check": "cyber-hardening/config/unsafe-csp",
+      "defaults": {},
+      "severity": "warn",
+      "source": {
+        "work": "OWASP Top 10:2025; W3C CSP Level 3",
+        "locator": "https://top10.owasp.org/2025 — A02:2025 Security Misconfiguration; https://www.w3.org/TR/CSP3/; CWE-693",
+        "paraphrase": "A script policy with unsafe-inline, unsafe-eval or a wildcard does not stop an injected script."
+      },
+      "why": "The policy is there to stop a script that an attacker injects. These values permit that script.",
+      "fixHint": "Remove the value. Use a nonce with strict-dynamic for the scripts that you own.",
+      "avoid": "Detects script-src and default-src in one string literal, and the scriptSrc and defaultSrc arrays of helmet. unsafe-inline and a wildcard pass when the same policy has a nonce, a hash or strict-dynamic, because browsers then ignore them. style-src is not reported. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/nonce-and-style",
+        "fail": "fail/header"
+      }
+    },
+    {
+      "id": "CH-OWASP-005",
+      "check": "cyber-hardening/auth/jwt-unverified",
+      "defaults": {},
+      "severity": "deny",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-347",
+        "locator": "https://top10.owasp.org/2025 — A07:2025 Authentication Failures; https://cwe.mitre.org/data/definitions/347.html",
+        "paraphrase": "A token must have a verified signature before its claims are used."
+      },
+      "why": "Without a signature check, a client can write its own claims.",
+      "fixHint": "Verify with the algorithm that the issuer uses and the key that you pinned.",
+      "avoid": "Go and Rust only: jwt.UnsafeAllowNoneSignatureType, insecure_disable_signature_validation and the dangerous_insecure_decode functions. TypeScript and Python are security-audit/SA-JWT-001 and are not repeated. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/go-key",
+        "fail": "fail/go-none"
+      }
+    },
+    {
+      "id": "CH-OWASP-006",
+      "check": "cyber-hardening/integrity/code-running-deserializer",
+      "defaults": {
+        "packages": [
+          "node-serialize"
+        ]
+      },
+      "severity": "deny",
+      "source": {
+        "work": "OWASP Top 10:2025; CVE-2017-5941; CWE-502",
+        "locator": "https://top10.owasp.org/2025 — A08:2025 Software or Data Integrity Failures; https://nvd.nist.gov/vuln/detail/CVE-2017-5941",
+        "paraphrase": "node-serialize runs functions that the serialized text contains."
+      },
+      "why": "unserialize evaluates function text, so a cookie or a request body becomes code on the server. The package has no fixed version.",
+      "fixHint": "Use JSON.parse and validate the result with a schema.",
+      "avoid": "JavaScript and TypeScript imports only. Python deserializers are security-audit/SA-PY-YAML-001 and SA-PY-DESER-001 and are not repeated. The packages parameter holds the list.",
+      "examples": {
+        "pass": "pass/json",
+        "fail": "fail/import"
+      }
+    },
+    {
+      "id": "CH-OWASP-007",
+      "check": "cyber-hardening/logging/secret-in-log",
+      "defaults": {},
+      "severity": "warn",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-532",
+        "locator": "https://top10.owasp.org/2025 — A09:2025 Security Logging and Alerting Failures; https://cwe.mitre.org/data/definitions/532.html",
+        "paraphrase": "A credential must not go to a log."
+      },
+      "why": "Logs have more readers and a longer life than the secret, and they are copied to other systems.",
+      "fixHint": "Log a user or key identifier. If you must compare values, log a short keyed digest.",
+      "avoid": "Name-based, Python and Go. Detects a direct argument or an f-string field that ends in password, passwd, passphrase, secret, api_key, private_key or an access, refresh or auth token. JavaScript is node/NODE-LOGSECRET-001 and is not repeated. A secret under another name, or in a struct, is not detected. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/py-identifier",
+        "fail": "fail/py-argument"
+      }
+    },
+    {
+      "id": "CH-OWASP-008",
+      "check": "cyber-hardening/errors/fail-open-auth",
+      "defaults": {},
+      "severity": "ask",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-636",
+        "locator": "https://top10.owasp.org/2025 — A10:2025 Mishandling of Exceptional Conditions; https://cwe.mitre.org/data/definitions/636.html",
+        "paraphrase": "A security check that fails must deny."
+      },
+      "why": "An attacker who can cause the error, for example with a malformed token or a timeout, passes the check.",
+      "fixHint": "Return false in the handler, log the error, and let the caller deny.",
+      "avoid": "Name-based: the enclosing function must be named like an authorization or verification check. Names with expired, revoked, invalid, denied, blocked, required or missing pass, because there true is the closed answer. A decision that is stored in a variable is not detected. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/catch-false-and-expired",
+        "fail": "fail/catch-true"
+      }
+    },
+    {
+      "id": "CH-OWASP-009",
+      "check": "cyber-hardening/errors/py-traceback-in-response",
+      "defaults": {},
+      "severity": "warn",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-209",
+        "locator": "https://top10.owasp.org/2025 — A10:2025 Mishandling of Exceptional Conditions; https://cwe.mitre.org/data/definitions/209.html",
+        "paraphrase": "An error response must not contain the internal state of the server."
+      },
+      "why": "A traceback shows paths, library versions and sometimes values, and these help the next step of an attack.",
+      "fixHint": "Log the traceback with an error identifier and return only the identifier.",
+      "avoid": "Python only: traceback.format_exc() inside a Flask, Django, Starlette or FastAPI response call. TypeScript is vibe-proof/VP-STACK-001 and is not repeated. A traceback behind a debug condition passes, and one that reaches the response through a variable is not detected. Test, benchmark, example, vendored and third-party paths are skipped, and so are Rust test modules. A passing check is not a security proof.",
+      "examples": {
+        "pass": "pass/logged",
+        "fail": "fail/jsonify"
+      }
+    }
+  ]
+}

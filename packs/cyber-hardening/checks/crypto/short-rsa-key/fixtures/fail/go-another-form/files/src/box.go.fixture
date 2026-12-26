@@ -1,0 +1,8 @@
+package box
+
+import (
+	"crypto/rand"
+	"crypto/rsa"
+)
+
+func f() (*rsa.PrivateKey, error) { return rsa.GenerateKey(rand.Reader, 768) }

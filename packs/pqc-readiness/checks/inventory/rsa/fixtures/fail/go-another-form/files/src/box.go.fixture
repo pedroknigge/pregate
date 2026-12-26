@@ -1,0 +1,8 @@
+package box
+
+import (
+	"crypto"
+	"crypto/rsa"
+)
+
+func f(k *rsa.PrivateKey, d []byte) ([]byte, error) { return rsa.SignPSS(nil, k, crypto.SHA256, d, nil) }

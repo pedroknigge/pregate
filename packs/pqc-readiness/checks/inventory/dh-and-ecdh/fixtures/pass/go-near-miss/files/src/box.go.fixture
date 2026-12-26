@@ -1,0 +1,5 @@
+package box
+
+import "crypto/ecdh"
+
+func raw(k *ecdh.PublicKey) []byte { return k.Bytes() }

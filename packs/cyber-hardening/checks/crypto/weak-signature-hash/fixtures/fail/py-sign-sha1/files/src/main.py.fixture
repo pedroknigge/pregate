@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives import hashes
+
+def sign(key, data, pad):
+    return key.sign(data, pad, hashes.SHA1())

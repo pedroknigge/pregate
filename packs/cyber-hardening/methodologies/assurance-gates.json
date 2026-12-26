@@ -1,0 +1,149 @@
+{
+  "$schema": "../../../schema/methodology.v1.json",
+  "id": "cyber-hardening/assurance-gates",
+  "version": "1.0.0",
+  "status": "preview",
+  "conflicts": [],
+  "invariants": [
+    {
+      "id": "CH-FIT-001",
+      "check": "cyber-hardening/assurance/edge-security-headers",
+      "defaults": {
+        "verifier": "CH-FIT-001"
+      },
+      "severity": "deny",
+      "source": {
+        "work": "OWASP Top 10:2025; OWASP Secure Headers Project",
+        "locator": "https://top10.owasp.org/2025 — A02:2025 Security Misconfiguration; https://owasp.org/www-project-secure-headers/",
+        "paraphrase": "The deployed responses carry HSTS, a script policy without unsafe-inline or a wildcard, X-Content-Type-Options, a frame-ancestors rule and a Referrer-Policy."
+      },
+      "why": "The deployed responses carry HSTS, a script policy without unsafe-inline or a wildcard, X-Content-Type-Options, a frame-ancestors rule and a Referrer-Policy.",
+      "fixHint": "Bind CH-FIT-001 to a reviewed project command. Request the deployed pages and compare the response headers with the reviewed list. Include a failing control: a response without one header. Set maxAgeMs, because this evidence gets old without a code change.",
+      "avoid": "This is a project evidence gate, not a scan and not a certification. A receipt proves only that the reviewed command ran on the current inputs. The command must check the scope and the authenticity of external evidence. Until a project binds a command, the requirement stays unverified and does not block.",
+      "examples": {
+        "pass": "pass/current-inputs",
+        "fail": "fail/no-evidence"
+      }
+    },
+    {
+      "id": "CH-FIT-002",
+      "check": "cyber-hardening/assurance/deployed-tls-policy",
+      "defaults": {
+        "verifier": "CH-FIT-002"
+      },
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-52 Rev. 2",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/52/r2/final — protocol versions and cipher suites",
+        "paraphrase": "The deployed endpoints refuse TLS 1.1 and older, support TLS 1.3, offer no weak cipher suite and have a valid certificate."
+      },
+      "why": "The deployed endpoints refuse TLS 1.1 and older, support TLS 1.3, offer no weak cipher suite and have a valid certificate.",
+      "fixHint": "Bind CH-FIT-002 to a reviewed project command. Scan the deployed endpoints and compare the result with the reviewed policy. Include a failing control: an endpoint that accepts TLS 1.1. Set maxAgeMs, because this evidence gets old without a code change.",
+      "avoid": "This is a project evidence gate, not a scan and not a certification. A receipt proves only that the reviewed command ran on the current inputs. The command must check the scope and the authenticity of external evidence. Until a project binds a command, the requirement stays unverified and does not block.",
+      "examples": {
+        "pass": "pass/current-inputs",
+        "fail": "fail/no-evidence"
+      }
+    },
+    {
+      "id": "CH-FIT-003",
+      "check": "cyber-hardening/assurance/dependency-scan-and-sbom",
+      "defaults": {
+        "verifier": "CH-FIT-003"
+      },
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-218 (SSDF 1.1); OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/218/final; https://top10.owasp.org/2025 — A03:2025 Software Supply Chain Failures; SSDF PW.4 and RV.1",
+        "paraphrase": "Each release has a software bill of materials, and no known critical or high vulnerability is open past its remediation date."
+      },
+      "why": "Each release has a software bill of materials, and no known critical or high vulnerability is open past its remediation date.",
+      "fixHint": "Bind CH-FIT-003 to a reviewed project command. Generate a CycloneDX or SPDX file from the lockfile, scan it with a current database and compare open findings with the reviewed dates. Include a failing control: a lockfile with a known vulnerable version. Set maxAgeMs, because this evidence gets old without a code change.",
+      "avoid": "This is a project evidence gate, not a scan and not a certification. A receipt proves only that the reviewed command ran on the current inputs. The command must check the scope and the authenticity of external evidence. Until a project binds a command, the requirement stays unverified and does not block.",
+      "examples": {
+        "pass": "pass/current-inputs",
+        "fail": "fail/no-evidence"
+      }
+    },
+    {
+      "id": "CH-FIT-004",
+      "check": "cyber-hardening/assurance/history-secret-scan",
+      "defaults": {
+        "verifier": "CH-FIT-004"
+      },
+      "severity": "deny",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-798",
+        "locator": "https://top10.owasp.org/2025 — A07:2025 Authentication Failures; https://cwe.mitre.org/data/definitions/798.html",
+        "paraphrase": "The complete git history has no credential that is still valid."
+      },
+      "why": "The complete git history has no credential that is still valid.",
+      "fixHint": "Bind CH-FIT-004 to a reviewed project command. Scan all refs with a secret scanner and compare each finding with the rotation record. Include a failing control: a history with a planted test credential. Set maxAgeMs, because this evidence gets old without a code change.",
+      "avoid": "This is a project evidence gate, not a scan and not a certification. A receipt proves only that the reviewed command ran on the current inputs. The command must check the scope and the authenticity of external evidence. Until a project binds a command, the requirement stays unverified and does not block.",
+      "examples": {
+        "pass": "pass/current-inputs",
+        "fail": "fail/no-evidence"
+      }
+    },
+    {
+      "id": "CH-FIT-005",
+      "check": "cyber-hardening/assurance/dynamic-test-evidence",
+      "defaults": {
+        "verifier": "CH-FIT-005"
+      },
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-218 (SSDF 1.1); OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/218/final; https://top10.owasp.org/2025 — all categories; SSDF PW.8",
+        "paraphrase": "A current dynamic test or an external penetration test covers the deployed application, and no critical or high finding is open."
+      },
+      "why": "A current dynamic test or an external penetration test covers the deployed application, and no critical or high finding is open.",
+      "fixHint": "Bind CH-FIT-005 to a reviewed project command. Check the date, scope and authenticity of the report and the state of each finding. Include a failing control: a report with an open critical finding. Set maxAgeMs, because this evidence gets old without a code change.",
+      "avoid": "This is a project evidence gate, not a scan and not a certification. A receipt proves only that the reviewed command ran on the current inputs. The command must check the scope and the authenticity of external evidence. Until a project binds a command, the requirement stays unverified and does not block.",
+      "examples": {
+        "pass": "pass/current-inputs",
+        "fail": "fail/no-evidence"
+      }
+    },
+    {
+      "id": "CH-FIT-006",
+      "check": "cyber-hardening/assurance/access-control-tests",
+      "defaults": {
+        "verifier": "CH-FIT-006"
+      },
+      "severity": "deny",
+      "source": {
+        "work": "OWASP Top 10:2025; CWE-639, CWE-862",
+        "locator": "https://top10.owasp.org/2025 — A01:2025 Broken Access Control; https://cwe.mitre.org/data/definitions/639.html",
+        "paraphrase": "Automated tests prove that each role and each tenant is refused the objects and actions of the others."
+      },
+      "why": "Automated tests prove that each role and each tenant is refused the objects and actions of the others.",
+      "fixHint": "Bind CH-FIT-006 to a reviewed project command. Run the negative authorization tests for each protected route. Include a failing control: a route with its authorization check removed. Set maxAgeMs, because this evidence gets old without a code change.",
+      "avoid": "This is a project evidence gate, not a scan and not a certification. A receipt proves only that the reviewed command ran on the current inputs. The command must check the scope and the authenticity of external evidence. Until a project binds a command, the requirement stays unverified and does not block.",
+      "examples": {
+        "pass": "pass/current-inputs",
+        "fail": "fail/no-evidence"
+      }
+    },
+    {
+      "id": "CH-FIT-007",
+      "check": "cyber-hardening/assurance/signed-build-provenance",
+      "defaults": {
+        "verifier": "CH-FIT-007"
+      },
+      "severity": "deny",
+      "source": {
+        "work": "NIST SP 800-218 (SSDF 1.1); SLSA; OWASP Top 10:2025",
+        "locator": "https://csrc.nist.gov/pubs/sp/800/218/final — PS.2; https://slsa.dev/spec/; https://top10.owasp.org/2025 — A08:2025 Software or Data Integrity Failures",
+        "paraphrase": "Each release is built from a fixed lockfile, and its artifacts have a signature or a provenance attestation that a consumer can verify."
+      },
+      "why": "Each release is built from a fixed lockfile, and its artifacts have a signature or a provenance attestation that a consumer can verify.",
+      "fixHint": "Bind CH-FIT-007 to a reviewed project command. Verify the signature or attestation of the published artifact against the expected identity. Include a failing control: an artifact with one changed byte. Set maxAgeMs, because this evidence gets old without a code change.",
+      "avoid": "This is a project evidence gate, not a scan and not a certification. A receipt proves only that the reviewed command ran on the current inputs. The command must check the scope and the authenticity of external evidence. Until a project binds a command, the requirement stays unverified and does not block.",
+      "examples": {
+        "pass": "pass/current-inputs",
+        "fail": "fail/no-evidence"
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+use slh_dsa::Shake128f;
+
+fn name() -> &'static str {
+    std::any::type_name::<Shake128f>()
+}

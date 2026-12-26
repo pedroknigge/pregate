@@ -1,0 +1,2 @@
+def f(run):
+    return run(algorithm="lz4", name="RS256")

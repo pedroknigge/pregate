@@ -1,0 +1,5 @@
+use native_tls::{Protocol, TlsConnector};
+
+fn connector(b: &mut native_tls::TlsConnectorBuilder) {
+    b.min_protocol_version(Some(Protocol::Tlsv10));
+}

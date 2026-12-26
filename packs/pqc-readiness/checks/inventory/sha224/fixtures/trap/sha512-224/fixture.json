@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "sha224",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A truncated SHA-512 has the same 112-bit level."
+  }
+}

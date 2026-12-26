@@ -1,0 +1,14 @@
+{
+  "language": "rust",
+  "params": {},
+  "target": "src/box.rs",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  }
+}

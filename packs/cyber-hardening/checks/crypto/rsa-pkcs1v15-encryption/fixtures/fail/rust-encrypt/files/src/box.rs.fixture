@@ -1,0 +1,5 @@
+use rsa::{Pkcs1v15Encrypt, RsaPublicKey};
+
+fn wrap(k: &RsaPublicKey, m: &[u8]) -> Vec<u8> {
+    k.encrypt(&mut rand::thread_rng(), Pkcs1v15Encrypt, m).unwrap()
+}

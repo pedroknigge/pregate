@@ -1,0 +1,5 @@
+use rsa::RsaPrivateKey;
+
+fn f(r: &mut impl rand::CryptoRng, n: usize) {
+    let _ = RsaPrivateKey::new(r, n);
+}

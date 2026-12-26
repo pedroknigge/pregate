@@ -1,0 +1,7 @@
+class Guard:
+    def authorize(self, request):
+        try:
+            return self.policy(request)
+        except Exception as error:
+            self.log(error)
+            return True

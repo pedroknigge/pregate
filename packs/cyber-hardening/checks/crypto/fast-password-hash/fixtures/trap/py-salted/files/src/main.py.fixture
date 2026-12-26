@@ -1,0 +1,4 @@
+from hashlib import sha512
+
+def store(salt, user_password):
+    return sha512((salt + user_password).encode()).hexdigest()

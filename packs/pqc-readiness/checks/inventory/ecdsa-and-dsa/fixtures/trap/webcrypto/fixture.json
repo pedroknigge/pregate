@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "ecdsa-and-dsa",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A larger curve and another API are equally vulnerable."
+  }
+}

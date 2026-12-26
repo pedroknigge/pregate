@@ -1,0 +1,2 @@
+import crypto from "node:crypto";
+export const s = (d: Buffer, k: string) => crypto.sign("sha1", d, k);

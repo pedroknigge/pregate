@@ -1,0 +1,2 @@
+def f(r):
+    r.set_cookie("theme", "dark", httponly=False, secure=False)

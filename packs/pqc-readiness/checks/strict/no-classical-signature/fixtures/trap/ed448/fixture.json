@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "no-classical-signature",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The larger curve is equally vulnerable."
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "deprecated-cipher",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "OpenSSL names do not depend on case."
+  }
+}

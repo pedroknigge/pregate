@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "ecdsa-and-dsa",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "DSA depends on the same class of problem."
+  }
+}

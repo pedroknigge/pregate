@@ -1,0 +1,2 @@
+import crypto from "node:crypto";
+export const h = crypto.createHmac("SHA512-224", "k");

@@ -116,9 +116,9 @@ After that round `pstack` was 2/6 with default severity `warn`, and no other pac
 <!-- BEGIN measured precision -->
 ## Measured sample precision
 
-This run audited 49 packs on 8 pinned trees (238 source files) and recorded **3052 findings**. Sample precision is shown for 12 labeled packs. Every other pack is unmeasured.
+This run audited 51 packs on 8 pinned trees (238 source files) and recorded **3052 findings**. Sample precision is shown for 12 labeled packs. Every other pack is unmeasured.
 
-The 0.0.30 engine, core 0.0.1.
+The 0.0.31 engine, core 0.0.1.
 
 Labeled sample: 106 true-positive, 0 false-positive, 1 uncertain. Packs that do not appear in that sample are unmeasured.
 
@@ -181,6 +181,7 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 | authjs | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | consumer-saas | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | core | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
+| cyber-hardening | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | dcouplr | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | ddd | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | design-invariants | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
@@ -194,6 +195,7 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 | nextjs | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | nuxt | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | postgres | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
+| pqc-readiness | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | prisma | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | react | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | react-native | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
@@ -216,7 +218,7 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 
 Packs with findings and no matching label: `javascript` (6).
 
-Packs with no finding on this corpus, so there is nothing to label (36): `agent-practices`, `angular`, `astro`, `authjs`, `consumer-saas`, `core`, `dcouplr`, `ddd`, `design-invariants`, `drizzle`, `enterprise-ready`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `nuxt`, `postgres`, `prisma`, `react`, `react-native`, `redis`, `rust`, `security-audit`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `testing`, `trpc`, `vercel`, `vibe-proof`, `vue`. A zero here is not evidence that those rules are precise.
+Packs with no finding on this corpus, so there is nothing to label (38): `agent-practices`, `angular`, `astro`, `authjs`, `consumer-saas`, `core`, `cyber-hardening`, `dcouplr`, `ddd`, `design-invariants`, `drizzle`, `enterprise-ready`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `nuxt`, `postgres`, `pqc-readiness`, `prisma`, `react`, `react-native`, `redis`, `rust`, `security-audit`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `testing`, `trpc`, `vercel`, `vibe-proof`, `vue`. A zero here is not evidence that those rules are precise.
 
 ## Maintainer-labeled sample
 

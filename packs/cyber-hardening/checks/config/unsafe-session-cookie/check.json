@@ -1,0 +1,183 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "cyber-hardening/config/unsafe-session-cookie",
+  "version": "1.0.0",
+  "area": "config",
+  "cardinality": "singleton",
+  "dimension": "cyber-hardening.config.unsafe-session-cookie",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "samesite-none",
+          "rule": {
+            "kind": "call_expression",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "\\.(?:cookie|set|setCookie)$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "kind": "object",
+                    "all": [
+                      {
+                        "has": {
+                          "kind": "pair",
+                          "all": [
+                            {
+                              "has": {
+                                "field": "key",
+                                "regex": "^[\\\"']?sameSite[\\\"']?$"
+                              }
+                            },
+                            {
+                              "has": {
+                                "field": "value",
+                                "any": [
+                                  {
+                                    "kind": "string"
+                                  },
+                                  {
+                                    "kind": "template_string"
+                                  }
+                                ],
+                                "regex": "(?i)^[\"'`](?:none)[\"'`]$"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "has": {
+                            "kind": "pair",
+                            "has": {
+                              "field": "key",
+                              "regex": "^[\\\"']?secure[\\\"']?$"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "not": {
+                          "has": {
+                            "any": [
+                              {
+                                "kind": "spread_element"
+                              },
+                              {
+                                "kind": "shorthand_property_identifier",
+                                "regex": "^secure$"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "set-cookie",
+          "rule": {
+            "kind": "call",
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "regex": "\\.set_cookie$"
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "nthChild": 1,
+                    "kind": "string",
+                    "regex": "(?i)session|auth|token|jwt|sid",
+                    "not": {
+                      "regex": "(?i)csrf|xsrf"
+                    }
+                  }
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "has": {
+                    "kind": "keyword_argument",
+                    "regex": "^(?:httponly|secure)\\s*=\\s*False$"
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} sets a cookie without a protection that it needs. Set Secure and HttpOnly."
+  }
+}

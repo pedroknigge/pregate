@@ -1,0 +1,2 @@
+import { createDecipheriv } from "node:crypto";
+export const f = (k: Buffer, box: Buffer) => createDecipheriv("aes-256-gcm", k, box.subarray(0, 12));

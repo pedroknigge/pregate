@@ -36,7 +36,7 @@
     "name": "PREGATE",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "macOS arm64 (stable); Linux and Windows (experimental)",
-    "softwareVersion": "0.0.30",
+    "softwareVersion": "0.0.31",
     "description": "Pregate checks an AI coding agent's edit against your project's own rules before the edit is written, and tells the agent why it fails and how to fix it.",
     "downloadUrl": "https://github.com/pedroknigge/pregate/releases",
     "license": "https://opensource.org/license/mit",
@@ -99,9 +99,9 @@
       </div>
 
       <div class="wrap hero__inner">
-        <a class="pill" href="https://github.com/pedroknigge/pregate/releases/tag/v0.0.30">
+        <a class="pill" href="https://github.com/pedroknigge/pregate/releases/tag/v0.0.31">
           <span class="dot dot--amber"></span>
-          PREGATE 0.0.30 is out
+          PREGATE 0.0.31 is out
           <span class="pill__arrow" aria-hidden="true">→</span>
         </a>
 
@@ -220,7 +220,7 @@ export class Order {
         <div class="stats">
           <div class="stat"><span class="stat__value">6</span><span class="stat__label">agent harnesses</span></div>
           <div class="stat"><span class="stat__value">0</span><span class="stat__label">rules block by default</span></div>
-          <div class="stat"><span class="stat__value">555</span><span class="stat__label">static checks</span></div>
+          <div class="stat"><span class="stat__value">586</span><span class="stat__label">static checks</span></div>
           <div class="stat"><span class="stat__value">150ms</span><span class="stat__label">p95 hook budget</span></div>
         </div>
       </div>
@@ -457,9 +457,9 @@ pregate check --ratchet</code></pre>
         </div>
 
         <div class="stats stats--three" data-reveal>
-          <div class="stat"><span class="stat__value">555</span><span class="stat__label">static checks</span></div>
-          <div class="stat"><span class="stat__value">645</span><span class="stat__label">fitness obligations</span></div>
-          <div class="stat"><span class="stat__value">48</span><span class="stat__label">optional packs</span></div>
+          <div class="stat"><span class="stat__value">586</span><span class="stat__label">static checks</span></div>
+          <div class="stat"><span class="stat__value">657</span><span class="stat__label">fitness obligations</span></div>
+          <div class="stat"><span class="stat__value">50</span><span class="stat__label">optional packs</span></div>
         </div>
 
         <div class="gate-proof" style="margin-top: 20px;">
@@ -478,7 +478,8 @@ pregate pack disable &lt;pack/methodology&gt;</code></pre>
           </div>
         </div>
 
-        <p class="section-note">0.0.30 was measured against the release before it on 37 public repositories that no rule author had seen. Findings went from 73,279 to 24,896, and findings of a blocking rule from 35,159 to 5,611. Two models judged a sample: nearly half of the notices of the changed rules are still not judged correct, and some correct notices are gone. No person reviewed those verdicts. <a href="https://github.com/pedroknigge/pregate/blob/main/docs/releases/0.0.30.md">Read the numbers and their limits</a>.</p>
+        <p class="section-note">New in 0.0.31: <code>cyber-hardening</code> covers cryptography, TLS, injection sinks and secrets, and <code>pqc-readiness</code> lists the algorithms that NIST retires for post-quantum cryptography. Both are previews with no measured evidence yet. They are static checks, not a penetration test or a certification.</p>
+        <p class="section-note">The last change to the existing rules was measured on 37 public repositories that no rule author had seen. Findings went from 73,279 to 24,896, and findings of a blocking rule from 35,159 to 5,611. Two models judged a sample: nearly half of the notices of the changed rules are still not judged correct, and some correct notices are gone. No person reviewed those verdicts. <a href="https://github.com/pedroknigge/pregate/blob/main/docs/guides/rule-precision.md">Read the numbers and their limits</a>.</p>
       </div>
     </section>
 
@@ -665,7 +666,7 @@ Next: pregate setup.</code></pre>
             </button>
             <a class="btn btn--outline btn--lg" href="https://github.com/pedroknigge/pregate/tree/main/docs">Read the docs <span aria-hidden="true">→</span></a>
           </div>
-          <p class="cta-card__meta">0.0.30 <span>·</span> MIT licensed <span>·</span> macOS arm64 stable <span>·</span> Linux and Windows experimental</p>
+          <p class="cta-card__meta">0.0.31 <span>·</span> MIT licensed <span>·</span> macOS arm64 stable <span>·</span> Linux and Windows experimental</p>
         </div>
       </div>
     </section>
@@ -685,7 +686,7 @@ Next: pregate setup.</code></pre>
             <span class="brand__name">PREGATE</span>
           </a>
           <p>Where suggestions become rules.</p>
-          <span class="status"><span class="dot dot--amber"></span>0.0.30</span>
+          <span class="status"><span class="dot dot--amber"></span>0.0.31</span>
         </div>
 
         <div class="footer__cols">

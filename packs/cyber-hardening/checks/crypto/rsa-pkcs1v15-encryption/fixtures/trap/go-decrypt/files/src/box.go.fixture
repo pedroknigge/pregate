@@ -1,0 +1,7 @@
+package box
+
+import "crypto/rsa"
+
+func unwrap(k *rsa.PrivateKey, c []byte) ([]byte, error) {
+	return rsa.DecryptPKCS1v15(nil, k, c)
+}

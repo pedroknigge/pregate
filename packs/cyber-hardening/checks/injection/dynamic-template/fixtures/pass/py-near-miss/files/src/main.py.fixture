@@ -1,0 +1,4 @@
+from string import Template
+
+def f(name):
+    return Template("$" + name)

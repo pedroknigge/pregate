@@ -1,0 +1,24 @@
+{
+  "language": "typescript",
+  "params": {
+    "packages": [
+      "node-serialize"
+    ]
+  },
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "code-running-deserializer",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A literal require loads the same package."
+  }
+}

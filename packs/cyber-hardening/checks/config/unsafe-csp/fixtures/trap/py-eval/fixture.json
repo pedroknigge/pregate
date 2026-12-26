@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "unsafe-csp",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "default-src applies to scripts when script-src is absent."
+  }
+}

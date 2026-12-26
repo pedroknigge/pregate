@@ -1,0 +1,4 @@
+from Crypto.PublicKey import RSA
+
+KEY = RSA.generate(2048)
+CHUNK = 1024

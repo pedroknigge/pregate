@@ -1,0 +1,7 @@
+package auth
+
+import "log"
+
+func login(user, password string) {
+	log.Printf("login %s %s", user, password)
+}

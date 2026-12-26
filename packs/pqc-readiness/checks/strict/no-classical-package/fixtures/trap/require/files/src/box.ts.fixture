@@ -1,0 +1,2 @@
+const { ec } = require("elliptic");
+module.exports = ec;

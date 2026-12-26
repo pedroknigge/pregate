@@ -1,0 +1,2 @@
+import { dilithium3 } from "pq-legacy";
+export const s = dilithium3;

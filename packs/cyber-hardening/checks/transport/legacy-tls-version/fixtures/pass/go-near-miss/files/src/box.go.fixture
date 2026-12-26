@@ -1,0 +1,5 @@
+package box
+
+import "crypto/tls"
+
+func name(v uint16) bool { return v == tls.VersionTLS10 }

@@ -1,0 +1,5 @@
+package sum
+
+import "crypto/sha512"
+
+var h = sha512.New512_224()

@@ -1,0 +1,2 @@
+import Handlebars from "handlebars";
+export const f = (n: string) => Handlebars.compile("<b>" + n + "</b>");

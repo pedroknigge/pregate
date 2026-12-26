@@ -1,0 +1,7 @@
+package auth
+
+import "github.com/golang-jwt/jwt/v5"
+
+func issue(t *jwt.Token) (string, error) {
+	return t.SignedString(jwt.UnsafeAllowNoneSignatureType)
+}

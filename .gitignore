@@ -3,6 +3,8 @@ node_modules
 evidence/
 .env
 .env.*
+# Pack fixtures of the rule that reports a committed environment file.
+!packs/**/fixtures/**/.env*.fixture
 .cache/
 dist/
 .DS_Store

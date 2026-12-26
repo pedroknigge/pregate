@@ -1,0 +1,2 @@
+import { SignJWT } from "jose";
+export const issue = () => new SignJWT({}).setProtectedHeader({ alg: "ES256" });

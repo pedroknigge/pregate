@@ -1,0 +1,20 @@
+{
+  "language": "typescript",
+  "params": {},
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "ml-kem-default-parameter",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A library property names the same parameter set."
+  }
+}

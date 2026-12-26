@@ -1,0 +1,4 @@
+import jinja2
+
+def page(name):
+    return jinja2.Template("<h1>" + name + "</h1>").render()

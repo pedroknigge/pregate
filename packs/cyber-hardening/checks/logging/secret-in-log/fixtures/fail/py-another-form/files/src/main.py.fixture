@@ -1,0 +1,6 @@
+import logging
+
+log = logging.getLogger()
+
+def f(c):
+    log.error("bad %s", c.client_secret)

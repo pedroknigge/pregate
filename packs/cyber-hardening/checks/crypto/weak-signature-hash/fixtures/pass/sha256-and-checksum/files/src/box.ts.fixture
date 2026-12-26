@@ -1,0 +1,4 @@
+import crypto from "node:crypto";
+export const signer = crypto.createSign("RSA-SHA256");
+export const etag = (b: string) => crypto.createHash("sha1").update(b).digest("hex");
+export const old = crypto.createVerify("RSA-SHA1");

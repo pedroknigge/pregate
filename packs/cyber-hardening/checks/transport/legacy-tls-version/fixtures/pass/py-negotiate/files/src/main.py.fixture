@@ -1,0 +1,4 @@
+import ssl
+
+CTX = ssl.SSLContext(ssl.PROTOCOL_SSLv23)
+CTX.minimum_version = ssl.TLSVersion.TLSv1_2

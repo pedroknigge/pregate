@@ -1,0 +1,6 @@
+import hashlib
+
+URL = "https://api.pwnedpasswords.com/range/"
+
+def prefix(password):
+    return hashlib.sha1(password.encode()).hexdigest()[:5]

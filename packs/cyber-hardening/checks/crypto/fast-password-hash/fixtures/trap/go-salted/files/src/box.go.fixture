@@ -1,0 +1,7 @@
+package auth
+
+import "crypto/sha512"
+
+func store(salt, userPassword string) [64]byte {
+	return sha512.Sum512([]byte(salt + userPassword))
+}

@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.asymmetric import ec
+
+def f(key):
+    return isinstance(key, ec.EllipticCurvePublicKey)

@@ -1,0 +1,4 @@
+import lxml.etree
+
+def f(s):
+    return lxml.etree.iterparse(s, resolve_entities=True)

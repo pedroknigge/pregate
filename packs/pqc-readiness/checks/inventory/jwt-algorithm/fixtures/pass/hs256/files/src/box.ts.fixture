@@ -1,0 +1,2 @@
+import jwt from "jsonwebtoken";
+export const issue = (c: object, k: string) => jwt.sign(c, k, { algorithm: "HS256" });

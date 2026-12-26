@@ -1,0 +1,8 @@
+package box
+
+import (
+	"crypto/ecdh"
+	"crypto/rand"
+)
+
+var key, _ = ecdh.P256().GenerateKey(rand.Reader)

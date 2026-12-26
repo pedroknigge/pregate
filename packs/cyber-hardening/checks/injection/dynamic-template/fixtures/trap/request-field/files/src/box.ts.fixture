@@ -1,0 +1,2 @@
+import pug from "pug";
+export const page = (req: { body: { t: string } }) => pug.compile(req.body.t);

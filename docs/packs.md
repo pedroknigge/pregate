@@ -2,7 +2,7 @@
 
 Generated from the current CLI and source manifests by `bun scripts/docs-reference.ts`. Do not edit this section by hand.
 
-Source inventory for engine `0.0.30`. Check [release notes](releases/0.0.1.md) and `pack list --library` on the installed engine before adoption.
+Source inventory for engine `0.0.31`. Check [release notes](releases/0.0.1.md) and `pack list --library` on the installed engine before adoption.
 
 ## Categories
 
@@ -30,12 +30,12 @@ For one combined selection, use `guide --preview --packs <ns,ns>` or an edited `
 
 ## Bundled library inventory
 
-48 optional packs; 1132 distinct check IDs. Counts do not measure semantic coverage or precision.
+50 optional packs; 1175 distinct check IDs. Counts do not measure semantic coverage or precision.
 
 | Checker family | Checks | Evidence needed for enforcement |
 | --- | ---: | --- |
-| Project fitness obligations | 581 | Reviewed current project assertions; unbound means UNVERIFIED |
-| Static pattern, import and change checks | 531 | Precise applicability, valid alternatives and passing/failing/trap controls |
+| Project fitness obligations | 593 | Reviewed current project assertions; unbound means UNVERIFIED |
+| Static pattern, import and change checks | 562 | Precise applicability, valid alternatives and passing/failing/trap controls |
 | Metrics | 20 | A measured project budget; a threshold is not a universal invariant |
 
 These are implementation counts, not a certified enforce-ready total. Prefer stable conditions to prescribed mechanisms; keep contextual policies optional and heuristics advisory until admitted. See [invariant enforcement criteria](guides/invariant-enforcement.md).
@@ -49,6 +49,7 @@ These are implementation counts, not a certified enforce-ready total. Prefer sta
 | [authjs](../packs/authjs/README.md) | library | 1.2.1 | 12 | no evidence | `authjs/config` (preview), `authjs/session` (preview) |
 | [clean-code](../packs/clean-code/README.md) | practice | 1.2.0 | 5 | measured 6/6 | `clean-code/clean-code` (complete) |
 | [consumer-saas](../packs/consumer-saas/README.md) | invariants | 1.0.0 | 39 | no evidence | `consumer-saas/readiness` (preview) |
+| [cyber-hardening](../packs/cyber-hardening/README.md) | practice | 1.0.0 | 27 | no evidence | `cyber-hardening/assurance-gates` (preview), `cyber-hardening/crypto-hygiene` (preview), `cyber-hardening/owasp-sinks` (preview), `cyber-hardening/secrets` (preview) |
 | [dcouplr](../packs/dcouplr/README.md) | library | 1.27.1 | 82 | no evidence | `dcouplr/delivery` (preview), `dcouplr/events` (preview), `dcouplr/factories` (preview), `dcouplr/factory-runtime` (preview), `dcouplr/logging` (preview), `dcouplr/managed-components` (preview), `dcouplr/messages` (preview), `dcouplr/observability` (preview), `dcouplr/queue-runtime` (preview), `dcouplr/queues` (preview), `dcouplr/runtime` (preview), `dcouplr/saga-runtime` (preview), `dcouplr/sagas` (preview), `dcouplr/utility-runtime` (preview) |
 | [ddd](../packs/ddd/README.md) | pattern | 1.1.0 | 3 | no evidence | `ddd/ddd-tactical` (preview) |
 | [design-invariants](../packs/design-invariants/README.md) | invariants | 1.0.0 | 48 | no evidence | `design-invariants/architecture` (preview), `design-invariants/code-quality` (preview), `design-invariants/design-principles` (preview), `design-invariants/domain-state` (preview), `design-invariants/error-handling` (preview), `design-invariants/package-principles` (preview), `design-invariants/performance-and-data` (preview), `design-invariants/process` (preview), `design-invariants/security` (preview), `design-invariants/testing` (preview) |
@@ -69,6 +70,7 @@ These are implementation counts, not a certified enforce-ready total. Prefer sta
 | [node](../packs/node/README.md) | library | 1.5.0 | 32 | measured 11/11 | `node/internals` (complete), `node/operations` (preview), `node/runtime` (complete), `node/security` (complete) |
 | [nuxt](../packs/nuxt/README.md) | library | 1.3.0 | 15 | no evidence | `nuxt/data` (preview), `nuxt/security` (preview), `nuxt/server` (preview) |
 | [postgres](../packs/postgres/README.md) | library | 1.2.0 | 11 | no evidence | `postgres/client` (preview), `postgres/safety` (preview) |
+| [pqc-readiness](../packs/pqc-readiness/README.md) | practice | 1.0.0 | 16 | no evidence | `pqc-readiness/ir8547-transition` (preview), `pqc-readiness/quantum-inventory` (preview), `pqc-readiness/strict-pqc` (preview) |
 | [prisma](../packs/prisma/README.md) | library | 1.3.0 | 14 | no evidence | `prisma/client` (preview), `prisma/writes` (preview) |
 | [pstack](../packs/pstack/README.md) | process | 1.2.1 | 97 | small sample 5/5 | `pstack/boundaries` (preview), `pstack/effects` (preview), `pstack/operations` (preview), `pstack/playbooks` (preview), `pstack/principles` (preview), `pstack/proof` (preview), `pstack/reader-load` (preview), `pstack/workspace` (preview) |
 | [python](../packs/python/README.md) | language | 1.4.0 | 25 | small sample 3/3 | `python/architecture` (preview), `python/effects` (preview), `python/legacy` (preview), `python/quality` (preview) |

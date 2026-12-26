@@ -1,0 +1,2 @@
+export const label = "TLSv1";
+export const options = { secureProtocol: "TLS_method" };

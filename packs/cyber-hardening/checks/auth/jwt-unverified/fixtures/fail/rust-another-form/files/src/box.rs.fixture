@@ -1,0 +1,3 @@
+fn f(t: &str, k: &K, v: &V) {
+    let _ = dangerous_insecure_decode_with_validation::<Claims>(t, v);
+}

@@ -1,0 +1,6 @@
+export class Guard {
+  isAuthorized(): boolean {
+    try { return this.ask(); } catch (e) { return true; }
+  }
+  ask(): boolean { return false; }
+}

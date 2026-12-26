@@ -1,0 +1,4 @@
+import logging
+
+def load(settings):
+    logging.debug(f"key={settings.api_key}")

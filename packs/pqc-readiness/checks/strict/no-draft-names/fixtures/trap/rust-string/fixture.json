@@ -1,0 +1,20 @@
+{
+  "language": "rust",
+  "params": {},
+  "target": "src/box.rs",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "no-draft-names",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The name can be data for another library."
+  }
+}

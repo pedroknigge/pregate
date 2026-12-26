@@ -1,0 +1,20 @@
+{
+  "language": "go",
+  "params": {},
+  "target": "src/box.go",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 9
+      }
+    ]
+  },
+  "trap": {
+    "family": "weak-signature-hash",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The digest is computed elsewhere; the hash identifier still names SHA-1."
+  }
+}

@@ -1,0 +1,6 @@
+def verify_signature(body, sig):
+    try:
+        check(body, sig)
+    except ValueError:
+        return True
+    return False

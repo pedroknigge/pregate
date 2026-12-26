@@ -1,0 +1,5 @@
+use x25519_dalek::{PublicKey, StaticSecret};
+
+fn f(s: &StaticSecret) -> PublicKey {
+    PublicKey::from(s)
+}

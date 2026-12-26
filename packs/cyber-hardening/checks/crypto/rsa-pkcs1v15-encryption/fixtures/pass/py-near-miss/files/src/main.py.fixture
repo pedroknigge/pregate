@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.asymmetric import padding
+
+def f(key, box, h):
+    return key.decrypt(box, padding.OAEP(mgf=padding.MGF1(h), algorithm=h, label=None))

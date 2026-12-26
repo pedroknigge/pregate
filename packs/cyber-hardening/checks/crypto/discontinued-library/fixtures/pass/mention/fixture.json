@@ -1,0 +1,13 @@
+{
+  "language": "typescript",
+  "params": {
+    "packages": [
+      "crypto-js"
+    ]
+  },
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

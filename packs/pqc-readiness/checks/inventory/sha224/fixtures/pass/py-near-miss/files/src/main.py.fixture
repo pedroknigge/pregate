@@ -1,0 +1,4 @@
+import hashlib
+
+H = hashlib.sha3_256()
+NAME = "sha224"

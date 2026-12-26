@@ -1,0 +1,7 @@
+package keys
+
+import "crypto/ed25519"
+
+func key(seed []byte) ed25519.PrivateKey {
+	return ed25519.NewKeyFromSeed(seed)
+}

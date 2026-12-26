@@ -1,0 +1,24 @@
+{
+  "language": "typescript",
+  "params": {
+    "packages": [
+      "crypto-js"
+    ]
+  },
+  "target": "src/box.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "discontinued-library",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A literal require loads the same package."
+  }
+}

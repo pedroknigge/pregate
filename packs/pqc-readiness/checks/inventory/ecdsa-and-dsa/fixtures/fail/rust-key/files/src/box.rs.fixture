@@ -1,0 +1,5 @@
+use p256::ecdsa::SigningKey;
+
+fn key() -> SigningKey {
+    SigningKey::random(&mut rand_core::OsRng)
+}

@@ -1,0 +1,2 @@
+import * as x from "libxmljs";
+export const d = x.parseXmlString("<a/>", { noent: true, nonet: false });

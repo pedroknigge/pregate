@@ -1,0 +1,185 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "pqc-readiness/strict/ml-kem-default-parameter",
+  "version": "1.0.0",
+  "area": "strict",
+  "cardinality": "singleton",
+  "dimension": "pqc-readiness.strict.ml-kem-default-parameter",
+  "minSeverity": null,
+  "languages": [
+    "typescript",
+    "python",
+    "go",
+    "rust"
+  ],
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "name",
+          "rule": {
+            "any": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "identifier"
+              },
+              {
+                "kind": "property_identifier"
+              }
+            ],
+            "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?ml[-_]?kem[-_]?512(?:PrivateKey|PublicKey)?[\"'`]?$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "python": [
+        {
+          "id": "name",
+          "rule": {
+            "any": [
+              {
+                "kind": "string"
+              },
+              {
+                "kind": "identifier"
+              }
+            ],
+            "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?ml[-_]?kem[-_]?512(?:PrivateKey|PublicKey)?[\"'`]?$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "go": [
+        {
+          "id": "name",
+          "rule": {
+            "kind": "interpreted_string_literal",
+            "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?ml[-_]?kem[-_]?512(?:PrivateKey|PublicKey)?[\"'`]?$"
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ],
+      "rust": [
+        {
+          "id": "name",
+          "rule": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "kind": "string_literal"
+                  },
+                  {
+                    "kind": "identifier"
+                  },
+                  {
+                    "kind": "type_identifier"
+                  }
+                ],
+                "regex": "(?i)^[\"'`]?(?:[\\w./-]*/)?ml[-_]?kem[-_]?512(?:PrivateKey|PublicKey)?[\"'`]?$"
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "mod_item",
+                    "has": {
+                      "field": "name",
+                      "regex": "^tests?$"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "ignores": [
+            "**/test/**",
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/*.test.*",
+            "**/*.spec.*",
+            "**/test_*.py",
+            "**/*_test.py",
+            "**/*_test.go",
+            "**/conftest.py",
+            "**/testdata/**",
+            "**/testing.go",
+            "**/benches/**",
+            "**/benchmarks/**",
+            "**/examples/**",
+            "**/vendor/**",
+            "**/third_party/**",
+            "**/thirdparty/**"
+          ]
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} selects ML-KEM-512. Use ML-KEM-768, the NIST default."
+  }
+}

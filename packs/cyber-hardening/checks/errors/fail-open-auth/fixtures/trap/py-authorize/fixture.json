@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 7
+      }
+    ]
+  },
+  "trap": {
+    "family": "fail-open-auth",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A method and a logged error still fail open."
+  }
+}

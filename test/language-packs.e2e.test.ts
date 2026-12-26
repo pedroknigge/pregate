@@ -94,7 +94,7 @@ test("the compiled library is discoverable and its fixtures run offline before i
   const listed = p.run(["pack", "list", "--library", "--json"]);
   expect(listed.code).toBe(0);
   const packs = JSON.parse(listed.text).packs;
-  expect(packs).toHaveLength(48);
+  expect(packs).toHaveLength(50);
   expect(packs.find((pack: { ns: string }) => pack.ns === "nextjs").evidence).toBe("no evidence");
   expect(packs.find((pack: { ns: string }) => pack.ns === "senior").evidence).toBe("measured 11/11");
   expect(p.run(["pack", "list", "--library"]).text).toMatch(/nextjs@[^\n]*no evidence/);
@@ -120,7 +120,7 @@ test("the compiled library is discoverable and its fixtures run offline before i
   const shown = p.run(["pack", "show", "--library", "python/quality", "--json"]);
   expect(shown.code).toBe(0);
   expect(JSON.parse(shown.text).packs[0]).toMatchObject({ ns: "python", languages: ["python"], source: { kind: "library", version: JSON.parse(readFileSync(join(repo, "packs/python/source.json"), "utf8")).version } });
-  for (const ns of ["python", "go", "rust", "dcouplr", "mattpocock", "security-audit"]) expect(p.run(["rules", "test", "--library", ns]).code).toBe(0);
+  for (const ns of ["python", "go", "rust", "dcouplr", "mattpocock", "security-audit", "cyber-hardening", "pqc-readiness"]) expect(p.run(["rules", "test", "--library", ns]).code).toBe(0);
   expect(p.run(["pack", "add", "--library", "python", "--path", "."]).code).toBe(1);
   expect(p.run(["pack", "show", "--library", "missing"]).code).toBe(1);
   expect(existsSync(join(p.root, ".pregate"))).toBe(false);

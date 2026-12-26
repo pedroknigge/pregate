@@ -1,0 +1,5 @@
+package box
+
+import "crypto/ed25519"
+
+func f(k ed25519.PrivateKey, m []byte) []byte { return ed25519.Sign(k, m) }

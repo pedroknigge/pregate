@@ -1,0 +1,20 @@
+{
+  "language": "go",
+  "params": {},
+  "target": "src/box.go",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      }
+    ]
+  },
+  "trap": {
+    "family": "static-iv",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A literal converted to bytes is a fixed IV."
+  }
+}

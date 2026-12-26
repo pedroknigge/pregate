@@ -1,0 +1,5 @@
+package box
+
+import "crypto/md5"
+
+func f(u User) [16]byte { return md5.Sum([]byte(u.Password)) }

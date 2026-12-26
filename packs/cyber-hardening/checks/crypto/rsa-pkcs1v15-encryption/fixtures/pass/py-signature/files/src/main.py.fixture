@@ -1,0 +1,5 @@
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding
+
+def sign(key, data):
+    return key.sign(data, padding.PKCS1v15(), hashes.SHA256())

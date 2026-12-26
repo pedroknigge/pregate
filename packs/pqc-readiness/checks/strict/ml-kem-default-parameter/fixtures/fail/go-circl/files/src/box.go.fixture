@@ -1,0 +1,5 @@
+package kx
+
+import "github.com/cloudflare/circl/kem/mlkem/mlkem512"
+
+var scheme = mlkem512.Scheme()

@@ -1,0 +1,5 @@
+use ml_dsa::{KeyGen, MlDsa65};
+
+fn key() {
+    let _ = MlDsa65::key_gen(&mut rand_core::OsRng);
+}

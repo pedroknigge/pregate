@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives import hashes
+
+def sign(key, data, alg):
+    return key.sign(data, alg, hashes.MD5())

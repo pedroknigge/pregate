@@ -1,0 +1,5 @@
+package box
+
+import "crypto/ecdsa"
+
+func curve(k *ecdsa.PublicKey) string { return k.Params().Name }

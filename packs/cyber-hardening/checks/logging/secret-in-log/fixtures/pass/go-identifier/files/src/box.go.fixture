@@ -1,0 +1,7 @@
+package auth
+
+import "log/slog"
+
+func login(userID string, passwordLen int) {
+	slog.Info("password changed", "user", userID, "length", passwordLen)
+}

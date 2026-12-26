@@ -1,0 +1,4 @@
+import jwt
+
+def f(c, k):
+    return jwt.encode(c, k, algorithm="EdDSA")

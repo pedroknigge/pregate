@@ -1,0 +1,7 @@
+package box
+
+import "crypto/rc4"
+
+func open(k []byte) (*rc4.Cipher, error) {
+	return rc4.NewCipher(k)
+}

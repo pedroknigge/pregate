@@ -1,0 +1,5 @@
+use x25519_dalek::EphemeralSecret;
+
+fn secret() -> EphemeralSecret {
+    EphemeralSecret::random()
+}

@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      }
+    ]
+  },
+  "trap": {
+    "family": "xml-external-entities",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The SAX feature switches on the same behavior."
+  }
+}

@@ -1,0 +1,5 @@
+use jsonwebtoken::{Algorithm, Header};
+
+fn header() -> Header {
+    Header::new(Algorithm::EdDSA)
+}

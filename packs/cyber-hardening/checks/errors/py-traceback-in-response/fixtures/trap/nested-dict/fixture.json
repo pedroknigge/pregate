@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "py-traceback-in-response",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A nested field and a direct import are the same disclosure."
+  }
+}

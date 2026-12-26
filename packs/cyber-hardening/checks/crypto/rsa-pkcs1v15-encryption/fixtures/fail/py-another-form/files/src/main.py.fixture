@@ -1,0 +1,4 @@
+from cryptography.hazmat.primitives.asymmetric import padding
+
+def f(key, box):
+    return key.decrypt(box, padding.PKCS1v15())

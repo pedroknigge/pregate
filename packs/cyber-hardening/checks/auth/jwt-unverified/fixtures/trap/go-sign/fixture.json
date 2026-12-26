@@ -1,0 +1,20 @@
+{
+  "language": "go",
+  "params": {},
+  "target": "src/box.go",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      }
+    ]
+  },
+  "trap": {
+    "family": "jwt-unverified",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A token issued with none asks for a verifier that accepts none."
+  }
+}

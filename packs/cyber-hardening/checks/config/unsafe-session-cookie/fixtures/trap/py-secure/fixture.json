@@ -1,0 +1,20 @@
+{
+  "language": "python",
+  "params": {},
+  "target": "src/main.py",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "unsafe-session-cookie",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "The Secure flag alone is off."
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "language": "typescript",
+  "params": {
+    "verifier": "CH-FIT-004"
+  },
+  "context": {
+    "fitness": {
+      "contractHash": "reviewed-contract-v1",
+      "inputHash": "current-code-tree",
+      "command": [
+        "fixture-verifier"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "contractHash": "reviewed-contract-v1",
+        "inputHash": "old-code-tree",
+        "verifier": "CH-FIT-004",
+        "command": [
+          "fixture-verifier"
+        ],
+        "exitCode": 0,
+        "completed": true,
+        "recordedAt": "2026-12-26T00:00:00Z"
+      }
+    }
+  },
+  "target": ".pregate/preset.json",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "stale-fitness-evidence",
+    "origin": "forge",
+    "discovered": "2026-12-26",
+    "note": "A prior passing assertion must not admit changed product inputs."
+  }
+}
