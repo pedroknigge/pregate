@@ -63,7 +63,7 @@
       "id": "NUXT-HYDR-001",
       "check": "nuxt/hydration/no-random-in-setup",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Vue SSR hydration matching",
         "locator": "server-rendered versus client values",
@@ -71,7 +71,7 @@
       },
       "why": "Math.random and Date.now in setup code produce one value on the server and another on the client, so hydration patches or warns on every load.",
       "fixHint": "Generate the value on the server and pass it down, or generate it after mount where only the client renders it.",
-      "avoid": "A lazy initializer does not defer past setup. useState(\"k\", () => Date.now()) still stamps during SSR.",
+      "avoid": "A lazy initializer does not defer past setup. useState(\"k\", () => Date.now()) still stamps during SSR. Mount hooks, timers, onX and handleX functions, and an action inside a composable run after setup and pass. Syntax cannot see where another helper is called, so the default is a warning.",
       "examples": {
         "pass": "pass/static-id",
         "fail": "fail/math-random"

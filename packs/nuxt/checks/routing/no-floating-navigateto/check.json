@@ -13,32 +13,14 @@
       "typescript": [
         {
           "id": "floating-navigation",
-          "rule": {
-            "kind": "expression_statement",
-            "has": {
-              "stopBy": "neighbor",
-              "matches": "navigation-call"
-            }
-          },
-          "utils": {
-            "navigation-call": {
-              "kind": "call_expression",
-              "has": {
-                "field": "function",
-                "regex": "^(navigateTo|abortNavigation)$"
-              }
-            }
-          }
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
+          "rule": { "kind": "expression_statement", "has": { "stopBy": "neighbor", "matches": "navigation-call" } },
+          "utils": { "navigation-call": { "kind": "call_expression", "has": { "field": "function", "regex": "^(navigateTo|abortNavigation)$" } } }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} discards the result of a navigation helper. Return navigateTo or abortNavigation from middleware, and await navigateTo elsewhere."
   }

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/tw/dot.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "glued-suffix",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A complete class name before the fragment does not make the fragment visible to the scanner."
+  }
+}

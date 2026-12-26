@@ -103,7 +103,7 @@
       "id": "PRISMA-TAKE-001",
       "check": "prisma/client/no-findmany-without-pagination",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Prisma docs, findFirst and sorting",
         "locator": "section on orderBy with findFirst",
@@ -111,7 +111,7 @@
       },
       "why": "Without an order the same query returns different rows across replicas, vacuums, and plan changes, so behavior drifts silently.",
       "fixHint": "Add an orderBy that names the winner, such as createdAt descending. Keep it on both findFirst and findFirstOrThrow.",
-      "avoid": "OrThrow only changes the missing-row case. It does not order anything.",
+      "avoid": "OrThrow only changes the missing-row case. It does not order anything. A where with a direct id value finds at most one row and passes. Syntax cannot see that another field is unique, so the default is a warning; use findUnique for such a field. A Drizzle db.query call is not matched. A findFirst that takes a function or more than one argument is an array helper and is not matched.",
       "examples": {
         "pass": "pass/with-orderby",
         "fail": "fail/bare-where"

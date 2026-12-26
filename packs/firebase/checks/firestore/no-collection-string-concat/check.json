@@ -15,33 +15,28 @@
           "id": "path-plus-concat",
           "rule": {
             "kind": "call_expression",
-            "regex": "\\+",
-            "has": {
-              "field": "function",
-              "regex": "\\b(collection|doc)$"
-            }
+            "all": [
+              { "has": { "field": "function", "regex": "\\b(collection|doc)$" } },
+              { "has": { "field": "arguments", "has": { "kind": "binary_expression", "has": { "field": "operator", "regex": "^\\+$" } } } },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(firebase|firebase-admin|firebase-functions|@firebase|@angular/fire|@react-native-firebase)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         },
         {
           "id": "path-template",
           "rule": {
             "kind": "call_expression",
-            "regex": "\\$\\{",
-            "has": {
-              "field": "function",
-              "regex": "\\b(collection|doc)$"
-            }
+            "all": [
+              { "has": { "field": "function", "regex": "\\b(collection|doc)$" } },
+              { "has": { "field": "arguments", "has": { "kind": "template_string", "has": { "kind": "template_substitution" } } } },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(firebase|firebase-admin|firebase-functions|@firebase|@angular/fire|@react-native-firebase)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} builds a Firestore path by concatenation. Pass each segment as its own argument so Security Rules path matching stays exact."
   }

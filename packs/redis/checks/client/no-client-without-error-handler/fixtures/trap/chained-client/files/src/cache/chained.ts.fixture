@@ -1,0 +1,5 @@
+import { createClient } from "redis";
+
+export const connection = await createClient({ url: process.env.REDIS_URL })
+  .on("error", () => {})
+  .connect();

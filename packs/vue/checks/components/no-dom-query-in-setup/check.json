@@ -13,6 +13,7 @@
       "typescript": [
         {
           "id": "dom-query-in-setup",
+          "since": { "dependencies": ["vue", "nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
             "kind": "call_expression",
             "all": [
@@ -35,18 +36,10 @@
                     "inside": {
                       "stopBy": "end",
                       "any": [
-                        {
-                          "kind": "function_declaration"
-                        },
-                        {
-                          "kind": "function_expression"
-                        },
-                        {
-                          "kind": "arrow_function"
-                        },
-                        {
-                          "kind": "method_definition"
-                        }
+                        { "kind": "function_declaration" },
+                        { "kind": "function_expression" },
+                        { "kind": "arrow_function" },
+                        { "kind": "method_definition" }
                       ]
                     }
                   }
@@ -58,12 +51,7 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} queries the global DOM directly. Use a Vue template ref (ref or useTemplateRef) so component nodes stay scoped and SSR-safe."
   }

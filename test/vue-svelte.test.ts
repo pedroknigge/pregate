@@ -111,7 +111,7 @@ test("Svelte component with module and instance scripts evaluates TypeScript and
     "",
   ].join("\n");
   const vueResult = analyze(compiled.lock, "pre", "src/Title.vue", vueSource, {
-    read: () => null,
+    read: (rel) => rel === "package.json" ? '{"dependencies":{"vue":"3"}}' : null,
     now: () => 0,
   });
   expect("violations" in vueResult).toBe(true);

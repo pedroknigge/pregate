@@ -1,0 +1,3 @@
+export function Row({ on }: { on: boolean }) {
+  return <li className={`flex${on ? " bg-red-500" : ""}`}><i className={"p-2" + (on ? " font-bold" : "")} /></li>;
+}

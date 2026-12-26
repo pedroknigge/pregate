@@ -1,0 +1,5 @@
+import createError from "http-errors";
+
+export function missing() {
+  return createError(404);
+}

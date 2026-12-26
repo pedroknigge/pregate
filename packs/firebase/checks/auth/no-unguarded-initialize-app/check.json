@@ -14,36 +14,26 @@
         {
           "id": "unguarded-initialize-app",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "(^|\\.)initializeApp$"
-            },
-            "inside": {
-              "stopBy": "end",
-              "kind": "@fn",
-              "not": {
-                "has": {
+            "all": [
+              {
+                "kind": "call_expression",
+                "has": { "field": "function", "regex": "(^|\\.)initializeApp$" },
+                "inside": {
                   "stopBy": "end",
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "regex": "(^|\\.)(getApps|getApp)$"
+                  "kind": "@fn",
+                  "not": {
+                    "has": { "stopBy": "end", "kind": "call_expression", "has": { "field": "function", "regex": "(^|\\.)(getApps|getApp)$" } }
                   }
                 }
-              }
-            }
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(firebase|firebase-admin|firebase-functions|@firebase|@angular/fire|@react-native-firebase)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} calls initializeApp() inside a function without checking getApps(). Guard initialization so repeated calls or hot reloads do not throw duplicate-app errors."
   }

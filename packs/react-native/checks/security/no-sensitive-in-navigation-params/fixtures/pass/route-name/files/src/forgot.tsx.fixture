@@ -1,0 +1,3 @@
+export function forgot(navigation: { navigate: (r: string, p?: object) => void }, email: string): void {
+  navigation.navigate("ForgotPassword", { email });
+}

@@ -14,44 +14,28 @@
         {
           "id": "undecorated-nest-provider",
           "rule": {
-            "kind": "class_declaration",
-            "has": {
-              "kind": "class_heritage",
-              "has": {
-                "kind": "implements_clause",
-                "regex": "\\b(CanActivate|NestInterceptor|PipeTransform|ExceptionFilter)\\b"
-              }
-            },
-            "not": {
-              "any": [
-                {
-                  "has": {
-                    "kind": "decorator",
-                    "regex": "^@(Injectable|Catch)\\b"
-                  }
+            "all": [
+              {
+                "kind": "class_declaration",
+                "has": {
+                  "kind": "class_heritage",
+                  "has": { "kind": "implements_clause", "regex": "\\b(CanActivate|NestInterceptor|PipeTransform|ExceptionFilter)\\b" }
                 },
-                {
-                  "inside": {
-                    "kind": "export_statement",
-                    "has": {
-                      "kind": "decorator",
-                      "regex": "^@(Injectable|Catch)\\b"
-                    }
-                  }
+                "not": {
+                  "any": [
+                    { "has": { "kind": "decorator", "regex": "^@(Injectable|Catch)\\b" } },
+                    { "inside": { "kind": "export_statement", "has": { "kind": "decorator", "regex": "^@(Injectable|Catch)\\b" } } }
+                  ]
                 }
-              ]
-            }
+              },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@nestjs/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} implements a Nest lifecycle interface without @Injectable() or @Catch(). Decorate the class so the DI container can resolve its dependencies."
   }

@@ -1,0 +1,7 @@
+import { queue } from "./queue";
+
+test("finds the task", async () => {
+  const task = queue.running.find(({ id }) => id === "task");
+  expect(task).toBeDefined();
+});
+module.exports = { first: (xs: number[]) => xs.find((x) => x > 1) };

@@ -1,0 +1,7 @@
+import { client } from "./http";
+
+export async function pages(urls: string[]): Promise<unknown[]> {
+  const out: unknown[] = [];
+  for (const url of urls) out.push(await client.get(url));
+  return out;
+}

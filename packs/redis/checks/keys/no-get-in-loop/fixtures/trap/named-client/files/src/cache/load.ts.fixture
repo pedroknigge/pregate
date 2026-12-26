@@ -1,0 +1,9 @@
+import Redis from "ioredis";
+
+const sessions = new Redis();
+
+export async function load(ids: string[]): Promise<(string | null)[]> {
+  const out: (string | null)[] = [];
+  for (const id of ids) out.push(await sessions.get(id));
+  return out;
+}

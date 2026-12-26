@@ -1,0 +1,1 @@
+export const formats = { email: "email address", jwt: "JWT", user: "user" } as const;

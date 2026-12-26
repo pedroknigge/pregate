@@ -1,0 +1,10 @@
+import { pool } from "./pool";
+
+export async function ping() {
+  try {
+    var client = await pool.connect();
+    await client.query("SELECT 1");
+  } finally {
+    client?.release();
+  }
+}

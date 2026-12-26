@@ -89,7 +89,7 @@
       },
       "why": "A flush in app code wipes every key for every feature, and a config rewrite from a request handler persists past the deploy that ran it.",
       "fixHint": "Remove the call from app code. Keep flush and config changes in runbooks, migrations, or admin tooling with review.",
-      "avoid": "Casing does not make the wipe safe. ioredis spells it flushdb and node-redis flushDb; both are covered.",
+      "avoid": "Casing does not make the wipe safe. ioredis spells it flushdb and node-redis flushDb; both are covered. CONFIG GET and a debug or config call on another object pass. Test files pass, because a test cleans its own server. In a file that imports a Redis package, flushAll, flushDb and configSet are matched on any receiver name.",
       "examples": {
         "pass": "pass/ping",
         "fail": "fail/flush-all"
@@ -107,7 +107,7 @@
       },
       "why": "Sequential await redis.get(k) calls inside a loop turn a 1 ms cache lookup into N serial network round-trips under load.",
       "fixHint": "Replace the loop with a single await redis.mget(...keys) (or redis.mGet(keys) in node-redis) or queue commands on a pipeline.",
-      "avoid": "Matches await redis.get / client.get / cache.get inside for, for-in, for-of, while, and do loops. Map.prototype.get is synchronous and not awaited.",
+      "avoid": "Matches an awaited get on a Redis client inside for, for-in, for-of, while, and do loops. A client is redis, client, cache or a name that the file declares from new Redis or createClient. Map.prototype.get is synchronous and not awaited.",
       "examples": {
         "pass": "pass/mget-batch",
         "fail": "fail/for-of-await-get"

@@ -1,0 +1,6 @@
+"use dom";
+import type { ViewStyle } from "react-native";
+
+export default function Chart({ style }: { style: ViewStyle }) {
+  return <div>{JSON.stringify(style)}</div>;
+}

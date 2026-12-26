@@ -20,7 +20,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 | ID | Flags | Why | Default severity |
 | --- | --- | --- | --- |
-| `MONGO-FIND-001` | `find()` with no `.limit()` in the same statement. | One request can stream the whole collection. | deny |
+| `MONGO-FIND-001` | `find()` on a collection or model with no `.limit()` in the same statement. An array `find` with a callback is not matched. | One request can stream the whole collection. | deny |
 | `MONGO-INJECT-001` | `$where`/`$expr` query objects built from `req.*` input. | Request-controlled expressions escape field comparison. | deny |
 | `MONGO-OBJECTID-001` | `new ObjectId(req.*)` without an `isValid` guard on a local. | Garbage ids throw instead of returning 400s. | deny |
 | `MONGO-AGG-001` | `aggregate()` stages using `$where`/`$function`/`$accumulator`. | Server-side JavaScript runs per document with server privileges. | deny |
@@ -32,6 +32,10 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `MONGO-OIDC-001` | `MongoClient` options or a connection string that combine `ENVIRONMENT` with `OIDC_CALLBACK` or `OIDC_HUMAN_CALLBACK`. | That pair leaks an OIDC bearer token to a domain outside the allowlist on driver versions before 7.9.0. | deny |
 | `MONGO-OIDC-002` | `package.json` or a lockfile pins `mongodb` at >=6.7.0 and <7.9.1. | The pin can still install a driver that writes connection-string credentials into errors and logs, and that accepts a NUL in SASL PLAIN. | warn |
 | `MONGO-DELETEMANY-001` | `deleteMany()` or `deleteMany({})` with an omitted or empty filter document. | An empty filter matches and deletes every document in the collection. | deny |
+
+## File evidence
+
+`MONGO-FIND-001` needs a cursor call (`toArray`, `lean`, `exec`) or an import of a MongoDB package. `MONGO-INDEX-001` needs an index document (`{ email: 1 }`) or the import, so an IndexedDB or vector index is not matched. `MONGO-TX-001` needs the import. `MONGO-DELETEMANY-001` does not match a Prisma receiver.
 
 ## Methodologies
 
@@ -64,7 +68,7 @@ The same release stops forcing `autoSelectFamily: true` when the option is unset
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/mongodb` runs **66** real fixtures (at least 2 pass, 2 fail, 1 trap per check).
+`pregate rules test packs/mongodb` runs **72** real fixtures (at least 2 pass, 2 fail, 1 trap per check).
 Every check has a failing trap with exact lines: sort-without-limit, `$expr` equality over
 request input, bracket query-id access, `$function` stages, multi-option `strict: false`,
 empty connect options, aliased sessions, `db.collection()` index builds, a plain

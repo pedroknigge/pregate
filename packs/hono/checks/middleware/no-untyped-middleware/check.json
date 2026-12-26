@@ -15,50 +15,46 @@
           "id": "shared-middleware",
           "rule": {
             "any": [
-              {
-                "kind": "arrow_function"
-              },
-              {
-                "kind": "function_expression"
-              },
-              {
-                "kind": "function_declaration"
-              },
-              {
-                "kind": "method_definition"
-              }
+              { "kind": "arrow_function" },
+              { "kind": "function_expression" },
+              { "kind": "function_declaration" },
+              { "kind": "method_definition" }
             ],
             "has": {
               "kind": "formal_parameters",
               "stopBy": "neighbor",
               "all": [
-                {
-                  "has": {
-                    "nthChild": {
-                      "position": 1
-                    },
-                    "regex": "^(_|c)\\b"
-                  }
-                },
-                {
-                  "has": {
-                    "nthChild": {
-                      "position": 2
-                    },
-                    "regex": "^next\\b"
-                  }
-                }
+                { "has": { "nthChild": { "position": 1 }, "regex": "^(_|c)\\b" } },
+                { "has": { "nthChild": { "position": 2 }, "regex": "^next\\b" } }
               ]
             },
             "not": {
-              "inside": {
-                "kind": "call_expression",
-                "stopBy": "end",
-                "has": {
-                  "field": "function",
-                  "regex": "\\bcreateMiddleware\\b|\\bcreateHandlers\\b|\\.(?:use|get|post|put|patch|delete|options|all|on|route|query)$"
-                }
-              }
+              "any": [
+                {
+                  "inside": {
+                    "kind": "call_expression",
+                    "stopBy": "end",
+                    "has": {
+                      "field": "function",
+                      "regex": "\\bcreateMiddleware\\b|\\bcreateHandlers\\b|\\.(?:use|get|post|put|patch|delete|options|all|on|route|query)$"
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "any": [
+                      { "kind": "arrow_function" },
+                      { "kind": "function_expression" },
+                      { "kind": "function_declaration" },
+                      { "kind": "method_definition" }
+                    ],
+                    "has": { "field": "return_type", "regex": "Middleware|Handler" }
+                  }
+                },
+                { "inside": { "kind": "variable_declarator", "has": { "field": "type", "regex": "Middleware|Handler" } } },
+                { "inside": { "kind": "satisfies_expression", "regex": "(Middleware|Handler)\\w*(<[^>]*>)?$" } }
+              ]
             },
             "inside": {
               "kind": "program",
@@ -66,24 +62,9 @@
               "has": {
                 "stopBy": "end",
                 "any": [
-                  {
-                    "kind": "import_statement",
-                    "has": {
-                      "field": "source",
-                      "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$"
-                    }
-                  },
-                  {
-                    "kind": "export_statement",
-                    "has": {
-                      "field": "source",
-                      "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$"
-                    }
-                  },
-                  {
-                    "kind": "call_expression",
-                    "regex": "\\b(?:require|import)\\s*\\(\\s*['\"]hono(?:/[^'\"]*)?['\"]"
-                  }
+                  { "kind": "import_statement", "has": { "field": "source", "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$" } },
+                  { "kind": "export_statement", "has": { "field": "source", "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$" } },
+                  { "kind": "call_expression", "regex": "\\b(?:require|import)\\s*\\(\\s*['\"]hono(?:/[^'\"]*)?['\"]" }
                 ]
               }
             }
@@ -92,12 +73,7 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} declares middleware apart from the route without createMiddleware. Wrap it in createMiddleware or factory.createMiddleware so the context type is kept."
   }

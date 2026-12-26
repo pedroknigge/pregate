@@ -22,7 +22,7 @@ The closed pattern vocabulary inspects syntax in one file. It cannot evaluate ar
 | NUXT-ENV-001 | `const env = process.env; env.API_KEY` in app code (member read separated from property access). | Partial-read then property flow; only `process.env` member text matches. |
 | NUXT-STATE-001 | `useState(key)` where `key` is an empty string or a colliding constant. | Value evaluation; only syntactically empty `()` is denied. |
 | NUXT-VALID-001 | `const b = await readBody(event); Order.parse(b)` validated one statement later. | Post-hoc validation flow; the call itself still flags. |
-| NUXT-HYDR-001 | `Math.random()` inside `onMounted` (safe) still flags. | Scope awareness; the pattern cannot tell mount hooks from setup scope, so it over-flags by design. |
+| NUXT-HYDR-001 | `const addItem = () => items.push({ id: Date.now() })` in a component (safe) still flags. | Call-site knowledge; only mount hooks, timers, `onX`/`handleX` names and functions inside a composable are read as client-only. |
 | NUXT-URL-001 | `` useFetch(`${base}/orders`) `` with an absolute `base`. | Computed URL evaluation; only literal `http(s)://` arguments match. |
 | NUXT-CTX-001 | Stashing the event on a module global (`current = event`) without exporting it. | Cross-request escape needs data-flow facts, not export shapes. |
 
@@ -38,5 +38,5 @@ Route rules (`redirect`, `proxy`, `headers`, `appMiddleware`) are not an auth bo
 
 ## Narrow readings (documented over-flagging)
 
-- **NUXT-HYDR-001** flags `Math.random()`/`Date.now()` anywhere in app-scoped files, including inside `onMounted` where the value is client-only and safe. Prefer a tighter scope once hook awareness exists; until then, move even mount-local nondeterminism to clearly marked helpers or accept the flag.
+- **NUXT-HYDR-001** reads a helper that setup calls and a click action with a neutral name in the same way. Both flag, so the default is a warning. A tighter scope needs call-site knowledge.
 - **NUXT-STATE-001** matches only syntactically empty argument lists (`()` with optional whitespace). A comment inside the parens (`useState(/* key */)`) does not match and stays unflagged.

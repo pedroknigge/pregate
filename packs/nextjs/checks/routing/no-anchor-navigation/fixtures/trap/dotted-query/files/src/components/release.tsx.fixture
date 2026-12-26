@@ -1,0 +1,1 @@
+export function Release() { return <a href="/blog/zod-4-6?ref=v1.2.33">Read</a>; }

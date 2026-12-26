@@ -15,21 +15,28 @@
           "id": "deletemany-no-where",
           "rule": {
             "kind": "call_expression",
-            "regex": "\\.deleteMany\\s*\\(",
-            "not": {
-              "regex": "\\bwhere\\b"
-            }
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "kind": "member_expression",
+                  "all": [
+                    { "has": { "field": "property", "regex": "^deleteMany$" } },
+                    { "has": { "field": "object", "regex": "(?i)prisma|(^|\\.)(db|tx|trx|client|database)\\s*\\.\\s*\\w+$" } }
+                  ]
+                }
+              },
+              { "not": { "has": { "field": "arguments", "regex": "\\bwhere\\b" } } },
+              {
+                "not": { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(mongodb|mongoose|@nestjs/mongoose|@typegoose)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} calls deleteMany with no where clause, which wipes the table. Pass a where filter that names exactly the rows to remove."
   }

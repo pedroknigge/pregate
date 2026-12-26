@@ -1,0 +1,4 @@
+import { useAsyncData } from "./data-hooks";
+
+export const orders = useAsyncData("orders", () => { load(); });
+declare function load(): void;

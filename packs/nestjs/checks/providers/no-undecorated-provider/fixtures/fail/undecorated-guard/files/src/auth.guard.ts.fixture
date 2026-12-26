@@ -1,4 +1,4 @@
-export interface CanActivate { canActivate(ctx: unknown): boolean; }
+import type { CanActivate } from "@nestjs/common";
 export class AuthGuard implements CanActivate {
   canActivate(_ctx: unknown): boolean {
     return false;

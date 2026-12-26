@@ -1,0 +1,4 @@
+import { Component } from "@stencil/core";
+
+@Component({ tag: "app-card", styleUrls: ["./a.css", "./b.css"] })
+export class Card {}

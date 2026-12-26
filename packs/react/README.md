@@ -26,12 +26,16 @@ Ready-made combinations live in `packs/presets/`.
 | `REACT-NEST-001` | An uppercase local function/arrow with actual JSX, nested in an uppercase function declaration with its own JSX. | Bounded syntax slice of unstable nested component identity. | deny |
 | `REACT-REF-001` | A legacy string ref (`ref="panel"` or `ref={'panel'}`). | String refs break under composition and minification, and the checker cannot type them. | deny |
 | `REACT-BLANK-001` | A JSX `target="_blank"` attribute without `rel` on that element. The same characters in a string are not an attribute. | The opened page gains opener access and can redirect the original tab to a lookalike. | deny |
-| `REACT-PROP-001` | The `prop-types` package and `X.propTypes` assignments. | Runtime checks miss every caller the compiler could have stopped. | deny |
+| `REACT-PROP-001` | An import of the `prop-types` package and `X.propTypes` assignments. | Runtime checks miss every caller the compiler could have stopped. | deny |
 | `REACT-ROOT-001` | `render`, `hydrate`, `unmountComponentAtNode` or `findDOMNode` imported from `react-dom` or called on its default/namespace import. | React 19 removed them; mount with `createRoot`/`hydrateRoot` and use refs. | deny |
 | `REACT-JSURL-001` | A literal `javascript:` URL in `href` or `src`, any case, quoted, braced or templated. | React blocks these URLs; the link only throws. | deny |
 | `REACT-FIELD-001` | `<input>`/`<textarea>`/`<select>` with `value`, or `<input>` with `checked`, and no `onChange`, `onInput`, `readOnly`, `disabled` or prop spread. | React renders the field read-only and reverts every edit. | deny |
 | `REACT-CONSUMER-001` | Rendering a legacy `<Context.Consumer>` JSX element. | Read context with `useContext(Context)` or `use(Context)` instead of render-prop consumers. | warn |
 | `REACT-LIFECYCLE-001` | Declaring removed legacy lifecycle methods (`componentWillMount`, `componentWillReceiveProps`, `componentWillUpdate` and `UNSAFE_` variants). | Legacy `componentWill*` lifecycles are unsafe under concurrent rendering; migrate to `componentDidMount`, `componentDidUpdate`, `getDerivedStateFromProps`, or hooks. | deny |
+
+## File evidence
+
+`REACT-HOOK-001` and `REACT-CALLBACK-001` do not read a file that imports Vue, Nuxt, Pinia, VueUse or Svelte, a `.vue` or `.svelte` file, or a `composables` directory. A `useX` function there has no React call order.
 
 ## Methodologies
 

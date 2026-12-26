@@ -1,4 +1,4 @@
-declare function effect(fn: () => void): void;
+import { effect } from "@angular/core";
 export class SyncComponent {
   ready = () => true;
   status = { set: (_v: string) => {} };

@@ -1,0 +1,6 @@
+import { transport } from "./transport";
+
+export async function ping(): Promise<unknown> {
+  const client = await transport.connect();
+  return client.request("ping");
+}

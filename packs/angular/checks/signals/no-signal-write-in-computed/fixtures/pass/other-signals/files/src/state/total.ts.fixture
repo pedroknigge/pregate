@@ -1,0 +1,4 @@
+import { computed } from "@preact/signals";
+
+export const run = (count: { value: number }, total: Map<string, number>) =>
+  computed(() => total.set("count", count.value));

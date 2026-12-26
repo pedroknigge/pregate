@@ -1,1 +1,40 @@
-{"$schema":"../../../../../schema/check.v1.json","id":"react/components/no-proptypes","version":"1.0.0","area":"components","cardinality":"singleton","dimension":"react.proptypes","minSeverity":null,"params":{},"impl":{"kind":"pattern","patterns":{"typescript":[{"id":"proptypes","rule":{"any":[{"kind":"string_fragment","regex":"prop-types","inside":{"stopBy":"end","any":[{"kind":"import_statement"},{"kind":"export_statement"},{"kind":"call_expression","has":{"field":"function","kind":"import"}},{"kind":"call_expression","has":{"field":"function","regex":"^require$"}}]}},{"kind":"member_expression","regex":"(^PropTypes\\.|\\.propTypes$)"}]}}]}},"phase":["pre","stop","commit","ci"],"feedback":{"message":"{symbol} uses legacy PropTypes. Type the props with a TypeScript interface instead."}}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "react/components/no-proptypes",
+  "version": "1.0.0",
+  "area": "components",
+  "cardinality": "singleton",
+  "dimension": "react.proptypes",
+  "minSeverity": null,
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "proptypes",
+          "rule": {
+            "any": [
+              {
+                "kind": "string_fragment",
+                "regex": "^prop-types(/|$)",
+                "inside": {
+                  "stopBy": "end",
+                  "any": [
+                    { "kind": "import_statement" },
+                    { "kind": "export_statement" },
+                    { "kind": "call_expression", "has": { "field": "function", "kind": "import" } },
+                    { "kind": "call_expression", "has": { "field": "function", "regex": "^require$" } }
+                  ]
+                }
+              },
+              { "kind": "member_expression", "regex": "(^PropTypes\\.|\\.propTypes$)" }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} uses legacy PropTypes. Type the props with a TypeScript interface instead." }
+}

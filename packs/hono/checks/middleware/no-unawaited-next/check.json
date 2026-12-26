@@ -16,49 +16,23 @@
           "rule": {
             "kind": "call_expression",
             "regex": "^next\\s*\\(\\s*\\)$",
-            "has": {
-              "field": "function",
-              "kind": "identifier",
-              "regex": "^next$"
-            },
+            "has": { "field": "function", "kind": "identifier", "regex": "^next$" },
             "all": [
               {
                 "inside": {
                   "any": [
-                    {
-                      "kind": "arrow_function"
-                    },
-                    {
-                      "kind": "function_expression"
-                    },
-                    {
-                      "kind": "function_declaration"
-                    },
-                    {
-                      "kind": "method_definition"
-                    }
+                    { "kind": "arrow_function" },
+                    { "kind": "function_expression" },
+                    { "kind": "function_declaration" },
+                    { "kind": "method_definition" }
                   ],
                   "stopBy": "end",
                   "has": {
                     "kind": "formal_parameters",
                     "stopBy": "neighbor",
                     "all": [
-                      {
-                        "has": {
-                          "nthChild": {
-                            "position": 1
-                          },
-                          "regex": "^(_|c)\\b"
-                        }
-                      },
-                      {
-                        "has": {
-                          "nthChild": {
-                            "position": 2
-                          },
-                          "regex": "^next\\b"
-                        }
-                      }
+                      { "has": { "nthChild": { "position": 1 }, "regex": "^(_|c)\\b" } },
+                      { "has": { "nthChild": { "position": 2 }, "regex": "^next\\b" } }
                     ]
                   }
                 }
@@ -70,61 +44,66 @@
                   "has": {
                     "stopBy": "end",
                     "any": [
-                      {
-                        "kind": "import_statement",
-                        "has": {
-                          "field": "source",
-                          "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$"
-                        }
-                      },
-                      {
-                        "kind": "export_statement",
-                        "has": {
-                          "field": "source",
-                          "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$"
-                        }
-                      },
-                      {
-                        "kind": "call_expression",
-                        "regex": "\\b(?:require|import)\\s*\\(\\s*['\"]hono(?:/[^'\"]*)?['\"]"
-                      }
+                      { "kind": "import_statement", "has": { "field": "source", "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$" } },
+                      { "kind": "export_statement", "has": { "field": "source", "regex": "^['\"]hono(?:/[^'\"]*)?['\"]$" } },
+                      { "kind": "call_expression", "regex": "\\b(?:require|import)\\s*\\(\\s*['\"]hono(?:/[^'\"]*)?['\"]" }
                     ]
                   }
                 }
               }
             ],
             "not": {
-              "inside": {
-                "kind": "await_expression",
-                "stopBy": {
-                  "any": [
-                    {
-                      "kind": "arrow_function"
-                    },
-                    {
-                      "kind": "function_expression"
-                    },
-                    {
-                      "kind": "function_declaration"
-                    },
-                    {
-                      "kind": "method_definition"
+              "any": [
+                {
+                  "inside": {
+                    "kind": "await_expression",
+                    "stopBy": {
+                      "any": [
+                        { "kind": "arrow_function" },
+                        { "kind": "function_expression" },
+                        { "kind": "function_declaration" },
+                        { "kind": "method_definition" }
+                      ]
                     }
-                  ]
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": {
+                      "any": [
+                        { "kind": "arrow_function" },
+                        { "kind": "function_expression" },
+                        { "kind": "function_declaration" },
+                        { "kind": "method_definition" }
+                      ]
+                    },
+                    "kind": "return_statement"
+                  }
+                },
+                { "inside": { "field": "body", "kind": "arrow_function" } },
+                {
+                  "inside": {
+                    "kind": "variable_declarator",
+                    "all": [
+                      { "has": { "field": "name", "kind": "identifier", "pattern": "$RESULT" } },
+                      {
+                        "inside": {
+                          "stopBy": "end",
+                          "kind": "statement_block",
+                          "has": { "stopBy": "end", "kind": "await_expression", "has": { "stopBy": "end", "pattern": "$RESULT" } }
+                        }
+                      }
+                    ]
+                  }
                 }
-              }
+              ]
             }
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} calls next() without await. Middleware must await next() so later middleware and the handler finish before code after next runs."
   }

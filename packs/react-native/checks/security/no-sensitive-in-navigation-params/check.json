@@ -16,17 +16,30 @@
           "rule": {
             "kind": "call_expression",
             "all": [
-              {
-                "has": {
-                  "field": "function",
-                  "regex": "\\.navigate$"
-                }
-              },
+              { "has": { "field": "function", "regex": "\\.navigate$" } },
               {
                 "has": {
                   "field": "arguments",
-                  "regex": "(?i)password|secret|token|cardnumber|cvv|credentials?"
+                  "has": {
+                    "kind": "object",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [{ "kind": "property_identifier" }, { "kind": "shorthand_property_identifier" }, { "kind": "identifier" }],
+                      "regex": "(?i)(password|secret|token|cardnumber|cvv|credentials?)(hash|value|key)?$"
+                    }
+                  }
                 }
+              },
+              {
+                "any": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "has": { "field": "object", "regex": "^((this\\.)?props\\.)?(nav|navigation)$|^navigationRef\\b" }
+                    }
+                  },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(react-native|@react-navigation|expo-router)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
               }
             ]
           }
@@ -34,12 +47,7 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} passes secret-shaped data as a navigation param. Params persist in navigation state: pass an id and load the value server-side."
   }

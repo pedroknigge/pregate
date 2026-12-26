@@ -14,15 +14,20 @@
         {
           "id": "rows-index-chain",
           "rule": {
-            "kind": "member_expression",
-            "regex": "\\.rows\\s*\\[\\s*0\\s*\\]\\s*\\."
+            "all": [
+              { "kind": "member_expression", "regex": "\\.rows\\s*\\[\\s*0\\s*\\]\\s*\\." },
+              {
+                "any": [
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(pg|pg-pool|pg-promise|postgres|slonik|@neondatabase/serverless|@vercel/postgres)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "call_expression", "has": { "field": "function", "regex": "\\.query$" } } } }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
   "phase": ["pre", "stop", "commit", "ci"],
-  "feedback": {
-    "message": "{symbol} reads a property off rows[0] unchecked. Guard the row or use optional chaining."
-  }
+  "feedback": { "message": "{symbol} reads a property off rows[0] unchecked. Guard the row or use optional chaining." }
 }

@@ -35,7 +35,7 @@
       },
       "why": "A blockhash is valid for about 150 blocks; confirming a bare signature cannot tell a lost reply from a landed transaction, and resending blind double-pays. Static syntax cannot prove values or provenance across helpers and imports; see BACKLOG.md for this rule's uncaught flow and warning default.",
       "fixHint": "Keep { blockhash, lastValidBlockHeight }, confirm against it with an explicit compute budget, and on timeout check the signature status before resending.",
-      "avoid": "Retrying send in the catch block without looking the first signature up.",
+      "avoid": "Retrying send in the catch block without looking the first signature up. The receiver must be a connection, RPC or provider name, or the file must import a Solana package; confirmTransaction of a bank API is not matched.",
       "examples": {
         "pass": "pass/with-blockhash",
         "fail": "fail/sig-only"

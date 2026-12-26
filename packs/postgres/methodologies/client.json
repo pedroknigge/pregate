@@ -35,7 +35,7 @@
       },
       "why": "An empty error callback acknowledges the listener contract while swallowing the failure, so dead connections and auth breaks stay invisible until queries start failing.",
       "fixHint": "Log the error with the pool identity, or forward it to the app error reporter. Keep the handler to one call that cannot throw.",
-      "avoid": "A function-expression callback with an empty body is the same swallowed error as an empty arrow.",
+      "avoid": "A function-expression callback with an empty body is the same swallowed error as an empty arrow. The receiver must be a pool, client or connection in a file that imports a PostgreSQL driver, a name that such a file declares from new Pool or new Client, or a name that contains pg or postgres. Another event emitter is not matched.",
       "examples": {
         "pass": "pass/logged-handler",
         "fail": "fail/empty-arrow"
@@ -81,7 +81,7 @@
       "id": "PG-ROWS-001",
       "check": "postgres/client/no-unchecked-row-access",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "node-postgres documentation, query results",
         "locator": "result object rows array",
@@ -89,7 +89,7 @@
       },
       "why": "An empty result makes rows[0] undefined, so the chained property read throws far from the query that returned nothing.",
       "fixHint": "Bind rows[0] to a name, throw or return early when it is missing, then read its fields. Optional chaining with a fallback also passes.",
-      "avoid": "Moving the chained read inside a template still throws on zero rows; string context is not a guard.",
+      "avoid": "Moving the chained read inside a template still throws on zero rows; string context is not a guard. Syntax cannot see that a COUNT or an INSERT with RETURNING always gives a row, so the default is a warning.",
       "examples": {
         "pass": "pass/guarded-row",
         "fail": "fail/chained-email"
@@ -107,7 +107,7 @@
       },
       "why": "Each unreleased client keeps one pool slot. After max leaks every request that needs the database hangs instead of failing.",
       "fixHint": "Call client.release() in a finally block after the work, passing the error when the client is broken. For one statement, use pool.query, which checks out and releases for you.",
-      "avoid": "COMMIT or ROLLBACK ends the transaction, not the checkout. The rule looks for any client.release reference or a return of the client in the same file; a release reached only on the error path, or a client handed to a helper that releases it, is not judged.",
+      "avoid": "COMMIT or ROLLBACK ends the transaction, not the checkout. The rule looks for any client.release reference, a return of the client, or a call such as releaseClient(client) in the block that declares it. A release reached only on the error path is not judged. Handing the client to a query helper is not a release.",
       "examples": {
         "pass": "pass/finally-release",
         "fail": "fail/no-release"

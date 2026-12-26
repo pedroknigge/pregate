@@ -1,0 +1,8 @@
+import { HttpService } from "@nestjs/axios";
+
+export class WeatherClient {
+  constructor(private readonly http: HttpService) {}
+  now(url: string) {
+    return this.http.get(url);
+  }
+}

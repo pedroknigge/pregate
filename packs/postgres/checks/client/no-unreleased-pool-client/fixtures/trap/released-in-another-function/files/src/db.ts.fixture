@@ -1,0 +1,16 @@
+import { pool } from "./pool";
+
+export async function ping() {
+  const client = await pool.connect();
+  try {
+    await client.query("SELECT 1");
+  } finally {
+    client.release();
+  }
+}
+
+export async function count() {
+  const client = await pool.connect();
+  const res = await client.query("SELECT count(*) FROM users");
+  return res.rowCount;
+}

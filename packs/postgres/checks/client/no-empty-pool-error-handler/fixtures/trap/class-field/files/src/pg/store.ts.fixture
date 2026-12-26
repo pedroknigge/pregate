@@ -1,0 +1,7 @@
+import pg from "pg";
+
+export class Store {
+  constructor(private readonly pool: pg.Pool) {
+    this.pool.on("error", (_error) => {});
+  }
+}

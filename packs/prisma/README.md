@@ -23,8 +23,8 @@ Ready-made combinations live in `packs/presets/`.
 | `PRISMA-RAW-001` | `$queryRawUnsafe` / `$executeRawUnsafe` calls, which never parameterize. | An Unsafe call concatenates caller input straight into SQL. | deny |
 | `PRISMA-SQL-001` | `$queryRaw` / `$executeRaw` with string concatenation (`+`) in the arguments. | Concatenation bypasses the parameterization the template form would apply. | deny |
 | `PRISMA-RAW-002` | `Prisma.raw` whose first argument is a template with `${}` or a `+` concatenation. | `Prisma.raw` text is SQL syntax; the docs list interpolated `Prisma.raw` as injectable. | deny |
-| `PRISMA-SELECT-001` | `include: { <relation>: true }`, loading a full relation without a nested select. | A full-relation include pulls every column of every related row. | deny |
-| `PRISMA-TAKE-001` | `findFirst` / `findFirstOrThrow` with no `orderBy`. | Without an order the picked row is nondeterministic. | deny |
+| `PRISMA-SELECT-001` | `include: { <relation>: true }`, loading a full relation without a nested select. | A full-relation include pulls every column of every related row. | warn |
+| `PRISMA-TAKE-001` | `findFirst` / `findFirstOrThrow` with no `orderBy`. A `where` with a direct `id` value passes, and a Drizzle `db.query` call or an array helper with a callback is not Prisma. The schema can make another field unique, so the default is a warning. | Without an order the picked row is nondeterministic. | warn |
 | `PRISMA-DELETE-001` | `deleteMany` with no `where` in the call. | A missing filter turns a scoped cleanup into a table wipe. | deny |
 | `PRISMA-UPSERT-001` | `updateMany` with no `where` in the call. | A data-only call rewrites the column on every row. | deny |
 | `PRISMA-TXCLIENT-001` | A model or raw query on the outer client inside an interactive `$transaction` callback. | Only queries on the callback's `tx` run in the transaction; the others commit on their own. | warn |
@@ -42,6 +42,10 @@ Ready-made combinations live in `packs/presets/`.
 `PRISMA-VALIDATOR-001` is a warning because the removal is confirmed for the default `prisma-client` generator. The deprecated `prisma-client-js` generator still provides `Prisma.validator`, and this pack cannot see the generator.
 
 `PRISMA-TXCLIENT-001` cites the Prisma ORM 7 interactive-transactions page. The Prisma ORM 8 transactions page says: "Prisma ORM 8 has no `$transaction`, so both of the Prisma ORM 7 forms become `db.transaction(async (tx) => ...)`." ([Transactions, Coming from Prisma ORM 7](https://www.prisma.io/docs/orm/v8/fundamentals/transactions)). Prisma ORM 8 is still a release candidate ([changelog, 2026-10-02](https://www.prisma.io/changelog/2026-10-02)). Follow-up rules for that client are listed in `BACKLOG.md` and are not part of this pack.
+
+## File evidence
+
+`PRISMA-SELECT-001` needs an enclosing Prisma query call or an import of `@prisma/client`. `PRISMA-DELETE-001` and `PRISMA-UPSERT-001` need a receiver such as `prisma.user`, `db.user` or `tx.user`, and a file with no MongoDB import, because Mongoose has methods with the same names.
 
 ## Methodologies
 

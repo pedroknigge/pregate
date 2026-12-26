@@ -1,0 +1,8 @@
+export function Art() {
+  return (
+    <picture>
+      <source srcSet="/wide.avif" type="image/avif" />
+      <img src="/wide.png" alt="wide" />
+    </picture>
+  );
+}

@@ -1,1 +1,31 @@
-{"$schema": "../../../../../schema/check.v1.json","area": "components","cardinality": "singleton","dimension": "vue.prop-mutation","feedback": {"message": "{symbol} writes to a prop. Props are read-only; emit an update event instead."},"id": "vue/components/no-prop-mutation","impl": {"kind": "pattern","patterns": {"typescript": [{"id": "prop-mutation","rule": {"any": [{"has": {"field": "left","regex": "^props\\."},"kind": "assignment_expression"}, {"has": {"field": "left","regex": "^props\\."},"kind": "augmented_assignment_expression"}, {"has": {"field": "left","regex": "^props\\["},"kind": "assignment_expression"}, {"has": {"field": "left","regex": "^props\\["},"kind": "augmented_assignment_expression"}]}}]}},"minSeverity": null,"params": {},"phase": ["pre", "stop", "commit", "ci"],"version": "1.0.0"}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "area": "components",
+  "cardinality": "singleton",
+  "dimension": "vue.prop-mutation",
+  "feedback": { "message": "{symbol} writes to a prop. Props are read-only; emit an update event instead." },
+  "id": "vue/components/no-prop-mutation",
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "prop-mutation",
+          "since": { "dependencies": ["vue", "nuxt", "@nuxt/kit"], "version": "0.0.0" },
+          "rule": {
+            "any": [
+              { "has": { "field": "left", "regex": "^props\\." }, "kind": "assignment_expression" },
+              { "has": { "field": "left", "regex": "^props\\." }, "kind": "augmented_assignment_expression" },
+              { "has": { "field": "left", "regex": "^props\\[" }, "kind": "assignment_expression" },
+              { "has": { "field": "left", "regex": "^props\\[" }, "kind": "augmented_assignment_expression" }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "minSeverity": null,
+  "params": {},
+  "phase": ["pre", "stop", "commit", "ci"],
+  "version": "1.0.0"
+}

@@ -17,7 +17,7 @@
       },
       "why": "An unbounded getDocs scales cost and latency with the collection, not the screen. One careless call on a large collection bills thousands of reads.",
       "fixHint": "Wrap the source in query() with limit(n) or where(field, op, value). Pick the page size the caller chose.",
-      "avoid": "query(col) with no constraint still reads everything. A limit applied in a different statement does not bound this call.",
+      "avoid": "query(col) with no constraint still reads everything. A query variable passes when the file declares it with a constraint. A constraint added in another module is not seen.",
       "examples": {
         "pass": "pass/limited-query",
         "fail": "fail/unbounded-collection"

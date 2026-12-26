@@ -13,24 +13,32 @@
       "typescript": [
         {
           "id": "event-context-export",
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
-            "kind": "export_statement",
-            "regex": "\\b(event|context)\\b"
+            "any": [
+              {
+                "kind": "variable_declarator",
+                "has": { "field": "name", "regex": "^(event|context)$" },
+                "inside": {
+                  "any": [{ "kind": "lexical_declaration" }, { "kind": "variable_declaration" }],
+                  "inside": { "kind": "export_statement" }
+                }
+              },
+              {
+                "kind": "export_specifier",
+                "any": [
+                  { "has": { "field": "name", "regex": "^(event|context)$" } },
+                  { "has": { "field": "alias", "regex": "^(event|context)$" } }
+                ]
+              }
+            ]
           },
-          "files": [
-            "server/**",
-            "src/server/**"
-          ]
+          "files": ["server/**", "src/server/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} exports a request-scoped binding from server code. Keep the event inside the handler so requests cannot share scope."
   }

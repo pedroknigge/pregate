@@ -1,0 +1,7 @@
+import type { MiddlewareHandler } from "hono";
+
+export const guard = (open: boolean): MiddlewareHandler => async (c, next) => {
+  if (open) return next();
+  next();
+  c.header("x-guard", "closed");
+};

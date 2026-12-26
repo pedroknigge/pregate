@@ -1,0 +1,7 @@
+import Animated, { FadeIn } from "react-native-reanimated";
+
+export const Fade = ({ uri }: { uri: string }) => (
+  <Animated.View entering={FadeIn}>
+    <img src={uri} />
+  </Animated.View>
+);

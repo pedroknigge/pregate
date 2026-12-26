@@ -15,17 +15,16 @@
           "id": "pool-no-timeout",
           "rule": {
             "kind": "new_expression",
-            "regex": "\\bnew\\s+Pool\\s*\\(",
-            "not": {
-              "regex": "(statement_timeout|idleTimeoutMillis|query_timeout)"
-            }
+            "all": [
+              { "has": { "field": "constructor", "regex": "(^|\\.)Pool$" } },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(pg|pg-pool|pg-promise|postgres|slonik|@neondatabase/serverless|@vercel/postgres)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ],
+            "not": { "regex": "(statement_timeout|idleTimeoutMillis|query_timeout)" }
           }
         }
       ]
     }
   },
   "phase": ["pre", "stop", "commit", "ci"],
-  "feedback": {
-    "message": "{symbol} builds a Pool with no statement or idle timeout. A runaway query can hold a connection forever."
-  }
+  "feedback": { "message": "{symbol} builds a Pool with no statement or idle timeout. A runaway query can hold a connection forever." }
 }

@@ -1,0 +1,5 @@
+export function useToasts() {
+  const items = useState<{ id: number }[]>("toasts", () => []);
+  const add = () => { items.value.push({ id: Date.now() }); };
+  return { items, add };
+}

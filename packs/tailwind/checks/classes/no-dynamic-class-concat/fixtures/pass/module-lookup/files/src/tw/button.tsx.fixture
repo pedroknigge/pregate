@@ -1,0 +1,5 @@
+import styles from "./button.module.css";
+
+export function Button({ size, tab }: { size: string; tab: string }) {
+  return <button className={cn("flex", styles[`btn-${size}`], styles["pad-" + size], { "p-2": tab === `tab-${size}` })} />;
+}

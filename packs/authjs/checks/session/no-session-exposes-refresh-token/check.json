@@ -1,1 +1,28 @@
-{"$schema":"../../../../../schema/check.v1.json","area":"session","cardinality":"singleton","dimension":"authjs.session-refresh-token","feedback":{"message":"{symbol} sends a refresh token to the client session. Keep refresh credentials server-side."},"id":"authjs/session/no-session-exposes-refresh-token","impl":{"kind":"pattern","patterns":{"typescript":[{"id":"session-refresh-token","rule":{"has":{"kind":"property_identifier","regex":"^refreshToken$","stopBy":"end"},"kind":"pair","regex":"^session\\s*:"}}]}},"minSeverity":null,"params":{},"phase":["pre","stop","commit","ci"],"version":"1.0.0"}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "area": "session",
+  "cardinality": "singleton",
+  "dimension": "authjs.session-refresh-token",
+  "feedback": { "message": "{symbol} sends a refresh token to the client session. Keep refresh credentials server-side." },
+  "id": "authjs/session/no-session-exposes-refresh-token",
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "session-refresh-token",
+          "rule": {
+            "all": [
+              { "has": { "kind": "property_identifier", "regex": "^refreshToken$", "stopBy": "end" }, "kind": "pair", "regex": "^session\\s*:" },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next-auth|@auth)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "minSeverity": null,
+  "params": {},
+  "phase": ["pre", "stop", "commit", "ci"],
+  "version": "1.0.0"
+}

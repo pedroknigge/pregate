@@ -15,19 +15,68 @@
           "id": "empty-error-handler",
           "rule": {
             "kind": "call_expression",
-            "regex": "\\.on\\s*\\(\\s*[\"']error[\"']\\s*,\\s*(function\\s*\\(\\s*\\)\\s*\\{\\s*\\}|\\(\\s*\\)\\s*=>\\s*\\{\\s*\\})"
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "kind": "member_expression",
+                  "all": [
+                    { "has": { "field": "property", "regex": "^on$" } },
+                    {
+                      "any": [
+                        { "has": { "field": "object", "regex": "(?i)^[\\w$.()]*(redis|valkey)[\\w$.()]*$" } },
+                        {
+                          "all": [
+                            { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "(?i)redis|valkey|@vercel/kv", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } },
+                            {
+                              "any": [
+                                { "has": { "field": "object", "regex": "^(this\\.)?(client|cache|db|kv|store|pub|sub|publisher|subscriber)$" } },
+                                { "has": { "field": "object", "regex": "^\\(?(await\\s+)?createC(lient|luster)(Pool)?\\(" } },
+                                {
+                                  "all": [
+                                    { "has": { "field": "object", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                    {
+                                      "inside": {
+                                        "stopBy": "end",
+                                        "kind": "program",
+                                        "has": {
+                                          "stopBy": { "kind": "program" },
+                                          "kind": "variable_declarator",
+                                          "all": [
+                                            { "has": { "field": "name", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                            {
+                                              "has": {
+                                                "field": "value",
+                                                "regex": "^(await\\s+)?(new\\s+([\\w$]+\\.)?(Io)?(Redis|Valkey|Cluster)\\b|createC(lient|luster)(Pool)?\\(|[\\w$]+\\.duplicate\\()"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "has": {
+                  "field": "arguments",
+                  "regex": "^\\(\\s*[\"']error[\"']\\s*,\\s*(async\\s+)?(function\\s*\\w*\\s*\\(\\s*\\w*\\s*\\)|\\(\\s*\\w*\\s*\\)\\s*=>)\\s*\\{\\s*\\}\\s*,?\\s*\\)$"
+                }
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} registers an empty error handler. Log or surface the error."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} registers an empty error handler. Log or surface the error." }
 }

@@ -19,14 +19,18 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `REDIS-TTL-001` | `set(` with no visible `EX`/`PX`/`EXAT`/`PXAT`/`KEEPTTL`/`NX`/`XX` arg. | Persistent keys are valid; `NX`/`XX` do not set an expiry. | off |
 | `REDIS-KEY-001` | `set`/`get`/`del`/`expire`/`exists` on a Redis client receiver with a first arg string (or plain template) lacking a colon. | Key namespacing is a useful project convention. | warn |
 | `REDIS-SCAN-001` | A `.keys(` call on a Redis client receiver, scoped or not. | KEYS blocks the single-threaded server while it walks the whole keyspace. | deny |
-| `REDIS-DANGER-001` | `flushAll`/`flushDb` (either casing), `config`, `debug` in app code. | Flush/config/debug reshape or wipe the server from a request path. | deny |
-| `REDIS-CONNECT-001` | `.on("error", () => {})` or the empty `function () {}` form. Shape mirrors `postgres/client/no-empty-pool-error-handler`. | An empty error handler swallows connection failures with no log or alert. | deny |
+| `REDIS-DANGER-001` | `flushAll`/`flushDb` (either casing), `config("SET")`, `configSet`, `REWRITE`, `RESETSTAT` and `debug("SEGFAULT")`-style commands on a Redis client, outside test files. `CONFIG GET` passes. | Flush/config/debug reshape or wipe the server from a request path. | deny |
+| `REDIS-CONNECT-001` | `.on("error", () => {})` or the empty `function () {}` form. Shape mirrors `postgres/client/no-empty-pool-error-handler`, with or without a named parameter, on a Redis client. | An empty error handler swallows connection failures with no log or alert. | deny |
 | `REDIS-PUBSUB-001` | `publish(` to a channel string (or plain template) lacking a colon. | Channel namespacing is a project convention. | warn |
 | `REDIS-LUA-001` | Any `.eval(` call, including template-interpolated scripts. | `EVAL` can be used correctly with keys and arguments; this shape cannot judge it. | off |
 | `REDIS-TX-001` | A `.multi(` statement with no `.exec(`/`.discard(` in the same statement. | A later statement may legitimately commit the transaction. | off |
 | `REDIS-SUB-001` | `x.subscribe(`/`psubscribe(` plus a regular command (`get`, `set`, `publish`, ...) on the same `x` in a file importing `redis`/`ioredis`. | A subscribed connection rejects regular commands; pub/sub needs a dedicated connection. | warn |
 | `REDIS-MGET-LOOP-001` | `await redis.get(...)` / `client.get(...)` / `cache.get(...)` inside a loop. | Serial `GET` calls pay a network round-trip per key instead of batching with `mget` or a pipeline. | warn |
-| `REDIS-QUIT-001` | `redis.disconnect()` or `client.disconnect()` instead of graceful `quit()`. | `disconnect()` immediately destroys the socket and aborts in-flight commands. | warn |
+| `REDIS-QUIT-001` | `disconnect()` on a Redis client instead of graceful `quit()`. | `disconnect()` immediately destroys the socket and aborts in-flight commands. | warn |
+
+## File evidence
+
+A receiver is a Redis client when its text contains `redis` or `valkey`, or when it is named `client`, `cache`, `db`, `kv`, `store`, `pub`, `sub`, `publisher` or `subscriber` and the file imports a module whose name contains `redis`, `valkey` or `@vercel/kv`. For `REDIS-CONNECT-001`, `REDIS-PUBSUB-001`, `REDIS-QUIT-001` and `REDIS-MGET-LOOP-001`, a file with such an import can use any name that it declares from `new Redis()`, `createClient()` or `.duplicate()`, and a chain on `createClient()` counts too. For `flushAll`, `flushDb` and `configSet`, the import alone is enough. `REDIS-DANGER-001`, `REDIS-CONNECT-001`, `REDIS-PUBSUB-001`, `REDIS-NAMESPACE-001`, `REDIS-QUIT-001`, `REDIS-MGET-LOOP-001`, `REDIS-KEY-001` and `REDIS-SCAN-001` need such a receiver.
 
 ## Methodologies
 
@@ -37,7 +41,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/redis` runs **65** real fixtures. Every check has at least two pass fixtures, two fail fixtures, and one failing trap with exact lines: empty options objects, backtick keys/channels without colons, scoped-but-still-blocking KEYS, lowercase `flushdb`, the `function () {}` error handler, template-interpolated Lua, exec split across statements, and subscribe/get split across methods of one injected client. A Svelte store's `subscribe`/`set` is a pass guard for the subscriber rule.
+`pregate rules test packs/redis` runs **82** real fixtures. Every check has at least two pass fixtures, two fail fixtures, and one failing trap with exact lines: empty options objects, backtick keys/channels without colons, scoped-but-still-blocking KEYS, lowercase `flushdb`, the `function () {}` error handler, template-interpolated Lua, exec split across statements, and subscribe/get split across methods of one injected client. A Svelte store's `subscribe`/`set` is a pass guard for the subscriber rule.
 
 `REDIS-KEY-001` and `REDIS-SCAN-001` match a call only on a Redis client receiver. A receiver is a Redis client when its name contains `redis` or `valkey`, or when it is named `client`, `cache`, `db`, `kv`, `store`, `pub`, `sub`, `publisher` or `subscriber` in a file that imports a module whose specifier contains `redis`, `valkey` or `@vercel/kv`. Pass fixtures hold the false positives measured on the public corpus: an Express `app.get("/x", handler)` route, `req.get("Referrer")`, `app.set("view engine", ...)`, `Object.keys(obj)`, and a `Map` beside a Redis client in one file. A client under another name, or one of the generic names in a file with no such import, is not matched.
 

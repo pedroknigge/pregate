@@ -13,34 +13,13 @@
       "typescript": [
         {
           "id": "bare-fetch",
-          "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "(^|\\.)fetch$"
-            }
-          },
-          "files": [
-            "pages/**",
-            "components/**",
-            "composables/**",
-            "app/**",
-            "src/pages/**",
-            "src/components/**",
-            "src/composables/**",
-            "src/app/**"
-          ]
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
+          "rule": { "kind": "call_expression", "has": { "field": "function", "regex": "(^|\\.)fetch$" } },
+          "files": ["pages/**", "components/**", "composables/**", "app/**", "src/pages/**", "src/components/**", "src/composables/**", "src/app/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} calls fetch directly in app code. Use useFetch or useAsyncData so the request dedupes across SSR and client."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} calls fetch directly in app code. Use useFetch or useAsyncData so the request dedupes across SSR and client." }
 }

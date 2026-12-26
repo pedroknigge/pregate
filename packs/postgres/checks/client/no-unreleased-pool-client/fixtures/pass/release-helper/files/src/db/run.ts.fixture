@@ -1,0 +1,17 @@
+import { pool, releaseClient } from "./pool";
+
+export async function run() {
+  const client = await pool.connect();
+  try {
+    await client.query("SELECT 1");
+  } finally {
+    releaseClient(client);
+  }
+}
+
+export async function ping() {
+  const client = await pool.connect();
+  const { release } = client;
+  await client.query("SELECT 1");
+  release();
+}

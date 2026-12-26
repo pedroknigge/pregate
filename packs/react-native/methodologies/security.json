@@ -53,7 +53,7 @@
       },
       "why": "A computed route name bypasses the typed route map, so a rename compiles and then navigates nowhere at runtime.",
       "fixHint": "Navigate with a literal route name and pass the varying value as a param object.",
-      "avoid": "A template literal with no plus sign is still concatenation. The type checker still cannot see the final name.",
+      "avoid": "A template literal with no plus sign is still concatenation. The type checker still cannot see the final name. Only the first argument is read, so text or arithmetic in the params object passes.",
       "examples": {
         "pass": "pass/params-object",
         "fail": "fail/plus-suffix"
@@ -71,7 +71,7 @@
       },
       "why": "Params survive in state dumps, logs, and shared links, so a token param leaks the session wherever the state goes.",
       "fixHint": "Pass an order or session id and load the secret value from the server on the destination screen.",
-      "avoid": "Bundling the secret as credentials or a session object does not change what the param carries.",
+      "avoid": "Bundling the secret as credentials or a session object does not change what the param carries. The words are read from the names and keys of the params object. A route name such as ForgotPassword is not a param. A name must end with the secret word, so tokenId passes and accessToken does not.",
       "examples": {
         "pass": "pass/order-id",
         "fail": "fail/token-param"

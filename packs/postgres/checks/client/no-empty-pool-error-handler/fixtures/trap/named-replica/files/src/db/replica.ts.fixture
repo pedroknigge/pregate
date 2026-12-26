@@ -1,0 +1,4 @@
+import pg from "pg";
+
+const replica = new pg.Pool({ connectionString: process.env.REPLICA_URL });
+replica.on("error", () => {});

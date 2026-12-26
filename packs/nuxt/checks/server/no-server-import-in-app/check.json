@@ -13,49 +13,26 @@
       "typescript": [
         {
           "id": "server-import",
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
             "kind": "string_fragment",
             "regex": "(^~{1,2}/|^@{1,2}/|^\\.{1,2}/)server/",
             "inside": {
               "stopBy": "end",
               "any": [
-                {
-                  "kind": "import_statement"
-                },
-                {
-                  "kind": "export_statement"
-                },
-                {
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "kind": "import"
-                  }
-                },
-                {
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "regex": "^require$"
-                  }
-                }
+                { "kind": "import_statement" },
+                { "kind": "export_statement" },
+                { "kind": "call_expression", "has": { "field": "function", "kind": "import" } },
+                { "kind": "call_expression", "has": { "field": "function", "regex": "^require$" } }
               ]
             }
           },
-          "ignores": [
-            "**/server/**",
-            "server/**"
-          ]
+          "ignores": ["**/server/**", "server/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} imports from the server directory into app code. Server modules stay server-side; expose them through a route or a shared util."
   }

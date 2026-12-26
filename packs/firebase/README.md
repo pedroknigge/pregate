@@ -18,7 +18,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 | ID | Flags | Why | Default severity |
 | --- | --- | --- | --- |
-| `FB-READ-001` | `getDocs` with no `limit`/`where`/`orderBy` in the call. | One call can pull the whole collection. | deny |
+| `FB-READ-001` | `getDocs` with no `limit`/`where`/`orderBy` in the call or in the file's declaration of the query variable. | One call can pull the whole collection. | deny |
 | `FB-WRITE-001` | `setDoc` with no `merge` option. | A partial overwrite can remove fields, but intentional replacement is supported. | off |
 | `FB-QUERY-001` | `collection`/`doc` path built with `+` or `${}`. | Concatenated paths defeat Rules path matching. | deny |
 | `FB-BATCH-001` | `writeBatch` with no `.commit()` in the same statement. | A later statement may commit the batch; one statement cannot prove a leak. | off |
@@ -30,6 +30,10 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `FB-INIT-001` | `initializeApp(...)` inside a function without a `getApps()` or `getApp()` guard. | Repeated calls crash with `Firebase App named '[DEFAULT]' already exists`. | deny |
 | `FB-TX-ORDER-001` | `transaction.get(...)` after `transaction.set`, `update`, or `delete` inside `runTransaction`. | Firestore transactions throw at runtime if any read runs after a write. | deny |
 
+## File evidence
+
+`FB-STORAGE-001`, `FB-READ-001`, `FB-QUERY-001`, `FB-INIT-001` and `FB-TX-ORDER-001` need an import of a Firebase package in the file. `FB-AUTH-001` needs that import or an `auth` receiver. `FB-QUERY-001` reads only the direct arguments of `doc` and `collection`.
+
 ## Methodologies
 
 - `firebase/auth` — FB-ADMIN-001, FB-AUTH-001, FB-FUNCTION-001, FB-STORAGE-001, FB-COMPAT-001, FB-INIT-001
@@ -37,7 +41,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/firebase` runs **55** real fixtures (2 pass + 2 fail + 1 trap per check). Every check has a failing trap with exact lines: unconstrained `query()` objects, empty options objects, template-literal paths, split-statement commits, `require("firebase-admin")`, getter-chain `currentUser` reads, bare async handlers, user-scoped `listAll` refs, and a compat side-effect import beside modular calls.
+`pregate rules test packs/firebase` runs **64** real fixtures (2 pass + 2 fail + 1 trap per check). Every check has a failing trap with exact lines: unconstrained `query()` objects, empty options objects, template-literal paths, split-statement commits, `require("firebase-admin")`, getter-chain `currentUser` reads, bare async handlers, user-scoped `listAll` refs, and a compat side-effect import beside modular calls.
 
 The fixtures prove only the listed syntax matches. In particular, the batch fixture labels a normal multi-statement commit as a failure, so `FB-BATCH-001` is off. `FB-WRITE-001` is off because [Firestore documents both creation/replacement and merge](https://firebase.google.com/docs/firestore/manage-data/add-data). Concrete uncaught cases and the reason each stays out of scope are in [BACKLOG.md](BACKLOG.md).
 

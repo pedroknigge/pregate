@@ -13,20 +13,19 @@
       "typescript": [
         {
           "id": "google-font-link",
+          "since": { "dependencies": ["next"], "version": "0.0.0" },
           "rule": {
-            "regex": "^<link\\b[\\s\\S]*fonts\\.googleapis\\.com",
-            "has": {
-              "field": "name",
-              "kind": "identifier",
-              "regex": "^link$"
-            }
+            "all": [
+              { "regex": "^<link\\b[\\s\\S]*fonts\\.googleapis\\.com", "has": { "field": "name", "kind": "identifier", "regex": "^link$" } },
+              {
+                "not": { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next/og|@vercel/og|satori|@react-email)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+              }
+            ]
           }
         }
       ]
     }
   },
   "phase": ["pre", "stop", "commit", "ci"],
-  "feedback": {
-    "message": "{symbol} loads fonts with a googleapis link tag. Load fonts with next/font instead."
-  }
+  "feedback": { "message": "{symbol} loads fonts with a googleapis link tag. Load fonts with next/font instead." }
 }

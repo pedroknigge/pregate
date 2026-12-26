@@ -15,37 +15,90 @@
           "id": "dynamic-concat",
           "utils": {
             "class-holder": {
+              "any": [{ "regex": "^(className|class)\\s*=\\s*[{\"'`]" }, { "kind": "pair", "regex": "^[\"']?(className|class)[\"']?\\s*:" }]
+            },
+            "spaced-choice": {
               "any": [
                 {
-                  "regex": "^(className|class)\\s*=\\s*[{\"'`]"
+                  "kind": "ternary_expression",
+                  "all": [
+                    { "has": { "field": "consequence", "regex": "^[\"'`](\\s|[\"'`]$)" } },
+                    { "has": { "field": "alternative", "regex": "^[\"'`](\\s|[\"'`]$)" } }
+                  ]
                 },
                 {
-                  "kind": "pair",
-                  "regex": "^[\"']?(className|class)[\"']?\\s*:"
+                  "kind": "binary_expression",
+                  "all": [
+                    { "has": { "field": "operator", "regex": "^(&&|\\|\\||\\?\\?)$" } },
+                    { "has": { "field": "right", "regex": "^[\"'`](\\s|[\"'`]$)" } }
+                  ]
                 }
               ]
+            },
+            "not-class-text": {
+              "any": [{ "kind": "subscript_expression" }, { "kind": "binary_expression", "has": { "field": "operator", "regex": "^[=!]==?$" } }]
             }
           },
           "rule": {
             "any": [
               {
                 "kind": "binary_expression",
-                "regex": "\\+",
-                "has": {
-                  "stopBy": "end",
-                  "kind": "identifier"
-                },
-                "inside": {
-                  "stopBy": "end",
-                  "matches": "class-holder"
-                }
+                "all": [
+                  { "has": { "field": "operator", "regex": "^\\+$" } },
+                  {
+                    "any": [
+                      {
+                        "all": [
+                          { "has": { "field": "left", "regex": "[^\\s\"'`][\"'`]$" } },
+                          {
+                            "has": {
+                              "field": "right",
+                              "not": {
+                                "any": [
+                                  { "kind": "string" },
+                                  { "kind": "template_string" },
+                                  { "matches": "spaced-choice" },
+                                  { "kind": "parenthesized_expression", "has": { "matches": "spaced-choice" } }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "all": [
+                          { "has": { "field": "right", "regex": "^[\"'`][^\\s\"'`]" } },
+                          {
+                            "has": {
+                              "field": "left",
+                              "not": { "any": [{ "kind": "string" }, { "kind": "template_string" }, { "regex": "[\"'`]$" }] }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  { "inside": { "stopBy": "end", "matches": "class-holder" } },
+                  { "not": { "inside": { "stopBy": { "matches": "class-holder" }, "matches": "not-class-text" } } }
+                ]
               },
               {
                 "kind": "template_substitution",
-                "inside": {
-                  "stopBy": "end",
-                  "matches": "class-holder"
-                }
+                "all": [
+                  {
+                    "any": [
+                      {
+                        "all": [
+                          { "follows": { "kind": "string_fragment", "regex": "\\S$" } },
+                          { "not": { "has": { "matches": "spaced-choice" } } }
+                        ]
+                      },
+                      { "precedes": { "kind": "string_fragment", "regex": "^\\S" } }
+                    ]
+                  },
+                  { "inside": { "stopBy": "end", "matches": "class-holder" } },
+                  { "not": { "inside": { "stopBy": { "matches": "class-holder" }, "matches": "not-class-text" } } }
+                ]
               }
             ]
           }
@@ -53,13 +106,6 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} builds className with a dynamic expression. Make each possible utility a full source literal."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} builds part of a class name at run time. Make each possible utility a full source literal." }
 }

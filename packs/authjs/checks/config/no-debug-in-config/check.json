@@ -1,1 +1,28 @@
-{"$schema":"../../../../../schema/check.v1.json","area":"config","cardinality":"singleton","dimension":"authjs.debug-config","feedback":{"message":"{symbol} enables debug in the auth config. Debug logs the OAuth flow; keep it out of committed config."},"id":"authjs/config/no-debug-in-config","impl":{"kind":"pattern","patterns":{"typescript":[{"id":"debug-in-config","rule":{"any":[{"kind":"pair","regex":"^debug\\s*:\\s*true\\b"},{"kind":"pair","regex":"^debug\\s*:\\s*1\\b"}]}}]}},"minSeverity":null,"params":{},"phase":["pre","stop","commit","ci"],"version":"1.0.0"}
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "area": "config",
+  "cardinality": "singleton",
+  "dimension": "authjs.debug-config",
+  "feedback": { "message": "{symbol} enables debug in the auth config. Debug logs the OAuth flow; keep it out of committed config." },
+  "id": "authjs/config/no-debug-in-config",
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "debug-in-config",
+          "rule": {
+            "all": [
+              { "any": [{ "kind": "pair", "regex": "^debug\\s*:\\s*true\\b" }, { "kind": "pair", "regex": "^debug\\s*:\\s*1\\b" }] },
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next-auth|@auth)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "minSeverity": null,
+  "params": {},
+  "phase": ["pre", "stop", "commit", "ci"],
+  "version": "1.0.0"
+}

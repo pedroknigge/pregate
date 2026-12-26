@@ -13,34 +13,15 @@
       "typescript": [
         {
           "id": "unkeyed-usestate",
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
           "rule": {
             "kind": "call_expression",
-            "all": [
-              {
-                "has": {
-                  "field": "function",
-                  "regex": "^useState$"
-                }
-              },
-              {
-                "has": {
-                  "field": "arguments",
-                  "regex": "^\\(\\s*\\)$"
-                }
-              }
-            ]
+            "all": [{ "has": { "field": "function", "regex": "^useState$" } }, { "has": { "field": "arguments", "regex": "^\\(\\s*\\)$" } }]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} calls useState with no key. Pass a key and an initializer so instances do not share one slot."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} calls useState with no key. Pass a key and an initializer so instances do not share one slot." }
 }

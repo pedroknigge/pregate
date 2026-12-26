@@ -13,42 +13,21 @@
       "typescript": [
         {
           "id": "anchor-navigation",
+          "since": { "dependencies": ["next"], "version": "0.0.0" },
           "rule": {
             "regex": "^<a\\b",
-            "has": {
-              "field": "name",
-              "kind": "identifier",
-              "regex": "^a$"
-            },
+            "has": { "field": "name", "kind": "identifier", "regex": "^a$" },
             "all": [
               {
                 "has": {
                   "regex": "^href\\s*=",
-                  "has": {
-                    "kind": "property_identifier",
-                    "regex": "^href$"
-                  },
+                  "has": { "kind": "property_identifier", "regex": "^href$" },
                   "all": [
                     {
                       "has": {
                         "any": [
-                          {
-                            "kind": "string",
-                            "has": {
-                              "kind": "string_fragment",
-                              "regex": "^/([^/]|$)"
-                            }
-                          },
-                          {
-                            "regex": "^\\{",
-                            "has": {
-                              "kind": "string",
-                              "has": {
-                                "kind": "string_fragment",
-                                "regex": "^/([^/]|$)"
-                              }
-                            }
-                          }
+                          { "kind": "string", "has": { "kind": "string_fragment", "regex": "^/([^/]|$)" } },
+                          { "regex": "^\\{", "has": { "kind": "string", "has": { "kind": "string_fragment", "regex": "^/([^/]|$)" } } }
                         ]
                       }
                     }
@@ -58,16 +37,9 @@
             ],
             "not": {
               "any": [
-                {
-                  "has": {
-                    "stopBy": "end",
-                    "kind": "property_identifier",
-                    "regex": "^download$"
-                  }
-                },
-                {
-                  "regex": "\\btarget\\s*=\\s*(\\{\\s*[\"']_blank[\"']\\s*\\}|[\"']_blank[\"'])"
-                }
+                { "has": { "stopBy": "end", "kind": "property_identifier", "regex": "^download$" } },
+                { "regex": "\\btarget\\s*=\\s*(\\{\\s*[\"']_blank[\"']\\s*\\}|[\"']_blank[\"'])" },
+                { "has": { "regex": "^href\\s*=\\s*\\{?\\s*[\"']/(api(/|[\"'])|[^\"'?#]*\\.[a-zA-Z0-9]{2,5}([?#]|[\"']))" } }
               ]
             }
           }
@@ -75,13 +47,6 @@
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} navigates inside the app with an anchor tag. Use the next/link component instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} navigates inside the app with an anchor tag. Use the next/link component instead." }
 }

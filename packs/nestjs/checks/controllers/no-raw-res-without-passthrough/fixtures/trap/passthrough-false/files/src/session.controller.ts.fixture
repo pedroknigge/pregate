@@ -1,4 +1,4 @@
-declare function Controller(prefix?: string): ClassDecorator;
+import { Controller } from "@nestjs/common";
 declare function Post(path?: string): MethodDecorator;
 declare function Res(opts?: { passthrough?: boolean }): ParameterDecorator;
 interface RawRes { status(c: number): RawRes; end(): void; }

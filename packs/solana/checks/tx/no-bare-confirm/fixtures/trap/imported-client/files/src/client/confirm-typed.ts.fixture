@@ -1,0 +1,3 @@
+import type { Connection } from "@solana/web3.js";
+
+export const settle = (chain: Connection, sig: string) => chain.confirmTransaction(sig);

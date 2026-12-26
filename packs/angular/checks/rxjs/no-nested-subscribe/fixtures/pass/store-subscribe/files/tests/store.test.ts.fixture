@@ -1,0 +1,5 @@
+import { store, bus } from "./store";
+
+store.subscribe((state) => {
+  bus.subscribe(state.name);
+});

@@ -1,0 +1,6 @@
+<script lang="ts">
+  import Button from "./Button.svelte";
+  let open = $State(false);
+</script>
+
+<Button onclick={() => (open = !open)}>{open}</Button>

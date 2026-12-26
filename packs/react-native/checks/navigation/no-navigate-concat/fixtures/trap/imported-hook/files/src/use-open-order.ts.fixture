@@ -1,0 +1,6 @@
+import { useNavigation } from "@react-navigation/native";
+
+export function useOpenOrder(suffix: string) {
+  const nav2 = useNavigation();
+  return () => nav2.navigate("Order" + suffix);
+}

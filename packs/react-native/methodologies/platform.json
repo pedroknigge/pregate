@@ -17,7 +17,7 @@
       },
       "why": "A div or button compiles but renders nothing on device, and the failure is silent until manual QA on a phone.",
       "fixHint": "Render View, Text, Image, TextInput, or Pressable instead of the DOM tag with the same name.",
-      "avoid": "Wrapping the DOM tag around a native child does not make it native. The outer tag still renders nothing.",
+      "avoid": "Wrapping the DOM tag around a native child does not make it native. The outer tag still renders nothing. Only JSX in a file that imports react-native, a common react-native-* UI library or @react-navigation is matched, and only the outermost DOM tag. An HTML string, a .web file, a \"use dom\" component and a branch that tests Platform.OS or isWeb pass.",
       "examples": {
         "pass": "pass/view-text",
         "fail": "fail/div-return"

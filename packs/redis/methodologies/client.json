@@ -17,7 +17,7 @@
       },
       "why": "An empty error handler swallows connection failures, so the app serves stale or missing data with no signal that Redis is down.",
       "fixHint": "Log the error and surface it to health checks or metrics. Keep the handler next to createClient so every client gets one.",
-      "avoid": "function () {} swallows the error the same way an empty arrow does. The keyword form is not a real handler. Shape mirrors postgres/client/no-empty-pool-error-handler so both packs flag the same callback spellings.",
+      "avoid": "function () {} swallows the error the same way an empty arrow does. The keyword form is not a real handler. Shape mirrors postgres/client/no-empty-pool-error-handler so both packs flag the same callback spellings. The receiver must be a Redis client. An empty error handler on a socket or a stream is not matched. It can also be a createClient call or a name that the file declares from new Redis, createClient or duplicate.",
       "examples": {
         "pass": "pass/logged-error",
         "fail": "fail/empty-arrow"

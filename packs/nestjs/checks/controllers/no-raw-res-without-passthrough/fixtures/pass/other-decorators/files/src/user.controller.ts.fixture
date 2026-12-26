@@ -1,0 +1,9 @@
+import { Get, JsonController, Res } from "routing-controllers";
+
+@JsonController()
+export class UserController {
+  @Get("/users")
+  list(@Res() res: { json(v: unknown): void }) {
+    return res.json([]);
+  }
+}

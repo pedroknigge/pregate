@@ -1,0 +1,3 @@
+import { Pool } from "undici";
+
+export const pool = new Pool("https://api.example.com", { connections: 10 });

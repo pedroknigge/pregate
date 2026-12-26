@@ -1,5 +1,5 @@
 interface Tx { get(ref: string): Promise<{ data(): { bal: number } }>; update(ref: string, d: Record<string, number>): void; }
-declare function runTransaction(db: unknown, fn: (tx: Tx) => Promise<void>): Promise<void>;
+import { runTransaction } from "firebase/firestore";
 export async function badTransfer(db: unknown, fromRef: string, toRef: string): Promise<void> {
   await runTransaction(db, async (tx) => {
     const fromSnap = await tx.get(fromRef);

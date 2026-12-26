@@ -1,4 +1,4 @@
-declare const admin: { initializeApp(cfg?: unknown): unknown };
+import * as admin from "firebase-admin";
 export const createAdmin = () => {
   return admin.initializeApp();
 };

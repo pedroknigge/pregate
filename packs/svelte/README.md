@@ -24,10 +24,10 @@ Ready-made combinations live in `packs/presets/`.
 | `SV-DERIVED-001` | `$derived` of an async function or an `await` (`$derived(async ...)`, `$derived(await ...)`). | The derivation stores a promise instead of the value and refires the request on each input change. | deny |
 | `SV-EFFECT-001` | An `async` callback passed directly to `$effect` (also `$effect.pre`, `$effect.root`). | The runtime receives a promise instead of a cleanup function, so teardown never runs. | deny |
 | `SV-INSPECT-001` | `$inspect(...)` calls, including `$inspect.trace(...)`. | A shipped `$inspect` logs internals on every state change. | deny |
-| `SV-DOLLAR-001` | Calling `$Uppercase(...)` functions that are not documented runes. | A hallucinated rune compiles as a call to something that does not exist. | deny |
+| `SV-DOLLAR-001` | Calling `$Uppercase(...)` functions that are not documented runes, in a `.svelte` or `.svelte.*` file. In a file that imports a capitalized name, which can be a store such as `$LL`, only a miscased rune is matched. | A hallucinated rune compiles as a call to something that does not exist. | deny |
 | `SV-EVT-001` | `createEventDispatcher()` calls. | Runes components notify parents through typed callback props. | deny |
 | `SV-LEGACY-001` | Imports (static, dynamic, or `require`) from `svelte/legacy`. | New code imports from `svelte`; legacy compat stays isolated. | deny |
-| `SV-TICK-001` | Bare `tick()` statements and un-awaited `tick().then(...)` chains. | Later lines run before the pending update landed. | deny |
+| `SV-TICK-001` | Bare `tick()` statements and un-awaited `tick().then(...)` chains in a file that imports from `svelte`. | Later lines run before the pending update landed. | deny |
 | `SV-MODULE-001` | Rune calls in a TS/JS file whose name is not `*.svelte.*`. | Svelte only compiles `.svelte` and `.svelte.js/.svelte.ts` files; elsewhere a rune is an undefined call. | deny |
 | `SV-ORPHAN-001` | `$effect` / `$effect.pre` outside any function in a `.svelte.*` module. | Module code has no parent effect, so Svelte throws `effect_orphan`; use `$effect.root`. | deny |
 | `SV-PROPS-001` | `$props`, `$props.id`, `$bindable` or `$host` in a `.svelte.*` module. | These runes are component-only; the compiler rejects them in modules. | deny |

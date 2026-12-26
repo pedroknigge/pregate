@@ -15,19 +15,36 @@
           "id": "index-in-code",
           "rule": {
             "kind": "call_expression",
-            "regex": "\\.(createIndex|ensureIndex|createIndexes)\\s*\\("
+            "all": [
+              {
+                "has": {
+                  "field": "function",
+                  "kind": "member_expression",
+                  "all": [{ "has": { "field": "property", "regex": "^(createIndex|ensureIndex|createIndexes)$" } }]
+                }
+              },
+              {
+                "any": [
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "regex": "^\\(\\s*\\{\\s*[\"'\\w$.]+\\s*:\\s*(-?1\\b|[\"'](text|hashed|2d|2dsphere|wildcard)[\"'])"
+                    }
+                  },
+                  {
+                    "all": [
+                      { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(mongodb|mongoose|@nestjs/mongoose|@typegoose)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } },
+                      { "not": { "has": { "field": "arguments", "regex": "^\\(\\s*[\"'`]" } } }
+                    ]
+                  }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} builds an index from application code. Declare indexes on the schema or in a migration instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} builds an index from application code. Declare indexes on the schema or in a migration instead." }
 }

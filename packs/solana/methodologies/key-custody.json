@@ -35,7 +35,7 @@
       },
       "why": "A leftover log prints key material to whatever stdout production captures. Static syntax cannot prove values or provenance across helpers and imports; see BACKLOG.md for this rule's uncaught flow and warning default.",
       "fixHint": "Log ids and balances, never mnemonics, secret keys, or seed phrases. Never ask for them either.",
-      "avoid": "Debug-level logging of the same values: debug output ships too.",
+      "avoid": "Debug-level logging of the same values: debug output ships too. A message that only names the key in a string, such as \"privateKey is not set\", prints no key and passes.",
       "examples": {
         "pass": "pass/log-balance",
         "fail": "fail/log-secret"

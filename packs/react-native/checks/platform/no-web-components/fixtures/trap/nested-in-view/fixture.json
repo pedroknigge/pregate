@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/profile.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      }
+    ]
+  },
+  "trap": {
+    "family": "nested-in-view",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A DOM tag inside a native View, in an arrow body with no return statement, still renders nothing on a device."
+  }
+}

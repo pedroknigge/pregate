@@ -140,7 +140,10 @@ version. The first listed name with evidence decides. Evidence is the nearest
 `package.json` range and, when one is installed, the copy under `node_modules`.
 A lower bound below the version wins, so an older package is not newly denied
 when a sibling has hoisted a newer install. An unreadable range such as
-`workspace:*` counts only from the installed copy. Put a `package.json` in the
+`workspace:*` counts only from the installed copy. The version `0.0.0` asks only
+whether a `package.json` above the file names the package, with any range. Use it
+for a rule about files that do not import their framework, such as a Nuxt
+composable or a component of a Next.js app. Put a `package.json` in the
 fixture tree when the rule depends on it.
 Static checks also accept implicit `paths`, `exclude` and `within` parameters;
 do not redeclare them in the check-specific parameter schema. `within` intersects

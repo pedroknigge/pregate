@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "knexfile.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "knex-config",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A knexfile has no driver import; the client key is the PostgreSQL evidence."
+  }
+}

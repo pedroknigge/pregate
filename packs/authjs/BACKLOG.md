@@ -21,6 +21,7 @@ claimed trap coverage.
 | AUTH-SERVER-001 | `import { getSession } from "../auth-client"`, where a barrel re-exports the client module. | Cross-file re-export resolution. |
 | AUTH-JWT-001 | `jwt: async (params) => spread(params)`, where a helper spreads `user` without a guard. | Parameter taint through helpers. |
 | AUTH-TOKEN-001 | `session: ({ session, token }) => ({ ...session, rt: token.rt })`, where `rt` holds the refresh value under a renamed field. | Value provenance, not just the `refreshToken` name. |
+| AUTH-JWT-SECRET-001 | A callbacks object in its own module with no `next-auth` or `@auth/*` import, not even a type. | Cross-file use of the object in the Auth.js config. |
 
 ## Product and provider rules
 

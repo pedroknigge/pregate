@@ -1,0 +1,4 @@
+export function watch(h: unknown): void {
+  const channel = supabase.channel("orders");
+  channel.on("postgres_changes", { event: "*", schema: "public", table: "orders" }, h).subscribe();
+}

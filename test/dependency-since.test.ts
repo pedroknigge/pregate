@@ -49,6 +49,19 @@ test("a nested Prisma 6 package is not denied by a root Prisma 7 install", () =>
   }), "packages/app/src/db.ts", since)).toBe(true);
 });
 
+test("a 0.0.0 floor asks only whether a manifest names the package", () => {
+  const present = { dependencies: ["nuxt"], version: "0.0.0" };
+  const applies = (files: Record<string, string>, rel = "apps/web/components/Cart.ts") => dependencySatisfies(read(files), rel, present);
+  for (const spec of ["^3.0.0", "latest", "catalog:", "workspace:*"]) {
+    expect(applies({ "apps/web/package.json": JSON.stringify({ devDependencies: { nuxt: spec } }) })).toBe(true);
+  }
+  expect(applies({ "package.json": JSON.stringify({ dependencies: { nuxt: "^4.0.0" } }) })).toBe(true);
+  expect(applies({ "apps/web/package.json": JSON.stringify({ dependencies: { next: "^16.0.0" } }) })).toBe(false);
+  expect(applies({ "apps/shop/package.json": JSON.stringify({ dependencies: { nuxt: "^4.0.0" } }) })).toBe(false);
+  expect(applies({ "node_modules/nuxt/package.json": JSON.stringify({ name: "nuxt", version: "4.0.0" }) })).toBe(false);
+  expect(applies({})).toBe(false);
+});
+
 const until = { dependencies: ["nuxt", "@nuxt/nitro-server"], version: "4.7.0" };
 const nuxt = (spec: string, field = "dependencies") => JSON.stringify({ [field]: { nuxt: spec } });
 

@@ -1,0 +1,5 @@
+import { $ZodCheck } from "./types";
+
+export function init(inst: unknown, def: unknown): void {
+  $ZodCheck.init(inst, def);
+}

@@ -17,7 +17,7 @@
       },
       "why": "A plain anchor to an internal route forces a full document reload and skips prefetching, losing the client-side navigation the router exists for.",
       "fixHint": "Replace the anchor with Link from next/link. Keep anchors for external URLs only.",
-      "avoid": "This advisory policy checks actual anchor nodes with literal root-relative href attributes, including expression-wrapped strings, anywhere in JSX. It ignores CMS HTML strings, unrelated attributes, external and protocol-relative URLs, an anchor with target=\"_blank\", and an anchor with a download attribute. Full reloads can be intentional; do not promote this suggestion without the project's navigation contract.",
+      "avoid": "This advisory policy checks actual anchor nodes with literal root-relative href attributes, including expression-wrapped strings, anywhere in JSX. It ignores CMS HTML strings, unrelated attributes, external and protocol-relative URLs, an anchor with target=\"_blank\", an anchor with a download attribute, and a path to a file or to /api. Full reloads can be intentional; do not promote this suggestion without the project's navigation contract.",
       "examples": {
         "pass": "pass/next-link",
         "fail": "fail/internal-anchor"

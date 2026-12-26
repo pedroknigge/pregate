@@ -13,27 +13,14 @@
       "typescript": [
         {
           "id": "unvalidated-body",
-          "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "^readBody$"
-            }
-          },
-          "files": [
-            "server/**",
-            "src/server/**"
-          ]
+          "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
+          "rule": { "kind": "call_expression", "has": { "field": "function", "regex": "^readBody$" } },
+          "files": ["server/**", "src/server/**"]
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
+  "phase": ["pre", "stop", "commit", "ci"],
   "feedback": {
     "message": "{symbol} reads the request body without validation. Use readValidatedBody with a schema so malformed payloads fail at the boundary."
   }

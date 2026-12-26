@@ -14,23 +14,20 @@
         {
           "id": "topromise-call",
           "rule": {
-            "kind": "call_expression",
-            "has": {
-              "field": "function",
-              "regex": "\\.toPromise$"
-            }
+            "all": [
+              { "kind": "call_expression", "has": { "field": "function", "regex": "\\.toPromise$" } },
+              {
+                "any": [
+                  { "has": { "field": "function", "has": { "field": "object", "regex": "\\$(\\(\\))?$|\\.pipe\\(" } } },
+                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(@angular|rxjs)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                ]
+              }
+            ]
           }
         }
       ]
     }
   },
-  "phase": [
-    "pre",
-    "stop",
-    "commit",
-    "ci"
-  ],
-  "feedback": {
-    "message": "{symbol} calls deprecated toPromise. Use firstValueFrom or lastValueFrom instead."
-  }
+  "phase": ["pre", "stop", "commit", "ci"],
+  "feedback": { "message": "{symbol} calls deprecated toPromise. Use firstValueFrom or lastValueFrom instead." }
 }

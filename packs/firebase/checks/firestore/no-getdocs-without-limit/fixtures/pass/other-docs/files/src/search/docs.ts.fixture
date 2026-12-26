@@ -1,0 +1,3 @@
+import { getDocs } from "./index-reader";
+
+export const all = () => getDocs();

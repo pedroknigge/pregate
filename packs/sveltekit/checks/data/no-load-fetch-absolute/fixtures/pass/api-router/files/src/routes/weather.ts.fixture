@@ -1,0 +1,6 @@
+import { Router } from "express";
+
+export const weather = Router().get("/", async (_req, res) => {
+  const upstream = await fetch("https://api.weather.example/now");
+  res.json(await upstream.json());
+});
