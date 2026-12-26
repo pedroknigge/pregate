@@ -1,0 +1,12 @@
+import { Cluster } from "ioredis";
+
+const client = new Cluster(nodes);
+
+export async function restore(): Promise<void> {
+  client.disconnect();
+  try {
+    await client.connect();
+  } finally {
+    clearTimeout(timer);
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "components/footer.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      },
+      {
+        "line": 4
+      },
+      {
+        "line": 5
+      },
+      {
+        "line": 6
+      }
+    ]
+  },
+  "trap": {
+    "family": "large-or-raster",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A large svg moves the layout, a missing height moves it too, and a raster file can be much larger than the box that shows it."
+  }
+}

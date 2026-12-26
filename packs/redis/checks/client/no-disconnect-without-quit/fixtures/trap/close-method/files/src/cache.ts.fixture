@@ -1,0 +1,13 @@
+import { createClient } from "redis";
+
+const client = createClient();
+
+export async function close(force = false): Promise<void> {
+  if (client.isOpen) client.disconnect();
+  if (force) return;
+  client.disconnect();
+}
+
+export const disconnect = async () => {
+  await client.disconnect();
+};

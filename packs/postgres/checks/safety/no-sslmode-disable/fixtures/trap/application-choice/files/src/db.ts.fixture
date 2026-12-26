@@ -1,0 +1,10 @@
+import { Pool } from "pg";
+
+const defaults = { ssl: false };
+
+export const pool = new Pool({
+  ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : undefined,
+});
+export const second = new Pool({
+  ssl: process.env.PGSSLMODE === "require" ? { rejectUnauthorized: false } : undefined,
+});

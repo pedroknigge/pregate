@@ -1,0 +1,5 @@
+export default {
+  buildEnd: (site) => {
+    console.log(`Wrote ${site.pages.length} pages`);
+  },
+};

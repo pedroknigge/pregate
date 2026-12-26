@@ -1,0 +1,10 @@
+import postgres from "postgres";
+
+const defaults = {
+  max: 10,
+  ssl: false,
+};
+
+export function secure(ssl, files) {
+  return ssl === true || ssl === "verify-full" ? files : { ...files, rejectUnauthorized: false };
+}

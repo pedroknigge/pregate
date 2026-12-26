@@ -1,0 +1,8 @@
+export function run(): void {
+  process.on("message", (job) => handle(job));
+}
+
+async function handle(job: Job): Promise<void> {
+  if (job.stop) process.exit(0);
+  process.send?.({ done: job.id });
+}

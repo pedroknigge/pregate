@@ -337,6 +337,12 @@
                                       "has": {
                                         "field": "property",
                                         "regex": "^(listen|createServer|serve|schedule|subscribe|consume)$"
+                                      },
+                                      "not": {
+                                        "has": {
+                                          "field": "object",
+                                          "regex": "[wW]atcher$"
+                                        }
                                       }
                                     }
                                   ]
@@ -483,7 +489,33 @@
             "**/playwright/**",
             "**/logger.*",
             "**/logging.*",
-            "**/logger/**"
+            "**/logger/**",
+            "docs/**",
+            "examples/**",
+            "example/**",
+            "playground/**",
+            "playgrounds/**",
+            "sandbox/**",
+            "demo/**",
+            "demos/**",
+            "fixtures/**",
+            "packages/*/docs/**",
+            "packages/*/examples/**",
+            "packages/*/example/**",
+            "packages/*/playground/**",
+            "packages/*/playgrounds/**",
+            "packages/*/sandbox/**",
+            "packages/*/demo/**",
+            "packages/*/demos/**",
+            "packages/*/fixtures/**",
+            "**/__fixtures__/**",
+            "**/.vitepress/**",
+            "**/.vuepress/**",
+            "**/.docusaurus/**",
+            "**/.storybook/**",
+            "{example,playground,sandbox,demo}.*",
+            "{build,watch,copy,prebuild,postbuild,preinstall,install,postinstall}.{js,cjs,mjs,ts,cts,mts}",
+            "remix.init/**"
           ]
         }
       ]

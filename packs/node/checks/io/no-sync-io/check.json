@@ -195,6 +195,12 @@
                                       "has": {
                                         "field": "property",
                                         "regex": "^(listen|createServer|serve|schedule|subscribe|consume)$"
+                                      },
+                                      "not": {
+                                        "has": {
+                                          "field": "object",
+                                          "regex": "[wW]atcher$"
+                                        }
                                       }
                                     }
                                   ]
@@ -288,6 +294,141 @@
                       }
                     ]
                   }
+                },
+                {
+                  "inside": {
+                    "stopBy": {
+                      "any": [
+                        {
+                          "kind": "function_declaration"
+                        },
+                        {
+                          "kind": "function_expression"
+                        },
+                        {
+                          "kind": "arrow_function"
+                        },
+                        {
+                          "kind": "generator_function"
+                        },
+                        {
+                          "kind": "generator_function_declaration"
+                        },
+                        {
+                          "kind": "method_definition"
+                        }
+                      ]
+                    },
+                    "kind": "method_definition",
+                    "has": {
+                      "field": "name",
+                      "regex": "^constructor$"
+                    }
+                  }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "regex": "(^|\\.)(readFileSync|existsSync|statSync)$"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "any": [
+                          {
+                            "any": [
+                              {
+                                "kind": "function_declaration"
+                              },
+                              {
+                                "kind": "method_definition"
+                              }
+                            ],
+                            "has": {
+                              "field": "name",
+                              "regex": "(?i)^((load|read|parse|resolve|init|setup|configure|create|build)\\w*)?(certificates?|certs?|tls|ssl|pgpass|passfile)(options|config|files?|context)?$|^(load|read|parse|resolve|init)(app|server|client|project|default)?(config|configuration|settings|options)(file)?$"
+                            }
+                          },
+                          {
+                            "any": [
+                              {
+                                "kind": "arrow_function"
+                              },
+                              {
+                                "kind": "function_expression"
+                              }
+                            ],
+                            "inside": {
+                              "any": [
+                                {
+                                  "any": [
+                                    {
+                                      "kind": "variable_declarator"
+                                    },
+                                    {
+                                      "kind": "public_field_definition"
+                                    }
+                                  ],
+                                  "has": {
+                                    "field": "name",
+                                    "regex": "(?i)^((load|read|parse|resolve|init|setup|configure|create|build)\\w*)?(certificates?|certs?|tls|ssl|pgpass|passfile)(options|config|files?|context)?$|^(load|read|parse|resolve|init)(app|server|client|project|default)?(config|configuration|settings|options)(file)?$"
+                                  }
+                                },
+                                {
+                                  "kind": "pair",
+                                  "has": {
+                                    "field": "key",
+                                    "regex": "(?i)^((load|read|parse|resolve|init|setup|configure|create|build)\\w*)?(certificates?|certs?|tls|ssl|pgpass|passfile)(options|config|files?|context)?$|^(load|read|parse|resolve|init)(app|server|client|project|default)?(config|configuration|settings|options)(file)?$"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "not": {
+                        "inside": {
+                          "stopBy": "end",
+                          "any": [
+                            {
+                              "kind": "function_declaration"
+                            },
+                            {
+                              "kind": "function_expression"
+                            },
+                            {
+                              "kind": "arrow_function"
+                            },
+                            {
+                              "kind": "generator_function"
+                            },
+                            {
+                              "kind": "generator_function_declaration"
+                            },
+                            {
+                              "kind": "method_definition"
+                            }
+                          ],
+                          "has": {
+                            "any": [
+                              {
+                                "kind": "identifier"
+                              },
+                              {
+                                "kind": "formal_parameters"
+                              }
+                            ],
+                            "regex": "^\\(?\\s*(async\\s+)?[^)]*\\b(req|request|res|response|ctx|context|event|reply|job|message|socket)\\b"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -327,7 +468,33 @@
             "**/test-utils/**",
             "**/test-utils.*",
             "**/cypress/**",
-            "**/playwright/**"
+            "**/playwright/**",
+            "docs/**",
+            "examples/**",
+            "example/**",
+            "playground/**",
+            "playgrounds/**",
+            "sandbox/**",
+            "demo/**",
+            "demos/**",
+            "fixtures/**",
+            "packages/*/docs/**",
+            "packages/*/examples/**",
+            "packages/*/example/**",
+            "packages/*/playground/**",
+            "packages/*/playgrounds/**",
+            "packages/*/sandbox/**",
+            "packages/*/demo/**",
+            "packages/*/demos/**",
+            "packages/*/fixtures/**",
+            "**/__fixtures__/**",
+            "**/.vitepress/**",
+            "**/.vuepress/**",
+            "**/.docusaurus/**",
+            "**/.storybook/**",
+            "{example,playground,sandbox,demo}.*",
+            "{build,watch,copy,prebuild,postbuild,preinstall,install,postinstall}.{js,cjs,mjs,ts,cts,mts}",
+            "remix.init/**"
           ]
         }
       ]

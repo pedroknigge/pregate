@@ -1,0 +1,4 @@
+import postgres from "postgres";
+
+export const sql = postgres({ ssl: { rejectUnauthorized: false } });
+export const url = "postgres://db.internal/app?sslmode=disable";

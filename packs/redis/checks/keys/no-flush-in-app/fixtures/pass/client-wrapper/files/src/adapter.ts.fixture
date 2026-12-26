@@ -1,0 +1,11 @@
+import type { RedisClientType } from "redis";
+
+export class Adapter {
+  constructor(private raw: RedisClientType) {}
+  async get(key: string): Promise<string | null> {
+    return await this.raw.get(key);
+  }
+  async flushall(): Promise<string> {
+    return await this.raw.flushAll();
+  }
+}

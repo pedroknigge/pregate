@@ -117,7 +117,7 @@
       "id": "DRIZ-DELETE-001",
       "check": "drizzle/queries/no-unbounded-delete",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Drizzle ORM documentation, SQL Delete (orm.drizzle.team)",
         "locator": "https://orm.drizzle.team/docs/delete",
@@ -125,7 +125,7 @@
       },
       "why": "Forgetting .where(eq(...)) on db.delete(table) or tx.delete(table) silently truncates the entire table in production.",
       "fixHint": "Chain .where(eq(table.id, id)) onto db.delete(table) before awaiting or returning the query.",
-      "avoid": "Matches db.delete(...) and tx.delete(...) calls that are not wrapped in a .where(...) call within the same expression.",
+      "avoid": "Matches db.delete(...) and tx.delete(...) calls that are not wrapped in a .where(...) call within the same expression. The syntax does not show whether the one argument is a table or an entry of a key-value store, so the default is warn.",
       "examples": {
         "pass": "pass/delete-with-where",
         "fail": "fail/bare-db-delete"

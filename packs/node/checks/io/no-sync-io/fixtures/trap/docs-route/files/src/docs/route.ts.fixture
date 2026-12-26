@@ -1,0 +1,5 @@
+import { readFileSync } from "node:fs";
+
+export async function GET(request: Request): Promise<Response> {
+  return new Response(readFileSync("docs/index.html", "utf8"));
+}

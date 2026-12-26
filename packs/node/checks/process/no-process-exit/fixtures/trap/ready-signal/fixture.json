@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/server.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "ready-signal",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A process manager gets a ready signal from a server. The server is not a child that must stop by itself."
+  }
+}

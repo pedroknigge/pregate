@@ -20,7 +20,13 @@
               { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(pg|pg-pool|pg-promise|postgres|slonik|@neondatabase/serverless|@vercel/postgres)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ],
             "not": { "regex": "(statement_timeout|idleTimeoutMillis|query_timeout)" }
-          }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/*.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         }
       ]
     }

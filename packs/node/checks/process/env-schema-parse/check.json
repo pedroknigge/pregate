@@ -235,6 +235,83 @@
                       }
                     }
                   }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "property",
+                        "pattern": "$NAME"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "program",
+                        "has": {
+                          "stopBy": {
+                            "kind": "program"
+                          },
+                          "kind": "property_identifier",
+                          "pattern": "$NAME",
+                          "inside": {
+                            "kind": "member_expression",
+                            "regex": "^process\\.env\\.\\w+$",
+                            "any": [
+                              {
+                                "nthChild": 1,
+                                "inside": {
+                                  "kind": "arguments",
+                                  "inside": {
+                                    "kind": "call_expression",
+                                    "has": {
+                                      "field": "function",
+                                      "regex": "^(invariant|assert(\\.ok)?)$"
+                                    },
+                                    "inside": {
+                                      "kind": "expression_statement",
+                                      "inside": {
+                                        "kind": "program"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "inside": {
+                                  "kind": "unary_expression",
+                                  "regex": "^!",
+                                  "inside": {
+                                    "kind": "parenthesized_expression",
+                                    "inside": {
+                                      "field": "condition",
+                                      "kind": "if_statement",
+                                      "has": {
+                                        "field": "consequence",
+                                        "any": [
+                                          {
+                                            "kind": "throw_statement"
+                                          },
+                                          {
+                                            "has": {
+                                              "kind": "throw_statement"
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "inside": {
+                                        "kind": "program"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               ]
             }

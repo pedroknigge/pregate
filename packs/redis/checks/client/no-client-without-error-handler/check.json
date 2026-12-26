@@ -72,7 +72,13 @@
                 }
               }
             ]
-          }
+          },
+          "ignores": [
+            "**/*.test.*", "**/*.spec.*", "**/*.e2e.*", "**/*.e2e-spec.*", "**/*.test-d.*", "**/__tests__/**", "**/__mocks__/**",
+            "**/test/**", "**/tests/**", "**/test-d/**", "**/e2e/**", "**/test.*", "**/bench/**", "**/benches/**",
+            "**/benchmark/**", "**/benchmarks/**", "**/*.bench.*", "**/*.setup.*", "**/*global-setup.*", "**/*globalSetup.*",
+            "**/setupTests.*", "**/setup-tests.*", "**/test-utils/**", "**/test-utils.*", "**/cypress/**", "**/playwright/**"
+          ]
         }
       ]
     }

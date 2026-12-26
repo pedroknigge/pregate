@@ -1,0 +1,10 @@
+import { readFileSync, readdirSync } from "node:fs";
+
+export class Templates {
+  readonly layout: string;
+  readonly names: string[];
+  constructor(dir: string) {
+    this.layout = readFileSync(dir + "/layout.html", "utf8");
+    this.names = readdirSync(dir);
+  }
+}

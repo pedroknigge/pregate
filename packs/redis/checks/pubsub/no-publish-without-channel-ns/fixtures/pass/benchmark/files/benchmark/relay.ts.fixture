@@ -1,0 +1,4 @@
+import { createClient } from "redis";
+
+const publisher = createClient();
+await publisher.publish("updates", "x");

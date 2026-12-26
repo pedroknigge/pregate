@@ -1,0 +1,20 @@
+import type { Redis } from "ioredis";
+
+export class Connection {
+  constructor(private client: Redis) {}
+
+  async disconnect(wait = true): Promise<void> {
+    if (!wait) return this.client.disconnect();
+    const ended = new Promise((resolve) => this.client.once("end", resolve));
+    this.client.disconnect();
+    await ended;
+  }
+
+  async close(force = false): Promise<void> {
+    if (force) {
+      this.client.disconnect();
+    } else {
+      await this.client.quit();
+    }
+  }
+}

@@ -43,7 +43,7 @@
       },
       "why": "sslmode=disable, ssl false, or rejectUnauthorized false leaves the database link cleartext or MITM-able, exposing credentials and row data.",
       "fixHint": "Use sslmode=require or verify-full in the URL, or ssl with rejectUnauthorized true and the CA. Scope any exception to local-only config, not code.",
-      "avoid": "Moving the disable into the connection URL is the same open link as the ssl flag. The ssl and rejectUnauthorized keys count only in a file with PostgreSQL evidence, so an HTTPS request in a test passes. sslmode=disable for localhost passes.",
+      "avoid": "Moving the disable into the connection URL is the same open link as the ssl flag. The ssl and rejectUnauthorized keys count only in a file with PostgreSQL evidence, so an HTTPS request in a test passes. sslmode=disable for localhost passes. Tests, benchmarks and test setup files are ignored. The source of a driver that lets its caller select the mode passes: rejectUnauthorized false in a ternary that compares the mode with verify-full or verify-ca, and ssl false in an object named defaults in a file with that comparison. A ternary on NODE_ENV or on the mode require is reported.",
       "examples": {
         "pass": "pass/verify-full",
         "fail": "fail/ssl-false"
@@ -61,7 +61,7 @@
       },
       "why": "A pool with no statement or idle timeout lets one stuck query pin a connection indefinitely until the pool is exhausted.",
       "fixHint": "Set statement_timeout for statements and idleTimeoutMillis for idle clients on every Pool, sized from the slowest legitimate query.",
-      "avoid": "Tuning max alone sizes the pool; it does not bound a runaway statement.",
+      "avoid": "Tuning max alone sizes the pool; it does not bound a runaway statement. Tests, benchmarks and test setup files are ignored.",
       "examples": {
         "pass": "pass/statement-timeout",
         "fail": "fail/bare-pool"

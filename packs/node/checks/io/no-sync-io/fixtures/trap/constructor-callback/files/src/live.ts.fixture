@@ -1,0 +1,9 @@
+import { readFileSync } from "node:fs";
+
+export class Live {
+  constructor(server: Server) {
+    server.on("request", (req, res) => {
+      res.end(readFileSync("index.html"));
+    });
+  }
+}

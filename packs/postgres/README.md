@@ -25,8 +25,8 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `PG-ROWS-001` | Chained reads off `rows[0]` (`rows[0].field`) in a file that imports a driver or calls `.query(`. A `COUNT` query always gives a row, so the default is a warning. | An empty result makes `rows[0]` undefined and the read throws. | warn |
 | `PG-RELEASE-001` | `const c = await pool.connect()` with a `c.query` and no `c.release`, `return c` or release helper that takes `c` in the block that declares it. | An unreleased client leaks a pool slot; an empty pool makes every checkout wait forever. | warn |
 | `PG-CONCAT-001` | `+`, `+=` or `${}` in the first SQL argument of `.query(`, or in the `text` field of a config object (also through ternaries and `??`/`\|\|`/`&&` fallbacks). | Concatenated values are parsed as SQL: injection. Complements VP-SQL. | deny |
-| `PG-SSL-001` | `ssl: false` or `rejectUnauthorized: false` in a file with PostgreSQL evidence, and `sslmode=disable` for a host other than localhost. | Cleartext or MITM-able database link exposes credentials and rows. | deny |
-| `PG-TIMEOUT-001` | `new Pool(` with no `statement_timeout`, `idleTimeoutMillis`, or `query_timeout`. | One runaway query can hold a connection forever and starve the pool. | deny |
+| `PG-SSL-001` | `ssl: false` or `rejectUnauthorized: false` in a file with PostgreSQL evidence, and `sslmode=disable` for a host other than localhost. Not in tests, or in driver source that lets the caller select `verify-full`. | Cleartext or MITM-able database link exposes credentials and rows. | deny |
+| `PG-TIMEOUT-001` | `new Pool(` with no `statement_timeout`, `idleTimeoutMillis`, or `query_timeout`. Not in tests or benchmarks. | One runaway query can hold a connection forever and starve the pool. | deny |
 | `PG-IDENT-001` | A `$n` placeholder after `FROM`, `INSERT INTO`, `UPDATE`, `JOIN`, `TABLE`, `ORDER BY` or `GROUP BY` in `.query(` text. | Parameters carry values, not identifiers: the query fails, or `ORDER BY $1` silently does not sort. | deny |
 | `PG-TX-ROLLBACK-001` | A `try` block running `client.query('BEGIN')` without a `catch` block running `client.query('ROLLBACK')`. | Releasing a pooled client without `ROLLBACK` leaves the connection in an aborted transaction state for the next request. | deny |
 
@@ -41,7 +41,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/postgres` runs **88** real fixtures. Every check has at least
+`pregate rules test packs/postgres` runs **93** real fixtures. Every check has at least
 two pass, two fail, and one failing trap with exact lines: the exported singleton
 Client, the `function () {}` error handler, the backtick BEGIN, the parameterized
 `pg_sleep` template, the `${rows[0].field}` template, the backtick query

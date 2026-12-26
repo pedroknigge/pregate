@@ -1,0 +1,9 @@
+import fs from "node:fs";
+
+function certificates(options: Options): Files {
+  return { ca: fs.readFileSync(options.ca), key: fs.readFileSync(options.key) };
+}
+
+const loadConfig = (file: string) => JSON.parse(fs.readFileSync(file, "utf8"));
+
+export const connect = (options: Options) => open(certificates(options), loadConfig(options.file));

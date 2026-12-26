@@ -1,0 +1,6 @@
+export class ChildProcessor {
+  async stop(): Promise<void> {
+    await this.current;
+    process.exit(0);
+  }
+}
