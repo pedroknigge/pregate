@@ -1,8 +1,8 @@
 # PREGATE documentation
 
-Use this index for the current product contract. 0.0.32 is the published release.
+Use this index for the current product contract. 0.0.33 is the published release.
 [v0.0.1 release notes](releases/0.0.1.md) record the first public tag, and the
-[changelog](../CHANGELOG.md) records 0.0.32. Historical research is evidence for
+[changelog](../CHANGELOG.md) records 0.0.33. Historical research is evidence for
 its recorded candidate, not proof that a later candidate passes.
 
 ## Start and use the tool
@@ -175,6 +175,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 | [releases/0.0.30.md](releases/0.0.30.md) | Product/reference |
 | [releases/0.0.31.md](releases/0.0.31.md) | Product/reference |
 | [releases/0.0.32.md](releases/0.0.32.md) | Product/reference |
+| [releases/0.0.33.md](releases/0.0.33.md) | Product/reference |
 | [releases/0.0.4.md](releases/0.0.4.md) | Product/reference |
 | [releases/0.0.5.md](releases/0.0.5.md) | Product/reference |
 | [releases/0.0.6.md](releases/0.0.6.md) | Product/reference |

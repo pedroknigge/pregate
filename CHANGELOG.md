@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.33] - 2026-12-26
+
+Patch release that makes each hook on Windows about 200 ms faster and updates the parser runtime. No rule changed.
+
 ### Changed
 
 - **Windows hooks start faster.** The Windows engine now contains bytecode, like the other targets. On `windows-latest`, each hook takes about 200 ms less (p50 of a 200-line edit: 884 to 923 ms before, 678 to 712 ms after). The binary is 17 MB larger.
