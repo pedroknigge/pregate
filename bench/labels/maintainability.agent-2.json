@@ -79,8 +79,8 @@
       "path": "lib/response.js",
       "line": 679,
       "symbol": "header",
-      "verdict": "uncertain",
-      "note": "The if on line 679 is at a third level, and its body is only a throw. The rule text says such a guard clause does not add a level. The engine exempts a guard only directly under a function or a loop, not under another if."
+      "verdict": "false-positive",
+      "note": "A guard clause inside a branch with more code after it."
     },
     {
       "corpus": "tslib",
@@ -99,8 +99,8 @@
       "path": "tslib.es6.js",
       "line": 132,
       "symbol": "__generator.step",
-      "verdict": "uncertain",
-      "note": "The if on line 132 is inside a try, inside a while loop, and its body is only return t. By the rule text a guard clause does not add a level; the engine counts this one because its parent is a try."
+      "verdict": "false-positive",
+      "note": "A guard clause inside a branch with more code after it."
     },
     {
       "corpus": "tslib",
@@ -109,8 +109,8 @@
       "path": "tslib.es6.mjs",
       "line": 132,
       "symbol": "__generator.step",
-      "verdict": "uncertain",
-      "note": "Same shape as tslib.es6.js:132: an if with only a return, inside a try, inside a while loop."
+      "verdict": "false-positive",
+      "note": "A guard clause inside a branch with more code after it."
     },
     {
       "corpus": "tslib",

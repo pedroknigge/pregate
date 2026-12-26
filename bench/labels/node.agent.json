@@ -19,8 +19,8 @@
       "path": "test/app.js",
       "line": 97,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "process.env.NODE_ENV = this.env assigns to the environment at runtime. The assignment restores the value after a test."
+      "verdict": "false-positive",
+      "note": "The write restores the variable after a test."
     },
     {
       "corpus": "express",

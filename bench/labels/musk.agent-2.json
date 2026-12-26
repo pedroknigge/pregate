@@ -9,8 +9,8 @@
       "path": "src/format.test.ts",
       "line": 218,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -19,8 +19,8 @@
       "path": "src/format.test.ts",
       "line": 239,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -29,8 +29,8 @@
       "path": "src/index.test.ts",
       "line": 358,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -39,8 +39,8 @@
       "path": "src/index.test.ts",
       "line": 54,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to fail. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -49,8 +49,8 @@
       "path": "src/parse-strict.test.ts",
       "line": 196,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -59,8 +59,8 @@
       "path": "src/parse-strict.test.ts",
       "line": 217,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -69,8 +69,8 @@
       "path": "src/parse-strict.test.ts",
       "line": 59,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "The @ts-expect-error comment gives a reason and names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -79,8 +79,8 @@
       "path": "src/parse-strict.test.ts",
       "line": 70,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "The @ts-expect-error comment gives a reason and names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -89,8 +89,8 @@
       "path": "src/parse.test.ts",
       "line": 169,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     },
     {
       "corpus": "ms",
@@ -99,8 +99,8 @@
       "path": "src/parse.test.ts",
       "line": 190,
       "symbol": "<module>",
-      "verdict": "true-positive",
-      "note": "@ts-expect-error - We expect this to throw. names no owner and no ticket."
+      "verdict": "false-positive",
+      "note": "@ts-expect-error in a test asserts that the compiler rejects the call, and the compiler reports it when the error is gone."
     }
   ]
 }

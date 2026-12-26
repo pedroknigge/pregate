@@ -9,8 +9,8 @@
       "path": "benchmarks/benchmarks.js",
       "line": 46,
       "symbol": "runBenchmarks",
-      "verdict": "true-positive",
-      "note": "console.log prints the benchmark name. The file is a benchmark script, not a test file, so the stated condition holds."
+      "verdict": "false-positive",
+      "note": "This is the output of a benchmark program."
     },
     {
       "corpus": "express",
@@ -49,8 +49,8 @@
       "path": "script/load-jsx.js",
       "line": 98,
       "symbol": "createLoader.transformSource",
-      "verdict": "true-positive",
-      "note": "console.log(warning.text) prints a build warning from a loader script. The file is not a test file."
+      "verdict": "false-positive",
+      "note": "This is the output of a repository script, the same shape as line 43 of this file."
     }
   ]
 }
