@@ -1,0 +1,5 @@
+import fs from "node:fs";
+
+setInterval(() => {
+  fs.writeFileSync("state.json", JSON.stringify(state));
+}, 1000);

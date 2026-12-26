@@ -1,0 +1,5 @@
+export async function send(chunks) {
+  for (const chunk of chunks) {
+    await Promise.all(chunk.map((item) => post(item)));
+  }
+}

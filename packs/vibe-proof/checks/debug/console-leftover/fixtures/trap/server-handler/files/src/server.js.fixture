@@ -1,0 +1,9 @@
+const express = require("express");
+const path = require("path");
+
+const app = express();
+app.post("/login", (req, res) => {
+  console.log(req.body);
+  res.sendFile(path.resolve("ok.html"));
+});
+app.listen(3000);

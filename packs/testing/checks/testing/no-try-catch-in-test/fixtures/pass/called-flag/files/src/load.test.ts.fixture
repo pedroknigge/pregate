@@ -1,0 +1,10 @@
+test("load rejects", async () => {
+  let called = false;
+  try {
+    await load();
+  } catch (error) {
+    called = true;
+    expect(error.code).toBe("ENOENT");
+  }
+  expect(called).toBe(true);
+});

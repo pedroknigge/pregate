@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/token.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "fallback-secret",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A default is not an optional flag. The missing secret is accepted at the moment of use."
+  }
+}

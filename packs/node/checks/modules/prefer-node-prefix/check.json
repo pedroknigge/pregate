@@ -14,93 +14,128 @@
         {
           "id": "bare-builtin",
           "rule": {
-            "kind": "string_fragment",
-            "regex": "^(fs|path|os|crypto|events|stream|util|child_process|http|https|url|assert|buffer|querystring|zlib|readline|worker_threads|cluster|dgram|dns|net|tls|perf_hooks|async_hooks)(/.*)?$",
-            "inside": {
-              "any": [
-                {
-                  "inside": {
-                    "field": "source",
-                    "any": [
-                      {
-                        "kind": "import_statement"
-                      },
-                      {
-                        "kind": "export_statement"
-                      },
-                      {
-                        "kind": "import_require_clause"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "nthChild": {
-                    "position": 1,
-                    "ofRule": {
-                      "not": {
-                        "kind": "comment"
-                      }
-                    }
-                  },
-                  "inside": {
-                    "kind": "arguments",
-                    "inside": {
-                      "field": "arguments",
-                      "kind": "call_expression",
-                      "has": {
-                        "field": "function",
+            "all": [
+              {
+                "kind": "string_fragment",
+                "regex": "^(fs|path|os|crypto|events|stream|util|child_process|http|https|url|assert|buffer|querystring|zlib|readline|worker_threads|cluster|dgram|dns|net|tls|perf_hooks|async_hooks)(/(promises|posix|win32|types|strict|web|consumers))?$",
+                "inside": {
+                  "any": [
+                    {
+                      "inside": {
+                        "field": "source",
                         "any": [
                           {
-                            "kind": "import"
+                            "kind": "import_statement"
                           },
                           {
-                            "kind": "identifier",
-                            "regex": "^require$"
+                            "kind": "export_statement"
                           },
                           {
-                            "kind": "member_expression",
-                            "all": [
-                              {
-                                "has": {
-                                  "field": "object",
-                                  "kind": "identifier",
-                                  "regex": "^module$"
-                                }
-                              },
-                              {
-                                "has": {
-                                  "field": "property",
-                                  "kind": "property_identifier",
-                                  "regex": "^require$"
-                                }
-                              }
-                            ]
+                            "kind": "import_require_clause"
                           }
                         ]
                       }
-                    }
-                  }
-                }
-              ],
-              "all": [
-                {
-                  "any": [
-                    {
-                      "kind": "string"
                     },
                     {
-                      "kind": "template_string",
-                      "not": {
+                      "nthChild": {
+                        "position": 1,
+                        "ofRule": {
+                          "not": {
+                            "kind": "comment"
+                          }
+                        }
+                      },
+                      "inside": {
+                        "kind": "arguments",
+                        "inside": {
+                          "field": "arguments",
+                          "kind": "call_expression",
+                          "has": {
+                            "field": "function",
+                            "any": [
+                              {
+                                "kind": "import"
+                              },
+                              {
+                                "kind": "identifier",
+                                "regex": "^require$"
+                              },
+                              {
+                                "kind": "member_expression",
+                                "all": [
+                                  {
+                                    "has": {
+                                      "field": "object",
+                                      "kind": "identifier",
+                                      "regex": "^module$"
+                                    }
+                                  },
+                                  {
+                                    "has": {
+                                      "field": "property",
+                                      "kind": "property_identifier",
+                                      "regex": "^require$"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  ],
+                  "all": [
+                    {
+                      "any": [
+                        {
+                          "kind": "string"
+                        },
+                        {
+                          "kind": "template_string",
+                          "not": {
+                            "has": {
+                              "kind": "template_substitution"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "not": {
+                  "all": [
+                    {
+                      "regex": "^(assert|buffer|crypto|events|http|https|os|path|querystring|stream|url|util|zlib)$"
+                    },
+                    {
+                      "inside": {
+                        "stopBy": "end",
+                        "kind": "program",
                         "has": {
-                          "kind": "template_substitution"
+                          "stopBy": "end",
+                          "any": [
+                            {
+                              "kind": "import_statement",
+                              "has": {
+                                "field": "source",
+                                "regex": "^.(react|react-dom|react-dom/client|preact|preact/hooks|vue|svelte|solid-js|next/(link|image|head|router|navigation|dynamic)).$"
+                              }
+                            },
+                            {
+                              "kind": "expression_statement",
+                              "regex": "^.use client.;?$"
+                            }
+                          ]
                         }
                       }
                     }
                   ]
                 }
-              ]
-            }
+              }
+            ]
           }
         }
       ]

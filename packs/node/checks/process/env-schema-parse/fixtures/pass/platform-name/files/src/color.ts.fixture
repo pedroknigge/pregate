@@ -1,0 +1,2 @@
+export const color = process.env.NO_COLOR;
+export const host = process.env.VERCEL_URL;

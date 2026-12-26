@@ -1,0 +1,6 @@
+import { readFileSync } from "node:fs";
+import { Worker } from "bullmq";
+
+const worker = new Worker("email", async (job) => {
+  await send(readFileSync(job.data.template, "utf8"));
+});

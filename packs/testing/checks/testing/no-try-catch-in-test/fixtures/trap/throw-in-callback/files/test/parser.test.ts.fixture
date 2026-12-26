@@ -1,0 +1,11 @@
+import { expect, test } from "vitest";
+
+test("reports a callback error", () => {
+  try {
+    parse(() => {
+      throw new Error("inner");
+    });
+  } catch (error) {
+    expect(error.message).toBe("inner");
+  }
+});

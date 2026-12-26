@@ -1,0 +1,2 @@
+// The generated file starts with eslint-disable, so skip it.
+export const skip = true;

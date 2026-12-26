@@ -1,0 +1,7 @@
+export async function poll(problems) {
+  let found = await problems();
+  while (found.length > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    found = await problems();
+  }
+}

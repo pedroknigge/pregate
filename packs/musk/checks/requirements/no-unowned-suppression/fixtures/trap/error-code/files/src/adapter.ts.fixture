@@ -1,0 +1,2 @@
+// @ts-expect-error TS2345 wrong argument
+export const first = adapter.first(1);

@@ -1,0 +1,10 @@
+import { expect, test } from "vitest";
+
+test("prints help", () => {
+  try {
+    program.parse(["--help"]);
+  } catch (error) {
+    /* empty */
+  }
+  expect(help).toHaveBeenCalled();
+});

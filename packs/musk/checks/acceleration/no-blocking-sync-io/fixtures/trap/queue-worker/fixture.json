@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/workers/email.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "queue-worker",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A queue worker exports nothing and starts no HTTP server, but it is a long-running process, not a one-shot program."
+  }
+}

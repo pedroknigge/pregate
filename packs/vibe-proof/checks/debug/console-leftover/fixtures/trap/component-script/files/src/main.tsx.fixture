@@ -1,0 +1,4 @@
+import { useUser } from "react";
+
+const user = useUser();
+console.log(user);

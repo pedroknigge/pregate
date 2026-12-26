@@ -1,0 +1,5 @@
+import { Buffer } from "buffer/";
+import EventEmitter from "events/events.js";
+
+export const emitter = new EventEmitter();
+export const empty = Buffer.alloc(0);

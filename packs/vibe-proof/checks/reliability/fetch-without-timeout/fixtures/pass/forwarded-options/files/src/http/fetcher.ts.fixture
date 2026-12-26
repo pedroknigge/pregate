@@ -1,0 +1,4 @@
+export const spread = (...args: Parameters<typeof fetch>) => fetch(...args);
+export const passed = (url: string, init?: RequestInit) => fetch(url, init);
+export const merged = (url: string, init?: RequestInit) => fetch(url, { ...init, method: "POST" });
+export const config = (url: string, body: unknown, options: Options) => axios.post(url, body, options);

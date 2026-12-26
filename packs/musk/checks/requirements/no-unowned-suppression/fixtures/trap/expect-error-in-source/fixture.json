@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/parse.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "expect-error-in-source",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "Outside a test, @ts-expect-error hides a type error of the product code."
+  }
+}

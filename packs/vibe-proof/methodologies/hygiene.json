@@ -17,7 +17,7 @@
       ],
       "check": "vibe-proof/debug/console-leftover",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "vibe-proof auditor checklist",
         "locator": "Maintainability, debug leftovers",
@@ -25,7 +25,7 @@
       },
       "why": "A leftover log prints invoices, ids, and payloads to whatever stdout production captures.",
       "fixHint": "Delete the call, or log through the application's logger at the level the operation actually needs. console.error and console.warn are left for real failures. Keep a command-line program's output in bin/, cli/ or scripts/, or give the file a #! line.",
-      "avoid": "console[\"log\"] is the same call. Moving the call into a test file is fine because tests are ignored. Renaming to console.info is not. Only a call that prints a value is reported; fixed text such as a start message is not. The syntax does not say whether a printed value is intended output: exclude the paths of a tool that prints on purpose.",
+      "avoid": "console[\"log\"] is the same call. Renaming to console.info is not a fix. Tests, benchmarks, repository scripts, bin/, cli/, tool configuration, test setup and seed files are ignored. Only a call that prints a value is reported; fixed text, a message in a listen callback, a logger module (logger.*, logging.* or logger/) and a branch that only development takes are not. The output of a program is left alone: a file that imports a command-line parser or prompt library, or a file that exports nothing and imports a Node.js builtin. A file that starts a server, a timer loop, a schedule, a queue worker or a message handler is a service and not a program. In any other file with imports and no export, only the top-level statements are left alone, unless it imports a user interface library. The syntax does not say whether a printed value is intended output, so the default is warn.",
       "examples": {
         "pass": "pass/console-error",
         "fail": "fail/console-log"

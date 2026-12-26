@@ -1,1 +1,1 @@
-{"language": "typescript","params": {},"target": "src/exports/legacy.ts","before": null,"expect": {"verdict": "fail","violations": [{"line": 1}]},"$schema": "../../../../../../../schema/fixture.v1.json"}
+{"language": "typescript","params": {},"target": "src/exports/legacy.ts","before": null,"expect": {"verdict": "fail","violations": [{"line": 2}]},"$schema": "../../../../../../../schema/fixture.v1.json"}

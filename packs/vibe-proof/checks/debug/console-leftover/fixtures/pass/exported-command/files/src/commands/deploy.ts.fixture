@@ -1,0 +1,7 @@
+import { Command } from "commander";
+import { existsSync, readFileSync } from "node:fs";
+
+export const deploy = new Command("deploy").action((options) => {
+  if (!existsSync(options.file)) process.exit(1);
+  console.log(readFileSync(options.file, "utf8"));
+});

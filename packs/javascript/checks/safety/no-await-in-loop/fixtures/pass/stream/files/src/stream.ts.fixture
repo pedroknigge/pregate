@@ -1,0 +1,8 @@
+export async function copy(source, writer) {
+  for await (const chunk of source) {
+    await store(chunk);
+  }
+  for (const chunk of [1, 2]) {
+    await writer.write(chunk);
+  }
+}

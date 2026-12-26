@@ -1,3 +1,5 @@
 exports.handler = function run() {
   return 1;
 };
+
+export const name = "run";

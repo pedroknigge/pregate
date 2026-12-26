@@ -1,0 +1,5 @@
+import { start } from "./start.js";
+
+module.exports = async function setup() {
+  await start();
+};

@@ -1,0 +1,5 @@
+export function closeOnSignal(server: { close(done: () => void): void }): void {
+  process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+  });
+}

@@ -1,0 +1,5 @@
+import { app } from "./app.ts";
+
+export const server = app.listen(port, () => {
+  console.info(`server up on port ${port}`);
+});

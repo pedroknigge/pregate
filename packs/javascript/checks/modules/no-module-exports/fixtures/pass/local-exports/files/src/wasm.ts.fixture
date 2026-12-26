@@ -1,0 +1,5 @@
+import { instance } from "./instance.ts";
+
+const exports = instance.exports;
+export const add = (a: number, b: number) => exports.add(a, b);
+export const isCommonJs = typeof module !== "undefined" && Boolean(module.exports);

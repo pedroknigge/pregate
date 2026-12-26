@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/server.js",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "server-entry",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A file with no export can still be a server. A sync call in its request handler blocks every request."
+  }
+}

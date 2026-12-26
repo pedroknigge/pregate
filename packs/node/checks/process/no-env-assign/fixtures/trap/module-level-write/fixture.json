@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "module-level-write",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A write at the top of an application module still changes the environment of every other module."
+  }
+}

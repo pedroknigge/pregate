@@ -1,0 +1,5 @@
+const url = process.env.DATABASE_URL;
+if (!url) console.warn("DATABASE_URL is missing");
+
+export const database = connect(url);
+export const user = userSchema.parse(await load(process.env.USER_URL));

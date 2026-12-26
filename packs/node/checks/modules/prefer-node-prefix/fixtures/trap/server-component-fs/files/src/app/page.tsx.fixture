@@ -1,0 +1,4 @@
+import { readFile } from "fs/promises";
+import { cache } from "react";
+
+export const load = cache(() => readFile("page.md", "utf8"));

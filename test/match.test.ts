@@ -165,6 +165,29 @@ test("kind candidates do not skip a timed regex before a rejecting kind", () => 
   });
 });
 
+test("a bounded has asks one node once and still stops at each function and loop", () => {
+  const fn = { kind: "arrow_function" };
+  const config: Config = { rule: { kind: "await_expression", inside: {
+    stopBy: fn, kind: "for_in_statement", field: "body",
+    not: { has: { field: "body", has: { stopBy: { any: [fn, { kind: "for_in_statement" }] }, kind: "identifier", regex: "^(q)+$" } } },
+  } } };
+  const source = (n: number) => [
+    `for (const a of b) { ${"await f(x, () => q);".repeat(n)} for (const c of a) { q; await g(c); } }`,
+    "for (const a of b) { await f(a); q; }",
+  ].join("\n");
+  expect(ours(config, source(3), "typescript")).toEqual(oracle(config, source(3), "typescript"));
+  const asked = [10, 100].map((n) => {
+    const parsed = parse("x.ts", source(n));
+    let calls = 0;
+    withTree(parsed, () => {
+      const found = findAll(parsed, compilePattern({ id: "bounded-has", ...config }, "typescript"), () => { calls++; return 0; });
+      expect(Array.isArray(found) && found.length).toBe(n + 1);
+    });
+    return calls;
+  });
+  expect(asked[1]!).toBeLessThan(asked[0]! * 12);   // linear in the loop body; one scan per await is a hundredfold
+});
+
 test("utility kind candidates resolve forward references without changing captures or recursive relations", () => {
   const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } }";
   const parsed = parse("x.ts", source);

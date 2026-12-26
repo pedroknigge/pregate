@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "test/parser.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "throw-in-callback",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "The throw belongs to the callback. If parse swallows it, the catch assertion never runs."
+  }
+}

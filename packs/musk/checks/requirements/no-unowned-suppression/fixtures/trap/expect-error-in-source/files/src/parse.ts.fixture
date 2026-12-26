@@ -1,0 +1,4 @@
+export function parse(value: string): number {
+  // @ts-expect-error
+  return value;
+}

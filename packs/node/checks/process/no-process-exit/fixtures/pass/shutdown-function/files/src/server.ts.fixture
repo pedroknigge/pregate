@@ -1,0 +1,20 @@
+import { createServer } from "node:http";
+
+export const server = createServer(handle);
+
+const gracefulShutdown = async () => {
+  setTimeout(() => process.exit(1), 5000).unref();
+  await close(server);
+  process.exit(0);
+};
+
+async function start() {
+  try {
+    server.listen(3000);
+  } catch {
+    process.exit(1);
+  }
+}
+
+process.on("SIGTERM", gracefulShutdown);
+await start();
