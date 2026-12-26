@@ -63,7 +63,7 @@ try {
   const folder = join(area, "state/pregate/sessions", WINDOWS ? "claude-code~native-retention" : "claude-code:native-retention");
   const snapshotFile = join(folder, H(root), "snapshot.json"), snapshot = readFileSync(snapshotFile, "utf8");
   // A swallowed error is a deny rule; only a shadowed denial keeps a copy of the proposed source.
-  const source = "export function load(read: () => string): string { let text = \"\"; try { text = read(); } catch {} return text; }\n";
+  const source = "export function save(write: () => void): void { try { write(); } catch {} }\n";
   checked(["hook", "pre"], { hook_event_name: "PreToolUse", session_id: "native-retention", cwd: root, permission_mode: "default",
     tool_name: "Write", tool_use_id: "empty-catch", tool_input: { file_path: join(root, "src/a.ts"), content: source } });
   const findings = JSON.parse(checked(["feedback", "list", "--json"])).findings;

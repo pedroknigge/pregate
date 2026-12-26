@@ -154,6 +154,7 @@ if (!WINDOWS && process.arch === "x64") test("the Vercel build recipe fails the 
       { ns: "typescript", kind: "library", version: "1.4.0" },
     ],
     methodologies: ["core/pregate-integrity", "typescript/discipline"],
+    overrides: { "typescript/TS-RET-001": { severity: "deny" } }, // The rule only warns by default.
     scope: { include: ["src/**"] }, enforcement: "enforce", ratchet: { mode: "no-new" },
   })));
   const gitConfig = join(area, "gitconfig");
