@@ -7,3 +7,7 @@ function certificates(options: Options): Files {
 const loadConfig = (file: string) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 export const connect = (options: Options) => open(certificates(options), loadConfig(options.file));
+
+export function readPassfile(file: string, user: string): string | undefined {
+  return fs.readFileSync(file, "utf8").split("\n").find((line) => line.startsWith(user));
+}

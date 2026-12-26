@@ -1,0 +1,8 @@
+import { startServer } from "./server";
+
+export const server = startServer();
+
+export function requireTenant(tenant?: string): void {
+  if (!tenant) process.exit(1);
+}
+process.send?.("ready");

@@ -1,0 +1,5 @@
+import fs from "node:fs";
+
+orderWatcher.subscribe((order) => {
+  fs.writeFileSync(`orders/${order.id}.json`, JSON.stringify(order));
+});

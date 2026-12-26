@@ -183,7 +183,7 @@
                                       "not": {
                                         "has": {
                                           "field": "object",
-                                          "regex": "[wW]atcher$"
+                                          "regex": "(^|\\.)([fF]ile|[fF]s|[dD]ir|[pP]arcel)?[wW]atcher$"
                                         }
                                       }
                                     }
@@ -307,6 +307,12 @@
                     "has": {
                       "field": "name",
                       "regex": "^constructor$"
+                    },
+                    "not": {
+                      "has": {
+                        "field": "parameters",
+                        "regex": "\\b(req|request|res|response)\\b"
+                      }
                     }
                   }
                 },
@@ -407,7 +413,7 @@
                                 "kind": "formal_parameters"
                               }
                             ],
-                            "regex": "^\\(?\\s*(async\\s+)?[^)]*\\b(req|request|res|response|ctx|context|event|reply|job|message|socket)\\b"
+                            "regex": "^\\(?\\s*(async\\s+)?[^)]*\\b(req|request|res|response|ctx|context|c|event|reply|job|message|socket|(user|tenant|account|customer|organization|org|session)(Id|ID|_id))\\b"
                           }
                         }
                       }

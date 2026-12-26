@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/index.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "optional-mock",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A real server that can load a mock on request is not a mock server."
+  }
+}

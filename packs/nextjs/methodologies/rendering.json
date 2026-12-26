@@ -35,7 +35,7 @@
       },
       "why": "A raw img skips resizing and lazy loading, shipping full-weight files and causing layout shift the Image component prevents.",
       "fixHint": "Replace the element with Image from next/image and give it a width, height, or fill plus an alt description.",
-      "avoid": "The rule matches a JSX img element, including the open-plus-close form. Markup assembled as a string, including a template returned from a .ts helper, is not an element. An img inside a picture element and an img with a literal data: or blob: source pass. An svg file with a small fixed size passes, because it has no smaller version to load and does not move the layout: width and height up to 128, or the Tailwind classes size-N, or h-N and w-N, up to 32. A raster image of the same size is reported, because its file can be much larger than its box.",
+      "avoid": "The rule matches a JSX img element, including the open-plus-close form. Markup assembled as a string, including a template returned from a .ts helper, is not an element. An img inside a picture element and an img with a literal data: or blob: source pass. An svg file with a small fixed size passes, because it has no smaller version to load and does not move the layout: width and height up to 128, or the Tailwind classes size-N, or h-N and w-N, up to 32, with no larger size for a wider screen (md:h-96). A raster image of the same size is reported, because its file can be much larger than its box.",
       "examples": {
         "pass": "pass/next-image",
         "fail": "fail/img-self-closing"

@@ -1,0 +1,8 @@
+import { createClient } from "redis";
+
+const client = createClient();
+
+export async function close(noWait = false): Promise<void> {
+  if (settings.enforceTls) client.disconnect();
+  if (!noWait) client.disconnect();
+}

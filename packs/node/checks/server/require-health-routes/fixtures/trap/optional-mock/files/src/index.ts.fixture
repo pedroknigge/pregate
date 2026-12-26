@@ -1,0 +1,8 @@
+import express from "express";
+
+const app = express();
+if (process.env.MOCKS) {
+  const { setupServer } = await import("msw/node");
+  setupServer().listen();
+}
+app.listen(3000);

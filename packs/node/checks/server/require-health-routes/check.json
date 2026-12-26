@@ -144,7 +144,40 @@
                   "has": {
                     "stopBy": "end",
                     "kind": "string",
-                    "regex": "^[\"']msw/(node|native)[\"']$"
+                    "regex": "^[\"']msw/(node|native)[\"']$",
+                    "inside": {
+                      "any": [
+                        {
+                          "kind": "import_statement"
+                        },
+                        {
+                          "kind": "arguments",
+                          "inside": {
+                            "kind": "call_expression",
+                            "has": {
+                              "field": "function",
+                              "regex": "^require$"
+                            },
+                            "inside": {
+                              "kind": "variable_declarator",
+                              "inside": {
+                                "any": [
+                                  {
+                                    "kind": "lexical_declaration"
+                                  },
+                                  {
+                                    "kind": "variable_declaration"
+                                  }
+                                ],
+                                "inside": {
+                                  "kind": "program"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
                   }
                 }
               ]

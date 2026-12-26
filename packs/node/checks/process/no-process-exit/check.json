@@ -242,7 +242,7 @@
                             "kind": "call_expression",
                             "has": {
                               "field": "function",
-                              "regex": "(^|\\.)(listen|createServer|serve)$"
+                              "regex": "(^|\\.)(listen\\w*|create\\w*Server|serve|(start|run|launch)\\w*Server)$|[sS]erver\\.start$"
                             }
                           }
                         }

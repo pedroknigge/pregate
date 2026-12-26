@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/redis.setup.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "source-setup",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A setup file of the application is not a test setup file."
+  }
+}

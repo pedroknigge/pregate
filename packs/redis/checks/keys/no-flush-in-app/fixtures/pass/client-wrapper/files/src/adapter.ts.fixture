@@ -5,6 +5,9 @@ export class Adapter {
   async get(key: string): Promise<string | null> {
     return await this.raw.get(key);
   }
+  async hset(key: string, field: string, value: string): Promise<number> {
+    return await this.raw.hSet(key, field, value);
+  }
   async flushall(): Promise<string> {
     return await this.raw.flushAll();
   }

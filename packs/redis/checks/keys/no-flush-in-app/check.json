@@ -121,7 +121,7 @@
                                     "kind": "method_definition",
                                     "has": {
                                       "field": "name",
-                                      "regex": "(?i)^(get|set|del|incr|decr|expire|exists|ttl|hget|hset|mget|lpush|rpush|sadd|zadd|publish|eval|evalsha)$"
+                                      "regex": "(?i)^(hget|hset|hgetall|hdel|lpush|rpush|lrange|sadd|srem|smembers|zadd|zrange|xadd|eval|evalsha)$"
                                     }
                                   }
                                 },
@@ -162,7 +162,7 @@
                                     "kind": "method_definition",
                                     "has": {
                                       "field": "name",
-                                      "regex": "(?i)^(get|set|del|incr|decr|expire|exists|ttl|hget|hset|mget|lpush|rpush|sadd|zadd|publish|eval|evalsha)$"
+                                      "regex": "(?i)^(hget|hset|hgetall|hdel|lpush|rpush|lrange|sadd|srem|smembers|zadd|zrange|xadd|eval|evalsha)$"
                                     }
                                   }
                                 },
@@ -203,7 +203,7 @@
                                     "kind": "method_definition",
                                     "has": {
                                       "field": "name",
-                                      "regex": "(?i)^(get|set|del|incr|decr|expire|exists|ttl|hget|hset|mget|lpush|rpush|sadd|zadd|publish|eval|evalsha)$"
+                                      "regex": "(?i)^(hget|hset|hgetall|hdel|lpush|rpush|lrange|sadd|srem|smembers|zadd|zrange|xadd|eval|evalsha)$"
                                     }
                                   }
                                 },

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/cache.service.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 11
+      }
+    ]
+  },
+  "trap": {
+    "family": "cache-service",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "An application cache with get and set is not a client wrapper. Its flushAll wipes every key on the server."
+  }
+}

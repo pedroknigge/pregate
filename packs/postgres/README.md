@@ -41,7 +41,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/postgres` runs **93** real fixtures. Every check has at least
+`pregate rules test packs/postgres` runs **95** real fixtures. Every check has at least
 two pass, two fail, and one failing trap with exact lines: the exported singleton
 Client, the `function () {}` error handler, the backtick BEGIN, the parameterized
 `pg_sleep` template, the `${rows[0].field}` template, the backtick query

@@ -1,0 +1,13 @@
+import { redis } from "./redis";
+
+export class CacheService {
+  get(key: string) {
+    return redis.get(key);
+  }
+  set(key: string, value: string) {
+    return redis.set(key, value);
+  }
+  async flushAll(): Promise<void> {
+    await redis.flushAll();
+  }
+}
