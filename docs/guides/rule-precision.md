@@ -118,7 +118,7 @@ After that round `pstack` was 2/6 with default severity `warn`, and no other pac
 
 This run audited 51 packs on 8 pinned trees (238 source files) and recorded **3052 findings**. Sample precision is shown for 12 labeled packs. Every other pack is unmeasured.
 
-The 0.0.31 engine, core 0.0.1.
+The 0.0.32 engine, core 0.0.1.
 
 Labeled sample: 106 true-positive, 0 false-positive, 1 uncertain. Packs that do not appear in that sample are unmeasured.
 

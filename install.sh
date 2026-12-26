@@ -18,7 +18,7 @@
 set -eu
 
 # In lockstep with package.json: scripts/build.ts refuses to build otherwise.
-DEFAULT_VERSION=0.0.31
+DEFAULT_VERSION=0.0.32
 REPO=pedroknigge/pregate
 
 die() {

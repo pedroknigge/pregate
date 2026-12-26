@@ -74,7 +74,7 @@
       "url": "https://github.com/microsoft/tslib.git"
     }
   ],
-  "engine": "0.0.31",
+  "engine": "0.0.32",
   "labels": {
     "agent": 98,
     "maintainer": 9,
