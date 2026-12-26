@@ -9,6 +9,20 @@ const SCOPES = new Set(["program", "statement_block", ...FUNCTIONS]);
 const CORES = new Set(["drizzle-orm/pg-core", "drizzle-orm/sqlite-core", "drizzle-orm/mysql-core"]);
 type Binding = { p: Parsed; value: Node } | { source: string; name: string };
 type Table = { key: string; unique: string[][] };
+type Export = { spec: string } | { at: Node; name: string; spec: string | undefined } | { value: Node };
+// One walk of a file answers every name lookup in it. A lookup that walks the tree again makes the
+// check quadratic: 625 queries in 5,600 lines took 12 seconds.
+type Index = {
+  declared: Map<number, Map<string, Node[]>>;       // scope id -> name -> its variable declarators
+  parameters: Map<number, Set<string>>;             // function id -> identifiers in its parameters
+  imports: Map<string, { spec: string; name: string }>;
+  namespaces: Map<string, string>;
+  exports: Map<string, [number, Export][]>;         // the position keeps the source order beside `export *`
+  stars: [number, Export][];
+  effects: Node[];                                  // calls and writes, in source order
+  guards: Map<number, Map<string, number[]>>;       // block id -> list name -> end of each rejecting length guard
+};
+const EFFECTS = ["call_expression", "assignment_expression", "augmented_assignment_expression", "update_expression"];
 const members = (n: Node | null): Node[] => n?.namedChildren.filter(c => c.type !== "comment") ?? [];
 const field = (n: Node | null, key: string): Node | null => n?.childForFieldName(key) ?? null;
 const args = (n: Node): Node[] => members(field(n, "arguments"));
@@ -33,6 +47,74 @@ function queryChain(n: Node): Node[] {
   while (top.parent?.type === "member_expression" && field(top.parent, "object")?.id === top.id
     && top.parent.parent?.type === "call_expression" && field(top.parent.parent, "function")?.id === top.parent.id) top = top.parent.parent;
   return receiverChain(top).reverse();
+}
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+  const list = map.get(key);
+  if (list) list.push(value); else map.set(key, [value]);
+}
+const isConst = (declarator: Node): boolean => !!declarator.parent?.children.some(c => c.type === "const");
+
+function indexOf(p: Parsed): Index {
+  const index: Index = { declared: new Map(), parameters: new Map(), imports: new Map(), namespaces: new Map(),
+    exports: new Map(), stars: [], effects: p.root.descendantsOfType(EFFECTS), guards: new Map() };
+  const nodes = p.root.descendantsOfType([...SCOPES, "variable_declarator"]), open: Node[] = [p.root];
+  for (const n of nodes) {
+    while (open.length > 1 && open[open.length - 1]!.endIndex < n.endIndex) open.pop();
+    if (n.type !== "variable_declarator") { open.push(n); continue; }
+    const at = open[open.length - 1]!.id, name = field(n, "name")?.text;
+    if (name === undefined) continue;
+    if (!index.declared.has(at)) index.declared.set(at, new Map());
+    push(index.declared.get(at)!, name, n);
+  }
+  members(p.root).forEach((statement, position) => {
+    if (statement.type === "import_statement") indexImport(index, statement);
+    if (statement.type === "export_statement") indexExport(index, statement, position);
+  });
+  return index;
+}
+function indexImport(index: Index, statement: Node): void {
+  const spec = field(statement, "source")?.text.slice(1, -1);
+  if (!spec) return;
+  const namespace = members(statement.descendantsOfType("namespace_import")[0] ?? null)[0]?.text;
+  if (namespace && !index.namespaces.has(namespace)) index.namespaces.set(namespace, spec);
+  if (statement.children.some(c => c.type === "type")) return;
+  for (const entry of statement.descendantsOfType("import_specifier")) {
+    if (entry.children.some(c => c.type === "type")) continue;
+    const name = field(entry, "name")!.text, local = field(entry, "alias")?.text ?? name;
+    if (!index.imports.has(local)) index.imports.set(local, { spec, name });
+  }
+}
+function indexExport(index: Index, statement: Node, position: number): void {
+  const spec = field(statement, "source")?.text.slice(1, -1), entries = statement.descendantsOfType("export_specifier");
+  for (const at of entries) {
+    const name = field(at, "name")!.text;
+    push(index.exports, field(at, "alias")?.text ?? name, [position, { at, name, spec }]);
+  }
+  for (const declaration of statement.descendantsOfType("variable_declarator")) {
+    const name = field(declaration, "name")?.text, value = field(declaration, "value");
+    if (name && value && scope(declaration).type === "program" && isConst(declaration)) push(index.exports, name, [position, { value }]);
+  }
+  if (spec && entries.length === 0 && statement.children.some(c => c.type === "*")) index.stars.push([position, { spec }]);
+}
+// The list name and the end of `if (list.length > 50) throw …`, for each such statement of a block.
+function guardsOf(block: Node): Map<string, number[]> {
+  const guards = new Map<string, number[]>();
+  for (const statement of members(block)) {
+    if (statement.type !== "if_statement" || field(statement, "alternative")) continue;
+    let condition = field(statement, "condition");
+    if (!condition) continue;
+    condition = unwrap(condition);
+    if (condition.type !== "binary_expression") continue;
+    const left = field(condition, "left"), right = field(condition, "right"), op = field(condition, "operator")?.text;
+    const list = field(left, "object")?.text;
+    if (left?.type !== "member_expression" || list === undefined || property(left) !== "length"
+      || ![">", ">="].includes(op!) || right?.type !== "number" || !Number.isSafeInteger(Number(right.text)) || Number(right.text) < 0) continue;
+    const consequence = field(statement, "consequence"), rejects = consequence?.type === "statement_block" ? members(consequence) : consequence ? [consequence] : [];
+    if (!rejects.length || !["throw_statement", "return_statement"].includes(rejects[rejects.length - 1]!.type)) continue;
+    push(guards, list, statement.endIndex);
+  }
+  return guards;
 }
 
 export function unboundedDrizzleSelects(p: Parsed, host: Host): Node[] {
@@ -67,10 +149,34 @@ class Facts {
   private files = new Map<string, Parsed | null>();
   private ts: ReturnType<typeof loadTsPaths> | undefined;
   private tables = new Map<string, Table | null>();
+  private indexes = new Map<Parsed, Index>();
+  private targets = new Map<string, Parsed | { source: string } | null>();
   constructor(private current: Parsed, private host: Host) { this.files.set(current.rel, current); }
   dispose(): void { for (const p of this.files.values()) if (p && p !== this.current) p.root.tree.delete(); }
   private resolving<T>(run: () => T): T { return this.host.resolutionProgress ? this.host.resolutionProgress(run) : run(); }
+  private index(p: Parsed): Index {
+    let index = this.indexes.get(p);
+    if (!index) this.indexes.set(p, index = indexOf(p));
+    return index;
+  }
+  private declared(p: Parsed, at: Node, name: string): Node[] {
+    return this.index(p).declared.get(at.id)?.get(name) ?? [];
+  }
+  private takes(p: Parsed, fn: Node, name: string): boolean {
+    const { parameters } = this.index(p);
+    let names = parameters.get(fn.id);
+    if (!names) {
+      const list = field(fn, "parameters") ?? field(fn, "parameter");
+      parameters.set(fn.id, names = new Set(list?.descendantsOfType("identifier").map(n => n.text)));
+    }
+    return names.has(name);
+  }
   private file(from: Parsed, spec: string): Parsed | { source: string } | null {
+    const key = `${from.rel}\0${spec}`;
+    if (!this.targets.has(key)) this.targets.set(key, this.load(from, spec));
+    return this.targets.get(key)!;
+  }
+  private load(from: Parsed, spec: string): Parsed | { source: string } | null {
     return this.resolving(() => {
       const to = resolve(from.rel, spec, this.ts ??= loadTsPaths(this.host.read), this.host.read);
       if (to === "external") return { source: spec };
@@ -92,52 +198,27 @@ class Facts {
     const key = `${p.rel}\0${name}`;
     if (seen.includes(key) || seen.length >= 8) return null;
     seen = [...seen, key];
-    const found: Binding[] = [];
-    for (const statement of members(p.root).filter(n => n.type === "export_statement")) {
-      const source = field(statement, "source"), spec = source?.text.slice(1, -1);
-      const entries = statement.descendantsOfType("export_specifier");
-      for (const entry of entries) if ((field(entry, "alias") ?? field(entry, "name"))?.text === name) {
-        const original = field(entry, "name")!.text;
-        const binding = spec ? this.imported(p, spec, original, seen) : this.binding(p, entry, original, seen);
-        if (binding) found.push(binding);
-      }
-      for (const declaration of statement.descendantsOfType("variable_declarator")) {
-        if (field(declaration, "name")?.text === name && scope(declaration).type === "program") {
-          const value = field(declaration, "value");
-          if (value && declaration.parent?.children.some(c => c.type === "const")) found.push({ p, value });
-        }
-      }
-      if (spec && entries.length === 0 && statement.children.some(c => c.type === "*")) {
-        const binding = this.imported(p, spec, name, seen);
-        if (binding) found.push(binding);
-      }
+    const found: Binding[] = [], { exports, stars } = this.index(p);
+    for (const [, entry] of [...(exports.get(name) ?? []), ...stars].sort((a, b) => a[0] - b[0])) {
+      const binding = "value" in entry ? { p, value: entry.value }
+        : !("at" in entry) ? this.imported(p, entry.spec, name, seen)
+        : entry.spec ? this.imported(p, entry.spec, entry.name, seen) : this.binding(p, entry.at, entry.name, seen);
+      if (binding) found.push(binding);
     }
     return found.length === 1 ? found[0]! : null;
   }
   private binding(p: Parsed, at: Node, name: string, seen: string[] = []): Binding | null {
     for (let up: Node | null = at; up; up = up.parent) {
-      if (FUNCTIONS.has(up.type)) {
-        const parameters = field(up, "parameters") ?? field(up, "parameter");
-        if (parameters?.descendantsOfType("identifier").some(n => n.text === name)) return null;
-      }
+      if (FUNCTIONS.has(up.type) && this.takes(p, up, name)) return null;
       if (!SCOPES.has(up.type)) continue;
-      const declarations = up.descendantsOfType("variable_declarator").filter(n => scope(n).id === up!.id && field(n, "name")?.text === name);
+      const declarations = this.declared(p, up, name);
       if (declarations.length) {
         const declaration = declarations.length === 1 ? declarations[0]! : null, value = field(declaration, "value");
-        return declaration && value && declaration.startIndex < at.startIndex && declaration.parent?.children.some(c => c.type === "const") ? { p, value } : null;
-      }
-      if (up.type !== "program") continue;
-      for (const statement of members(up).filter(n => n.type === "import_statement")) {
-        if (statement.children.some(c => c.type === "type")) continue;
-        const spec = field(statement, "source")?.text.slice(1, -1);
-        if (!spec) continue;
-        for (const entry of statement.descendantsOfType("import_specifier")) {
-          if (entry.children.some(c => c.type === "type")) continue;
-          if ((field(entry, "alias") ?? field(entry, "name"))?.text === name) return this.imported(p, spec, field(entry, "name")!.text, seen);
-        }
+        return declaration && value && declaration.startIndex < at.startIndex && isConst(declaration) ? { p, value } : null;
       }
     }
-    return null;
+    const entry = this.index(p).imports.get(name);
+    return entry ? this.imported(p, entry.spec, entry.name, seen) : null;
   }
   private origin(p: Parsed, n: Node, seen: string[] = []): Binding | null {
     n = unwrap(n);
@@ -150,19 +231,14 @@ class Facts {
     if (n.type !== "member_expression" || field(n, "object")?.type !== "identifier") return null;
     const namespace = field(n, "object")!, name = field(n, "property")?.text;
     // A local/parameter declaration shadows the namespace import too.
-    if (this.shadowed(namespace, namespace.text)) return null;
-    for (const statement of members(p.root).filter(n => n.type === "import_statement")) {
-      const namespaceImport = statement.descendantsOfType("namespace_import")[0];
-      if (members(namespaceImport ?? null)[0]?.text !== namespace.text) continue;
-      const spec = field(statement, "source")?.text.slice(1, -1);
-      if (spec && name) return this.imported(p, spec, name, seen);
-    }
-    return null;
+    if (this.shadowed(p, namespace, namespace.text)) return null;
+    const spec = this.index(p).namespaces.get(namespace.text);
+    return spec && name ? this.imported(p, spec, name, seen) : null;
   }
-  private shadowed(at: Node, name: string): boolean {
+  private shadowed(p: Parsed, at: Node, name: string): boolean {
     for (let up: Node | null = at; up; up = up.parent) {
-      if (FUNCTIONS.has(up.type) && (field(up, "parameters") ?? field(up, "parameter"))?.descendantsOfType("identifier").some(n => n.text === name)) return true;
-      if (SCOPES.has(up.type) && up.descendantsOfType("variable_declarator").some(n => scope(n).id === up!.id && field(n, "name")?.text === name)) return true;
+      if (FUNCTIONS.has(up.type) && this.takes(p, up, name)) return true;
+      if (SCOPES.has(up.type) && this.declared(p, up, name).length) return true;
     }
     return false;
   }
@@ -249,7 +325,7 @@ class Facts {
       const key = `${p.rel}\0${n.text}`;
       if (seen.includes(key) || seen.length >= 8) return false;
       const binding = this.binding(p, n, n.text);
-      if (!binding && this.localDeclaration(n, n.text)) return false;
+      if (!binding && this.localDeclaration(p, n, n.text)) return false;
       return !binding || ("p" in binding && binding.value.id !== n.id && this.scalar(binding.p, binding.value, table, join, [...seen, key]));
     }
     if (n.type !== "member_expression") return false;
@@ -273,27 +349,28 @@ class Facts {
     for (let up: Node | null = query; up; up = up.parent) {
       if (FUNCTIONS.has(up.type)) break;
       if (up.type !== "statement_block" && up.type !== "program") continue;
-      for (const statement of members(up)) {
-        if (statement.type !== "if_statement" || statement.endIndex >= query.startIndex || field(statement, "alternative")) continue;
-        let condition = field(statement, "condition");
-        if (!condition) continue;
-        condition = unwrap(condition);
-        if (condition.type !== "binary_expression") continue;
-        const left = field(condition, "left"), right = field(condition, "right"), op = field(condition, "operator")?.text;
-        if (left?.type !== "member_expression" || field(left, "object")?.text !== n.text || property(left) !== "length"
-          || ![">", ">="].includes(op!) || right?.type !== "number" || !Number.isSafeInteger(Number(right.text)) || Number(right.text) < 0) continue;
-        const consequence = field(statement, "consequence"), rejects = consequence?.type === "statement_block" ? members(consequence) : consequence ? [consequence] : [];
-        if (!rejects.length || !["throw_statement", "return_statement"].includes(rejects[rejects.length - 1]!.type)) continue;
-        if (this.unchanged(p, statement.endIndex, n.startIndex, query)) return true;
+      const { guards } = this.index(p);
+      if (!guards.has(up.id)) guards.set(up.id, guardsOf(up));
+      for (const end of guards.get(up.id)!.get(n.text) ?? []) {
+        if (end < query.startIndex && this.unchanged(p, end, n.startIndex, query)) return true;
       }
     }
     return false;
   }
   private unchanged(p: Parsed, after: number, before: number, query: Node): boolean {
     const construction = new Set(queryChain(query).filter(n => ["select", "from"].includes(method(n)!)).map(n => n.id));
-    return !p.root.descendantsOfType(["call_expression", "assignment_expression", "augmented_assignment_expression", "update_expression"])
-      .some(n => n.startIndex >= after && n.endIndex <= before && !(n.type === "call_expression"
-        && (construction.has(n.id) || this.helper(p, field(n, "function")!, ["eq", "and", "or", "inArray"]))));
+    const { effects } = this.index(p);
+    let low = 0;
+    for (let high = effects.length; low < high;) {
+      const middle = (low + high) >> 1;
+      if (effects[middle]!.startIndex < after) low = middle + 1; else high = middle;
+    }
+    for (let i = low; i < effects.length && effects[i]!.startIndex < before; i++) {
+      const n = effects[i]!;
+      if (n.endIndex <= before && !(n.type === "call_expression"
+        && (construction.has(n.id) || this.helper(p, field(n, "function")!, ["eq", "and", "or", "inArray"])))) return false;
+    }
+    return true;
   }
   private array(p: Parsed, n: Node, seen: string[] = []): boolean {
     n = unwrap(n);
@@ -308,9 +385,8 @@ class Facts {
     }
     return false;
   }
-  private localDeclaration(at: Node, name: string): boolean {
-    for (let up: Node | null = at; up; up = up.parent) if (SCOPES.has(up.type)
-      && up.descendantsOfType("variable_declarator").some(n => scope(n).id === up!.id && field(n, "name")?.text === name)) return true;
+  private localDeclaration(p: Parsed, at: Node, name: string): boolean {
+    for (let up: Node | null = at; up; up = up.parent) if (SCOPES.has(up.type) && this.declared(p, up, name).length) return true;
     return false;
   }
 }
