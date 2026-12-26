@@ -935,8 +935,8 @@ function treeHash(cursor: TreeCursor, text: string): string {
       }
     }
   } finally {
-    // web-tree-sitter 0.27.0's cursor finalizer frees whatever cursor sits in its transfer buffer,
-    // not this one, and corrupts the WASM heap; only an explicit delete frees the right memory.
+    // An explicit delete frees the WASM memory now. The finalizer runs late or never in a short
+    // process, and the one of web-tree-sitter 0.27.0 freed the wrong cursor.
     cursor.delete();
   }
 }

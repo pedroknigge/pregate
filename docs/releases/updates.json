@@ -1,0 +1,14 @@
+{
+  "bun": {
+    "version": "1.5.0",
+    "reason": "Measured on 2026-12-26 against 1.4.4 with the same engine source. Hook latency is equal on macOS arm64 and on windows-latest. Memory for `rules test catalog` is lower (98 MB, not 124 MB), but the binary is larger (177 MB, not 127 MB). `bun build --compile --aot` is experimental and the engine it builds does not find the parser files. Measure again with the next version."
+  },
+  "@types/bun": {
+    "version": "1.5.0",
+    "reason": "These are the types of Bun 1.5. They change together with the pinned Bun."
+  },
+  "typescript": {
+    "version": "7.1.2",
+    "reason": "The type definitions of @ast-grep/napi, 0.45.2 to 0.51.4, fail with 4 errors (TS2344). Version 7.0.2 accepts 0.51.4."
+  }
+}

@@ -2,6 +2,18 @@
 
 A release is the tag `v<version>` where `<version>` is the `version` field of `package.json`. The [release workflow](../../.github/workflows/release.yml) builds and publishes that tag. This checklist is the human step that workflow does not do.
 
+## Improve before the release
+
+Do this for each release. No person has to ask for it.
+
+1. Run `bun scripts/updates.ts`. It compares the pinned Bun, the development packages, the vendored parsers and the GitHub Actions with their latest versions.
+2. Read the release notes of each newer version. Look for speed, memory, security and corrected defects that apply to Pregate.
+3. For the parts that go into the engine (Bun and the parsers), measure the installed and the new version on the same machine, with alternating samples: hook latency, memory and binary size. Include Windows.
+4. Apply the version when it is better or equal and the complete suite passes. If you do not apply it, write the version and the measured reason in [`updates.json`](updates.json). The answer is valid for that version only, so the next version opens the question again.
+5. Look for a better tool as well, not only for a newer version. The rejected alternatives and their figures are in [the architecture](../ARCHITECTURE.md). Measure one again when its reason can have changed.
+
+CI fails a pull request that sets a new version while a newer dependency has no answer. A version published less than 7 days ago is listed and does not block.
+
 ## Before the tag
 
 - `package.json`, the installers, and the changelog name the same version.

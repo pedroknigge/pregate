@@ -6,12 +6,57 @@ on:
     branches: [main, 'ci/**']
   workflow_dispatch:
   pull_request:
+# A new push to a pull request replaces its run. A run on main always finishes: it is the full record.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 # One isolated runtime root per OS, named once (was hardcoded per step and per OS).
 env:
   ISOLATED_ROOT: /private/tmp/claude-501/pregate-ci
   ISOLATED_ROOT_WIN: C:/private/tmp/claude-501/pregate-ci
 jobs:
+  # Decides what this run does (scripts/ci-plan.ts): nothing when a complete run already passed on this
+  # exact Git tree, the affected tests when only documentation or test files changed, and all otherwise.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      record: ${{ steps.plan.outputs.record }}
+      linux_tests: ${{ steps.plan.outputs.linux_tests }}
+      windows_tests: ${{ steps.plan.outputs.windows_tests }}
+      unit_shards: ${{ steps.plan.outputs.unit_shards }}
+      windows_shards: ${{ steps.plan.outputs.windows_shards }}
+      windows: ${{ steps.plan.outputs.windows }}
+      latency: ${{ steps.plan.outputs.latency }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Plan
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          # A person can start a complete run by hand: it never reuses an earlier result.
+          PREGATE_CI_FULL: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+        run: bun scripts/ci-plan.ts
+      # A pull request that sets a new version is a release: each newer dependency needs an answer.
+      - name: Dependency updates have an answer
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: bun scripts/updates.ts --check --release-only
   dcouplr-source:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     strategy:
@@ -19,7 +64,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -30,23 +75,26 @@ jobs:
   # The same commands run unchanged, each on its own runner. The required check stays `test`:
   # the aggregator below passes only when every split job passed.
   unit:
+    needs: plan
+    if: needs.plan.outputs.mode != 'reuse'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # Three shards, each on its own runner. Compiled and end-to-end files assert real git and
-    # build deadlines; a quiet runner keeps those assertions meaningful. scripts/unit-timings.json
-    # was measured on the reference machine and balances the shards by time, not by file count.
+    # Each shard has its own runner. Compiled and end-to-end files assert real git and build
+    # deadlines; a quiet runner keeps those assertions meaningful. scripts/unit-timings.json holds
+    # times measured on this runner and balances the shards by time, not by file count. A partial
+    # run is one shard with the planned files.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.plan.outputs.unit_shards) }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
@@ -81,10 +129,10 @@ jobs:
           git config --global commit.gpgsign false
       - run: bun install --frozen-lockfile
       - name: Typecheck
-        if: matrix.shard == 1
+        if: startsWith(matrix.shard, '1/')
         run: bun run typecheck
       - name: Documentation matches CLI and rule manifests
-        if: matrix.shard == 1
+        if: startsWith(matrix.shard, '1/')
         run: |
           bun scripts/core-invariants.ts --check
           bun scripts/readiness-packs.ts --check
@@ -99,25 +147,43 @@ jobs:
           bun scripts/site-check.ts
       # Real Sigstore coverage. The default suite stays offline unless this variable is set.
       - name: Install cosign
-        uses: sigstore/cosign-installer@cad07c2e89fa2edd6e2d7bab4c1aa38e53f76003 # v4.1.1
-      - name: Unit tests (shard ${{ matrix.shard }}/3)
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Two test processes share this runner. They use these engines and do not build their own.
+      - name: Build the test engines
+        run: bun test/compiled-engine.ts
+      - name: Affected tests
+        if: needs.plan.outputs.mode == 'partial'
+        env:
+          PREGATE_E2E_SIGSTORE: "1"
+          TESTS: ${{ needs.plan.outputs.linux_tests }}
+        run: bun test --timeout=20000 $TESTS
+      - name: Dogfooding from source
+        if: needs.plan.outputs.mode == 'partial'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PREGATE_ACCEPT_CONTRACT: ${{ vars.PREGATE_ACCEPT_CONTRACT }}
+        run: bun src/main.ts check --ratchet --base "$BASE"
+      - name: Unit tests (shard ${{ matrix.shard }})
+        if: needs.plan.outputs.mode == 'full'
         env:
           PREGATE_E2E_SIGSTORE: "1"
         # --shard splits by measured time. --timeout matches the preload floor for local runs.
-        run: bun test --shard=${{ matrix.shard }}/3 --timings=scripts/unit-timings.json --timeout=20000 --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e}.test.ts'
+        run: bun test --parallel=2 --shard=${{ matrix.shard }} --timings=scripts/unit-timings.json --timeout=20000 --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e,bench-latency.e2e,launcher.e2e,lock-cache.e2e,event-cap.e2e,git}.test.ts'
       - name: No build scratch
         run: bun scripts/no-build-scratch.ts
   e2e:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
@@ -149,6 +215,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: End to end
         run: bun test test/e2e.test.ts
+      # These files compare short times. Another test process on the runner makes the figures false,
+      # so the parallel shards leave them out and they run here, one at a time.
+      - name: Tests that measure time
+        run: bun test --timeout=20000 test/bench-latency.e2e.test.ts test/launcher.e2e.test.ts test/lock-cache.e2e.test.ts test/event-cap.e2e.test.ts test/git.test.ts
       - name: No build scratch
         run: bun scripts/no-build-scratch.ts
   # The tracked-tree half of repo-hygiene runs in every unit shard. The fresh clone, install,
@@ -158,7 +228,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -171,14 +241,16 @@ jobs:
         run: bun test test/repo-hygiene.e2e.test.ts
   # Fetches got and zod at pinned commits (network) and audits them with the auto-detected contract.
   budget:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
@@ -192,19 +264,21 @@ jobs:
   # A resolved false positive that comes back, a lost true positive or a lower pack precision fails.
   # The cache holds the pinned checkouts; every run verifies their commit and source hash.
   precision:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
-      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/precision
           key: precision-corpus-${{ hashFiles('bench/corpus.json') }}
@@ -215,18 +289,20 @@ jobs:
   # native-release) verify the same archives on their native targets, so a pull request ships
   # them. The build (~10 min) stays below the unit suite, so it never extends the wall clock.
   candidate:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       candidate_ready: ${{ steps.candidate.outcome == 'success' }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
-      - uses: actions/cache@d4323d4df104b026a6aa633fdb11d772146be0bf # v4.2.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
@@ -234,7 +310,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Build
         run: bun run build
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: candidate
         with:
           name: release-candidate
@@ -261,36 +337,47 @@ jobs:
           fi
           dist/pregate-*-linux-x64/pregate check --ratchet --base "$BASE"
   test:
-    needs: [unit, e2e, budget, precision, candidate]
+    needs: [plan, unit, e2e, budget, precision, candidate]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
       candidate_ready: ${{ needs.candidate.outputs.candidate_ready }}
     steps:
-      - name: Every split suite passed
+      # A job may be skipped only when the plan says so. A plan that failed skips every job, so its
+      # own result comes first.
+      - name: Every planned suite passed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          UNIT: ${{ needs.unit.result }}
+          FULL_ONLY: ${{ needs.e2e.result }} ${{ needs.budget.result }} ${{ needs.precision.result }} ${{ needs.candidate.result }}
         run: |
-          test "${{ needs.unit.result }}" = "success"
-          test "${{ needs.e2e.result }}" = "success"
-          test "${{ needs.budget.result }}" = "success"
-          test "${{ needs.precision.result }}" = "success"
-          test "${{ needs.candidate.result }}" = "success"
-  # The Windows suite runs in six native shards. A hosted Windows runner starts a compiled engine
+          test "$PLAN" = success
+          case "$MODE" in
+          reuse) test "$UNIT" = skipped ;;
+          partial) test "$UNIT" = success ;;
+          full) test "$UNIT" = success; test "$FULL_ONLY" = "success success success success" ;;
+          *) exit 1 ;;
+          esac
+  # The Windows suite runs in native shards. A hosted Windows runner starts a compiled engine
   # several times slower than Linux. scripts/windows-timings.json holds the per-file durations
   # measured on this runner; --shard balances the files by that time, and each shard still uses
   # --isolate so a leaked handle cannot affect another file. Shard 1 also carries the typecheck,
   # the docs, the archive build and the dogfood, so it is expected to finish last. The job named
   # `windows` below is the required check: it passes only when every shard passed.
   windows-suite:
-    name: windows (${{ matrix.shard }}/6)
+    name: windows (${{ matrix.shard }})
+    needs: plan
+    if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.plan.outputs.windows_shards) }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -331,9 +418,9 @@ jobs:
           git config --global commit.gpgsign false
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-        if: matrix.shard == 1
+        if: startsWith(matrix.shard, '1/')
       - name: Documentation matches CLI and rule manifests
-        if: matrix.shard == 1
+        if: startsWith(matrix.shard, '1/')
         run: |
           bun scripts/core-invariants.ts --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -375,19 +462,36 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:GOCACHE, $env:GOPATH, $env:GOTMPDIR | Out-Null
           go version
           go test ./...
+      # Two test processes share this runner. They use these engines and do not build their own.
+      - name: Build the test engines
+        run: bun test/compiled-engine.ts
       # Four of the ignored suites execute POSIX shell fixtures; native Windows equivalents are in
       # supervisor.e2e and windows-distribution.e2e. bench-latency.e2e runs scripts/bench.ts, which
       # the `latency (windows-latest)` job runs on this platform with the gate. Every other suite
       # runs here once, runtime, onboarding and the native bootstrap included.
       - name: Unit and native end-to-end tests
         id: windows-suite
+        if: needs.plan.outputs.mode == 'full'
         shell: pwsh
-        # Each file gets a fresh global object; the selected tests stay unchanged. The hosted Windows
+        # --parallel gives each file a fresh global object; the selected tests stay unchanged. The hosted Windows
         # runner starts a compiled engine several times slower than macOS or Linux, so a test with no
         # deadline of its own gets 20 s here in place of Bun's 5 s. A suite's own deadline still wins.
         # --shard balances by scripts/windows-timings.json, not by file count.
         run: |
-          bun test --isolate --timeout 20000 --shard=${{ matrix.shard }}/6 --timings=scripts/windows-timings.json --path-ignore-patterns 'test/{e2e,launcher.e2e,machine.e2e,dist.e2e,default-contract-budget.e2e,repo-hygiene.e2e,bench-latency.e2e}.test.ts'
+          bun test --parallel=2 --timeout 20000 --shard=${{ matrix.shard }} --timings=scripts/windows-timings.json --path-ignore-patterns 'test/{e2e,launcher.e2e,machine.e2e,dist.e2e,default-contract-budget.e2e,repo-hygiene.e2e,bench-latency.e2e,lock-cache.e2e,event-cap.e2e,git}.test.ts'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Same reason as on Linux: these files compare short times and run with no other test process.
+      - name: Tests that measure time
+        if: needs.plan.outputs.mode == 'full' && startsWith(matrix.shard, '9/')
+        run: bun test --isolate --timeout 20000 test/lock-cache.e2e.test.ts test/event-cap.e2e.test.ts test/git.test.ts
+      - name: Affected tests
+        if: needs.plan.outputs.mode == 'partial'
+        shell: pwsh
+        env:
+          TESTS: ${{ needs.plan.outputs.windows_tests }}
+        run: |
+          $files = $env:TESTS -split ' '
+          bun test --isolate --timeout 20000 @files
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: No build scratch
         run: bun scripts/no-build-scratch.ts
@@ -406,12 +510,12 @@ jobs:
           }
           exit 0
       - run: bun src/main.ts rules test catalog
-        if: matrix.shard == 1
+        if: startsWith(matrix.shard, '1/')
       - name: Windows archive
-        if: matrix.shard == 1
+        if: startsWith(matrix.shard, '1/')
         run: bun run scripts/build.ts windows-x64
       - name: Dogfooding
-        if: matrix.shard == 1
+        if: startsWith(matrix.shard, '1/')
         shell: pwsh
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -425,15 +529,19 @@ jobs:
           bun src/main.ts check --ratchet --base $env:BASE
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   windows:
-    needs: windows-suite
+    needs: [plan, windows-suite]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Every Windows shard passed
+      - name: Every planned Windows shard passed
         env:
+          PLAN: ${{ needs.plan.result }}
+          PLANNED: ${{ needs.plan.outputs.windows }}
           RESULT: ${{ needs.windows-suite.result }}
-        run: test "$RESULT" = "success"
+        run: |
+          test "$PLAN" = success
+          if [ "$PLANNED" = true ]; then test "$RESULT" = success; else test "$RESULT" = skipped; fi
   windows-bootstrap:
     needs: test
     # Collect native evidence for a built candidate even if its later self-gate fails.
@@ -442,7 +550,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-candidate
           path: C:/private/tmp/claude-501/pregate-cross/download
@@ -491,22 +599,20 @@ jobs:
   # compare the median of three p95 samples with bench/latency-baseline.json and fail above 55%.
   # macOS compares each route's p95 with v0.0.12 measured on the same runner and fails above 1.31×.
   # The required status check on main is named bench, so the ubuntu-latest job keeps that name.
+  # The plan leaves macOS out when the change cannot affect the latency: hosted macOS runners are few,
+  # and a job that gets none is cancelled after 15 minutes. Windows measures its routes in two jobs.
   bench:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
     name: ${{ matrix.check }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            check: bench
-          - os: macos-latest
-            check: latency (macos-latest)
-          - os: windows-latest
-            check: latency (windows-latest)
+        include: ${{ fromJSON(needs.plan.outputs.latency) }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
@@ -546,12 +652,13 @@ jobs:
       - name: Compiled Pre hook latency
         if: runner.os != 'macOS'
         shell: bash
+        env:
+          ROUTES: ${{ matrix.routes }}
         run: |
-          bun scripts/bench.ts --runs 25 --repeat 3 --inform --gate bench/latency-baseline.json \
-            --only "200 lines, first touch" \
-            --only "200 lines, second touch" \
-            --only "2,000 lines, first touch" \
-            --only "2,000 lines, second touch"
+          only=()
+          case "$ROUTES" in all|200) only+=(--only "200 lines, first touch" --only "200 lines, second touch") ;; esac
+          case "$ROUTES" in all|2000) only+=(--only "2,000 lines, first touch" --only "2,000 lines, second touch") ;; esac
+          bun scripts/bench.ts --runs 25 --repeat 3 --inform --gate bench/latency-baseline.json "${only[@]}"
       # macOS merge gate. The absolute darwin baseline moves with the runner. This step builds
       # v0.0.12 in the job, interleaves its samples with this tree, and fails when a route's p95
       # exceeds 1.31× the reference. A fetch, install, or build that does not produce a measurement
@@ -594,3 +701,13 @@ jobs:
             --only "200 lines, second touch" \
             --only "2,000 lines, first touch" \
             --only "2,000 lines, second touch"
+  # The proof a later run looks for: this job passes only when every job of a complete run passed.
+  # Its name holds the Git tree, so the same content on main or on a release tag is not tested again.
+  record:
+    name: ${{ needs.plan.outputs.record || 'full run' }}
+    needs: [plan, dcouplr-source, test, windows, windows-bootstrap, native-release, bench]
+    if: needs.plan.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Every job of the complete run passed."

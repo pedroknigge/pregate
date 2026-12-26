@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { RATIO_LIMIT, decideGate, differential, formatDifferential, formatGate, judgeRatio, median, parseBaseline, parseBenchArgs, regressed } from "../scripts/latency-gate.ts";
 
@@ -26,6 +27,18 @@ test("the gate fails closed for a missing OS, a different arch, or a missing rou
   expect(decideGate("linux", "arm64", measured, baseline).reason).toContain("arm64");
   expect(decideGate("linux", "x64", { "200 lines, first touch": 210 }, baseline).rows.some((row) => !row.ok)).toBe(true);
   expect(formatGate(decideGate("linux", "x64", measured, baseline))).toContain("ok");
+});
+
+test("a run that selects routes is judged on each of those routes, and on no other", () => {
+  const baseline = parseBaseline(JSON.parse(readFileSync("bench/latency-baseline.json", "utf8")));
+  const os = baseline.os.win32!;
+  const [first, second] = Object.keys(os.p95Ms) as [string, string];
+  const judge = (measured: Record<string, number>, only: string[]) => decideGate("win32", os.arch, measured, baseline, only);
+  expect(judge({ [first]: 1 }, [first])).toMatchObject({ ok: true, rows: [{ route: first }] });
+  expect(judge({ [first]: os.p95Ms[first]! * 2 }, [first]).ok).toBe(false);
+  expect(judge({ [first]: 1 }, [first, second]).ok).toBe(false);
+  expect(judge({ "no baseline": 1 }, ["no baseline"]).ok).toBe(false);
+  expect(judge({ [first]: 1 }, []).ok).toBe(false);
 });
 
 test("bench flags accept the regression gate and reject a short run", () => {

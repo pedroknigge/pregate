@@ -4,7 +4,7 @@
 
 > **Note, as of 0.0.14.** A local hook blocks only on a rule the project set to enforce and on the control causes (`protected-path`, `request-invalid`, `shell-admin`, `hook-switch`, `approval`). Every other cause is a one-line note and the call goes through. An engine crash or a timeout also lets the call through unless the preset sets `"uncertainty": "closed"`. See [what blocks locally](guarantees.md#what-blocks-locally). Sections below that describe fail-closed admission in a hook, the redirect to a pinned engine (MH-19, MH-20), and Stop comparing the session-start contract with the current one describe the earlier design. `pregate check` in CI is still strict.
 
-**Current source: published engine 0.0.32, core 0.0.1:** 68 default rules (64 project fitness requirements and four
+**Current source: published engine 0.0.33, core 0.0.1:** 68 default rules (64 project fitness requirements and four
 general change guards); language/practice/pattern policies are optional packs.
 Human-reviewed off overrides are supported. The pure evidence gate is
 [fitness.ts](../src/fitness.ts); execution and file fingerprints live in
@@ -122,6 +122,7 @@ pregate/
 │                               text for JavaScriptCore and tinycc, and the pinned Bun, WebKit, and tinycc source links; included in each release archive
 ├─ README.md                    installation, contract, and honest limits (hook + pre-commit + CI)
 ├─ .github/workflows/ci.yml     typecheck · bun test · build 2 targets · e2e · dogfooding;
+│                               `scripts/ci-plan.ts` picks a complete, partial or reused run;
 │                               separate job: bench (does not break the suite on noise)
 ├─ .gitignore                   node_modules · dist · `*.bun-build` (bun 1.4.4 leaves a ~63 MB copy per `--compile`)
 ├─ .claude/settings.json        dogfooding: hooks written by `pregate install` **[Δ wave 3] pending (requires the user's sign-off)**
@@ -348,7 +349,7 @@ The launcher watchdog is 45 s and the hook `timeout` is 60 s.
 
 | Item | Form | Why it is indispensable | License and attribution |
 |---|---|---|---|
-| `web-tree-sitter` 0.27.0: `web-tree-sitter.js` (156 KB) + `.wasm` (210 KB) | `vendor/`, unmodified, embedded. **It does not appear in `package.json`** | It is the parser runtime. It cannot be extracted by function: the emscripten glue and the API are one unit | MIT. LICENSE + ORIGIN (package@version, URL, sha256) in the folder and in THIRD_PARTY_NOTICES |
+| `web-tree-sitter` 0.27.3: `web-tree-sitter.js` (155 KB) + `.wasm` (213 KB) | `vendor/`, unmodified, embedded. **It does not appear in `package.json`** | It is the parser runtime. It cannot be extracted by function: the emscripten glue and the API are one unit | MIT. LICENSE + ORIGIN (package@version, URL, sha256) in the folder and in THIRD_PARTY_NOTICES |
 | `tree-sitter-typescript` 0.23.2: `tree-sitter-typescript.wasm` (1.42 MB) + `tree-sitter-tsx.wasm` (1.45 MB) | `vendor/`, embedded, **with `grammar.patch`** (O18) | TS and TSX/JS grammars. They share *kinds* and *fields* with ast-grep, so the pilot pack's pattern rules (~650 `kind`, 698 `has`, 422 `field`) run as data. Both grammars are required: `<T>x` is not valid in TSX | MIT. Same |
 | Bun runtime | Embedded by `--compile` | — | MIT. Bun links JavaScriptCore (GNU Library General Public License, version 2) and tinycc (GNU Lesser General Public License, version 2.1). Both license texts, the pinned Bun, WebKit, and tinycc source links, and the rebuild note are in THIRD_PARTY_NOTICES |
 
@@ -360,7 +361,7 @@ The launcher watchdog is 45 s and the hook `timeout` is 60 s.
 |---|---|
 | Bun 1.3.14 | Compile to a single binary, `bun test`, macros to embed `catalog/` and the `.wasm` (verified) |
 | `typescript` + `@types/bun` | `tsc --noEmit` |
-| `@ast-grep/napi` 0.45.3 | Differential oracle for `match.ts` |
+| `@ast-grep/napi` 0.51.4 | Differential oracle for `match.ts` |
 | `tree-sitter` CLI 0.24.4 + emsdk 3.1.64 (Docker) | Regenerate the grammar with `grammar.patch` (O18). Without the patch it reproduces the published WASM byte for byte; the recipe is in ORIGIN |
 
 **Native APIs in use:** `Bun.Glob` (verified with paths that start with a dot; it is case-sensitive, which is why A26 passes the glob and the path in lowercase), `Bun.JSONC` (tsconfig), `Bun.spawnSync`, `Bun.file`/`Bun.write`, macros and `with {type:"file"}`, `node:fs` (realpath, rename, link, readdir), `node:crypto` (sha256), and `bun:test`.

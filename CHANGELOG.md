@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.33] - 2026-12-26
+
+Patch release that makes each hook on Windows about 200 ms faster and updates the parser runtime. No rule changed.
+
+### Changed
+
+- **Windows hooks start faster.** The Windows engine now contains bytecode, like the other targets. On `windows-latest`, each hook takes about 200 ms less (p50 of a 200-line edit: 884 to 923 ms before, 678 to 712 ms after). The binary is 17 MB larger.
+- **Parser runtime web-tree-sitter 0.27.3**, from 0.27.0. It corrects error recovery and a cursor finalizer that freed the wrong memory.
+- **Each release reviews its dependencies.** `bun scripts/updates.ts` compares each pinned version with the latest one. CI fails a release pull request while a newer version is not applied and has no recorded reason.
+
 ## [0.0.32] - 2026-12-26
 
 Patch release that removes a delay of seconds for each agent action in repositories where Pregate is not enabled. No rule changed.
