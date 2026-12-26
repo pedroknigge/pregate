@@ -24,13 +24,16 @@ const isTarget = (t: string): t is Target => (TARGETS as readonly string[]).incl
 // bundler resolves sources, tsconfig and the embedded catalog from their file paths, not the cwd.
 // Every target carries bytecode. Windows had none while Bun 1.3.14 crashed there (O67); with Bun
 // 1.4.4 it works, and each hook on windows-latest takes about 200 ms less.
+// With bytecode, Bun writes `import.meta.url` of each module as text at build time. The parser runtime
+// turns it into a path, and Windows refuses the path of a Linux build host. The runtime gets its WASM
+// bytes from Pregate and never reads that path, so the Windows build uses a fixed one.
 export function compileBinary(target: Target, outfile: string, testApproval = false): void {
   const scratch = join(DIST, `.compile-${process.pid}-${target}`);
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
   try {
     run([process.execPath, "build", join(ROOT, "src/entry.ts"), "--compile", "--minify", "--bytecode", "--no-compile-autoload-bunfig",
-      "--no-compile-autoload-dotenv", `--define=PREGATE_TEST_BUILD=${testApproval}`, `--target=bun-${target}`, `--outfile=${resolve(outfile)}`], {}, scratch);
+      "--no-compile-autoload-dotenv", ...(target === "windows-x64" ? ['--define=import.meta.url="file:///C:/pregate/engine.js"'] : []), `--define=PREGATE_TEST_BUILD=${testApproval}`, `--target=bun-${target}`, `--outfile=${resolve(outfile)}`], {}, scratch);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
