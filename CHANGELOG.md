@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A project that you did not enable no longer pays for the reviews of your other projects.** Before each command and each write, the launcher read every stored review, about 1 MB each, to learn that a directory was not enabled. With 118 stored reviews this took about 3 seconds for each call. The launcher now finds a review by its file name and reads none of the others, and one search of the consent records settles the answer. The decision does not change: an enabled project, its worktrees and a pending review keep the same protection. On Windows, only the first 4 KB of each review is read. (#193)
+- **Expired reviews are removed.** A review can be approved for 24 hours, but its file stayed on disk. `pregate setup`, `pregate update` and each new review now remove the expired reviews of all projects. (#193)
+
+### Upgrade
+
+- `pregate update` replaces the global launcher. The registered hooks do not change. A project with a committed `.pregate/bin` launcher keeps the slow lookup until a person reviews the new one with `pregate project launcher --preview`.
+
 ## [0.0.31] - 2026-12-26
 
 Patch release that adds two optional preview packs, `cyber-hardening` and `pqc-readiness`. No project needs a step, and no existing rule changed.

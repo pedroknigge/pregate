@@ -170,6 +170,20 @@ function ConvertFrom-JsonPath([string]$escaped) {
     return [regex]::Replace($text, '\\/', { '/' })
 }
 
+# The root a review belongs to, from the head of its file. A review holds a compiled contract, about
+# 1 MB, and names its root first: the rest of the reviews of other projects is never read.
+function Read-ProposalRoot([string]$path) {
+    $reader = [IO.StreamReader]::new($path, [Text.UTF8Encoding]::new($false))
+    try {
+        $buffer = New-Object char[] 4096
+        $count = $reader.ReadBlock($buffer, 0, $buffer.Length)
+    } finally { $reader.Dispose() }
+    $head = [string]::new($buffer, 0, $count)
+    if ($head -cmatch '^\{"root":("(?:[^"\\]|\\.)*")') { return [string](('[' + $Matches[1] + ']' | ConvertFrom-Json)[0]) }
+    if ($head.StartsWith('{"at":')) { return $null }
+    return [string]((Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json).root)
+}
+
 function Test-PregateEnforced([string]$raw) {
     $script:ConsentRecords = @()
     foreach ($pair in @(
@@ -179,8 +193,12 @@ function Test-PregateEnforced([string]$raw) {
         if (-not (Test-Path -LiteralPath $pair.Dir)) { continue }
         foreach ($f in [IO.Directory]::EnumerateFiles($pair.Dir, '*.json')) {
             try {
-                $obj = Get-Content -LiteralPath $f -Raw -ErrorAction Stop | ConvertFrom-Json
-                $obj | Add-Member -NotePropertyName kind -NotePropertyValue $pair.Kind -Force
+                if ($pair.Kind -eq 'proposal') {
+                    $obj = [pscustomobject]@{ root = (Read-ProposalRoot $f); kind = 'proposal' }
+                } else {
+                    $obj = Get-Content -LiteralPath $f -Raw -ErrorAction Stop | ConvertFrom-Json
+                    $obj | Add-Member -NotePropertyName kind -NotePropertyValue $pair.Kind -Force
+                }
                 $script:ConsentRecords += $obj
             } catch {}
         }

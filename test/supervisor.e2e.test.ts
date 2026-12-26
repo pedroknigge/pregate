@@ -740,7 +740,32 @@ if (!WINDOWS) {
   });
 }
 
+test("both Windows launchers read the root of a review the same way", () => {
+  const block = (name: string): string => {
+    const text = readFileSync(join(import.meta.dir, "../assets", name), "utf8");
+    return text.slice(text.indexOf("function Read-ProposalRoot"), text.indexOf("function Test-PregateEnforced"));
+  };
+  expect(block("launcher.ps1").length).toBeGreaterThan(300);
+  expect(block("project-launcher.ps1")).toBe(block("launcher.ps1"));
+});
+
 if (WINDOWS) {
+  test("Windows: reviews of other projects do not reach the engine, and the project's own review does (#193)", () => {
+    const own = join(area, "review own"), other = join(area, "review other"), store = join(area, "review-data");
+    for (const dir of [join(own, ".git"), join(other, ".git"), join(store, "bin"), join(store, "consent"), join(store, "proposals")]) mkdirSync(dir, { recursive: true });
+    const launcher = join(store, "bin/launcher.ps1");
+    // No engine is installed: reaching it is exit 1, and a settled "no" is a silent exit 0.
+    writeFileSync(launcher, readFileSync(join(import.meta.dir, "../assets/launcher.ps1"), "utf8").replace("@ENGINE_VERSION@", "9.9.9"));
+    const review = (name: string, root: string) => writeFileSync(join(store, "proposals", `${name}.json`), JSON.stringify({ root, lockText: "x".repeat(1_000_000) }));
+    for (let i = 0; i < 40; i++) review(`other-${i}`, `C:/other/p${i}`);
+    review("own", canonical(own));
+    const pre = (cwd: string) => run(["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", launcher, "hook", "pre", "--harness", "claude-code"],
+      JSON.stringify({ hook_event_name: "PreToolUse", session_id: "s", cwd, tool_name: "Write", tool_input: { file_path: join(cwd, "x.ts"), content: "x" } }), cwd);
+    expect(pre(other)).toMatchObject({ code: 0, stdout: "", stderr: "" });
+    const reached = pre(own);
+    expect(reached.code).toBe(1);
+    expect(reached.stderr).toContain("engine 9.9.9 is not installed");
+  });
   test("Windows default storage, drive/extended paths and junction consent use the same gate", () => {
     const launcher = join(data, "bin/launcher.ps1");
     const modified = statSync(launcher).mtimeMs;

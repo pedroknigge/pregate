@@ -30,6 +30,7 @@ import type { HarnessId } from "./types.ts";
 import { latestRelease } from "./release-download.ts";
 import { verifiedEngineExtract } from "./release-install.ts";
 import { pinnedEngine } from "./project-updates.ts";
+import { pruneProposals } from "./proposal.ts";
 import { PROJECT_AGY_HOOKS, PROJECT_CODEX_HOOKS, PROJECT_CURSOR_HOOKS, PROJECT_SETTINGS, projectLauncherState } from "./install.ts";
 import { projectLauncherRel, projectScope } from "./project-claude.ts";
 
@@ -68,6 +69,7 @@ export async function setup(): Promise<Result> {
   if (failed !== null) return { code: 1, text: failed };
   const lines = [ok(`Engine ${VERSIONS.engine} installed at ${join(p.data, VERSIONS.engine)}.`), ...removeStaleCopies(p.data)];
   saveLauncher(p, VERSIONS.engine);
+  pruneProposals(p.data);
   lines.push(ok(`Launcher at ${p.launcher}.`), link(p));
   const found = detect(p);
   if (found.size === 0) lines.push(warn("No Claude Code, Codex, Cursor, Grok, agy or OpenCode found; no hooks registered. Install a harness and rerun pregate setup."));

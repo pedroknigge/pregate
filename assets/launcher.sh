@@ -15,6 +15,69 @@ self=$0
 [ -L "$self" ] && self=$(readlink "$self")
 data=${self%/*/*}
 
+nl='
+'
+# Whether a review waits for this directory. A proposal file is named after its root: the first 12
+# hex digits of the SHA-256 of the path. One lookup answers, so the reviews of other projects, about
+# 1 MB each, are never read. Without a hash tool the content decides, as before.
+pr_any=
+proposed() {
+  if [ -z "$pr_any" ]; then
+    pr_any=no
+    [ -d "$data/proposals" ] && for pr_file in "$data/proposals/"*.json; do [ -f "$pr_file" ] && pr_any=yes; break; done
+  fi
+  [ "$pr_any" = yes ] || return 1
+  pr_key=
+  if [ -x /sbin/sha256sum ]; then pr_key=$(printf '%s' "$1" | /sbin/sha256sum 2>/dev/null)
+  elif [ -x /usr/bin/sha256sum ]; then pr_key=$(printf '%s' "$1" | /usr/bin/sha256sum 2>/dev/null)
+  elif [ -x /usr/bin/shasum ]; then pr_key=$(printf '%s' "$1" | /usr/bin/shasum -a 256 2>/dev/null)
+  fi
+  pr_key=${pr_key%"${pr_key#????????????}"}
+  case $pr_key in
+    ????????????) case $pr_key in *[!0123456789abcdef]*) ;; *) [ -f "$data/proposals/$pr_key.json" ]; return ;; esac ;;
+  esac
+  pr_root=$(printf '%s' "$1" | sed 's/\\/\\\\/g;s/"/\\"/g')
+  grep -qF "\"root\":\"$pr_root\"," "$data/proposals/"*.json 2>/dev/null
+}
+
+# Whether no record can concern this canonical directory: no review and no consent record names it, a
+# parent up to the checkout, or the checkout's repository. One grep over the consent records and no
+# git. Anything unusual (a quoted path, Git overrides, an unreadable pointer) is not settled here.
+settled=
+unrecorded() {
+  case $nl$settled in *"$nl$1$nl"*) return 0 ;; esac
+  [ -z "${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] || return 1
+  un_d=$1 un_list=
+  while [ "${un_d#/}" != "$un_d" ]; do
+    case $un_d in *\\*|*\"*|*"$nl"*) return 1 ;; esac
+    proposed "$un_d" && return 1
+    un_list="$un_list${un_list:+$nl}\"root\":\"$un_d\""
+    if [ -e "$un_d/.git" ] || [ -L "$un_d/.git" ]; then
+      un_g=$un_d/.git un_line=
+      if [ ! -d "$un_g" ]; then
+        # A linked worktree or a submodule: the file points to the Git directory.
+        IFS= read -r un_line <"$un_g" || [ -n "$un_line" ] || return 1
+        case $un_line in 'gitdir: '?*) un_g=${un_line#gitdir: } ;; *) return 1 ;; esac
+        case $un_g in /*) ;; *) un_g=$un_d/$un_g ;; esac
+      fi
+      if [ -f "$un_g/commondir" ]; then
+        un_line=
+        IFS= read -r un_line <"$un_g/commondir" || [ -n "$un_line" ] || return 1
+        case $un_line in /*) un_g=$un_line ;; *) un_g=$un_g/$un_line ;; esac
+      fi
+      un_g=$(cd "$un_g" 2>/dev/null && pwd -P) || return 1
+      case $un_g in *\\*|*\"*|*"$nl"*) return 1 ;; esac
+      un_list="$un_list$nl\"repo\":\"$un_g\""
+      break
+    fi
+    un_d=${un_d%/*}
+  done
+  [ -n "$un_list" ] || return 1
+  grep -qF "$un_list" "$data/consent/"*.json 2>/dev/null && return 1
+  settled=$settled$1$nl
+  return 0
+}
+
 has_consent() {
   for record in "$data/consent/"*.json; do [ -f "$record" ] && return 0; done
   for record in "$data/proposals/"*.json; do [ -f "$record" ] && return 0; done
@@ -23,6 +86,7 @@ has_consent() {
 
 consented() {
   d=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+  unrecorded "$d" && return 1
   while [ "${d#/}" != "$d" ]; do
     unknown=1
     g=$(PATH=/usr/bin:/bin:$path git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
@@ -47,20 +111,15 @@ consented() {
     [ -z "$unknown" ] && [ -e "$d/.git" ] && [ "$g" != "$r" ] && grep -qF "{\"repo\":\"$g\"}" "$data/consent/"*.json 2>/dev/null && return 0
     # An initial review has no consent record. The engine validates proposal expiry; if the engine
     # is unavailable, protect the review conservatively until its stored candidate is removed.
-    grep -qF "\"root\":\"$r\"," "$data/proposals/"*.json 2>/dev/null && return 0
+    proposed "$d" && return 0
     [ -e "$d/.git" ] && return 1
     d=${d%/*}
   done
   return 1
 }
 
-# One consent line. ce_kind is "proposal" or "consent". Assignments stay in the caller.
+# One consent line. Assignments stay in the caller.
 ce_take() {
-  case $ce_kind in
-    proposal)
-      case $1 in *"\"root\":\"$ce_d\""*) ce_proposal=1 ;; esac
-      return ;;
-  esac
   case $1 in
     *"\"root\":\"$ce_d\""*)
       case $1 in *'"disabled":true'*) ce_root_off=1 ;; esac
@@ -75,37 +134,35 @@ ce_take() {
 }
 
 # A handful of records is read in the shell: that is the timed hook, and it starts no process.
-# A long directory (the e2e suite enables a repo per test) is one awk, except under bash, whose
-# own reads of those files are cheaper than a process. Opening each file from dash, or walking
+# A long directory (the e2e suite enables a repo per test) is one awk. Under bash that starts at 40
+# records: below that, its own reads of those files are cheaper than a process. Opening each file from dash, or walking
 # the lines in bash, costs more than the supervision budget.
 ce_scan() {
   [ -d "$1" ] || return 0
-  ce_kind=$2
   ce_n=0
   for ce_record in "$1"/*.json; do
     [ -f "$ce_record" ] || return 0
     ce_n=$((ce_n + 1))
-    [ "$ce_n" -gt 4 ] && break
+    [ "$ce_n" -gt 40 ] && break
   done
-  if [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; then
+  # A machine with many projects: one search settles a directory that nobody enabled.
+  [ "$ce_n" -gt 40 ] && unrecorded "$ce_d" && return 0
+  if [ "$ce_n" -gt 40 ] || { [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; }; then
     # One process, and the last line counts even without a newline. A disable record that
     # sorts last must still win, or a crash there blocks.
-    ce_flags=$(awk -v d="$ce_d" -v g="$ce_g" -v kind="$ce_kind" '
+    ce_flags=$(awk -v d="$ce_d" -v g="$ce_g" '
       {
         line = $0
         if (index(line, "\"root\":\"" d "\"")) {
-          if (kind == "proposal") prop = 1
-          else {
-            if (index(line, "\"disabled\":true")) roff = 1
-            if (index(line, "\"common\":\"" g "\"")) ron = 1
-          }
+          if (index(line, "\"disabled\":true")) roff = 1
+          if (index(line, "\"common\":\"" g "\"")) ron = 1
         }
-        if (kind != "proposal" && index(line, "\"repo\":\"" g "\"")) {
+        if (index(line, "\"repo\":\"" g "\"")) {
           if (index(line, "\"disabled\":true")) poff = 1
           else pon = 1
         }
       }
-      END { printf "%d %d %d %d %d\n", roff+0, poff+0, ron+0, pon+0, prop+0 }
+      END { printf "%d %d %d %d\n", roff+0, poff+0, ron+0, pon+0 }
     ' "$1"/*.json) || return 0
     ce_roff=${ce_flags%% *}
     ce_rest=${ce_flags#* }
@@ -114,13 +171,10 @@ ce_scan() {
     ce_ron=${ce_rest%% *}
     ce_rest=${ce_rest#* }
     ce_pon=${ce_rest%% *}
-    ce_prop=${ce_rest#* }
-    ce_prop=${ce_prop%% *}
     [ "$ce_roff" = 1 ] && ce_root_off=1
     [ "$ce_poff" = 1 ] && ce_project_off=1
     [ "$ce_ron" = 1 ] && ce_root_on=1
     [ "$ce_pon" = 1 ] && ce_repo_on=1
-    [ "$ce_prop" = 1 ] && ce_proposal=1
     return 0
   fi
   for ce_record in "$1"/*.json; do
@@ -147,11 +201,11 @@ checkout_enforced() {
   case $ce_g in *\\*|*\"*) return 2 ;; esac
   # zsh aborts a script when a glob matches nothing. An absent proposals directory is that case.
   [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
-  ce_root_off=; ce_project_off=; ce_root_on=; ce_repo_on=; ce_proposal=
-  ce_scan "$data/consent" consent
-  ce_scan "$data/proposals" proposal
+  case $nl$settled in *"$nl$ce_d$nl"*) return 1 ;; esac
+  ce_root_off=; ce_project_off=; ce_root_on=; ce_repo_on=
+  ce_scan "$data/consent"
   if [ -n "$ce_project_off" ] || [ -n "$ce_root_off" ]; then return 1; fi
-  if [ -n "$ce_root_on" ] || [ -n "$ce_repo_on" ] || [ -n "$ce_proposal" ]; then return 0; fi
+  if [ -n "$ce_root_on" ] || [ -n "$ce_repo_on" ]; then return 0; fi
   return 2
 }
 
