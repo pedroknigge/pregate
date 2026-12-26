@@ -1,11 +1,11 @@
-package: web-tree-sitter@0.27.0
-url: https://registry.npmjs.org/web-tree-sitter/-/web-tree-sitter-0.27.0.tgz
-tarball-sha256: 266e839d9d7f89c84ba6ce089ffdec9599b0a668c010308f857baad0570a0d50
-source: https://github.com/tree-sitter/tree-sitter/tree/v0.27.0/lib/binding_web
+package: web-tree-sitter@0.27.3
+url: https://registry.npmjs.org/web-tree-sitter/-/web-tree-sitter-0.27.3.tgz
+tarball-sha256: 8f7c536178c3cfa411d68bd0fa34712ed8cc73c1cedc779d65a35751097d4018
+source: https://github.com/tree-sitter/tree-sitter/tree/v0.27.3/lib/binding_web
 license: MIT
 modified: no (each file copied byte for byte from package/ in the tarball)
 files:
-7c49e3c1d87e24e0bb4c2def909d17154dfde281f5f8280225450090bb4b8110  web-tree-sitter.js
-c03bccdc3b448a32848f5ae327e209c982bbb0840d43eec8bc2d5759544a1ed3  web-tree-sitter.wasm
-7755148edc3bc39c53bd00d040f65d4939bdfa4859ad4ab045f5afbafadbf795  web-tree-sitter.d.ts
+033651f5f3b57e7690cdb9202b0b5dd8869f2d1defb3a8a81c4664ac04f08daf  web-tree-sitter.js
+b64cf74c14a04c90fd4fc8a343632fd25a29ef9d91ae0ada0fe3eaf80cdcd658  web-tree-sitter.wasm
+2cecf8221c203e61e0b2239034bafdf79f1cdabef4a95dad2729f2be0a7e936a  web-tree-sitter.d.ts
 c5cfb43042b6b72045f4ba997834d0a7786d2793d91680868b5815b39f14fc78  LICENSE

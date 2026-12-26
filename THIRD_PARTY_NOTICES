@@ -4,7 +4,7 @@ The pregate binary embeds the components below. Exact origins and sha256 of the 
 vendor/<component>/ORIGIN.
 
 --------------------------------------------------------------------------------
-web-tree-sitter 0.27.0
+web-tree-sitter 0.27.3
 https://github.com/tree-sitter/tree-sitter (lib/binding_web)
 Embedded: web-tree-sitter.js, web-tree-sitter.wasm (unmodified)
 License: MIT

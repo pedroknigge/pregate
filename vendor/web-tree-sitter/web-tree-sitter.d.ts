@@ -726,10 +726,10 @@ declare module 'web-tree-sitter' {
 		gotoFirstChildForIndex(goalIndex: number): boolean;
 		/**
 		 * Move this cursor to the first child of its current node that contains or
-		 * starts after the given byte offset.
+		 * starts after the given position.
 		 *
-		 * This returns the index of the child node if one was found, and returns
-		 * `null` if no such child was found.
+		 * This returns `true` if the cursor successfully moved to a child node, and returns
+		 * `false` if no such child was found.
 		 */
 		gotoFirstChildForPosition(goalPosition: Point): boolean;
 		/**
@@ -977,9 +977,9 @@ declare module 'web-tree-sitter' {
 		 * of in-progress matches.
 		 */
 		didExceedMatchLimit(): boolean;
-		/** Get the byte offset where the given pattern starts in the query's source. */
+		/** Get the index where the given pattern starts in the query's source. */
 		startIndexForPattern(patternIndex: number): number;
-		/** Get the byte offset where the given pattern ends in the query's source. */
+		/** Get the index where the given pattern ends in the query's source. */
 		endIndexForPattern(patternIndex: number): number;
 		/** Get the number of patterns in the query. */
 		patternCount(): number;
@@ -990,12 +990,12 @@ declare module 'web-tree-sitter' {
 		/** Check if a given pattern within a query has a single root node. */
 		isPatternNonLocal(patternIndex: number): boolean;
 		/**
-		 * Check if a given step in a query is 'definite'.
+		 * Check if the step at the given index in the query's source is 'definite'.
 		 *
 		 * A query step is 'definite' if its parent pattern will be guaranteed to
 		 * match successfully once it reaches the step.
 		 */
-		isPatternGuaranteedAtStep(byteIndex: number): boolean;
+		isPatternGuaranteedAtStep(index: number): boolean;
 	}
 	export class LookaheadIterator implements Iterable<string> {
 		/**

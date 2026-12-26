@@ -25,7 +25,7 @@ beforeAll(() => {
 import { VERSIONS } from ${JSON.stringify(join(root, "src/versions.ts"))};
 if (process.argv[2] === "legacy") VERSIONS.engine = "0.2.7";
 updateAndContinue().then(result => { console.log(result.text); process.exit(result.code); });\n`);
-  const compiled = Bun.spawnSync([process.execPath, "build", entry, "--compile", "--minify", ...(WINDOWS ? [] : ["--bytecode"]),
+  const compiled = Bun.spawnSync([process.execPath, "build", entry, "--compile", "--minify", "--bytecode",
     "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv", "--define=PREGATE_TEST_BUILD=false", `--target=bun-${hostTarget()}`, `--outfile=${driver}`],
   { cwd: area, stdout: "pipe", stderr: "pipe", timeout: 120_000 });
   if (compiled.exitCode !== 0) throw new Error(compiled.stderr.toString());

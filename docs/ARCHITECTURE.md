@@ -349,7 +349,7 @@ The launcher watchdog is 45 s and the hook `timeout` is 60 s.
 
 | Item | Form | Why it is indispensable | License and attribution |
 |---|---|---|---|
-| `web-tree-sitter` 0.27.0: `web-tree-sitter.js` (156 KB) + `.wasm` (210 KB) | `vendor/`, unmodified, embedded. **It does not appear in `package.json`** | It is the parser runtime. It cannot be extracted by function: the emscripten glue and the API are one unit | MIT. LICENSE + ORIGIN (package@version, URL, sha256) in the folder and in THIRD_PARTY_NOTICES |
+| `web-tree-sitter` 0.27.3: `web-tree-sitter.js` (155 KB) + `.wasm` (213 KB) | `vendor/`, unmodified, embedded. **It does not appear in `package.json`** | It is the parser runtime. It cannot be extracted by function: the emscripten glue and the API are one unit | MIT. LICENSE + ORIGIN (package@version, URL, sha256) in the folder and in THIRD_PARTY_NOTICES |
 | `tree-sitter-typescript` 0.23.2: `tree-sitter-typescript.wasm` (1.42 MB) + `tree-sitter-tsx.wasm` (1.45 MB) | `vendor/`, embedded, **with `grammar.patch`** (O18) | TS and TSX/JS grammars. They share *kinds* and *fields* with ast-grep, so the pilot pack's pattern rules (~650 `kind`, 698 `has`, 422 `field`) run as data. Both grammars are required: `<T>x` is not valid in TSX | MIT. Same |
 | Bun runtime | Embedded by `--compile` | — | MIT. Bun links JavaScriptCore (GNU Library General Public License, version 2) and tinycc (GNU Lesser General Public License, version 2.1). Both license texts, the pinned Bun, WebKit, and tinycc source links, and the rebuild note are in THIRD_PARTY_NOTICES |
 
@@ -361,7 +361,7 @@ The launcher watchdog is 45 s and the hook `timeout` is 60 s.
 |---|---|
 | Bun 1.3.14 | Compile to a single binary, `bun test`, macros to embed `catalog/` and the `.wasm` (verified) |
 | `typescript` + `@types/bun` | `tsc --noEmit` |
-| `@ast-grep/napi` 0.45.3 | Differential oracle for `match.ts` |
+| `@ast-grep/napi` 0.51.4 | Differential oracle for `match.ts` |
 | `tree-sitter` CLI 0.24.4 + emsdk 3.1.64 (Docker) | Regenerate the grammar with `grammar.patch` (O18). Without the patch it reproduces the published WASM byte for byte; the recipe is in ORIGIN |
 
 **Native APIs in use:** `Bun.Glob` (verified with paths that start with a dot; it is case-sensitive, which is why A26 passes the glob and the path in lowercase), `Bun.JSONC` (tsconfig), `Bun.spawnSync`, `Bun.file`/`Bun.write`, macros and `with {type:"file"}`, `node:fs` (realpath, rename, link, readdir), `node:crypto` (sha256), and `bun:test`.

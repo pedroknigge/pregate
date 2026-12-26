@@ -22,13 +22,14 @@ const isTarget = (t: string): t is Target => (TARGETS as readonly string[]).incl
 // ~88 MB `.hash-*.bun-build` scratch file it never removes, with the cache entry's old mtime.
 // Building in a disposable directory keeps the repo root clean regardless of fence timing; the
 // bundler resolves sources, tsconfig and the embedded catalog from their file paths, not the cwd.
-// Bun 1.3.14's Windows bytecode executable crashes before setup can run (O67).
+// Every target carries bytecode. Windows had none while Bun 1.3.14 crashed there (O67); with Bun
+// 1.4.4 it works, and each hook on windows-latest takes about 200 ms less.
 export function compileBinary(target: Target, outfile: string, testApproval = false): void {
   const scratch = join(DIST, `.compile-${process.pid}-${target}`);
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
   try {
-    run([process.execPath, "build", join(ROOT, "src/entry.ts"), "--compile", "--minify", ...(target === "windows-x64" ? [] : ["--bytecode"]), "--no-compile-autoload-bunfig",
+    run([process.execPath, "build", join(ROOT, "src/entry.ts"), "--compile", "--minify", "--bytecode", "--no-compile-autoload-bunfig",
       "--no-compile-autoload-dotenv", `--define=PREGATE_TEST_BUILD=${testApproval}`, `--target=bun-${target}`, `--outfile=${resolve(outfile)}`], {}, scratch);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
