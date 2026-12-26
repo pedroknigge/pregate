@@ -82,7 +82,7 @@ export const LIMITS = [
   "A resolved false positive says the rule no longer reports that site. It is not evidence about the findings that remain.",
   "A label is not a judgment that a project should adopt the rule. A rule that states a project choice, such as no var or no require, is correct where the code has that construct.",
   "The labels were written under two bars. The maintainer labels and the agent labels in the `.agent.json` files say whether the finding matches the rule's stated condition. The agent labels in the `.agent-2.json` files are stricter: true-positive only when the rule's stated reason applies to that line. A pack fraction can mix both.",
-  "The corpus is the pinned commits in the manifest. It is not a random sample of public code.",
+  "The corpus is the pinned commits in the manifest. It is not a random sample of public code. The rules were tuned on it, so this precision is a regression guard and not an estimate for another project. The blind test in this guide used other repositories.",
   "The audit records static matches in the checked-out tree. It is not the no-new ratchet used on an edit, and it does not run fitness, diff, or placement checks.",
   "Vue and Svelte single-file components use the TypeScript grammar. This corpus has no .vue or .svelte file, so a zero there is not evidence about those rules.",
   "Tracked files under node_modules, vendor, dist, build, coverage, .next, or target are not scanned. Symlinks are not followed.",
