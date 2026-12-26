@@ -16,7 +16,7 @@ and the Claude Code, Codex, Cursor, Grok, agy and OpenCode skill directories.
 
 The skill folders are protected: an agent cannot write them. An agent can read an
 installed `SKILL.md` with a literal `cat <path>`, alone or as one step of a `;` or `&&`
-sequence; other shell forms on that file are denied.
+sequence. Spell the absolute path: a `~` path and other shell forms on that file are denied.
 
 Enter your project in the coding harness and invoke `/pregate`. If the harness does
 not offer that slash command, ask it to load the installed `pregate` skill through

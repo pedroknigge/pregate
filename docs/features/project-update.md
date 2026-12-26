@@ -159,8 +159,9 @@ A clone that was never enabled on this machine is not in the registry; its
 hooks still work, because the installed engine judges any project. Only a project
 launcher needs the pinned engine; `pregate prepare` caches it again.
 
-When a session starts in a project whose lock pins an older engine and a newer
-one is installed, the pinned engine's SessionStart briefing begins with
+The installed engine judges every project, whatever engine its lock names. An older
+engine runs only where a project launcher (`.pregate/bin/`) pins it. When a newer
+engine is installed on that machine, the SessionStart briefing of the older one begins with
 `PREGATE update ready (<pinned> -> <installed>). Ask the user to run: ! pregate update`.
 An engine older than the one that added this notice answers
 SessionStart without it.

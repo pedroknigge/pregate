@@ -1,6 +1,6 @@
 # Human feedback and local calibration
 
-Implemented in the working tree for the next release. Feedback labels individual
+Feedback labels individual
 recorded rule observations, including warnings and shadow findings. It does not
 change a rule, exempt an edit or publish anything. The labels are local human
 judgments, not inferred outcomes of the agent's next action.

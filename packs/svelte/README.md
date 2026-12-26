@@ -2,7 +2,7 @@
 
 Svelte 5 runes invariants that the syntax tree can decide. The stance of this pack is: $state objects stay whole (destructuring copies once and goes stale); $derived stays synchronous and pure while $effect callbacks stay synchronous; $inspect is a development helper that never ships; only the documented runes exist (a $Uppercase call is a hallucination); runes components notify parents through callback props, not createEventDispatcher; new code imports from svelte, never svelte/legacy; and tick is awaited or returned, never left floating.
 
-Fixtures are `.ts` files with realistic Svelte 5 runes TypeScript (`.svelte.ts` module style). There is no `.svelte` grammar: runes are plain call syntax ($state(...), $derived(...), $effect(...), $props(...)), fully matchable in the typescript and tsx grammars. Older fixtures use plain `.ts` names for brevity; in a real project those files must be named `*.svelte.ts`, which SV-MODULE-001 enforces.
+Fixtures are `.ts` files with realistic Svelte 5 runes TypeScript (`.svelte.ts` module style). The engine also checks the `<script>` blocks of `.svelte` files; there is no template grammar. Runes are plain call syntax ($state(...), $derived(...), $effect(...), $props(...)), fully matchable in the typescript and tsx grammars. Older fixtures use plain `.ts` names for brevity; in a real project those files must be named `*.svelte.ts`, which SV-MODULE-001 enforces.
 
 ## User control
 

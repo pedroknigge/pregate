@@ -1,6 +1,6 @@
 # nuxt
 
-Data-only rule pack for Nuxt 4 TypeScript projects. Source version **1.3.0**. Syntax checks use the `typescript` grammar (`.ts` fixtures only); the version pin reads `package.json` and lockfiles. No executable code, no `.vue` grammar. Nuxt 3 has no patched line for the advisories fixed in 4.7.0.
+Data-only rule pack for Nuxt 4 TypeScript projects. Source version **1.3.0**. Syntax checks use the `typescript` grammar (`.ts` fixtures only); the version pin reads `package.json` and lockfiles. No executable code, no `.vue` template grammar (the engine checks the `<script>` blocks of `.vue` files). Nuxt 3 has no patched line for the advisories fixed in 4.7.0.
 
 ## Stance
 

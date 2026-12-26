@@ -37,8 +37,8 @@ const ARG_MAX = 300;     // a longer path in the pre-check becomes <file>
 const WORD = /^[A-Za-z0-9@/._-]+$/;   // a shell word that needs no quoting (`$` would expand)
 const EMPTY: Text = { compact: "", full: "", fix: null };
 
-const ISSUE = "Ask the user whether to report this finding to the native PREGATE GitHub repository. Prepare a review with `pregate issue draft --last`; code is omitted unless explicitly included. Publication requires human approval in a separate terminal.";
-const NO_PRESET_REPORT = "Ask the user whether to report this finding to the native PREGATE GitHub repository. This directory has no preset, so a draft cannot be prepared from here. Publication requires human approval in a separate terminal.";
+const ISSUE = "Ask the user whether to report this finding to the native PREGATE GitHub repository. Prepare a review with `pregate issue draft --last`; code is omitted unless explicitly included. Publication needs approval of the draft by the user.";
+const NO_PRESET_REPORT = "Ask the user whether to report this finding to the native PREGATE GitHub repository. This directory has no preset, so a draft cannot be prepared from here. Publication needs approval of the draft by the user.";
 
 // `issue draft` reads the preset in the working directory. A denial there must not name a command
 // that cannot run.
@@ -57,7 +57,7 @@ const RETRY = [
   "If the task cannot be done within these invariants, or a rule conflicts with an explicit user instruction, stop and tell the user which rule blocks you (ID and line) and why. Do not trim the task.",
   "If you believe this is a false positive, ask the user to run `pregate dispute --last` with --rule and the rule ID.",
   "If a rule blocks a required use case, propose a bounded rule/pack change with a valid example and an invalid counterexample in .pregate/requests/<name>.json for human review. Do not suggest disabling PREGATE or its hooks just to unblock the task.",
-  "To report a gate finding, prepare `pregate issue draft --last`; publication needs approval by the user in a separate terminal.",
+  "To report a gate finding, prepare `pregate issue draft --last`; publication needs approval of the draft by the user.",
 ].join("\n");
 const STALLED = "This edit repeats a denied one or makes no progress on the listed rules: change the approach, not the wording.";
 const HALTED = "PREGATE stopped this turn. Do not retry: tell the user which rule blocks you (ID and line) and why.";
@@ -78,7 +78,7 @@ const CAUSE_EN: Record<Cause, string> = {
   "shell-write": "this command writes a project file, or runs a script that does. Write files with the edit tool (Write, Edit, apply_patch) so the change is evaluated.",
   "shell-admin": "this command skips git hooks, runs an ungated agent harness, changes PREGATE configuration or builds a command name from a variable, substitution or glob. Do not run it; spell every command name literally.",
   "hook-switch": "this command installs, removes or switches off PREGATE or the hooks of a harness. Do not run it. Do not ask to switch protection off merely to continue a blocked task; propose a reviewed rule adaptation.",
-  "approval": "an agent cannot grant itself approval. Ask the human to run the approval command in a separate terminal. Setting PREGATE_UNATTENDED_APPROVAL, PREGATE_TESTING, PREGATE_TEST_ANSWER or PREGATE_ACCEPT_CONTRACT does not grant it.",
+  "approval": "an agent cannot grant itself approval. Ask the user to run the approval command; in a harness, on a ! line. Setting PREGATE_UNATTENDED_APPROVAL, PREGATE_TESTING, PREGATE_TEST_ANSWER or PREGATE_ACCEPT_CONTRACT does not grant it.",
   "shell-uncertain": "this command has unfinished shell syntax, so it was not classified. Close every quote, substitution, and group.",
   "payload-unrecognized": "PREGATE could not evaluate this call: the hook payload does not match what this PREGATE version knows of the harness.",
   "lock-stale": "PREGATE could not evaluate this call: its lock is missing, does not match the preset and its sources, or pins an engine older than this one accepts.",

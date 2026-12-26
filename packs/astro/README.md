@@ -2,7 +2,7 @@
 
 Astro checks for the TypeScript and JavaScript files Astro reads outside a template: `astro.config.*`, content collection config, `src/middleware`, `src/pages` endpoints, and `src/actions`. [Astro's content collections](https://docs.astro.build/en/guides/content-collections/) take a Zod schema, and [environment variables](https://docs.astro.build/en/guides/environment-variables/) cannot be both client and secret.
 
-The engine does not parse `.astro` files, the same limit as `.vue` and `.svelte`. `client:*` islands and `server:defer` are in `BACKLOG.md`. Fixtures are `.ts` and `.js` files.
+The engine does not parse `.astro` files. In `.vue` and `.svelte` files it parses only the `<script>` blocks. `client:*` islands and `server:defer` are in `BACKLOG.md`. Fixtures are `.ts` and `.js` files.
 
 ## Rules
 

@@ -16,9 +16,9 @@ rule. Scope coverage, rule coverage and verified behavior are different facts.
 
 Coverage also reports `sourceLikeInventoried`, unsupported source-like
 paths and advisory role groups: production candidates, tests, examples, fixtures
-and vendor/generated conventions. Unsupported `.astro`, `.vue`, `.svelte` and other
-source-like files remain visible even though their bodies have no parser analysis.
-`.astro` is inventoried and is not parsed.
+and vendor/generated conventions. `.astro` and other source-like files with no
+parser stay visible as unsupported. In a `.vue` or `.svelte` file the `<script>` blocks
+are parsed and checked; the template markup is not.
 Each role reports parser-supported, in-scope, outside-scope, excluded and unsupported
 counts. Role labels come from path conventions; they do not exclude files or
 certify that a file is production code. A monorepo cannot claim whole-project
@@ -73,8 +73,8 @@ exclusions. It never broadens a TypeScript annotation rule into JS/MJS.
 Existing user-authored rule paths, exclusions or `within` are preserved.
 Exact `vue` declarations in dependencies, devDependencies, and peer dependencies
 recommend Vue methodologies in their owning package. A `.vue` file also recommends
-Vue; that file does not add a package owner. This does not add a Vue SFC parser;
-`.vue` bodies remain visibly unsupported. A similarly named dependency does
+Vue; that file does not add a package owner. This does not add a Vue template
+parser; only the `<script>` blocks of a `.vue` file are checked. A similarly named dependency does
 not count as a declaration of Vue. A `.vue` file or `vue` declaration that appears
 only under a docs site, examples tree, fixtures tree, or website folder does not
 recommend Vue. The same evidence in primary source still does.

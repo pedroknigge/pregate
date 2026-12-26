@@ -33,8 +33,8 @@ pregate pack add --library python --preview
 pregate pack enable python/quality --only PY-FN-002,PY-NEST-001 --preview
 ```
 
-Python adds seven checks and Go adds six; their 65 fixtures include passing,
-failing and trap cases. Rust adds six checks with 30 pack fixtures. Quality
+The [pack reference](../packs.md) lists the current checks of each language pack;
+their fixtures include passing, failing and trap cases. Quality
 defaults use configurable function-size 50,
 parameter-count 4 and nesting 2 limits; Python public-method count defaults to 10.
 Bare-except and dot-import checks warn. These are PREGATE starter heuristics,

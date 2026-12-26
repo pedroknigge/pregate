@@ -92,7 +92,7 @@ The cost: a repository without CI that runs `pregate check --ratchet` has only n
 
 ## Rule packs are optional
 
-A contract has three sources: a small core that is always on, your own rules and layers, and optional packs for languages, frameworks and practices. The packs are not equally validated. Some have labeled findings on real repositories and many have none. Read the measured numbers in [rule precision](docs/guides/rule-precision.md) before you select a pack, and inspect it with `pregate pack list --library`. Every pack prints its measured evidence. A pack with no measured evidence is labeled `no evidence`; it remains available and can be removed with `pregate pack disable`. The [inventory](#rule-inventory) below is a count, not a quality claim.
+A contract has three sources: a small core that is always on, your own rules and layers, and optional packs for languages, frameworks and practices. The packs are not equally validated. Some have labeled findings on real repositories and many have none. Read the measured numbers in [rule precision](docs/guides/rule-precision.md) before you select a pack, and inspect it with `pregate pack list --library`. Every pack prints its measured evidence. A pack with no measured evidence is labeled `no evidence`; it remains available. `pregate pack disable <ns/methodology>` switches one methodology off. The [inventory](#rule-inventory) below is a count, not a quality claim.
 
 ## Platform support and limits
 
@@ -196,7 +196,7 @@ pregate audit --plan                                # list existing debt
 pregate promote --preview                           # propose advisor rules for enforcement
 ```
 
-A preview does not apply a contract. Approval is bound to a SHA-256 digest of the exact preview, and it is the human's to give, in a terminal or on a harness `!` line. A file in no layer is unrestricted; `--complete` refuses a layer map that leaves a source file outside every layer. For a wrong finding, record feedback with `pregate feedback draft <finding-id> --as false-positive`. See the [daily workflow](docs/guides/daily-use.md), [feedback](docs/features/human-feedback.md) and the [command reference](docs/CLI.md). `pregate --help` prints the seven everyday commands.
+A preview does not apply a contract. Approval is bound to a SHA-256 digest of the exact preview, and it is the human's to give, in a terminal or on a harness `!` line. A file in no layer is unrestricted; `--complete` refuses a layer map that leaves a source file outside every layer. For a wrong finding, record feedback with `pregate feedback draft <finding-id> --as false-positive`, or prepare a local regression case with `pregate dispute --last --rule <id>`. `pregate report` shows what happened after each rule spoke, and names the noisy rules. See the [daily workflow](docs/guides/daily-use.md), [feedback](docs/features/human-feedback.md) and the [command reference](docs/CLI.md). `pregate --help` prints the seven everyday commands.
 
 ## CI
 

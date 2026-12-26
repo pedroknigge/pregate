@@ -295,7 +295,7 @@ The historical native scan's zero outer timeouts does not establish zero engine
 timeouts: its 45,096 ms maximum attachment reports the engine's 45-second Stop
 watchdog. Stop has a 45-second deadline; the five-second deadline is for Pre.
 The observed historical direct-engine command does not record its binary version.
-Unreleased supervisor diagnostics separate an unfinished rule from shared
+Supervisor diagnostics separate an unfinished rule from shared
 dependency resolution when progress is valid. The existing hook deadline still
 applies. Passing byte controls do not certify performance.
 See [v0.0.1 release notes](../releases/0.0.1.md) and the [changelog](../../CHANGELOG.md).

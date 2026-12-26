@@ -217,8 +217,8 @@ asserted the full violation count and no analysis/stability failures.
 
 Run the current benchmark from the repository root with `bun run scripts/bench-audit.ts`.
 It preserves all default core rules and currently expects 64 unverified requirements, so
-the synthetic tree's audit is explicitly incomplete (exit 2) alongside its
-10,000 static violations. It does not provide project verification bindings.
+the synthetic tree's `audit --strict` is explicitly incomplete (exit 2) alongside its
+10,000 static violations. Without `--strict`, unverified requirements do not change the exit code. It does not provide project verification bindings.
 The timing above records the earlier Bun 1.3.14 run; new runs print their own
 timings and incomplete state. This is
 a generated scale fixture, not a pilot on a real dependency graph, a universal

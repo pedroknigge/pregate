@@ -154,7 +154,8 @@ Open after the first trial on a production repository (13,499 source files):
 
 - A rule made from a prose statement is as broad as its examples. Two of three
   trial rules ignored an exception the prose stated (an allowed folder, an
-  allowed call site). A proposal needs a way to state an exception and prove it.
+  allowed call site). The `except` field of a proposal now states
+  the excepted paths, and the proposal proves them.
 - `pregate audit` did not finish there within ten minutes. Measure it and find
   the cause before recommending audit as the check of a new rule on a large tree.
 - Folder names placed no layer in that repository. Derivation from the import
@@ -253,19 +254,19 @@ certify the corresponding product:
    Next.js rules. Version, runtime, plan and deployment conditions remain relevant;
    deployed evidence is required where source checks cannot establish compliance.
 
-The shipped inventory has 41 optional packs and 68 default core rules. The
+The shipped inventory has 48 optional packs and 68 default core rules. The
 original 48 identities are retained. Missing project evidence is UNVERIFIED;
 adding an obligation does not create proof that a consuming project satisfies it.
 
 - Compare task completion, beneficial corrections, false positives, time and
   the cost of the next change across at least two models and two harnesses.
-- Complete native interactive smoke tests on all five supported harnesses and
+- Complete native interactive smoke tests on all six supported harnesses and
   Windows. Captured payloads and cross-compilation are necessary but insufficient.
 - Admit broader architectural rules only when the required project facts are
   explicit. Syntax cannot prove general security, design quality or runtime
   invariants.
 
-MCP/Forge, custom executable checkers, npm distribution, registries, daemonization
+MCP/Forge, custom executable checkers, registries, daemonization
 and a runtime migration remain candidates. They are not prerequisites for making
 the current workflow useful. Advance a candidate when it removes a demonstrated
 limitation and its maintenance/latency cost is measured. Prefer data-only packs

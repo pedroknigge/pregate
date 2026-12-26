@@ -69,8 +69,8 @@ for it.
 **Change the rules.** The contract is `.pregate/preset.json`, committed with
 the project. The agent does not edit it. Describe the change to the user
 (switch a rule off, exclude a folder, make a rule block), or write it as a
-request in `.pregate/requests/<name>.json` (`pregate preset request-schema`
-prints the format) and run `pregate preset apply <request.json> --preview`.
+request in `.pregate/requests/<name>.json` with the edit tool, not the shell
+(`pregate preset request-schema` prints the format) and run `pregate preset apply <request.json> --preview`.
 The user applies the review with `pregate approve --yes`. No hook stops you from
 running it, so do not: only propose it where the harness asks the user first
 (Claude Code, agy). A change that makes the contract looser is reviewed like any other
@@ -78,10 +78,13 @@ code: it goes in the pull request, and `pregate check --ratchet` in CI holds
 it until a maintainer accepts it.
 
 **Update or switch off.** `pregate update` installs the newest engine. Projects
-need nothing after it: any engine version reads any project's contract. The
+need nothing after it: any engine version reads any project's contract. Only the
+`pregate pack` commands can answer `does not match this binary`; then the user runs
+`pregate update --project` first. The
 user runs `pregate disable` to switch Pregate off for a checkout, or `pregate
 disable --project` for every checkout of the repository. `disable` asks for
-`y` on a terminal: it is the one command that needs one.
+`y` on a terminal. So does an `enable --yes` that would exclude more folders.
+With `--yes`, no other command needs one.
 
 ## Branches, worktrees, subagents and teammates
 
@@ -96,7 +99,8 @@ with another engine version is judged from the same preset.
 Tell the user which rule, which file and why it does not apply. With their
 agreement, `pregate issue draft --last` prepares a report without source code.
 `pregate dispute --last --rule <id>` prepares a local regression case for one
-advisory or denial.
+advisory or denial. `pregate report` counts what happened after each rule spoke
+and names the noisy ones; use it when the user asks which rules to switch off.
 The user reads the latest draft with `pregate issue show` and sends it with
 `pregate issue submit`. To silence a rule in this
 project, the user changes the preset as described above.

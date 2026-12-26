@@ -135,7 +135,7 @@ It revalidates every project first and applies none if any changed then; each is
 
 See [multi-project updates](features/project-update.md#update-several-projects-from-one-directory).
 
-`audit --jsonl` streams `start` and per-file finding/error records, then an `end` with exit code and aggregate report without a findings array. No `end` means interrupted/failed; an end with code 2 still means incomplete compliance. Final content/contract and fitness checks remain mandatory. JSONL supports cache flags but rejects `--json` and `--plan`; plans require a complete buffered report. It avoids retaining every finding, not all inventory/cache memory. `audit --sarif` writes the findings as SARIF 2.1.0 with the same exit code; it cannot be combined with `--json`, `--jsonl`, `--full` or `--plan`. See [streaming results](features/whole-project-audit.md#streaming-results).
+`audit --jsonl` streams `start` and per-file finding/error records, then an `end` with exit code and aggregate report without a findings array. No `end` means interrupted/failed; an end with code 2 means that a file or the contract could not be judged, or, with `--strict`, that a file or a requirement has no evaluation. Final content/contract and fitness checks remain mandatory. JSONL supports cache flags but rejects `--json` and `--plan`; plans require a complete buffered report. It avoids retaining every finding, not all inventory/cache memory. `audit --sarif` writes the findings as SARIF 2.1.0 with the same exit code; it cannot be combined with `--json`, `--jsonl`, `--full` or `--plan`. See [streaming results](features/whole-project-audit.md#streaming-results).
 
 `init --preview`, `preset apply <request.json> --preview` and pack operations with `--preview` prepare a reviewed pending candidate without changing the active contract or consent. Request preview validates the patch and full candidate, displays the diff and binds approval to its digest. Invalid requests preserve any existing pending candidate. Codex 0.166 reports the command working directory. A relative request path resolves there; name a file outside that directory with an absolute path. Pack fetching may populate a local cache. Draft commands and `pack init` write local drafts/scaffolds.
 
@@ -205,7 +205,7 @@ Incomplete evaluation takes priority over findings; inspect JSON fitness, covera
 
 The command does not write the home directory, accept Claude workspace trust, or grant policy consent (`pregate enable`). The PreToolUse handler sets `onFailure` to `block` (Claude Code 2.1.295 and newer, including Code Mode since 2.1.329). Stop, SubagentStop and SessionStart do not.
 
-The project launcher exits 0 before starting the engine when `pregate enable` has not run, and after `pregate disable`. `pregate doctor` warns when Claude Code is below 2.1.295. A second run leaves the file byte for byte unchanged and leaves foreign hook groups in place.
+The project launcher exits 0 before starting the engine when `pregate enable` has not run, and after `pregate disable`. `pregate doctor --verbose` warns when Claude Code is below 2.1.295. A second run leaves the file byte for byte unchanged and leaves foreign hook groups in place.
 
 `pregate doctor --verbose` reports that project scope on its own and reports workspace trust separately from policy consent. A global Claude registration is not a fallback for those repository hooks.
 

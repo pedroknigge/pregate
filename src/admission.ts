@@ -141,7 +141,7 @@ export function launcherVersion(data: string): string | null {
   return version !== undefined && ENGINE_VERSION.test(version) ? version : null;
 }
 
-// A lock that pins an older engine is answered by that engine; it names the newer installed one.
+// Only a project launcher still runs an engine older than the installed one; that engine names the newer one.
 export function updateReady(data = engineHome()): string | null {
   const installed = launcherVersion(data);
   if (installed === null || compareVersions(installed, VERSIONS.engine) <= 0) return null;
