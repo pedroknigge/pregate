@@ -1,0 +1,6 @@
+it("loads the invoice", () => {
+  expect(load("inv_1")).not.toBeUndefined();
+});
+it("has a success message", () => {
+  expect(result.successMessage).toBeTruthy();
+});

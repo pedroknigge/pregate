@@ -1,0 +1,14 @@
+test("finds the customer", async () => {
+  await customers.findByEmail("ada@example.com");
+});
+test("verifies the token", async () => {
+  await jwt.verify(token, key);
+});
+test("waits", async () => {
+  await page.waitForTimeout(500);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+});
+test("does not send the invoice twice", () => {
+  const expected: ExpectedInvoice[] = [];
+  send(expected);
+});

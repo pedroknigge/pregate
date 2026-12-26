@@ -1,0 +1,11 @@
+let last = 0;
+let session: Session | null = null;
+
+export function record(total: number): void {
+  if (total < 0) return;
+  last = total;
+}
+export function login(next: Session): void {
+  if (session) logout(session);
+  session = next;
+}

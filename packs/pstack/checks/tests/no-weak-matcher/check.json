@@ -19,10 +19,17 @@
               "field": "function",
               "kind": "member_expression",
               "regex": "^expect\\b",
-              "has": {
-                "field": "property",
-                "regex": "^(toBeDefined|toBeTruthy|toBeFalsy|toHaveBeenCalled)$"
-              }
+              "any": [
+                {
+                  "has": {
+                    "field": "property",
+                    "regex": "^(toBeDefined|toBeTruthy|toBeFalsy|toHaveBeenCalled)$"
+                  }
+                },
+                {
+                  "regex": "\\.not\\.toBeUndefined$"
+                }
+              ]
             },
             "not": {
               "any": [
@@ -242,7 +249,7 @@
                                             }
                                           },
                                           {
-                                            "regex": "\\)(\\.(resolves|rejects))?\\.(toBeDefined|toHaveBeenCalled)$"
+                                            "regex": "\\)(\\.(resolves|rejects))?\\.(toBeDefined|not\\.(toBeUndefined|toBeNull)|toHaveBeenCalled)$"
                                           }
                                         ]
                                       }
@@ -378,7 +385,7 @@
                                             }
                                           },
                                           {
-                                            "regex": "\\)(\\.(resolves|rejects))?\\.(toBeDefined|toHaveBeenCalled)$"
+                                            "regex": "\\)(\\.(resolves|rejects))?\\.(toBeDefined|not\\.(toBeUndefined|toBeNull)|toHaveBeenCalled)$"
                                           }
                                         ]
                                       }
@@ -424,7 +431,7 @@
                     "any": [
                       {
                         "kind": "identifier",
-                        "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|every|some|includes|has|startsWith|endsWith|test|contains|matches|equals|equal)$"
+                        "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|every|some|includes|has|startsWith|endsWith|test|contains|matches|equals|equal|exists|existsSync)$"
                       },
                       {
                         "kind": "identifier",
@@ -435,7 +442,7 @@
                           "field": "property",
                           "any": [
                             {
-                              "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|every|some|includes|has|startsWith|endsWith|test|contains|matches|equals|equal)$"
+                              "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|every|some|includes|has|startsWith|endsWith|test|contains|matches|equals|equal|exists|existsSync)$"
                             },
                             {
                               "regex": "^(get|find|query)(All)?By[A-Z][\\w$]*$"
@@ -448,13 +455,13 @@
                 },
                 {
                   "kind": "identifier",
-                  "regex": "^(is|has|can|should|was|did|does|are)[A-Z][\\w$]*$"
+                  "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|ok|success|valid|exists|enabled|disabled|visible|hidden|checked|selected|open|closed|done|loading|loaded|ready|active|connected|aborted|destroyed)$"
                 },
                 {
                   "kind": "member_expression",
                   "has": {
                     "field": "property",
-                    "regex": "^(is|has|can|should|was|did|does|are)[A-Z][\\w$]*$"
+                    "regex": "^((is|has|can|should|was|did|does|are)[A-Z][\\w$]*|ok|success|valid|exists|enabled|disabled|visible|hidden|checked|selected|open|closed|done|loading|loaded|ready|active|connected|aborted|destroyed)$"
                   }
                 }
               ]

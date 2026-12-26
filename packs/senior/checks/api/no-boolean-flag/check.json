@@ -45,25 +45,60 @@
                   "kind": "formal_parameters",
                   "inside": {
                     "not": {
-                      "inside": {
-                        "any": [
-                          {
-                            "kind": "arguments"
-                          },
-                          {
-                            "kind": "pair"
-                          },
-                          {
-                            "kind": "parenthesized_expression"
-                          },
-                          {
-                            "kind": "as_expression"
-                          },
-                          {
-                            "kind": "satisfies_expression"
+                      "any": [
+                        {
+                          "inside": {
+                            "any": [
+                              {
+                                "kind": "arguments"
+                              },
+                              {
+                                "kind": "pair"
+                              },
+                              {
+                                "kind": "parenthesized_expression"
+                              },
+                              {
+                                "kind": "as_expression"
+                              },
+                              {
+                                "kind": "satisfies_expression"
+                              },
+                              {
+                                "regex": "^\\{\\s*(async\\s*)?\\("
+                              }
+                            ]
                           }
-                        ]
-                      }
+                        },
+                        {
+                          "has": {
+                            "field": "return_type",
+                            "kind": "asserts_annotation"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "name",
+                            "regex": "^(on|handle|set|toggle)([A-Z][\\w$]*)?$"
+                          }
+                        },
+                        {
+                          "inside": {
+                            "any": [
+                              {
+                                "kind": "variable_declarator"
+                              },
+                              {
+                                "kind": "public_field_definition"
+                              }
+                            ],
+                            "has": {
+                              "field": "name",
+                              "regex": "^(on|handle|set|toggle)([A-Z][\\w$]*)?$"
+                            }
+                          }
+                        }
+                      ]
                     },
                     "has": {
                       "field": "body",
@@ -114,7 +149,13 @@
                   }
                 }
               }
-            ]
+            ],
+            "not": {
+              "has": {
+                "field": "pattern",
+                "regex": "^(value|val|v|b|bool|input|condition|cond|ok|assertion)$"
+              }
+            }
           },
           "utils": {
             "flag": {

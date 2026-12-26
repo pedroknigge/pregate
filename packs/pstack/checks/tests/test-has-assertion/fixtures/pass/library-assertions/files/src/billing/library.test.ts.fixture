@@ -1,0 +1,22 @@
+test("calls the ledger one time", () => {
+  sinon.assert.calledOnce(ledger.post);
+});
+test("meets the mock expectations", () => {
+  pay(invoice);
+  ledgerMock.verify();
+});
+test("posts through the mocked ledger", () => {
+  verify(ledger.post(invoice)).once();
+});
+test("closes the socket", async () => {
+  await new Promise<void>((resolve, reject) => {
+    socket.on("data", () => reject(new Error("data after close")));
+    socket.on("close", resolve);
+  });
+});
+test("renders without crashing", () => {
+  render(invoice);
+});
+test("does not throw for an empty invoice", () => {
+  total({ lines: [] });
+});

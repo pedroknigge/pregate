@@ -195,54 +195,106 @@
                 }
               ],
               "not": {
-                "inside": {
-                  "stopBy": {
-                    "any": [
-                      {
-                        "kind": "arrow_function"
-                      },
-                      {
-                        "kind": "function_expression"
-                      },
-                      {
-                        "kind": "function_declaration"
-                      },
-                      {
-                        "kind": "method_definition"
-                      },
-                      {
-                        "kind": "generator_function"
-                      },
-                      {
-                        "kind": "generator_function_declaration"
-                      }
-                    ]
-                  },
-                  "kind": "if_statement",
-                  "has": {
-                    "field": "condition",
-                    "has": {
-                      "any": [
-                        {
-                          "kind": "unary_expression",
-                          "regex": "^!",
-                          "has": {
-                            "field": "argument",
-                            "pattern": "$N"
+                "any": [
+                  {
+                    "inside": {
+                      "stopBy": {
+                        "any": [
+                          {
+                            "kind": "arrow_function"
+                          },
+                          {
+                            "kind": "function_expression"
+                          },
+                          {
+                            "kind": "function_declaration"
+                          },
+                          {
+                            "kind": "method_definition"
+                          },
+                          {
+                            "kind": "generator_function"
+                          },
+                          {
+                            "kind": "generator_function_declaration"
                           }
-                        },
-                        {
-                          "kind": "binary_expression",
-                          "regex": "^[\\w$]+\\s*===?\\s*(undefined|null)$",
-                          "has": {
-                            "field": "left",
-                            "pattern": "$N"
-                          }
+                        ]
+                      },
+                      "kind": "if_statement",
+                      "has": {
+                        "field": "condition",
+                        "has": {
+                          "any": [
+                            {
+                              "kind": "unary_expression",
+                              "regex": "^!",
+                              "has": {
+                                "field": "argument",
+                                "pattern": "$N"
+                              }
+                            },
+                            {
+                              "kind": "binary_expression",
+                              "regex": "^[\\w$]+\\s*===?\\s*(undefined|null)$",
+                              "has": {
+                                "field": "left",
+                                "pattern": "$N"
+                              }
+                            }
+                          ]
                         }
-                      ]
+                      }
+                    }
+                  },
+                  {
+                    "inside": {
+                      "kind": "expression_statement",
+                      "follows": {
+                        "stopBy": "end",
+                        "kind": "if_statement",
+                        "all": [
+                          {
+                            "has": {
+                              "field": "condition",
+                              "has": {
+                                "any": [
+                                  {
+                                    "kind": "identifier",
+                                    "pattern": "$N"
+                                  },
+                                  {
+                                    "kind": "binary_expression",
+                                    "regex": "^[\\w$]+\\s*!==?\\s*(undefined|null)$",
+                                    "has": {
+                                      "field": "left",
+                                      "pattern": "$N"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "consequence",
+                              "any": [
+                                {
+                                  "kind": "return_statement"
+                                },
+                                {
+                                  "kind": "statement_block",
+                                  "has": {
+                                    "kind": "return_statement"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
                     }
                   }
-                }
+                ]
               }
             }
           },
@@ -255,7 +307,8 @@
             "**/tests/**",
             "**/test.{js,jsx,mjs,cjs,ts,tsx}",
             "**/*.svelte",
-            "**/{bench,benchmark,benchmarks}/**"
+            "**/{bench,benchmark,benchmarks}/**",
+            "**/*.d.{ts,mts,cts}"
           ]
         }
       ]

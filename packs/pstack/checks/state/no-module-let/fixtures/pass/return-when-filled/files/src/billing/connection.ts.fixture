@@ -1,0 +1,16 @@
+let client: Client | undefined;
+let connection: Connection | null = null;
+
+export function getClient(): Client {
+  if (client) return client;
+  client = new Client();
+  return client;
+}
+export async function getConnection(): Promise<Connection> {
+  if (connection !== null) {
+    return connection;
+  }
+  const opened = await open();
+  connection = opened;
+  return opened;
+}

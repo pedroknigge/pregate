@@ -84,6 +84,22 @@
                     "stopBy": "end",
                     "matches": "provenByHelper"
                   }
+                },
+                {
+                  "has": {
+                    "field": "arguments",
+                    "has": {
+                      "any": [
+                        {
+                          "kind": "string"
+                        },
+                        {
+                          "kind": "template_string"
+                        }
+                      ],
+                      "regex": "(?i)\\b(not|never|without|no)\\s+([\\w-]+\\s+)?(throw|crash|fail|error|reject|warn)(s|es|ing|ings)?\\b|n't\\s+(throw|crash|fail|reject|warn)\\b"
+                    }
+                  }
                 }
               ]
             }
@@ -141,13 +157,63 @@
                           {
                             "has": {
                               "field": "property",
-                              "regex": "^((expect|assert|should)([A-Z_][\\w$]*)?|(get|find)(All)?By[A-Z][\\w$]*|waitFor[\\w$]*)$"
+                              "regex": "^((expect|assert|should)([A-Z_][\\w$]*)?|(get|find)(All)?By(Role|Text|LabelText|PlaceholderText|AltText|Title|TestId|DisplayValue)|waitFor[\\w$]*)$",
+                              "not": {
+                                "regex": "^waitForTimeout$"
+                              }
                             }
+                          },
+                          {
+                            "regex": "^[\\w$.]+\\.(expect|assert)\\."
+                          },
+                          {
+                            "regex": "^verify\\([\\s\\S]*\\)\\.(once|twice|times|called|never|atLeast(Once)?|atMost)$"
                           }
                         ]
                       }
                     ]
                   }
+                },
+                {
+                  "kind": "call_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "member_expression",
+                        "has": {
+                          "field": "property",
+                          "regex": "^(verify|verifyAll|done)$"
+                        }
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "regex": "^\\(\\s*\\)$"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "call_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "kind": "identifier",
+                        "regex": "^(reject|rej)$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "arguments",
+                        "has": {
+                          "kind": "new_expression"
+                        }
+                      }
+                    }
+                  ]
                 },
                 {
                   "kind": "member_expression",
@@ -158,7 +224,7 @@
                 },
                 {
                   "kind": "type_identifier",
-                  "regex": "^(Expect|Assert)[\\w$]*$"
+                  "regex": "^(Expect|Assert)([A-Z_][\\w$]*)?$"
                 },
                 {
                   "kind": "satisfies_expression"

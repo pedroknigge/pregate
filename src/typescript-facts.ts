@@ -40,12 +40,12 @@ const RETIRED = /@deprecated[\s*]*(\/\s*$|\n\s*\*\s*(@|$))/;
 const SILENCED = /@ts-(ignore|nocheck)\b/;
 const UNEXPLAINED = /@ts-(ignore|nocheck)[\s*:-]*(\/\s*)?$/;
 const ORDER = /^\/\/\s*do not (remove|delete|touch|edit|modify)\b/i;
-// A block, a citation, a license, a label, or a comment that gives a reason or a condition.
-const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why|must|never|always|only|unless|until|except|already|cannot|no-?op|intentional(ly)?|(special|edge|corner) case)\b/i;
+// A block, a citation, a license, a label, or a comment that gives a reason, a condition or an aside in parentheses.
+const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why|must|never|always|only|unless|until|except|already|cannot|no-?op|intentional(ly)?|(special|edge|corner) case|see|c\.?f|e\.g|i\.e)\b|\s\([^()]*\w[^()]*\)/i;
 // Code that is commented out, or a line of it. PS-COMMENTED-001 owns that shape.
 const CODE = /[;{(,<]\s*$|=>|^\/\/\s*(export|import|const|let|var|function|class|interface|type)\s[^=({<:;]*[=({<:;]|^\/\/\s*[\w$.]+(<|\??:\s|\(.*\)$)|^\/\/\s*[}\])<]/;
 // What the code does not do is not in its names.
-const DENIES = /\bnot\b/i;
+const DENIES = /\b(not|no|without)\b|n't\b/i;
 // A line of rules or dashes draws a section.
 const RULED = /^\/\/\s*([-=*#~/_+])\1{2,}|([-=*#~/])\2{2,}\s*$/;
 // Where statements run. Everywhere else (a module, a type, a class, a list) a comment that names the
@@ -53,7 +53,7 @@ const RULED = /^\/\/\s*([-=*#~/_+])\1{2,}|([-=*#~/])\2{2,}\s*$/;
 const BODIES = new Set(["statement_block", "switch_case", "switch_default"]);
 const INSTRUCTION = /^\/\/\s*(load|get|fetch|read|write|create|make|return|define|declare|initiali[sz]e|init|handle|check|verify|validate|parse|convert|compute|calculate|call|invoke|run|start|stop|add|remove|delete|update|send|save|store|render|print|log|generate|construct|instantiate|assign|append|iterate|loop|increment|decrement|register|skip|exit)s?\s+[\w"'`]/i;
 // The unit of a value is a fact a number does not carry.
-const UNIT = /\bin (ms|(milli|micro|nano)?seconds|minutes|hours|days|bytes|[kmg]i?b|px|pixels|percent|cents|degrees|radians|utc)\b/i;
+const UNIT = /\b(in|\d+) ?(ms|(milli|micro|nano)?seconds|minutes|hours|days|bytes|[kmg]i?b|px|pixels|percent|cents|degrees|radians|utc)\b/i;
 const FILLER = new Set(["the", "and", "its", "for", "with", "when", "then", "that", "this", "from", "into", "our", "all", "any", "are", "was", "has", "have", "will", "non", "not", "but", "you", "your", "them", "their", "can", "now", "here"]);
 const SHORT: Record<string, string> = { err: "error", req: "request", res: "response" };
 
