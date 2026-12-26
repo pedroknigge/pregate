@@ -5,3 +5,14 @@ test("reads the user", async () => {
     expect(user.name).toBe("Ada");
   }
 });
+test("reads the data", async () => {
+  const { data, error } = await load("a");
+  if (!error) expect(data).toBe(3);
+});
+test("reads the state", async () => {
+  const job = await find("a");
+  if (job) {
+    const state = await job.state();
+    expect(state).toBe("done");
+  }
+});

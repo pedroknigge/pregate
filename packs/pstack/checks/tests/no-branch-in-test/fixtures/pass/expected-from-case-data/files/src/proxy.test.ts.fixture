@@ -16,3 +16,12 @@ test("checks the value first or last", async () => {
   if (user) expect(user.name).toBe("Ada");
   expect(user).toBeTruthy();
 });
+test("uses the runtime version", () => {
+  const major = runtimeMajor();
+  if (major >= 20) expect(render()).toBe("new");
+});
+test("throws when the result is wrong", async () => {
+  const result = await load("a");
+  if (!result.ok) throw new Error("no result");
+  if (result.ok) expect(result.value).toBe(3);
+});

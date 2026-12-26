@@ -16,3 +16,7 @@ export class Listener {
     client?.destroy();
   }
 }
+export async function free(lock: Lock, file: string): Promise<void> {
+  await lock.unlock().catch(() => {});
+  await unlock(file).catch(() => {});
+}

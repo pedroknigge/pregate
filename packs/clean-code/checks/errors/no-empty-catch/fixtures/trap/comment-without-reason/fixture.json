@@ -24,6 +24,18 @@
       },
       {
         "line": 28
+      },
+      {
+        "line": 35
+      },
+      {
+        "line": 40
+      },
+      {
+        "line": 46
+      },
+      {
+        "line": 51
       }
     ]
   },
@@ -31,6 +43,6 @@
     "family": "comment-without-reason",
     "origin": "forge",
     "discovered": "2026-12-25",
-    "note": "A task for later, a sentence that only says that the error is ignored, commented-out code, a narrated log line and a lint directive give no reason for the decision."
+    "note": "A task for later, a sentence that only says that the error is ignored, commented-out code, a narrated log line and a lint directive give no reason for the decision. A comment that only names the action or the event gives none either."
   }
 }

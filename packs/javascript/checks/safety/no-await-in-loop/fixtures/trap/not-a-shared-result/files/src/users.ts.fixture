@@ -26,3 +26,19 @@ export async function commitFirst(client, rows) {
     await client.query(row.text);
   }
 }
+export async function settle(transactions, pipelines, txs, rows) {
+  for (const transaction of transactions) {
+    await notify(transaction);
+  }
+  for (const [id, tx] of txs) {
+    await tx.confirm(id);
+  }
+  for (let i = 0; i < txs.length; i++) {
+    const tx = txs[i];
+    await broadcast(tx);
+  }
+  const prices = new Map(rows);
+  for (const pipeline of pipelines) {
+    await bill(pipeline.id, prices);
+  }
+}

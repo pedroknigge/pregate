@@ -107,7 +107,7 @@
       },
       "why": "A braceless branch on its own line makes the next line look like it belongs to the condition. Inserting a statement later changes which line runs.",
       "fixHint": "Wrap the branch in braces.",
-      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless, and so is an if that has an else. A guard on one line that leaves, with return, throw, continue, break or a call that never returns such as process.exit or redirect, is not reported: both guides accept it. A one-line branch that acts, such as if (paid) order.close(), is reported: the side effect hides at the end of the condition. This is a style choice, so the default severity is warn.",
+      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless, and so is an if that has an else. A guard on one line that leaves, with return, throw, continue, break or a call that never returns (process.exit, or redirect, error and notFound imported from next/navigation or @sveltejs/kit), is not reported: both guides accept it. A one-line branch that acts, such as if (paid) order.close(), is reported: the side effect hides at the end of the condition. This is a style choice, so the default severity is warn.",
       "examples": {
         "pass": "pass/braced-if",
         "fail": "fail/bare-return"

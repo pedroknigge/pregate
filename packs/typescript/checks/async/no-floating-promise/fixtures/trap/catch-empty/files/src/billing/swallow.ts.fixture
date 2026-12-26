@@ -4,3 +4,8 @@ export function save(order: string): void {
   saveInvoiceAsync(order).catch(undefined);
   saveInvoiceAsync(order).catch(() => {}).then(() => notify());
 }
+export function restore(): void {
+  loadInvoiceAsync().catch(() => {}).then(({ id }) => {
+    current = id;
+  });
+}

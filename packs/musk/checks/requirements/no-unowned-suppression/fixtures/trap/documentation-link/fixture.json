@@ -9,6 +9,12 @@
     "violations": [
       {
         "line": 2
+      },
+      {
+        "line": 5
+      },
+      {
+        "line": 7
       }
     ]
   },
@@ -16,6 +22,6 @@
     "family": "documentation-link",
     "origin": "corpus",
     "discovered": "2026-12-25",
-    "note": "A link to documentation explains the feature. It names no person and no ticket."
+    "note": "A link to documentation explains the feature. It names no person and no ticket. The colon or the -- separator before the link does not change that."
   }
 }

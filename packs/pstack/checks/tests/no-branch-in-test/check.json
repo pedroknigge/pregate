@@ -19,14 +19,6 @@
                 "kind": "if_statement",
                 "all": [
                   {
-                    "has": {
-                      "stopBy": {
-                        "matches": "fn"
-                      },
-                      "matches": "expecting"
-                    }
-                  },
-                  {
                     "not": {
                       "has": {
                         "field": "alternative",
@@ -86,6 +78,50 @@
                         ]
                       }
                     }
+                  },
+                  {
+                    "all": [
+                      {
+                        "any": [
+                          {
+                            "has": {
+                              "field": "consequence",
+                              "has": {
+                                "stopBy": "end",
+                                "kind": "identifier",
+                                "pattern": "$R"
+                              }
+                            }
+                          },
+                          {
+                            "follows": {
+                              "stopBy": "end",
+                              "kind": "lexical_declaration",
+                              "has": {
+                                "kind": "variable_declarator",
+                                "has": {
+                                  "field": "name",
+                                  "kind": "object_pattern",
+                                  "has": {
+                                    "stopBy": "end",
+                                    "kind": "shorthand_property_identifier_pattern",
+                                    "pattern": "$R"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "has": {
+                          "stopBy": {
+                            "matches": "fn"
+                          },
+                          "matches": "expecting"
+                        }
+                      }
+                    ]
                   },
                   {
                     "not": {
@@ -162,6 +198,41 @@
                             }
                           }
                         }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "follows": {
+                        "stopBy": "end",
+                        "kind": "if_statement",
+                        "all": [
+                          {
+                            "has": {
+                              "field": "condition",
+                              "has": {
+                                "stopBy": "end",
+                                "kind": "identifier",
+                                "pattern": "$R"
+                              }
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "consequence",
+                              "any": [
+                                {
+                                  "kind": "throw_statement"
+                                },
+                                {
+                                  "has": {
+                                    "kind": "throw_statement"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
                       }
                     }
                   }

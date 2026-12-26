@@ -17,7 +17,7 @@
       },
       "why": "Anonymous type and linter suppressions hide defects behind unaccountable shortcuts. A requirement to bypass safety must have a clear named owner.",
       "fixHint": "Attribute the suppression to an owner or issue tracker (e.g. @ts-expect-error(owner) or eslint-disable -- owner: reason), or fix the underlying type/lint error.",
-      "avoid": "Bare @ts-ignore, @ts-nocheck, or eslint-disable without an attributed owner. The check accepts an issue number such as #12 or WEB-12, a link to an issue or a pull request, and any word after a colon, an opening parenthesis or the -- separator; it cannot tell a name from a reason. A link to documentation is not an owner. In a test that runs, @ts-expect-error is a suppression like any other. A type test, a file named .test-d.ts, .spec-d.ts or .tst.ts, is ignored: it is compiled and never run, so there the directive is the assertion. A comment that only mentions a directive is not one.",
+      "avoid": "Bare @ts-ignore, @ts-nocheck, or eslint-disable without an attributed owner. The check accepts an issue number such as #12 or WEB-12, a link to an issue or a pull request, and any word after a colon, an opening parenthesis or the -- separator; it cannot tell a name from a reason. A link to documentation is not an owner, also after a colon or the -- separator. In a test that runs, @ts-expect-error is a suppression like any other. A type test, a file named .test-d.ts, .spec-d.ts or .tst.ts, is ignored: it is compiled and never run, so there the directive is the assertion. A comment that only mentions a directive is not one.",
       "examples": {
         "pass": "pass/owned-ts-expect-error",
         "fail": "fail/bare-ts-ignore"

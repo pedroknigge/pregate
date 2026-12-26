@@ -29,3 +29,26 @@ export function ship(order: Order): void {
     /* do nothing on purpose */
   });
 }
+export function charge(order: Order): void {
+  try {
+    pay(order);
+  } catch {
+    // handle the payment error here
+  }
+  try {
+    pay(order);
+  } catch (error) {
+    // An error occurred while charging the customer
+    console.error("charge failed", error);
+  }
+  try {
+    pay(order);
+  } catch {
+    // Something went wrong with the payment
+  }
+  try {
+    pay(order);
+  } catch {
+    // This should never happen in production code
+  }
+}
