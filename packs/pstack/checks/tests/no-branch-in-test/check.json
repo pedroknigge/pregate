@@ -14,223 +14,241 @@
         {
           "id": "test-body-branch",
           "rule": {
-            "all": [
+            "any": [
               {
-                "any": [
+                "kind": "if_statement",
+                "all": [
                   {
-                    "kind": "if_statement",
-                    "has": {
-                      "stopBy": {
-                        "matches": "fn"
-                      },
-                      "matches": "expecting"
-                    },
                     "not": {
-                      "any": [
-                        {
-                          "matches": "environment"
-                        },
-                        {
-                          "all": [
-                            {
+                      "has": {
+                        "field": "alternative",
+                        "kind": "else_clause"
+                      }
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "condition",
+                      "has": {
+                        "stopBy": "end",
+                        "kind": "identifier",
+                        "pattern": "$R"
+                      }
+                    }
+                  },
+                  {
+                    "follows": {
+                      "stopBy": "end",
+                      "kind": "lexical_declaration",
+                      "has": {
+                        "kind": "variable_declarator",
+                        "all": [
+                          {
+                            "has": {
+                              "field": "name",
+                              "any": [
+                                {
+                                  "kind": "identifier",
+                                  "pattern": "$R"
+                                },
+                                {
+                                  "kind": "object_pattern",
+                                  "has": {
+                                    "stopBy": "end",
+                                    "kind": "shorthand_property_identifier_pattern",
+                                    "pattern": "$R"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "value",
+                              "any": [
+                                {
+                                  "kind": "call_expression"
+                                },
+                                {
+                                  "kind": "await_expression"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "all": [
+                      {
+                        "any": [
+                          {
+                            "has": {
+                              "field": "consequence",
                               "has": {
-                                "field": "condition",
                                 "stopBy": "end",
                                 "kind": "identifier",
                                 "pattern": "$R"
                               }
-                            },
-                            {
+                            }
+                          },
+                          {
+                            "follows": {
+                              "stopBy": "end",
+                              "kind": "lexical_declaration",
                               "has": {
-                                "field": "condition",
-                                "stopBy": "end",
-                                "any": [
-                                  {
-                                    "kind": "member_expression"
-                                  },
-                                  {
-                                    "kind": "identifier"
+                                "kind": "variable_declarator",
+                                "has": {
+                                  "field": "name",
+                                  "kind": "object_pattern",
+                                  "has": {
+                                    "stopBy": "end",
+                                    "kind": "shorthand_property_identifier_pattern",
+                                    "pattern": "$R"
                                   }
-                                ],
-                                "pattern": "$S"
-                              }
-                            },
-                            {
-                              "follows": {
-                                "stopBy": "end",
-                                "all": [
-                                  {
-                                    "has": {
-                                      "stopBy": "end",
-                                      "pattern": "$R"
-                                    }
-                                  },
-                                  {
-                                    "kind": "expression_statement"
-                                  },
-                                  {
-                                    "has": {
-                                      "stopBy": "end",
-                                      "matches": "expecting",
-                                      "has": {
-                                        "field": "arguments",
-                                        "stopBy": "end",
-                                        "pattern": "$S"
-                                      }
-                                    }
-                                  }
-                                ]
+                                }
                               }
                             }
-                          ]
-                        },
-                        {
+                          }
+                        ]
+                      },
+                      {
+                        "has": {
+                          "stopBy": {
+                            "matches": "fn"
+                          },
+                          "matches": "expecting"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "not": {
+                      "follows": {
+                        "stopBy": "end",
+                        "kind": "expression_statement",
+                        "has": {
+                          "stopBy": {
+                            "matches": "fn"
+                          },
+                          "matches": "expecting",
                           "has": {
-                            "field": "alternative",
+                            "field": "arguments",
                             "has": {
-                              "stopBy": {
-                                "matches": "fn"
-                              },
+                              "stopBy": "end",
+                              "kind": "identifier",
+                              "pattern": "$R"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "precedes": {
+                        "stopBy": "end",
+                        "kind": "expression_statement",
+                        "has": {
+                          "stopBy": {
+                            "matches": "fn"
+                          },
+                          "matches": "expecting",
+                          "has": {
+                            "field": "arguments",
+                            "has": {
+                              "stopBy": "end",
+                              "kind": "identifier",
+                              "pattern": "$R"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "follows": {
+                        "stopBy": "end",
+                        "kind": "expression_statement",
+                        "regex": "^expect\\.(assertions|hasAssertions)\\b"
+                      }
+                    }
+                  },
+                  {
+                    "inside": {
+                      "kind": "statement_block",
+                      "inside": {
+                        "any": [
+                          {
+                            "kind": "arrow_function"
+                          },
+                          {
+                            "kind": "function_expression"
+                          }
+                        ],
+                        "inside": {
+                          "kind": "arguments",
+                          "inside": {
+                            "kind": "call_expression",
+                            "has": {
+                              "field": "function",
+                              "regex": "^(it|test)$"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "follows": {
+                        "stopBy": "end",
+                        "kind": "if_statement",
+                        "all": [
+                          {
+                            "has": {
+                              "field": "condition",
+                              "has": {
+                                "stopBy": "end",
+                                "kind": "identifier",
+                                "pattern": "$R"
+                              }
+                            }
+                          },
+                          {
+                            "has": {
+                              "field": "consequence",
                               "any": [
                                 {
                                   "kind": "throw_statement"
                                 },
                                 {
-                                  "kind": "call_expression",
                                   "has": {
-                                    "field": "function",
-                                    "regex": "^(((expect|assert)\\.)?(fail|unreachable)|(expect|assert)\\.unreachable)$"
+                                    "kind": "throw_statement"
                                   }
                                 }
                               ]
                             }
                           }
-                        }
-                      ]
+                        ]
+                      }
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "kind": "ternary_expression",
+                "all": [
                   {
-                    "kind": "switch_statement",
                     "has": {
-                      "stopBy": {
-                        "matches": "fn"
-                      },
-                      "matches": "expecting"
-                    },
-                    "not": {
-                      "any": [
-                        {
-                          "has": {
-                            "field": "value",
-                            "any": [
-                              {
-                                "regex": "\\b(process|globalThis|import\\.meta)\\b"
-                              },
-                              {
-                                "kind": "identifier",
-                                "scope": "module"
-                              },
-                              {
-                                "kind": "unary_expression",
-                                "has": {
-                                  "field": "argument",
-                                  "kind": "identifier",
-                                  "scope": "module"
-                                }
-                              },
-                              {
-                                "kind": "parenthesized_expression",
-                                "has": {
-                                  "any": [
-                                    {
-                                      "kind": "identifier",
-                                      "scope": "module"
-                                    },
-                                    {
-                                      "kind": "unary_expression",
-                                      "has": {
-                                        "field": "argument",
-                                        "kind": "identifier",
-                                        "scope": "module"
-                                      }
-                                    }
-                                  ]
-                                }
-                              }
-                            ]
-                          }
-                        },
-                        {
-                          "all": [
-                            {
-                              "has": {
-                                "field": "value",
-                                "stopBy": "end",
-                                "kind": "identifier",
-                                "pattern": "$R"
-                              }
-                            },
-                            {
-                              "has": {
-                                "field": "value",
-                                "stopBy": "end",
-                                "any": [
-                                  {
-                                    "kind": "member_expression"
-                                  },
-                                  {
-                                    "kind": "identifier"
-                                  }
-                                ],
-                                "pattern": "$S"
-                              }
-                            },
-                            {
-                              "follows": {
-                                "stopBy": "end",
-                                "all": [
-                                  {
-                                    "has": {
-                                      "stopBy": "end",
-                                      "pattern": "$R"
-                                    }
-                                  },
-                                  {
-                                    "kind": "expression_statement"
-                                  },
-                                  {
-                                    "has": {
-                                      "stopBy": "end",
-                                      "matches": "expecting",
-                                      "has": {
-                                        "field": "arguments",
-                                        "stopBy": "end",
-                                        "pattern": "$S"
-                                      }
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "has": {
-                            "stopBy": "end",
-                            "kind": "switch_default",
-                            "has": {
-                              "stopBy": {
-                                "matches": "fn"
-                              },
-                              "kind": "throw_statement"
-                            }
-                          }
-                        }
-                      ]
+                      "field": "condition",
+                      "kind": "identifier",
+                      "pattern": "$IN"
                     }
                   },
                   {
-                    "kind": "ternary_expression",
                     "inside": {
                       "stopBy": {
                         "not": {
@@ -256,25 +274,51 @@
                         "has": {
                           "field": "function",
                           "kind": "member_expression",
-                          "regex": "^(expect|assert)\\b"
+                          "has": {
+                            "stopBy": "end",
+                            "kind": "call_expression",
+                            "all": [
+                              {
+                                "has": {
+                                  "field": "function",
+                                  "regex": "^expect(\\.soft)?$"
+                                }
+                              },
+                              {
+                                "has": {
+                                  "field": "arguments",
+                                  "has": {
+                                    "stopBy": {
+                                      "matches": "fn"
+                                    },
+                                    "kind": "call_expression",
+                                    "has": {
+                                      "field": "arguments",
+                                      "has": {
+                                        "kind": "identifier",
+                                        "pattern": "$IN"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
                         }
                       }
-                    },
-                    "not": {
-                      "matches": "environment"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": "end",
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "^(it|test)$"
+                      }
                     }
                   }
                 ]
-              },
-              {
-                "inside": {
-                  "stopBy": "end",
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "regex": "^(it|test)$"
-                  }
-                }
               }
             ]
           },
@@ -317,51 +361,6 @@
                   "regex": "\\.(fail|unreachable)$"
                 }
               }
-            },
-            "environment": {
-              "any": [
-                {
-                  "has": {
-                    "field": "condition",
-                    "any": [
-                      {
-                        "regex": "\\b(process|globalThis|import\\.meta)\\b"
-                      },
-                      {
-                        "kind": "identifier",
-                        "scope": "module"
-                      },
-                      {
-                        "kind": "unary_expression",
-                        "has": {
-                          "field": "argument",
-                          "kind": "identifier",
-                          "scope": "module"
-                        }
-                      },
-                      {
-                        "kind": "parenthesized_expression",
-                        "has": {
-                          "any": [
-                            {
-                              "kind": "identifier",
-                              "scope": "module"
-                            },
-                            {
-                              "kind": "unary_expression",
-                              "has": {
-                                "field": "argument",
-                                "kind": "identifier",
-                                "scope": "module"
-                              }
-                            }
-                          ]
-                        }
-                      }
-                    ]
-                  }
-                }
-              ]
             }
           }
         }
@@ -375,6 +374,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} lets a condition choose what this test asserts. A wrong condition can skip or change the check. Write one case for each result, with a literal expected value."
+    "message": "{symbol} lets a condition decide what this test proves. When the condition is wrong, the test checks nothing or repeats the rule of the code under test. Assert the condition first, or write one case for each result with a literal expected value."
   }
 }

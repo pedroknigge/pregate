@@ -1,0 +1,10 @@
+export async function load(files, cache) {
+  const seen = new Set();
+  for (const file of files) {
+    await loadFile(file, seen);
+  }
+  cache = cache ?? new Map();
+  for (const file of files) {
+    await parseFile(file, dir, cache);
+  }
+}

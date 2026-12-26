@@ -1,0 +1,27 @@
+for (const status of [200, 206]) {
+  it(`keeps the range of ${status}`, async () => {
+    const response = await proxy(new Response("ok", { status }));
+    const expected = names.filter((name) => reference(name));
+    expect(response.headers.get("content-range")).toBe(status === 206 ? "bytes 0-1/100" : null);
+    expect(response.nodes).toBe(expected.length > 0 ? 1 : 0);
+  });
+}
+test("counts its assertions", async () => {
+  expect.assertions(1);
+  const result = await load("bad");
+  if (!result.ok) expect(result.error).toBe("bad");
+});
+test("checks the value first or last", async () => {
+  const user = await load("a");
+  if (user) expect(user.name).toBe("Ada");
+  expect(user).toBeTruthy();
+});
+test("uses the runtime version", () => {
+  const major = runtimeMajor();
+  if (major >= 20) expect(render()).toBe("new");
+});
+test("throws when the result is wrong", async () => {
+  const result = await load("a");
+  if (!result.ok) throw new Error("no result");
+  if (result.ok) expect(result.value).toBe(3);
+});

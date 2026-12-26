@@ -1,0 +1,20 @@
+export function read(name) {
+  try {
+    const fs = require("fs");
+    const { parse } = require("./parse");
+    return parse(fs.readFileSync(name));
+  } catch (error) {
+    report(error);
+    return require("fallback-parser");
+  } finally {
+    require("node:path");
+  }
+}
+
+export function start() {
+  try {
+    run(() => require("express"));
+  } finally {
+    stop();
+  }
+}

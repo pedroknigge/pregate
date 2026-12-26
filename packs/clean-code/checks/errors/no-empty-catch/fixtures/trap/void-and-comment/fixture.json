@@ -4,11 +4,21 @@
   "params": {},
   "target": "src/storage/cleanup.ts",
   "before": null,
-  "expect": { "verdict": "fail", "violations": [{ "line": 6 }, { "line": 15 }] },
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 6
+      },
+      {
+        "line": 15
+      }
+    ]
+  },
   "trap": {
     "family": "empty-handler-filler",
     "origin": "corpus",
     "discovered": "2026-10-01",
-    "note": "A handler made of `void error` or of a comment is not empty to a naive check but still swallows the error."
+    "note": "A handler made of `void error` or of a comment that explains nothing is not empty to a naive check but still swallows the error."
   }
 }

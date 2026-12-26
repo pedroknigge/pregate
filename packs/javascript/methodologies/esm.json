@@ -17,7 +17,7 @@
       },
       "why": "In an ES module, a require call hides the dependency from static analysis, so bundlers and the checker cannot see the edge.",
       "fixHint": "Replace the call with an import statement at the top of the file, or await an import of the module specifier.",
-      "avoid": "Only a file with an import or export statement is reported. In a CommonJS file, require is the module system. A .cjs or .cts file, a test file, a require made by createRequire, and an image, font or media file that a bundler loads are not reported. An .mjs file that has only require calls is not seen. Calling require through globalThis or module still loads a CommonJS module.",
+      "avoid": "Only a file with an import or export statement is reported. In a CommonJS file, require is the module system. A .cjs or .cts file, a test file, a require made by createRequire, and an image, font or media file that a bundler loads are not reported. An .mjs file that has only require calls is not seen. A package that is loaded in a try with a catch can be absent, and is not reported; a Node.js builtin and a relative file in a try are. A call behind a typeof require test is not reported. Calling require through globalThis or module still loads a CommonJS module.",
       "examples": {
         "pass": "pass/esm-import",
         "fail": "fail/bare-require"

@@ -1,0 +1,4 @@
+describe("get", () => {
+  // @ts-expect-error not an event handler
+  app.get("/bad", (n: number) => n);
+});

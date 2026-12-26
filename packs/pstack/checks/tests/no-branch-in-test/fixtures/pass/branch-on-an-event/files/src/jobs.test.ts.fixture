@@ -1,0 +1,22 @@
+it("handles both jobs", async () => {
+  let count = 0;
+  let previous: Job;
+  const done = new Promise<void>((resolve, reject) => {
+    worker.on("completed", (job) => {
+      if (previous) expect(previous.time).toBeLessThan(job.time);
+      previous = job;
+      if (count === 0) {
+        expect(job.data).toBe("first");
+      } else {
+        resolve();
+      }
+      count++;
+    });
+  });
+  await done;
+  const jobs = await list();
+  for (const job of jobs) {
+    if (started.includes(job.id)) expect(job.state).toBe("done");
+    else expect(job.state).toBe("waiting");
+  }
+});

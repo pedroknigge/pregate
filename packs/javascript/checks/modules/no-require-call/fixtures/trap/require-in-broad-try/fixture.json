@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/read.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      },
+      {
+        "line": 4
+      },
+      {
+        "line": 8
+      },
+      {
+        "line": 10
+      },
+      {
+        "line": 16
+      }
+    ]
+  },
+  "trap": {
+    "family": "require-in-broad-try",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A builtin and a file of the project are always there, and a try without a catch does not handle an absent package."
+  }
+}

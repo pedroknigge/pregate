@@ -1,0 +1,8 @@
+import { error, redirect } from "@sveltejs/kit";
+
+export function load({ locals, params }) {
+  if (!locals.user) redirect(302, "/login");
+  if (!params.slug) error(404, "not found");
+  if (locals.stop) process.exit(1);
+  return {};
+}

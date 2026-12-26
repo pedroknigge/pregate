@@ -1,0 +1,5 @@
+import { writeFileSync } from "node:fs";
+
+export function writePages(pages: Map<string, string>): void {
+  for (const [file, text] of pages) writeFileSync(file, text);
+}

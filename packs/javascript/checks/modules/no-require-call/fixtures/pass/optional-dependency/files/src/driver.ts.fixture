@@ -1,0 +1,15 @@
+export function loadDriver() {
+  try {
+    const driver = require("pg");
+    return driver.default ?? driver;
+  } catch {
+    throw new Error("Install pg to use this backend");
+  }
+}
+
+export function loadLocal() {
+  if (typeof require === "function") {
+    return require("./local-driver");
+  }
+  return typeof require !== "undefined" ? require("node:fs") : null;
+}

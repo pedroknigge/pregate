@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/order.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      },
+      {
+        "line": 8
+      },
+      {
+        "line": 13
+      },
+      {
+        "line": 22
+      }
+    ]
+  },
+  "trap": {
+    "family": "missing-await-in-try",
+    "origin": "forge",
+    "discovered": "2026-12-25",
+    "note": "A try around a promise that nobody awaits does not catch its rejection. Only an empty callback that is alone in the try of a test shows that the call must throw at once."
+  }
+}

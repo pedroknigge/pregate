@@ -1,0 +1,10 @@
+export function apply(order: Order, status: string): void {
+  if (status === "") return;
+  if (status === "paid") order.close();
+  if (status === "open") order.total = 0;
+  for (const line of order.lines) {
+    if (line.free) continue;
+    if (line.last) break;
+    if (line.late) order.fee++;
+  }
+}

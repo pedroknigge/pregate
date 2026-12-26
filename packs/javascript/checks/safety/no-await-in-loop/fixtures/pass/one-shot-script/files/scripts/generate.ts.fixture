@@ -1,0 +1,3 @@
+for (const command of commands) {
+  await write(command.name, command.text);
+}

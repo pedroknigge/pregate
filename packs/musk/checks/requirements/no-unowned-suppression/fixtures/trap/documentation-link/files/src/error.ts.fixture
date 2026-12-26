@@ -1,0 +1,8 @@
+export function wrap(message: string, cause: unknown): Error {
+  // @ts-ignore https://v8.dev/features/error-cause
+  return new Error(message, { cause });
+}
+// @ts-ignore: https://www.typescriptlang.org/docs/handbook
+export const first = wrap("a", 1).cause.code;
+// eslint-disable-next-line no-console -- see https://eslint.org/docs/rules/no-console
+console.log(first);

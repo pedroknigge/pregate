@@ -1,1 +1,15 @@
-{"language":"typescript","params":{},"target":"src/order.test.ts","before":null,"expect":{"verdict":"fail","violations":[{"line":2}]}}
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/order.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  }
+}

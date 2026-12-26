@@ -1,0 +1,29 @@
+export async function addAll(client, entries) {
+  const multi = client.multi();
+  for (const entry of entries) {
+    await add(multi, entry.id);
+    await multi.set(entry.id, entry.value);
+  }
+  return multi.exec();
+}
+
+export async function insertAll(client, rows) {
+  await client.query("BEGIN");
+  try {
+    for (const row of rows) {
+      await client.query("insert into orders values ($1)", [row.id]);
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  }
+}
+export async function copyAll(db, rows) {
+  await db.transaction(async (tx) => {
+    for (const row of rows) {
+      await tx.order.create(row);
+      await saveLine(row, tx);
+    }
+  });
+}
