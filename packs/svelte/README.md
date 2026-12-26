@@ -2,7 +2,7 @@
 
 Svelte 5 runes invariants that the syntax tree can decide. The stance of this pack is: $state objects stay whole (destructuring copies once and goes stale); $derived stays synchronous and pure while $effect callbacks stay synchronous; $inspect is a development helper that never ships; only the documented runes exist (a $Uppercase call is a hallucination); runes components notify parents through callback props, not createEventDispatcher; new code imports from svelte, never svelte/legacy; and tick is awaited or returned, never left floating.
 
-Fixtures are `.ts` files with realistic Svelte 5 runes TypeScript (`.svelte.ts` module style). There is no `.svelte` grammar: runes are plain call syntax ($state(...), $derived(...), $effect(...), $props(...)), fully matchable in the typescript and tsx grammars. Older fixtures use plain `.ts` names for brevity; in a real project those files must be named `*.svelte.ts`, which SV-MODULE-001 enforces.
+Fixtures are `.ts` files with realistic Svelte 5 runes TypeScript (`.svelte.ts` module style). The engine also checks the `<script>` blocks of `.svelte` files; there is no template grammar. Runes are plain call syntax ($state(...), $derived(...), $effect(...), $props(...)), fully matchable in the typescript and tsx grammars. Older fixtures use plain `.ts` names for brevity; in a real project those files must be named `*.svelte.ts`, which SV-MODULE-001 enforces.
 
 ## User control
 
@@ -12,7 +12,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `svelte/SV-RUNE-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 

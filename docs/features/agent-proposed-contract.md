@@ -18,7 +18,7 @@ and `.cursorrules` that compiles on its own. `--layers <layers.json>` replaces t
 derived map. Repeatable `--compile <proposals.json>` adds rules the agent completed
 with examples. When `ark.config.json` is present, that same preview imports it:
 the layer map and `coexist.arkgate` come from the config, and a `--layers` file
-is not the map. One `pregate approve <code>`, typed in a separate terminal, applies
+is not the map. One `pregate approve <code>`, run by the human, applies
 all of it.
 
 `--layers` and `--compile` are refused once a contract exists. The sections below

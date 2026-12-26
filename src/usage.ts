@@ -4,7 +4,7 @@ export const USAGE = `usage:
   pregate guide [--json|--preview [--full]] [--packs <ns,ns|none>] [--custom-pack <path>] [--custom-from-docs] [--layers <layers.json>] [--compile <proposals.json>] [--enforcement shadow|advisor|enforce] [--preset <name>]
   pregate guide [--json|--preview [--full]] --projects <path...>
   pregate check [--all] [--no-fitness] [--format agent|sarif]
-  pregate audit [--repo <path>] [--json|--jsonl|--sarif|--full] [--plan] [--incremental] [--fresh]
+  pregate audit [--repo <path>] [--json|--jsonl|--sarif|--full] [--plan] [--incremental] [--fresh] [--strict]
   pregate promote [--rule <id,id>] [--repo <path>] [--preview|--yes]
   pregate fitness status [--json] | plan [--candidates <path>] [--json|--template [--auto]] | run <verifier|--all>
   pregate fitness fingerprint <glob...>

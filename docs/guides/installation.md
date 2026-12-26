@@ -160,8 +160,9 @@ that `guide --preview` proposes, prints a short summary (scope, packs, rules,
 mode) and applies it when you answer `y` or pass `--yes`. In advisor mode every
 rule informs and none blocks. In a project that already has a contract (a clone,
 or a disabled checkout), `pregate enable` turns it on after you type `y` in a
-terminal. There `--yes` does not skip the question unless
-`PREGATE_UNATTENDED_APPROVAL=1` is already set. A committed preset does not grant
+terminal or pass `--yes`. When it finds new folders to leave out of analysis,
+`--yes` alone does not accept them: answer in a terminal, or set
+`PREGATE_UNATTENDED_APPROVAL=1` first. A committed preset does not grant
 consent by itself. A human runs `pregate enable`; a hook denies it when an agent
 runs it.
 
@@ -200,7 +201,8 @@ project code. `pregate-fitness` runs `pregate fitness run --all`: the
 [fitness assertions](../features/project-fitness.md#evidence-in-ci) that the preset
 adopts. It passes when there are none. Require both checks in the branch protection.
 If the verifiers need dependencies, add the setup steps between the `project setup`
-marks; running the install command again keeps them.
+marks; running the install command again keeps them. A workflow installed before
+0.0.30 keeps its one job until you run `pregate install --ci github` again.
 
 The same gate can run inside the Vercel build, with or without that workflow:
 
@@ -238,7 +240,7 @@ pregate enable                                         # local consent, by the h
 - **With a global setup.** If `pregate setup` also registered Claude Code, Claude Code runs both registrations and every tool call is evaluated twice. `pregate doctor --verbose` reports the scope as project-local only, global only, both or neither, and `pregate status` names the project-local and the double case. In a project-local setup with no other harness, `doctor --verbose` states the missing global launcher, skills and PATH entry as information, not as errors. It checks the files; it runs no canary for the project hooks.
 - **Removal.** Delete the Pregate groups from `.claude/settings.json`, or revert the commit that added them. `pregate setup`, `pregate uninstall` and `pregate install` do not change this registration or the launcher.
 
-OpenCode has no committed project hook file: its plugin is registered globally once with `pregate setup`, and the plugin resolves each project's `.pregate/bin/pregate` first. Grok Build reads the same project `.claude/settings.json` as Claude Code; Cursor reads it too and has a native project registration below. No other harness needs a machine registration for this project once its project hooks above are installed.
+OpenCode has no committed project hook file: its plugin is registered globally once with `pregate setup`, and the plugin resolves each project's `.pregate/bin/pregate` first. Grok Build reads the same project `.claude/settings.json` as Claude Code, and `pregate project hooks --harness grok [--preview|--yes]` writes that same registration; Cursor reads it too and has a native project registration below. No other harness needs a machine registration for this project once its project hooks above are installed.
 
 A live run on 2026-11-11 with Claude Code 2.1.322 on macOS (`scripts/e2e-real.ts --project-hooks-only claude-code`, headless, isolated home, no global installation) loaded the hooks from the project file, allowed a clean write and denied a forbidden one. Workspace trust was accepted in `~/.claude.json` before that run, so the interactive trust prompt is not established. The automated tests run the registered command as a shell command with the payload on stdin. The Windows form is not validated in a real Claude Code session. Grok Build 2.0.15 reads this project file and honors `failClosed` on its PreToolUse handler. Cursor 2026.11.11 runs that file too, and on 2.0.15 Cursor is the same binary as Grok (see [project-local Cursor hooks](#project-local-cursor-hooks)).
 
@@ -292,7 +294,7 @@ pregate enable                                    # local consent, by the human
 
 - **What it writes.** `version: 1` and three entries: `preToolUse` with the matcher `^(Write|Delete|Shell)$|^MCP:` (timeout 120, `failClosed: true`), `stop` (timeout 60, `loop_limit: null`) and `sessionStart` (timeout 15). The commands find the launcher through `$CURSOR_PROJECT_DIR` and hold no path of this machine, so the file can be committed. They run the engine the lock pins. They do not fall back to a global launcher or to `pregate` on PATH. Other entries and unknown keys stay, and a second run changes no byte.
 - **Native preToolUse.** A judged call answers with Cursor's permission object: `{"permission":"allow"}` when Pregate has no objection, and `{"permission":"deny","user_message","agent_message"}` when it blocks. An empty reply is not an allow. `sessionStart` is for the local IDE. A write is judged on `preToolUse` alone, which is what a cloud agent runs. Cloud agents do not run `sessionStart`.
-- **MCP tools.** Every `MCP:` tool reaches the gate. A call that names no local absolute path is not judged and answers `{"permission":"allow"}`; a call that names a protected file or a file in the contract's scope is denied, and the agent is told to write the file with its file tool instead.
+- **MCP tools.** Every `MCP:` tool reaches the gate. A call that names no local absolute path is not judged and answers `{"permission":"allow"}`; a call that names a protected file is denied. A call that names a file in the contract's scope is allowed and not checked, because Pregate cannot read what the tool will write; Stop, pre-commit and CI judge that file.
 - **Missing runtime.** `failClosed` is set on `preToolUse`. On Cursor versions that honor it, a crash, a timeout, a non-zero exit or an empty reply blocks the tool. A missing or empty pinned engine prints `{"permission":"allow"}` by default. It exits 2 and names `pregate prepare` when the preset sets `"uncertainty": "closed"`. Prepare the pin with `pregate prepare` before the hooks run, or nothing is checked.
 - **Trust.** Cursor runs project hooks only in a trusted workspace. Pregate does not read that record. Without policy consent (`pregate enable`) the native hook prints `{"permission":"allow"}`.
 - **Cloud agents.** Cursor's cloud agents load `.cursor/hooks.json` from the repository and never the user's home. On a cloud machine the hooks check nothing until the pinned engine is cached (`pregate prepare` in the environment's setup), and they enforce nothing there without a local consent record. The gate does not wait for `sessionStart`. Cloud agents were not exercised.
@@ -368,7 +370,8 @@ and the [changelog](../../CHANGELOG.md) for 0.0.29.
 
 `disable` revokes consent for the current worktree. `uninstall` removes owned global
 registrations and installation files; `uninstall --purge` also removes local state.
-Both ask the human for `y` on the terminal (`--yes` skips that only when `PREGATE_UNATTENDED_APPROVAL=1` is already set).
+Both ask the human for `y` on the terminal. `uninstall --yes` skips that question;
+`disable --yes` skips it only when `PREGATE_UNATTENDED_APPROVAL=1` is already set.
 Repository contracts and pre-install backups remain. Windows removes a running
 engine after its process exits.
 

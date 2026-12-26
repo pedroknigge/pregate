@@ -32,7 +32,7 @@ try {
   let reference = "";
   for (let i = 0; i < 5; i++) {
     const start = performance.now();
-    const result = Bun.spawnSync([binary, "audit", "--json"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
+    const result = Bun.spawnSync([binary, "audit", "--strict", "--json"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
     wall.push(Math.round((performance.now() - start) * 10) / 10);
     maxRSS.push(result.resourceUsage.maxRSS);
     const report = JSON.parse(result.stdout.toString());
@@ -44,7 +44,7 @@ try {
   const streaming = flags.includes("--jsonl") ? await streamingSamples(binary, root, env, reference) : null;
   const incremental = flags.includes("--incremental") ? incrementalSamples(binary, root, env, reference) : null;
   console.log(JSON.stringify({ workload: "synthetic TypeScript; not a real-project pilot", files: 100, lines, bytes,
-    violations: 10000, unverifiedCoreRequirements: 64, compliance: "incomplete (exit 2)",
+    violations: 10000, unverifiedCoreRequirements: 64, compliance: "incomplete (--strict, exit 2)",
     runtime: Bun.version, samples: 5, auditMs: elapsed, wallMs: wall, maxRSSBytes: maxRSS, streaming, incremental }, null, 2));
 } finally { rmSync(base, { recursive: true, force: true }); }
 
@@ -61,7 +61,7 @@ async function streamingSamples(binary: string, root: string, env: Record<string
 }
 
 function streamingAudit(binary: string, root: string, env: Record<string, string | undefined>) {
-  return Bun.spawn([binary, "audit", "--jsonl"], { cwd: root, env, stdout: "pipe", stderr: "inherit", timeout: 120000 });
+  return Bun.spawn([binary, "audit", "--strict", "--jsonl"], { cwd: root, env, stdout: "pipe", stderr: "inherit", timeout: 120000 });
 }
 
 async function streamingSample(child: ReturnType<typeof streamingAudit>, start: number, complete: CompleteAudit) {
@@ -96,12 +96,12 @@ function incrementalSamples(binary: string, root: string, env: Record<string, st
     if (label === "one-file-change") {
       const file = join(root, "src/file99.ts");
       writeFileSync(file, readFileSync(file, "utf8").replace("a: number", "alpha: number").replace("a + b", "alpha + b"));
-      const cold = Bun.spawnSync([binary, "audit", "--json"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
+      const cold = Bun.spawnSync([binary, "audit", "--strict", "--json"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
       const report = JSON.parse(cold.stdout.toString());
       reference = JSON.stringify([report.findings, report.errors, report.fileHashes, report.fitness]);
     }
     const start = performance.now();
-    const result = Bun.spawnSync([binary, "audit", "--json", "--incremental"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
+    const result = Bun.spawnSync([binary, "audit", "--strict", "--json", "--incremental"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
     const wallMs = Math.round((performance.now() - start) * 10) / 10, report = JSON.parse(result.stdout.toString());
     if (result.exitCode !== 2 || JSON.stringify([report.findings, report.errors, report.fileHashes, report.fitness]) !== reference) throw new Error("Incremental audit differs from the complete audit");
     samples.push({ label, auditMs: report.elapsedMs, wallMs, ...report.incremental });

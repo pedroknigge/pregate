@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `react-native/RN-PLAT-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 ## Rules
 
@@ -25,6 +25,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | `RN-NAV-001` | `navigate()` with a concatenated or templated first argument. | Computed names bypass the typed route map. | deny |
 | `RN-OTA-001` | Secret-shaped names in the params object of `navigate()`. A route name is not a param, and `tokenId` is not a secret name. | Params persist in navigation state and shared links. | deny |
 | `RN-TEXT-001` | Literal text, a quoted string or a template directly inside `View`, `ScrollView`, `Pressable` and other react-native containers (renamed imports included). | A bare string outside `<Text>` throws at render time. | deny |
+| `RN-PERF-001` | An inline function as `renderItem` of a list. | An inline arrow or function expression creates a new function reference on every render, forcing FlatList, SectionList, and VirtualizedList cells to re-render during scroll. | warn |
 
 ## File evidence
 
@@ -32,7 +33,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 ## Methodologies
 
-- `react-native/platform` — RN-PLAT-001, RN-LIST-001, RN-PERM-001, RN-STORE-001, RN-TEXT-001
+- `react-native/platform` — RN-PLAT-001, RN-LIST-001, RN-PERM-001, RN-STORE-001, RN-TEXT-001, RN-PERF-001
 - `react-native/security` — RN-SECRET-001, RN-LOG-001, RN-NAV-001, RN-OTA-001
 
 ## Fixture coverage and limits

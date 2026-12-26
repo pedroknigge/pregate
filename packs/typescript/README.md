@@ -10,7 +10,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `typescript/TS-ANY-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -47,6 +47,13 @@ Ready-made combinations live in `packs/presets/`.
 | `TS-DIRECTIVE-001` | `@ts-expect-error` or `@ts-ignore` with no reason in the comment. | The suppression has to say why. | deny |
 | `TS-ANY-002` | A file whose explicit `any` count increased. | Diff ratchet. Separate from the non-null count. | deny |
 | `TS-BANG-002` | A file whose non-null assertion count increased. | Diff ratchet. `value!!` counts twice. | deny |
+| `TS-LEGACY-001` | A triple-slash `reference` directive. | A reference directive hides the dependency from the module graph. | deny |
+| `TS-LEGACY-002` | A `declare global` block. | A declare global block lets any file depend on bindings no import names, so removing the augmentation breaks distant files silently. | deny |
+| `TS-LEGACY-003` | A default export without a name. | React fast refresh and React DevTools identify a component by its name. | warn |
+| `TS-LEGACY-004` | `export =`. | An export assignment replaces the whole module surface with one value, so adding a second export changes what every importer receives. | deny |
+| `TS-LEGACY-005` | A constructor parameter property. | A parameter property hides an assignment inside the signature, so a reader of the body misses state the constructor sets. | deny |
+| `EVA-DYN-001` | A dynamic `import()` or `require()` with a computed name inside a declared layer. | A module name computed at runtime hides the dependency from every layer and package rule. | deny |
+| `EVA-CAST-001` | A double assertion through `unknown` or `any` (`x as unknown as T`). | A double assertion silences the compiler where the types disagree. | warn |
 
 ## Static analysis
 
@@ -77,6 +84,7 @@ These checks say what they can see. The methodology `avoid` text is the limit.
 - `typescript/named-exports` — TS-DEFAULT-001
 - `typescript/framework-entries` — TS-ENTRY-001
 - `typescript/discipline` — TS-RET-001, TS-AWAIT-001, TS-STAR-001
+- `typescript/anti-evasion` — EVA-DYN-001, EVA-CAST-001
 - `typescript/legacy` also includes `TS-ASSERT-001` (with TS-LEGACY-001 through TS-LEGACY-005). It denies import assertions only when TypeScript 7.0.0 or newer is installed or declared.
 
 Non-decidable practices from the same sources are in `BACKLOG.md`.

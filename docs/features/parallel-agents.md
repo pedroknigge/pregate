@@ -34,8 +34,8 @@ child's files.
 Codex also registers `SubagentStart`. The child receives the bounded contract
 briefing, workspace root and exact-patch guidance without a promotion or setup
 notice. It shares the parent's retained snapshot; starting a child never accepts
-new debt as its baseline. An older pinned engine receives neither new child
-lifecycle event: its existing Pre and parent Stop checks continue to apply.
+new debt as its baseline. An older engine that a project launcher pins can lack both child
+lifecycle events: its existing Pre and parent Stop checks continue to apply.
 Updating the Codex hook definitions requires review again in `/hooks`.
 Codex child commands also cause review of changed files without an edit-tool
 owner in roots those commands visited. This is conservative coverage, not proof
@@ -62,9 +62,9 @@ briefing the session gets: the active preset, the checks, the layers and how to 
 the contract. The briefing informs. It grants nothing, and every write of the subagent
 is still checked.
 
-The subagent gets no briefing in three cases: the project has no contract, the contract
-has a problem (the session already has that notice), or the project pins an engine of
-another version than the installed one.
+The subagent gets no briefing in two cases: the project has no contract, or the contract
+has a problem (the session already has that notice). A lock written by another engine
+version does not remove the briefing.
 
 `pregate update` registers `SubagentStart`; `pregate doctor` reports an older
 registration. Two live sessions with Claude Code 2.1.322 checked this on 2026-11-11.

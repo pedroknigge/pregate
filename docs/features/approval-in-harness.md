@@ -13,7 +13,9 @@ The log does not record `via: "native-ask"`. The approve process cannot see
 that a hook returned ask and that the human clicked Accept, and a marker
 written before Accept could be consumed by a command that was not asked.
 A bare `pregate approve`, with no code and no `--yes`, still asks for
-`y` on a terminal. `enable` and `disable` stay on a separate terminal. Every
+`y` on a terminal. A hook denies `enable` and `disable` when it sees them: the
+human runs them in a terminal, or `! pregate enable --yes` on a Claude Code `!`
+line, which does not pass through the hook. `disable` always asks on a terminal. Every
 other literal `pregate` command, including `init`, `promote`, `pack`,
 `preset apply`, `feedback apply`, `storage apply` and `issue submit` with
 `--yes`, is allowed from the harness shell.
@@ -71,7 +73,7 @@ it may propose the literal command so the human gets the prompt. In every
 other session the denial still says to ask the human and not to run the
 command. `issue submit`, `feedback apply` and `storage apply` with `--yes`
 are allowed from the harness shell in every session. `enable` and `disable`
-stay on a separate terminal.
+are denied in every session.
 
 For agy, an interactive session returns PreToolUse `{"decision":"force_ask","reason"}`
 for that same literal command. Accept runs the command. Reject runs nothing. The
@@ -104,8 +106,9 @@ not receive `force_ask`. always-proceed auto-approves tool confirmations, and
 earlier `force_ask` replies stalled under skip-permissions, so emitting it there
 would fail open or stall.
 `session.interactive` stays false, so a contract edit is not asked on this path.
-A code or digest that matches nothing stays on the current path. Wrappers,
-`sh -c`, scripts, subshells and a pipe into `approve` stay denied.
+A code or digest that matches nothing stays on the current path. A wrapper,
+`sh -c`, a script, a subshell or a pipe into `approve` is not the literal command:
+it gets no prompt, and the shell guard does not deny it either.
 
 A live agy card needs a signed-in session, which CI does not have. The
 release-binary test checks the `force_ask` shape and that the skip-permissions
@@ -130,13 +133,9 @@ without creating a preset, lock or local consent. `approve` can find this initia
 proposal from a project subdirectory before a preset exists. See
 [initialization](initialization.md).
 
-An initial pending proposal now activates administrative protection before the
-project has a preset or local consent. The thin hook preflight, engine and
-supervisor retain this review. Missing-engine and missing-launcher fallbacks also
-protect the pending project. Fallbacks conservatively keep protection while the
-stored proposal exists; a working engine validates its 24-hour expiry.
-Ordinary project rules do not activate during preview. See
-the reproduced initial-approval defect and controls.
+An initial pending proposal protects nothing yet. Until the human approves it and
+the project has local consent, a hook there exits 0 for every edit and command.
+The proposal expires after 24 hours.
 
 It prints the review and the digest-bound human command:
 
@@ -164,22 +163,22 @@ session the agent must not run it. Cursor's tested Shell Mode invokes the same g
 tool, and the OpenCode plugin hook has no trusted human-origin marker either.
 The shell guard allows the exact command anyway. Do not bypass the guard or
 disable PREGATE. See native observations.
-With `PREGATE_UNATTENDED_APPROVAL=1` already in the environment (an unattended CI
-job; `CI` alone does not count), `--yes` on the other control commands applies
-without the `/dev/tty` question. Assigning that variable on a command is still
+`--yes` on the other commands that ask applies without the `/dev/tty` question.
+The exceptions are `disable`, and an `enable` that adds excluded folders: they need
+a terminal, or `PREGATE_UNATTENDED_APPROVAL=1` already in the environment (an
+unattended CI job; `CI` alone does not count). Assigning that variable on a command is still
 denied, as cause `approval`. The text says an agent cannot grant itself approval
-and names the exact command for a separate terminal. It does not suggest a rule
-adaptation. `PREGATE_TESTING`, `PREGATE_TEST_ANSWER` and `PREGATE_ACCEPT_CONTRACT`
+and tells it to ask the user to run the approval command, in a harness on a `!` line.
+It does not suggest a rule adaptation. `PREGATE_TESTING`, `PREGATE_TEST_ANSWER` and `PREGATE_ACCEPT_CONTRACT`
 are the same cause. Other `PREGATE_*` assignments stay `hook-switch`. The digest binds the writes, compiled lock, baseline and expiry; a
 replaced proposal, changed baseline or altered sources cannot apply the reviewed
 proposal. It expires 24 hours after preparation. A non-terminal approval is
 appended to `contract-approvals/log.jsonl` under the data directory.
 
 `pregate approve` with no code and no `--yes` still prompts on a terminal.
-`--yes` on `enable`, `disable`, `init`, `promote`, `pack` and the other control
-commands is not this path: those stay denied from the harness shell and still
-need a terminal or `PREGATE_UNATTENDED_APPROVAL=1`. A script that contains
-`pregate approve` is still denied.
+`--yes` on `init`, `promote`, `pack` and the other commands that ask applies from
+the harness shell too. Only `enable` and `disable` are denied there, also inside a
+script. A script that contains `pregate approve` is not denied.
 
 The automation verifies source diffs, altered/stale candidates, exact application,
 a non-TTY harness shell that approves with a code or `--yes`, a bare `approve`
@@ -203,7 +202,7 @@ allowed. They are a record of that older gate, not of the current command.
 Read-only reporting probes in Codex and agy still review the issue draft and
 find an existing report on real GitHub without publication. `issue submit`,
 `feedback apply` and `storage apply` with `--yes` are allowed from the harness
-shell. `enable` and `disable` stay on a separate terminal.
+shell. `enable` and `disable` are denied there.
 
 ## Native prompts still to build
 
@@ -223,5 +222,4 @@ does one harness at a time, and none of them may emit an ask that fails open.
   present on the pinned version. Do not invent the effect.
 - **Codex and Grok.** Do not emit a hook ask. Codex parses PreToolUse `ask`
   and then continues the tool call. Grok's hooks page does not document `ask`.
-  Both rely on their own approval policy, the literal command, and a separate
-  terminal for every other control command.
+  Both rely on their own approval policy and the literal command.

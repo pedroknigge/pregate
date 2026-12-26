@@ -14,7 +14,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 - Omit a methodology by leaving it out of `methodologies`.
 - Turn one rule down or off with `overrides` (`off`, `warn`, `ask`, or `deny`). The key is `javascript/JS-REQ-001`.
 - When two methodologies disagree on one dimension, pick a side in `resolve`.
-- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `shadow` or `enforce` for one alias or check. Integrity always enforces. See [preset examples](../presets/README.md).
+- `enforcement: "shadow"` sets the preset default. An override's `enforcement` selects `enforce`, `shadow` or `advisor` for one alias or check. The builtin core enforces under a `shadow` or `enforce` default and informs under `advisor`. See [preset examples](../presets/README.md).
 
 Ready-made combinations live in `packs/presets/`.
 
@@ -39,11 +39,13 @@ Ready-made combinations live in `packs/presets/`.
 | `JS-LEGACY-003` | delete on a bare name, and delete on an arguments element. | Deleting a plain identifier removes nothing while reading as cleanup, so the binding stays live and later code trusts the removal. | deny |
 | `JS-LEGACY-004` | A labeled statement. | A labeled jump exits or restarts an outer loop from deep inside, so the reader must hold every nesting level to know where execution resumes. | deny |
 | `JS-LEGACY-005` | arguments.callee and arguments.caller. | The callee and caller links are deprecated and forbidden in strict code, and a function reaching itself through arguments cannot be traced like a plain call. | deny |
+| `JS-SELF-001` | A comparison of a value with itself (`x === x`). | Comparing an identifier or member expression to itself is tautological (or always false for inequality), and indicates a typo or broken logic. | deny |
+| `JS-NEG-001` | `!key in obj` and `!x instanceof C`, where `!` binds to the left operand. | In JavaScript, !key in obj parses as (!key) in obj, evaluating key to a boolean and checking if 'true' or 'false' exists on obj. | deny |
 
 ## Methodologies
 
 - `javascript/esm` — JS-REQ-001, JS-CJS-001
-- `javascript/safety` — JS-PROTO-001, JS-EVAL-001, JS-ASYNC-001, JS-AWAIT-001, JS-THROW-001, JS-WRAP-001, JS-NAN-001, JS-TYPEOF-001, JS-FOREACH-001, JS-FINALLY-001
+- `javascript/safety` — JS-PROTO-001, JS-EVAL-001, JS-ASYNC-001, JS-AWAIT-001, JS-THROW-001, JS-WRAP-001, JS-NAN-001, JS-TYPEOF-001, JS-FOREACH-001, JS-FINALLY-001, JS-SELF-001, JS-NEG-001
 - `javascript/legacy` — JS-LEGACY-001, JS-LEGACY-002, JS-LEGACY-003, JS-LEGACY-004, JS-LEGACY-005
 
 Non-decidable practices from the same sources are in `BACKLOG.md`.

@@ -3,9 +3,9 @@
 The pack count is not a documentation-coverage percentage. A fixture verifies
 one positive or negative syntax example, not every use of a framework API.
 The engine now parses TS/JS, Python, Go and Rust. The 23 framework packs added here
-still inspect TS/JS client code only. The engine cannot inspect `.vue`,
-`.svelte`, SQL, Firebase Rules, CSS or JSON configuration, type-checker facts,
-or multi-file data flow.
+still inspect TS/JS client code only, including the `<script>` blocks of `.vue` and
+`.svelte` files. The engine cannot inspect `.vue` and `.svelte` templates, `.astro`,
+SQL, Firebase Rules, CSS, type-checker facts, or multi-file data flow.
 
 Current pack/check/alias counts and default severities are generated below from
 the manifests. Actual enforcement depends on selected methodologies, scope,

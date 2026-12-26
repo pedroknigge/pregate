@@ -107,18 +107,16 @@ changes to the original example cannot alter the approved issue body.
 This is a reporter-provided public example. Its result is not proof of replaying
 the original private event, which can depend on different configuration and files.
 
-After reviewing, the user runs the following in a separate terminal:
+After reviewing, the user runs the following, in a terminal or on a harness `!` line:
 
 ```text
 pregate issue submit <digest> --yes
 ```
 
-Every harness rejects an agent's approval command and directs the user to that
-separate terminal. A harness `!` line has no terminal, including agy 1.5.6, so it
-cannot submit. A normal agent shell call is not human approval. The engine does
-not infer parent identity from the agy hook.
-See [approval limits](approval-in-harness.md). This operates through the registered
-hooks, rather than treating a chat response as a receipt.
+The digest and `--yes` need no terminal, and the shell guard does not deny this
+command. It publishes to GitHub, so the agent must not run it without the user's
+agreement. Without `--yes` it asks for `y` on a terminal.
+See [approval limits](approval-in-harness.md).
 
 Submission requires GitHub CLI (`gh`) authentication. The engine searches open and
 closed issues for the finding fingerprint before creating an issue, uses a body
@@ -183,10 +181,8 @@ expectation mismatch, exported JSON replay, invalid input refusal, exclusion of
 private notes and immutable reviewed submission after the example changes.
 Actual interactive approval in each supported harness remains a release check.
 
-Harness `!` lines are not an approval route. On agy 1.5.6, `! pregate approve <code>`
-was refused because stdin is not a terminal. Earlier notes that a `!` line approves
-were only agy 1.2.17, and they used `approve --yes --digest` without
-`PREGATE_UNATTENDED_APPROVAL=1`. A captured hook payload does not prove
+A harness `!` line can run `issue submit <digest> --yes`. The agy 1.5.6 note that a
+`!` line was refused describes an older engine. A captured hook payload does not prove
 an interactive dialog was shown or approved.
 
 GitHub CLI's official references describe

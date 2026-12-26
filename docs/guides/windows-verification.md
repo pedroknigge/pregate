@@ -217,10 +217,10 @@ typing the command the preview prints:
 pregate approve <code>
 ```
 
-Replace `<code>` with the code from that preview. Type `y` when asked. Approval
-commits `.pregate/preset.json` and `.pregate/pregate.lock.json` in the throwaway
-repository. An agent must not run this command. `--yes` does not skip the
-question unless `PREGATE_UNATTENDED_APPROVAL=1` is already set.
+Replace `<code>` with the code from that preview. The code is the confirmation, so no
+question follows. Approval commits `.pregate/preset.json` and `.pregate/pregate.lock.json` in the throwaway
+repository. An agent must not run this command. A bare
+`pregate approve`, without the code, asks for `y`.
 
 ### Show the gate blocking an edit
 

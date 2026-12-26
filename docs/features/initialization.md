@@ -34,11 +34,9 @@ project preset or lock, or enable local consent. The initial proposal can also b
 reviewed with `pregate approve --preview` from a project subdirectory before any
 preset exists. Proposal discovery stops at another Git repository boundary.
 
-While that proposal is pending, hooks protect contract administration in its
-project even though local consent does not exist. Unsupported agent approval
-attempts are denied with the exact human command. Protected
-candidate writes, wrapped approval commands and malformed hook payloads cannot
-skip this review. Ordinary project rules remain inactive until approval.
+While that proposal is pending, hooks do not protect the project: it has no local
+consent, so every edit and command there exits 0. The digest below is what keeps
+the approved contract equal to the reviewed one.
 
 The digest binds the exact candidate, baseline and expiry. Approval revalidates
 them before writing. A concurrently created preset or changed lock invalidates
@@ -55,8 +53,9 @@ pregate audit
 pregate pack list
 ```
 
-`pregate enable` is also where folders that produce false positives are
-reviewed the first time. It prints each candidate and, once you accept, writes
+`pregate enable` in a project that already has a contract also reviews folders that
+produce false positives. (The first `enable`, which creates the contract, does not scan;
+the next `audit` does.) It prints each candidate and, once you accept, writes
 the globs into `scope.exclude`. A later audit proposes only folders that were
 not in that list and gives `pregate approve --yes --digest <sha>`, which runs
 from the harness. See [folders left out of analysis](onboarding-scope.md#folders-left-out-of-analysis).
@@ -82,13 +81,15 @@ Recommendations use the detected layout. The review shows what the derived
 layers find in the code today, and a recommended methodology that needs a core
 layer is left out, and named, when the project has none
 ([layers with evidence](agent-proposed-contract.md#layers-with-evidence)). Ordinary rules
-start in shadow; per-rule overrides take precedence. All 68 core rules activate
-and enforce by default, including the 48 software requirements. Missing project
-verification keeps audit incomplete. Use `fitness plan` to group missing evidence.
+start in shadow with `init` and in advisor with `enable` and `guide`; per-rule overrides
+take precedence. All 68 core rules are active, including the 48 software requirements.
+They enforce in a shadow or enforce contract and inform in an advisor one. Missing project
+verification is listed by audit, and fails `audit --strict`. Use `fitness plan` to group missing evidence.
 Adopt [project verifiers](project-fitness.md) with
 `fitness bind <id[,id]> ... --preview` for requirements genuinely covered by one
 assertion. Unbound requirements do not block work, while adopted bindings require
-current passing evidence for check and Stop.
+current passing evidence for check and Stop when the rule enforces; in advisor mode
+a failure is reported and does not block.
 The `integrity-only` recipe selects no optional packs; it still activates all core rules.
 Python, Go, and Rust use their own parsers and selected language policies; detection
 alone does not activate an architecture/effects methodology or cover other languages.
@@ -101,8 +102,7 @@ are missing or consent is disabled; its status explains those separate condition
 An invalid contract or a different requested preset returns 1 with next actions.
 
 The direct human terminal prompt remains available with `pregate init`; piped input
-cannot answer it. `--yes` skips the question only when `PREGATE_UNATTENDED_APPROVAL=1` is already set in the
-environment; elsewhere it still asks on the terminal. It cannot be combined with
+cannot answer it. `--yes` skips the question, with or without a terminal. It cannot be combined with
 `--preview`. Agents can prepare literal previews through the shell
 guard; applying an established protected contract uses the human review path.
 

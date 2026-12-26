@@ -14,7 +14,7 @@ The ratchet prevents selected debt from growing; it does not certify maintainabi
 Run `pregate audit --plan` for ranked repairs beside the complete audit. Add
 `--json` for the structured `refactorPlan`, including classification basis,
 locations, observed counts, suggested test levels, missing evidence and commands.
-The audit's existing exit codes remain: incomplete coverage still returns 2.
+The plan does not change the audit's [exit codes](whole-project-audit.md).
 For repeated audits use `audit --incremental --plan --json`; use `audit --fresh`
 to force cold analysis and refresh the disposable cache. All dependency inputs
 are rehashed, and fitness is evaluated on each invocation. The

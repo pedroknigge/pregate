@@ -316,7 +316,7 @@ describe("message content", () => {
     expect(text.full).toContain("python3 -m unittest");
     expect(swapped.full).not.toContain("issue draft --last");
     expect(swapped.full).toContain("no preset");
-    expect(swapped.full).toContain("Publication requires human approval in a separate terminal");
+    expect(swapped.full).toContain("Publication needs approval of the draft by the user");
     expect(swapped.notice).not.toContain("issue draft --last");
     expect(swapped.compact).not.toContain("issue draft --last");
   });
@@ -327,13 +327,13 @@ describe("message content", () => {
     for (const text of ending) {
       expect(text).toContain("Ask the user whether to report this finding");
       expect(text).toContain("`pregate issue draft --last`");
-      expect(text).toContain("Publication requires human approval in a separate terminal");
+      expect(text).toContain("Publication needs approval of the draft by the user");
     }
     const retry = denyText([v(1, 1)], LOCK, 1, "retry", CTX).full;
     expect(retry).toContain("prepare `pregate issue draft --last`");
     // The paragraph's rest (whether to ask, where it publishes) stays out of the repeated tail.
     expect(retry).not.toContain("Ask the user whether to report this finding");
-    expect(retry).not.toContain("Publication requires human approval");
+    expect(retry).not.toContain("Publication needs approval of the draft");
   });
 
   test("first line: rule, location, measured against limit, minimal fix, and how to read the rest", () => {

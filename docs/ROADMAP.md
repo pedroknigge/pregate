@@ -114,7 +114,7 @@ approval. Resolve those before expanding enforcement or making release claims.
 | Effective status and capability matrix | A user knows whether protection is ready, active, degraded or missing | Text/JSON tests; exact rule policies and backstop state |
 | Explicit incomplete Stop outcomes | Finishing a turn cannot be mistaken for passing compliance | Durable reason/cause/findings, actionable text/JSON reports, unchanged loop cap and verified repair; exact per-harness channels disclosed |
 | Exact contract review | Approvals describe the code and coverage the user is accepting | Source diffs, visible invisible characters, stale-change rejection |
-| Approval in a separate terminal | The human approves outside the agent | No harness `!` line approves. On agy 1.5.6, `! pregate approve <code>` was refused because stdin is not a terminal; the earlier agy note was only 1.2.17. Claude Code, Codex, Grok, OpenCode and Cursor `!` lines have no terminal either. No self-approval |
+| Approval bound to a digest | The human approves the reviewed bytes, in a terminal or on a harness `!` line | `pregate approve <code>` and `--yes` need no terminal. An agent could run them; the approval log records such a confirmation, and Claude Code and agy ask the human first in an interactive session |
 | Optional native GitHub issue reporting | Real findings feed back into fixes and trap fixtures | Reviewed draft, human consent, minimal reproduction, deduplication and offline/auth recovery |
 | Accurate coverage and quality evidence | Users can trust rule names and release notes | General nesting traps; no unsupported scores or universal guarantees |
 | Whole-project compliance audit | Brownfield users can inventory existing debt and begin repairing it | Static totals, all locations, shadow/warn inclusion, unsupported/error coverage, text/JSON and Git-free workflow |
@@ -127,8 +127,8 @@ approval. Resolve those before expanding enforcement or making release claims.
 | Source-backed dcouplr enforcement | Agents cannot bypass selected construction/effect boundaries silently | Current preview has 26 syntax checks plus 56 project-evidence gates in fourteen methodologies. The pinned probe verifies 764 runtime scenarios and 78 public-type controls. Compiled application assertions reject bounded adapter/caller regressions after reviewed binding. Complete coverage and independent consumer calibration are not claimed; source probes do not certify consumer compliance |
 | All 48 user invariants in the core | The requested invariant contract is part of this release, with all core policy active by default | All original 48 identities are included within 64 evidence obligations and four general guards. Missing project evidence remains UNVERIFIED; human-reviewed disable is possible |
 
-Use conservative defaults for new rules until precision is measured. Integrity
-stays enforced. Explicit user-selected rules can enforce immediately; observing
+Use conservative defaults for new rules until precision is measured. The builtin core
+enforces outside advisor mode. Explicit user-selected rules can enforce immediately; observing
 by default must not be presented as active blocking.
 
 [Local retention](features/local-storage.md) now provides session inspection and
@@ -154,7 +154,8 @@ Open after the first trial on a production repository (13,499 source files):
 
 - A rule made from a prose statement is as broad as its examples. Two of three
   trial rules ignored an exception the prose stated (an allowed folder, an
-  allowed call site). A proposal needs a way to state an exception and prove it.
+  allowed call site). The `except` field of a proposal now states
+  the excepted paths, and the proposal proves them.
 - `pregate audit` did not finish there within ten minutes. Measure it and find
   the cause before recommending audit as the check of a new rule on a large tree.
 - Folder names placed no layer in that repository. Derivation from the import
@@ -253,19 +254,19 @@ certify the corresponding product:
    Next.js rules. Version, runtime, plan and deployment conditions remain relevant;
    deployed evidence is required where source checks cannot establish compliance.
 
-The shipped inventory has 41 optional packs and 68 default core rules. The
+The shipped inventory has 48 optional packs and 68 default core rules. The
 original 48 identities are retained. Missing project evidence is UNVERIFIED;
 adding an obligation does not create proof that a consuming project satisfies it.
 
 - Compare task completion, beneficial corrections, false positives, time and
   the cost of the next change across at least two models and two harnesses.
-- Complete native interactive smoke tests on all five supported harnesses and
+- Complete native interactive smoke tests on all six supported harnesses and
   Windows. Captured payloads and cross-compilation are necessary but insufficient.
 - Admit broader architectural rules only when the required project facts are
   explicit. Syntax cannot prove general security, design quality or runtime
   invariants.
 
-MCP/Forge, custom executable checkers, npm distribution, registries, daemonization
+MCP/Forge, custom executable checkers, registries, daemonization
 and a runtime migration remain candidates. They are not prerequisites for making
 the current workflow useful. Advance a candidate when it removes a demonstrated
 limitation and its maintenance/latency cost is measured. Prefer data-only packs
