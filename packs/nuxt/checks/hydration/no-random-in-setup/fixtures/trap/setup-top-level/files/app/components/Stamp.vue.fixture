@@ -1,0 +1,6 @@
+<script setup lang="ts">
+const onClick = () => {};
+const stamp = Date.now();
+</script>
+
+<template><p @click="onClick">{{ stamp }}</p></template>

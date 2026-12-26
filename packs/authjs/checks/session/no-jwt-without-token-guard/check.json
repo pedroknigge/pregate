@@ -28,14 +28,21 @@
                   "stopBy": "end",
                   "any": [
                     { "kind": "member_expression", "has": { "field": "object", "regex": "^(user|account|profile)!?$" } },
-                    { "kind": "spread_element", "regex": "^\\.\\.\\.(user|account|profile)$" }
+                    { "kind": "spread_element", "regex": "^\\.\\.\\.(user|account|profile)$" },
+                    {
+                      "kind": "call_expression",
+                      "all": [
+                        { "has": { "field": "function", "regex": "^Object\\.assign$" } },
+                        { "has": { "field": "arguments", "has": { "kind": "identifier", "regex": "^(user|account|profile)$" } } }
+                      ]
+                    }
                   ]
                 }
               },
               { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next-auth|@auth)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ],
             "not": {
-              "regex": "(!token|token\\?|token\\s*&&|\\bif\\s*\\(\\s*!?\\s*(user|account|profile|trigger)\\b|\\b(user|account|profile)\\s*(&&|\\?[^.:]))"
+              "regex": "(!token|token\\?|token\\s*&&|\\bif\\s*\\([^;{]*\\b(user|account|profile|trigger|isNewUser)\\b|\\bswitch\\s*\\(\\s*trigger\\b|\\b(user|account|profile)\\s*(&&|\\?[^.:])|\\btrigger\\s*[!=]==?|(\\?\\?|\\|\\|)=|(\\?\\?|\\|\\|)\\s*token\\b|\\btoken\\.[\\w.]+\\s*(\\?\\?|\\|\\|))"
             }
           }
         }

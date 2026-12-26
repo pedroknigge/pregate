@@ -1,0 +1,7 @@
+import { Hono } from "hono";
+
+export const app = new Hono();
+app.use(async (c, next) => {
+  const done = next();
+  c.header("x-time", String(Date.now()));
+});

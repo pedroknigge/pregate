@@ -16,6 +16,27 @@
           "utils": {
             "class-holder": {
               "any": [{ "regex": "^(className|class)\\s*=\\s*[{\"'`]" }, { "kind": "pair", "regex": "^[\"']?(className|class)[\"']?\\s*:" }]
+            },
+            "spaced-choice": {
+              "any": [
+                {
+                  "kind": "ternary_expression",
+                  "all": [
+                    { "has": { "field": "consequence", "regex": "^[\"'`](\\s|[\"'`]$)" } },
+                    { "has": { "field": "alternative", "regex": "^[\"'`](\\s|[\"'`]$)" } }
+                  ]
+                },
+                {
+                  "kind": "binary_expression",
+                  "all": [
+                    { "has": { "field": "operator", "regex": "^(&&|\\|\\||\\?\\?)$" } },
+                    { "has": { "field": "right", "regex": "^[\"'`](\\s|[\"'`]$)" } }
+                  ]
+                }
+              ]
+            },
+            "not-class-text": {
+              "any": [{ "kind": "subscript_expression" }, { "kind": "binary_expression", "has": { "field": "operator", "regex": "^[=!]==?$" } }]
             }
           },
           "rule": {
@@ -29,7 +50,19 @@
                       {
                         "all": [
                           { "has": { "field": "left", "regex": "[^\\s\"'`][\"'`]$" } },
-                          { "has": { "field": "right", "not": { "any": [{ "kind": "string" }, { "kind": "template_string" }] } } }
+                          {
+                            "has": {
+                              "field": "right",
+                              "not": {
+                                "any": [
+                                  { "kind": "string" },
+                                  { "kind": "template_string" },
+                                  { "matches": "spaced-choice" },
+                                  { "kind": "parenthesized_expression", "has": { "matches": "spaced-choice" } }
+                                ]
+                              }
+                            }
+                          }
                         ]
                       },
                       {
@@ -45,7 +78,8 @@
                       }
                     ]
                   },
-                  { "inside": { "stopBy": "end", "matches": "class-holder" } }
+                  { "inside": { "stopBy": "end", "matches": "class-holder" } },
+                  { "not": { "inside": { "stopBy": { "matches": "class-holder" }, "matches": "not-class-text" } } }
                 ]
               },
               {
@@ -53,11 +87,17 @@
                 "all": [
                   {
                     "any": [
-                      { "follows": { "kind": "string_fragment", "regex": "\\S$" } },
+                      {
+                        "all": [
+                          { "follows": { "kind": "string_fragment", "regex": "\\S$" } },
+                          { "not": { "has": { "matches": "spaced-choice" } } }
+                        ]
+                      },
                       { "precedes": { "kind": "string_fragment", "regex": "^\\S" } }
                     ]
                   },
-                  { "inside": { "stopBy": "end", "matches": "class-holder" } }
+                  { "inside": { "stopBy": "end", "matches": "class-holder" } },
+                  { "not": { "inside": { "stopBy": { "matches": "class-holder" }, "matches": "not-class-text" } } }
                 ]
               }
             ]

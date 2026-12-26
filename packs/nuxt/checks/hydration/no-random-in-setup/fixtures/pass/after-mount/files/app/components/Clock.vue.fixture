@@ -1,0 +1,7 @@
+<script setup lang="ts">
+const now = ref<number>(0);
+onMounted(() => { now.value = Date.now(); });
+const onClick = () => { now.value = Date.now(); };
+</script>
+
+<template><button @click="onClick">{{ now }}</button></template>

@@ -53,7 +53,7 @@
       },
       "why": "An unfiltered subscription pushes every change the key can read to the browser, multiplying realtime traffic and leaking rows the UI never shows.",
       "fixHint": "Add .on() with the event, schema, and table before .subscribe(), or use presence/broadcast with their own handlers.",
-      "avoid": "Interpolating an id into the channel name is not a filter. Presence .on() handlers count as filters and are not flagged.",
+      "avoid": "Interpolating an id into the channel name is not a filter. Presence .on() handlers count as filters and are not flagged. A channel that is only created passes, because a later statement can add the handler; the rule reads the statement that calls .subscribe().",
       "examples": {
         "pass": "pass/filtered-channel",
         "fail": "fail/bare-channel"

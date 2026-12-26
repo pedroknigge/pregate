@@ -24,7 +24,7 @@ Ready-made combinations live in `packs/presets/`.
 | `PRISMA-SQL-001` | `$queryRaw` / `$executeRaw` with string concatenation (`+`) in the arguments. | Concatenation bypasses the parameterization the template form would apply. | deny |
 | `PRISMA-RAW-002` | `Prisma.raw` whose first argument is a template with `${}` or a `+` concatenation. | `Prisma.raw` text is SQL syntax; the docs list interpolated `Prisma.raw` as injectable. | deny |
 | `PRISMA-SELECT-001` | `include: { <relation>: true }`, loading a full relation without a nested select. | A full-relation include pulls every column of every related row. | warn |
-| `PRISMA-TAKE-001` | `findFirst` / `findFirstOrThrow` with no `orderBy`. A `where` with a direct `id` value passes, and a Drizzle `db.query` call is not Prisma. The schema can make another field unique, so the default is a warning. | Without an order the picked row is nondeterministic. | warn |
+| `PRISMA-TAKE-001` | `findFirst` / `findFirstOrThrow` with no `orderBy`. A `where` with a direct `id` value passes, and a Drizzle `db.query` call or an array helper with a callback is not Prisma. The schema can make another field unique, so the default is a warning. | Without an order the picked row is nondeterministic. | warn |
 | `PRISMA-DELETE-001` | `deleteMany` with no `where` in the call. | A missing filter turns a scoped cleanup into a table wipe. | deny |
 | `PRISMA-UPSERT-001` | `updateMany` with no `where` in the call. | A data-only call rewrites the column on every row. | deny |
 | `PRISMA-TXCLIENT-001` | A model or raw query on the outer client inside an interactive `$transaction` callback. | Only queries on the callback's `tx` run in the transaction; the others commit on their own. | warn |

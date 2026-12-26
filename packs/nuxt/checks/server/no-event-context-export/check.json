@@ -14,7 +14,25 @@
         {
           "id": "event-context-export",
           "since": { "dependencies": ["nuxt", "@nuxt/kit"], "version": "0.0.0" },
-          "rule": { "kind": "export_statement", "regex": "\\b(event|context)\\b" },
+          "rule": {
+            "any": [
+              {
+                "kind": "variable_declarator",
+                "has": { "field": "name", "regex": "^(event|context)$" },
+                "inside": {
+                  "any": [{ "kind": "lexical_declaration" }, { "kind": "variable_declaration" }],
+                  "inside": { "kind": "export_statement" }
+                }
+              },
+              {
+                "kind": "export_specifier",
+                "any": [
+                  { "has": { "field": "name", "regex": "^(event|context)$" } },
+                  { "has": { "field": "alias", "regex": "^(event|context)$" } }
+                ]
+              }
+            ]
+          },
           "files": ["server/**", "src/server/**"]
         }
       ]

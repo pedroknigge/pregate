@@ -45,5 +45,5 @@
     }
   },
   "phase": ["pre", "stop", "commit", "ci"],
-  "feedback": { "message": "{symbol} sets a fixed style object. Use Tailwind utilities instead of inline styles." }
+  "feedback": { "message": "{symbol} sets fixed inline styles. Use Tailwind utilities for the values that do not change at run time." }
 }

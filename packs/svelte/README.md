@@ -24,7 +24,7 @@ Ready-made combinations live in `packs/presets/`.
 | `SV-DERIVED-001` | `$derived` of an async function or an `await` (`$derived(async ...)`, `$derived(await ...)`). | The derivation stores a promise instead of the value and refires the request on each input change. | deny |
 | `SV-EFFECT-001` | An `async` callback passed directly to `$effect` (also `$effect.pre`, `$effect.root`). | The runtime receives a promise instead of a cleanup function, so teardown never runs. | deny |
 | `SV-INSPECT-001` | `$inspect(...)` calls, including `$inspect.trace(...)`. | A shipped `$inspect` logs internals on every state change. | deny |
-| `SV-DOLLAR-001` | Calling `$Uppercase(...)` functions that are not documented runes, in a `.svelte` or `.svelte.*` file. | A hallucinated rune compiles as a call to something that does not exist. | deny |
+| `SV-DOLLAR-001` | Calling `$Uppercase(...)` functions that are not documented runes, in a `.svelte` or `.svelte.*` file. In a file that imports a capitalized name, which can be a store such as `$LL`, only a miscased rune is matched. | A hallucinated rune compiles as a call to something that does not exist. | deny |
 | `SV-EVT-001` | `createEventDispatcher()` calls. | Runes components notify parents through typed callback props. | deny |
 | `SV-LEGACY-001` | Imports (static, dynamic, or `require`) from `svelte/legacy`. | New code imports from `svelte`; legacy compat stays isolated. | deny |
 | `SV-TICK-001` | Bare `tick()` statements and un-awaited `tick().then(...)` chains in a file that imports from `svelte`. | Later lines run before the pending update landed. | deny |

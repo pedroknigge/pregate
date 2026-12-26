@@ -1,0 +1,6 @@
+import type { H3Event } from "h3";
+
+export function userOf(event: H3Event) {
+  return event.context.user;
+}
+export default defineEventHandler(async (event) => userOf(event));

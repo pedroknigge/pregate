@@ -25,7 +25,7 @@
                     "has": {
                       "stopBy": "end",
                       "any": [{ "kind": "property_identifier" }, { "kind": "shorthand_property_identifier" }, { "kind": "identifier" }],
-                      "regex": "(?i)password|secret|token|cardnumber|cvv|credentials?"
+                      "regex": "(?i)(password|secret|token|cardnumber|cvv|credentials?)(hash|value|key)?$"
                     }
                   }
                 }
@@ -33,7 +33,10 @@
               {
                 "any": [
                   {
-                    "has": { "field": "function", "has": { "field": "object", "regex": "^((this\\.)?props\\.)?(nav|navigation)$|^navigationRef\\b" } }
+                    "has": {
+                      "field": "function",
+                      "has": { "field": "object", "regex": "^((this\\.)?props\\.)?(nav|navigation)$|^navigationRef\\b" }
+                    }
                   },
                   { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(react-native|@react-navigation|expo-router)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
                 ]

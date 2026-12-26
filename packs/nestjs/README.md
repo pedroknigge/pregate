@@ -19,7 +19,7 @@ Ready-made combinations live in `packs/presets/`.
 | ID | Forbids | Why | Default severity |
 | --- | --- | --- | --- |
 | `NEST-CTRL-001` | `new XService` / `new XRepository` / `new XUseCase` inside an `@Controller` class. | A manually constructed provider skips scope, lifecycle hooks, and test doubles. | deny |
-| `NEST-VERB-001` | A `@Get` handler whose method name starts with create, update, delete, or remove. | A GET handler named create lies in logs and clients; reviewers approve a read that writes. | deny |
+| `NEST-VERB-001` | A `@Get` handler whose method name starts with the word create, update, delete, or remove. `updates` and `deletedItems` pass. | A GET handler named create lies in logs and clients; reviewers approve a read that writes. | deny |
 | `NEST-CODE-001` | `res.status(NNN)` with a numeric code inside an `@Controller` class. | A bare number hides intent and locks the handler to Express instead of the framework reply. | deny |
 | `NEST-GUARD-001` | `@UseGuards()` with no arguments, including `@UseGuards(...[])`. | An empty guard decorator reads as protected in review while enforcing nothing. | deny |
 | `NEST-PARSE-001` | `@Param("key")` / `@Query("key")` with a key but no pipe. | String-valued route parameters are valid; a parser is needed only when the target type requires it. | off |

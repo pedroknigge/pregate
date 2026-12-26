@@ -15,7 +15,11 @@
             "all": [
               {
                 "kind": "decorator",
-                "precedes": { "kind": "method_definition", "regex": "\\b(create|update|delete|remove)\\w*\\s*\\(", "stopBy": "neighbor" },
+                "precedes": {
+                  "kind": "method_definition",
+                  "has": { "field": "name", "regex": "^(create|update|delete|remove)([A-Z0-9_]\\w*)?$" },
+                  "stopBy": "neighbor"
+                },
                 "regex": "@Get\\s*\\("
               },
               { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@nestjs/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }

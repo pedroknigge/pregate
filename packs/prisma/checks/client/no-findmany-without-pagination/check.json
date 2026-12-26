@@ -59,7 +59,8 @@
                     }
                   }
                 }
-              }
+              },
+              { "not": { "has": { "field": "arguments", "any": [{ "has": { "kind": "@fn" } }, { "has": { "nthChild": 2 } }] } } }
             ]
           }
         }

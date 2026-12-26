@@ -30,7 +30,7 @@
       "why": "A manually constructed provider skips scope, lifecycle hooks, and test doubles, so the handler runs a different object than the module built."
     },
     {
-      "avoid": "@Get with a name like getCreatedOrders still starts with get, which is a read verb and is fine.",
+      "avoid": "@Get with a name like getCreatedOrders still starts with get, which is a read verb and is fine. The verb must be a full word of the method name, so updates() and deletedItems() pass. Calls in the method body are not read.",
       "check": "nestjs/controllers/no-verb-mismatch",
       "defaults": {},
       "examples": {

@@ -80,7 +80,22 @@
                     "kind": "return_statement"
                   }
                 },
-                { "inside": { "field": "body", "kind": "arrow_function" } }
+                { "inside": { "field": "body", "kind": "arrow_function" } },
+                {
+                  "inside": {
+                    "kind": "variable_declarator",
+                    "all": [
+                      { "has": { "field": "name", "kind": "identifier", "pattern": "$RESULT" } },
+                      {
+                        "inside": {
+                          "stopBy": "end",
+                          "kind": "statement_block",
+                          "has": { "stopBy": "end", "kind": "await_expression", "has": { "stopBy": "end", "pattern": "$RESULT" } }
+                        }
+                      }
+                    ]
+                  }
+                }
               ]
             }
           }

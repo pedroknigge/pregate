@@ -19,6 +19,9 @@
               { "regex": "^<img\\b", "has": { "field": "name", "kind": "identifier", "regex": "^img$" } },
               {
                 "not": { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(next/og|@vercel/og|satori|@react-email)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+              },
+              {
+                "not": { "any": [{ "inside": { "regex": "^<picture\\b" } }, { "has": { "regex": "^src\\s*=\\s*\\{?\\s*[\"'`](data|blob):" } }] }
               }
             ]
           }

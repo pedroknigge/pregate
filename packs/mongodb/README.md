@@ -68,7 +68,7 @@ The same release stops forcing `autoSelectFamily: true` when the option is unset
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/mongodb` runs **66** real fixtures (at least 2 pass, 2 fail, 1 trap per check).
+`pregate rules test packs/mongodb` runs **72** real fixtures (at least 2 pass, 2 fail, 1 trap per check).
 Every check has a failing trap with exact lines: sort-without-limit, `$expr` equality over
 request input, bracket query-id access, `$function` stages, multi-option `strict: false`,
 empty connect options, aliased sessions, `db.collection()` index builds, a plain

@@ -43,7 +43,7 @@ Non-decidable practices from the same sources are in `BACKLOG.md`.
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/angular` runs **56** real fixtures. Every check has a failing trap with exact lines: triple-nested subscribes; awaited toPromise; the `@Input({ alias })` options form; `globalThis.fetch`; `.update` inside computed; `CanActivateChild`; single-entry `styleUrls`; an untyped `post` with a body; `inject()` inside a subscribe callback in `ngOnInit`; aliased or re-exported HttpClient modules; and `.update()` inside `effect()`. Pass guards cover the nearby safe shapes: lone subscribes, `firstValueFrom`/`lastValueFrom`, plain `@Input()`/`@Output()`, typed HttpClient calls, pure computeds, functional guards, singular `styleUrl`, field and constructor injection, explicit `DestroyRef`/`Injector` arguments, `provideHttpClient()`, and non-signal effects.
+`pregate rules test packs/angular` runs **67** real fixtures. Every check has a failing trap with exact lines: triple-nested subscribes; awaited toPromise; the `@Input({ alias })` options form; `globalThis.fetch`; `.update` inside computed; `CanActivateChild`; single-entry `styleUrls`; an untyped `post` with a body; `inject()` inside a subscribe callback in `ngOnInit`; aliased or re-exported HttpClient modules; and `.update()` inside `effect()`. Pass guards cover the nearby safe shapes: lone subscribes, `firstValueFrom`/`lastValueFrom`, plain `@Input()`/`@Output()`, typed HttpClient calls, pure computeds, functional guards, singular `styleUrl`, field and constructor injection, explicit `DestroyRef`/`Injector` arguments, `provideHttpClient()`, and non-signal effects.
 
 <!-- BEGIN generated reference -->
 

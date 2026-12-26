@@ -1,0 +1,10 @@
+import NextAuth from "next-auth";
+
+export const { auth } = NextAuth({
+  callbacks: {
+    async jwt({ token, user, trigger }) {
+      Object.assign(token, user);
+      return token;
+    },
+  },
+});

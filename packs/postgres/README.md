@@ -19,11 +19,11 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 | ID | Flags | Why | Default severity |
 | --- | --- | --- | --- |
 | `PG-POOL-001` | `new Client(` anywhere. | A standalone Client is valid for one-off scripts; syntax cannot prove a per-request leak. | off |
-| `PG-ERROR-001` | `pool.on("error", () => {})` or `function () {}` with an empty body, on a PostgreSQL pool, client or connection. | Swallowed pool errors hide dead connections until queries fail. | deny |
+| `PG-ERROR-001` | `pool.on("error", () => {})` or `function () {}` with an empty body, on a PostgreSQL pool, client or connection, or on a name that the file declares from `new Pool()` or `new Client()`. | Swallowed pool errors hide dead connections until queries fail. | deny |
 | `PG-TX-001` | `pool.query("BEGIN")` in any quote style. | Pool calls can land on different backends; transactions need one dedicated client. | deny |
 | `PG-SLEEP-001` | `pg_sleep(` inside a `.query(` call. | It parks a pooled connection for the whole delay. | deny |
 | `PG-ROWS-001` | Chained reads off `rows[0]` (`rows[0].field`) in a file that imports a driver or calls `.query(`. A `COUNT` query always gives a row, so the default is a warning. | An empty result makes `rows[0]` undefined and the read throws. | warn |
-| `PG-RELEASE-001` | `const c = await pool.connect()` with a `c.query` and no `c.release` or `return c` in the block that declares it. | An unreleased client leaks a pool slot; an empty pool makes every checkout wait forever. | warn |
+| `PG-RELEASE-001` | `const c = await pool.connect()` with a `c.query` and no `c.release`, `return c` or release helper that takes `c` in the block that declares it. | An unreleased client leaks a pool slot; an empty pool makes every checkout wait forever. | warn |
 | `PG-CONCAT-001` | `+`, `+=` or `${}` in the first SQL argument of `.query(`, or in the `text` field of a config object (also through ternaries and `??`/`\|\|`/`&&` fallbacks). | Concatenated values are parsed as SQL: injection. Complements VP-SQL. | deny |
 | `PG-SSL-001` | `ssl: false` or `rejectUnauthorized: false` in a file with PostgreSQL evidence, and `sslmode=disable` for a host other than localhost. | Cleartext or MITM-able database link exposes credentials and rows. | deny |
 | `PG-TIMEOUT-001` | `new Pool(` with no `statement_timeout`, `idleTimeoutMillis`, or `query_timeout`. | One runaway query can hold a connection forever and starve the pool. | deny |
@@ -41,7 +41,7 @@ The contract is the repository preset, not this pack. Take every pack, some pack
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/postgres` runs **57** real fixtures. Every check has at least
+`pregate rules test packs/postgres` runs **88** real fixtures. Every check has at least
 two pass, two fail, and one failing trap with exact lines: the exported singleton
 Client, the `function () {}` error handler, the backtick BEGIN, the parameterized
 `pg_sleep` template, the `${rows[0].field}` template, the backtick query

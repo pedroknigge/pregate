@@ -20,24 +20,85 @@
               { "has": { "field": "value", "kind": "await_expression", "has": { "kind": "call_expression", "pattern": "$POOL.connect()" } } },
               {
                 "any": [
-                  { "inside": { "kind": "lexical_declaration", "inside": {
-                    "any": [{ "kind": "statement_block" }, { "kind": "program" }, { "kind": "switch_case" }],
+                  {
+                    "inside": {
+                      "kind": "lexical_declaration",
+                      "inside": {
+                        "any": [{ "kind": "statement_block" }, { "kind": "program" }, { "kind": "switch_case" }],
+                        "all": [
+                          { "has": { "stopBy": "end", "kind": "member_expression", "pattern": "$CLIENT.query" } },
+                          {
+                            "not": {
+                              "has": {
+                                "stopBy": "end",
+                                "any": [
+                                  { "kind": "member_expression", "pattern": "$CLIENT.release" },
+                                  { "kind": "member_expression", "pattern": "$CLIENT?.release" },
+                                  { "kind": "return_statement", "has": { "pattern": "$CLIENT" } },
+                                  {
+                                    "kind": "call_expression",
+                                    "all": [
+                                      { "has": { "field": "function", "regex": "(?i)(release|done|close|end|dispose|cleanup)\\w*$" } },
+                                      { "has": { "field": "arguments", "has": { "pattern": "$CLIENT" } } }
+                                    ]
+                                  },
+                                  {
+                                    "kind": "variable_declarator",
+                                    "all": [
+                                      { "has": { "field": "value", "pattern": "$CLIENT" } },
+                                      { "has": { "field": "name", "regex": "\\brelease\\b" } }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
                     "all": [
-                      { "has": { "stopBy": "end", "kind": "member_expression", "pattern": "$CLIENT.query" } },
-                      { "not": { "has": { "stopBy": "end", "any": [
-                        { "kind": "member_expression", "pattern": "$CLIENT.release" }, { "kind": "member_expression", "pattern": "$CLIENT?.release" },
-                        { "kind": "return_statement", "has": { "pattern": "$CLIENT" } }
-                      ] } } }
+                      { "inside": { "kind": "variable_declaration" } },
+                      {
+                        "inside": {
+                          "stopBy": "end",
+                          "kind": "statement_block",
+                          "has": { "stopBy": "end", "kind": "member_expression", "pattern": "$CLIENT.query" }
+                        }
+                      },
+                      {
+                        "not": {
+                          "inside": {
+                            "stopBy": "end",
+                            "kind": "statement_block",
+                            "has": {
+                              "stopBy": "end",
+                              "any": [
+                                { "kind": "member_expression", "pattern": "$CLIENT.release" },
+                                { "kind": "member_expression", "pattern": "$CLIENT?.release" },
+                                { "kind": "return_statement", "has": { "pattern": "$CLIENT" } },
+                                {
+                                  "kind": "call_expression",
+                                  "all": [
+                                    { "has": { "field": "function", "regex": "(?i)(release|done|close|end|dispose|cleanup)\\w*$" } },
+                                    { "has": { "field": "arguments", "has": { "pattern": "$CLIENT" } } }
+                                  ]
+                                },
+                                {
+                                  "kind": "variable_declarator",
+                                  "all": [
+                                    { "has": { "field": "value", "pattern": "$CLIENT" } },
+                                    { "has": { "field": "name", "regex": "\\brelease\\b" } }
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
                     ]
-                  } } },
-                  { "all": [
-                    { "inside": { "kind": "variable_declaration" } },
-                    { "inside": { "stopBy": "end", "kind": "statement_block", "has": { "stopBy": "end", "kind": "member_expression", "pattern": "$CLIENT.query" } } },
-                    { "not": { "inside": { "stopBy": "end", "kind": "statement_block", "has": { "stopBy": "end", "any": [
-                      { "kind": "member_expression", "pattern": "$CLIENT.release" }, { "kind": "member_expression", "pattern": "$CLIENT?.release" },
-                      { "kind": "return_statement", "has": { "pattern": "$CLIENT" } }
-                    ] } } } }
-                  ] }
+                  }
                 ]
               }
             ]

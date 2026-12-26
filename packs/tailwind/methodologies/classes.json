@@ -17,7 +17,7 @@
       },
       "why": "Constructing fragments can hide utility candidates, but concatenating complete literal class names leaves those candidates visible to the scanner.",
       "fixHint": "Write the full class names as literals, or pass literals to clsx/cn with a boolean condition.",
-      "avoid": "The expression must complete part of a name, as in `text-${tone}-500`. A complete name, as in `${className}` or `${on ? \"font-medium\" : \"\"}`, passes. The expression must be inside a className or class attribute, or the value of a className or class property. A string built in a helper function or a variable and passed in later is not matched.",
+      "avoid": "The expression must complete part of a name, as in `text-${tone}-500`. A complete name, as in `${className}` or `${on ? \"font-medium\" : \"\"}`, passes. The expression must be inside a className or class attribute, or the value of a className or class property. A string built in a helper function or a variable and passed in later is not matched. A lookup key such as styles[`btn-${size}`] and a comparison are not class text and pass.",
       "examples": {
         "pass": "pass/clsx-literals",
         "fail": "fail/plus-concat"

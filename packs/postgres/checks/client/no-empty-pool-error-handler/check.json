@@ -30,6 +30,30 @@
                             { "has": { "field": "object", "regex": "(?i)^(this\\.)?#?\\w*(pool|client|db|conn|connection)$" } },
                             { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(pg|pg-pool|pg-promise|postgres|slonik|@neondatabase/serverless|@vercel/postgres)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
                           ]
+                        },
+                        {
+                          "all": [
+                            { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(pg|pg-pool|pg-promise|postgres|slonik|@neondatabase/serverless|@vercel/postgres)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } },
+                            {
+                              "all": [
+                                { "has": { "field": "object", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": { "kind": "program" },
+                                      "kind": "variable_declarator",
+                                      "all": [
+                                        { "has": { "field": "name", "kind": "identifier", "pattern": "$RECEIVER" } },
+                                        { "has": { "field": "value", "regex": "^(await\\s+)?new\\s+([\\w$]+\\.)?(Pool|Client)\\b" } }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
                         }
                       ]
                     }

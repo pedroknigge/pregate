@@ -27,7 +27,7 @@ Ready-made combinations live in `packs/presets/`.
 | `SB-HELPERS-001` | Imports, re-exports or requires of a deprecated `@supabase/auth-helpers-*` package. | Deprecated in favor of `@supabase/ssr`; fixes land there. | warn |
 | `SB-STORAGE-001` | `.upload()` into the bucket literally named `public`. | Publishes whatever lands in it. | deny |
 | `SB-RPC-001` | `.rpc` with a computed function name in a file that imports `@supabase/supabase-js` or `@supabase/ssr`. A static name, including a zero-argument function, is the typed call. | A computed name skips the generated types. | deny |
-| `SB-REALTIME-001` | `.channel()` subscribed with no `.on()` filter. | Streams everything the key can read. | deny |
+| `SB-REALTIME-001` | `.channel()` subscribed in the same statement with no `.on()` filter. A channel that is only created passes. | Streams everything the key can read. | deny |
 | `SB-EDGE-001` | Raw `fetch` to a `functions/v1` URL. | Skips the client's auth header handling. | deny |
 | `SB-GETUSER-001` | `supabase.auth.getSession()` inside server route handlers (`GET`, `POST`, ...), `'use server'` modules, or `createServerClient` files. | `getSession()` reads cookies without revalidating the token with Supabase Auth; server code must use `getUser()`. | deny |
 
@@ -42,7 +42,7 @@ Ready-made combinations live in `packs/presets/`.
 
 ## Fixture coverage and limits
 
-`pregate rules test packs/supabase` runs **65** real fixtures. Every check has a failing
+`pregate rules test packs/supabase` runs **68** real fixtures. Every check has a failing
 trap with exact lines: env-read service_role keys, `require("supabase")`, `.csv()` exports
 without bounds, admin `createUser` invites, barrel re-exports of auth-helpers, template-literal bucket names, template-literal
 rpc names, template-literal channel names, and manual `Authorization` headers on raw

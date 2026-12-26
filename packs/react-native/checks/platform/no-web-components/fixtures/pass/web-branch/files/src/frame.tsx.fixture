@@ -1,0 +1,8 @@
+import { Platform, Text, View } from "react-native";
+
+export function Frame({ url }: { url: string }) {
+  if (Platform.OS === "web") {
+    return <div><a href={url}>open</a></div>;
+  }
+  return <View>{Platform.OS === "web" ? <span>web</span> : <Text>native</Text>}</View>;
+}

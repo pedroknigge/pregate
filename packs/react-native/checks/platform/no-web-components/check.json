@@ -35,12 +35,32 @@
           "rule": {
             "matches": "dom-element",
             "all": [
-              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(react-native|@react-navigation)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^(react-native(-(reanimated|gesture-handler|safe-area-context|screens|svg|paper|vector-icons|webview))?|@react-navigation)(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
             ],
             "not": {
               "any": [
                 { "inside": { "stopBy": "end", "matches": "dom-element" } },
-                { "inside": { "stopBy": "end", "kind": "program", "has": { "kind": "expression_statement", "regex": "^[\"']use dom[\"'];?$" } } }
+                { "inside": { "stopBy": "end", "kind": "program", "has": { "kind": "expression_statement", "regex": "^[\"']use dom[\"'];?$" } } },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "any": [
+                      {
+                        "kind": "if_statement",
+                        "has": { "field": "condition", "regex": "Platform\\.OS|Platform\\.select|\\bis_?[Ww]eb\\b|\\bisWeb\\b" }
+                      },
+                      {
+                        "kind": "ternary_expression",
+                        "has": { "field": "condition", "regex": "Platform\\.OS|Platform\\.select|\\bis_?[Ww]eb\\b|\\bisWeb\\b" }
+                      },
+                      {
+                        "kind": "binary_expression",
+                        "has": { "field": "left", "regex": "Platform\\.OS|Platform\\.select|\\bis_?[Ww]eb\\b|\\bisWeb\\b" }
+                      },
+                      { "kind": "call_expression", "has": { "field": "function", "regex": "^Platform\\.select$" } }
+                    ]
+                  }
+                }
               ]
             }
           }

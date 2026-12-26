@@ -71,7 +71,7 @@
       },
       "why": "A query per iteration turns one round trip into N. Latency multiplies by the list length and the pool drains under load.",
       "fixHint": "Replace the loop with db.query.parents.findMany({ with: { children: true } }) or a single join, then group in memory.",
-      "avoid": "The rule sees an awaited db call inside for, for-in/of, or while. A loop that only builds the query without awaiting it is a different shape this rule does not see.",
+      "avoid": "The rule sees an awaited db call inside for, for-in/of, or while. A loop that only builds the query without awaiting it is a different shape this rule does not see. db.query(statement) is a driver call, not the Drizzle db.query.table API, and passes.",
       "examples": {
         "pass": "pass/relational-with",
         "fail": "fail/await-in-for-of"

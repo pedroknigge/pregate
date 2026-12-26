@@ -17,7 +17,7 @@
       },
       "why": "A bare next() lets the code after it run before the handler finishes, so response changes and logs land on the wrong side of the request.",
       "fixHint": "Make the middleware async and write await next(). return await next() is allowed. Returning a Response without calling next ends the chain.",
-      "avoid": "return next() passes: Hono awaits the returned promise, and no code of the middleware runs after it. A function whose first parameter is not c or _ is not read as Hono middleware, so (items, next) and Express (req, res, next) stay quiet. next?.() is a different call.",
+      "avoid": "return next() passes: Hono awaits the returned promise, and no code of the middleware runs after it. A function whose first parameter is not c or _ is not read as Hono middleware, so (items, next) and Express (req, res, next) stay quiet. next?.() is a different call. A saved promise passes when the same block awaits it later.",
       "examples": {
         "pass": "pass/await-next",
         "fail": "fail/bare-next"

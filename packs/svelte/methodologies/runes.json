@@ -97,7 +97,7 @@
       },
       "why": "A hallucinated rune compiles as a call to an undefined function and fails at runtime, far from the line that invented it.",
       "fixHint": "Use the documented rune for the job ($state for state, $derived for computed values, $effect for side effects).",
-      "avoid": "Only .svelte and .svelte.ts or .svelte.js files are read, because runes exist only there. Lowercase $names outside the rune list are not flagged; only $Uppercase calls are. A member call on a $UPPER object is the same hallucinated shape.",
+      "avoid": "Only .svelte and .svelte.ts or .svelte.js files are read, because runes exist only there. Lowercase $names outside the rune list are not flagged; only $Uppercase calls are. A member call on a $UPPER object is the same hallucinated shape. In a component, $Name also reads the value of a store Name. A file that imports a capitalized name can hold such a store, so there only a miscased rune such as $State or $Derived is matched.",
       "examples": {
         "pass": "pass/state-rune",
         "fail": "fail/capital-state"

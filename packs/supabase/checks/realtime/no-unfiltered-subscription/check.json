@@ -16,6 +16,7 @@
           "rule": {
             "all": [
               { "kind": "expression_statement", "regex": "\\.channel\\s*\\(", "not": { "regex": "\\.on\\s*\\(" } },
+              { "regex": "\\.subscribe\\s*\\(" },
               {
                 "any": [
                   { "regex": "(?i)supabase\\w*\\s*(\\([^)]*\\))?\\s*\\.channel\\s*\\(" },
@@ -30,6 +31,7 @@
           "rule": {
             "all": [
               { "kind": "variable_declarator", "regex": "\\.channel\\s*\\(", "not": { "regex": "\\.on\\s*\\(" } },
+              { "regex": "\\.subscribe\\s*\\(" },
               {
                 "any": [
                   { "regex": "(?i)supabase\\w*\\s*(\\([^)]*\\))?\\s*\\.channel\\s*\\(" },

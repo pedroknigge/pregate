@@ -15,7 +15,7 @@ Decidable data-only rules ship in this pack. Everything below needs lifecycle, f
 - **Secret values (not names) in navigation params.** RN-OTA-001 matches secret-shaped names in the params object of `navigate`. Neutral bundles and values fetched upstream are uncaught.
 - **`route.params.token` reads.** Reading a secret param is a second sink in a different rule shape; currently only the `navigate` write side is covered.
 - **String-literal `EXPO_PUBLIC_*` keys.** RN-SECRET-001 matches identifier/property names. `process.env["EXPO_PUBLIC_X_SECRET"]` string keys and computed env access are uncaught.
-- **Arithmetic `+` inside navigate params.** RN-NAV-001 flags any `+` in `navigate` arguments, so `navigate("Order", { n: a + 1 })` over-matches while a route built upstream and passed as a variable under-matches.
+- **Route name built upstream.** RN-NAV-001 reads the first argument of `navigate`. A name that is built earlier and passed as a variable is uncaught.
 
 ## Needs config or native-side knowledge
 
@@ -29,4 +29,3 @@ Decidable data-only rules ship in this pack. Everything below needs lifecycle, f
 ## Deliberate over-approximations (deny by default, documented)
 
 - RN-PERM-001 flags any bare `exitApp()` call, including a same-named helper on another receiver chain. Rename or scope the helper if it does not kill the process.
-- RN-NAV-001 flags any `+` or `${` in `navigate` arguments, including arithmetic inside a params object.

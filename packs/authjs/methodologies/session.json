@@ -53,7 +53,7 @@
       },
       "why": "Reading sign-in-only fields without a guard crashes or mints malformed tokens on every subsequent request.",
       "fixHint": "Apply user, account and profile fields only inside if (user) or if (account).",
-      "avoid": "user?.role is not a guard: on later calls it overwrites the stored role with undefined. A callback that only returns the token passes, because it reads no sign-in field.",
+      "avoid": "user?.role alone is not a guard: on later calls it overwrites the stored role with undefined. A test of user, account, profile or trigger is a guard, and so is a fallback that keeps the stored value, such as user?.role ?? token.role. A callback that only returns the token passes, because it reads no sign-in field.",
       "examples": {
         "pass": "pass/user-guard",
         "fail": "fail/spread-user"

@@ -45,7 +45,7 @@
       "id": "NUXT-URL-001",
       "check": "nuxt/server/no-absolute-url-in-app-fetch",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Nuxt data fetching and Nitro proxy",
         "locator": "relative API paths in app code",
@@ -53,7 +53,7 @@
       },
       "why": "An absolute URL pins an origin that differs between SSR, preview, and production, and it bypasses the Nitro proxy and its headers.",
       "fixHint": "Replace the origin with a relative path such as /api/orders and let Nitro route it.",
-      "avoid": "Loopback is still an absolute origin. http://localhost works on one machine and breaks everywhere else.",
+      "avoid": "Loopback is still an absolute origin. http://localhost works on one machine and breaks everywhere else. A third-party API has no relative path. Syntax cannot tell it from your own origin, so the default is a warning.",
       "examples": {
         "pass": "pass/relative-usefetch",
         "fail": "fail/usefetch-absolute"
@@ -71,7 +71,7 @@
       },
       "why": "A shared event binding leaks headers, sessions, and locals across requests, so one user sees another user's scope.",
       "fixHint": "Keep the event inside the handler closure and pass only plain values to helpers.",
-      "avoid": "Renaming the binding to context does not change its scope. An exported alias leaks the same request.",
+      "avoid": "Renaming the binding to context does not change its scope. An exported alias leaks the same request. Only an exported binding named event or context is matched. A handler or helper that takes event as a parameter passes.",
       "examples": {
         "pass": "pass/default-handler",
         "fail": "fail/reexport-event"

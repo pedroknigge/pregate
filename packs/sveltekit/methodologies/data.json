@@ -27,7 +27,7 @@
       "id": "SK-FETCH-001",
       "check": "sveltekit/data/no-load-fetch-absolute",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "SvelteKit documentation",
         "locator": "Load fetch",
@@ -35,7 +35,7 @@
       },
       "why": "A hardcoded origin breaks previews, branches and region failover: the deployment serving the page is not the origin in the string.",
       "fixHint": "Fetch a relative path such as /api/orders so the request stays on the serving origin.",
-      "avoid": "Building the absolute URL in a template string still hardcodes the origin. Interpolating params into the path does not fix the host.",
+      "avoid": "Building the absolute URL in a template string still hardcodes the origin. Interpolating params into the path does not fix the host. A third-party API has no relative path. Syntax cannot tell it from your own origin, so the default is a warning.",
       "examples": {
         "pass": "pass/relative-fetch",
         "fail": "fail/absolute-fetch"
