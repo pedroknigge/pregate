@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { approvalDeadline, discardProposal, proposeContract } from "./approval.ts";
 import { applyPreset } from "./approval-command.ts";
 import { compile, packCatalog } from "./compile.ts";
-import { validateContract, visible } from "./contract.ts";
+import { inForce, unreadableRules, validateContract, visible } from "./contract.ts";
 import { enable } from "./consent.ts";
 import { canonical, findRoot, readTree, writeAtomic } from "./disk.ts";
 import { clock, grammars, LOCK, PRESET, readText, sourcesOf, VERSIONS } from "./gate.ts";
@@ -108,14 +108,27 @@ async function updateProject(root: string, args: string[], selection?: UpdateSel
     candidate.changes.push("Selected packs and coverage join this update in one review.");
   }
   if (readText(join(root, PRESET)) !== before || readText(join(root, LOCK)) !== lock) return { code: 1, text: "Contract changed during update preparation; nothing applied. Prepare a new review." };
+  turnOffUnreadable(root, candidate);
   const text = JSON.stringify(candidate.preset, null, 2) + "\n";
   const compiled = compile(text, sourcesOf(root), VERSIONS);
   if (candidate.changes.length === 0 && text === before.replaceAll("\r\n", "\n") && !("errors" in compiled) && compiled.text === lock?.replaceAll("\r\n", "\n")) {
     return { code: 0, text: `Project already current: engine ${VERSIONS.engine}, core ${VERSIONS.core} and registered packs. Contract and consent unchanged.` };
   }
-  const result = await applyPreset(root, text, { yes: args.includes("--yes"), preview: !args.includes("--yes") });
+  const result = await applyPreset(root, text, { yes: args.includes("--yes"), preview: !args.includes("--yes"), migrate: true });
   if (result.code === 0 && args.includes("--yes")) discardProposal(root);
   return { code: result.code, text: [...candidate.changes, result.text].join("\n") };
+}
+
+// A rule of the project that this engine cannot read checks nothing, and it would refuse the move to
+// this engine for good. The review proposes it off, by name and with the reason; a human decides.
+function turnOffUnreadable(root: string, candidate: { preset: Preset; changes: string[] }): void {
+  const compiled = compile(JSON.stringify(candidate.preset, null, 2) + "\n", sourcesOf(root), VERSIONS);
+  if ("errors" in compiled) return;
+  for (const { id, reason } of unreadableRules(compiled.lock, candidate.preset)) {
+    const was = candidate.preset.overrides?.[id];
+    candidate.preset.overrides = { ...candidate.preset.overrides, [id]: "off" };
+    candidate.changes.push(`${id}: turned off, because this engine cannot read its pattern (${visible(reason)}). To use it again, correct the pattern and ${was === undefined ? `remove overrides["${id}"]` : `set overrides["${id}"] back to ${JSON.stringify(was)}`} in ${PRESET}.`);
+  }
 }
 
 // This engine cannot compile a pin newer than its own, so no review is prepared; the remaining
@@ -467,12 +480,13 @@ function scaffold(ns: string): { code: number; text: string } {
 async function activate(context: Context, preset: Preset, options: Options, note: string[] = []): Promise<Result> {
   const { root } = context;
   const text = JSON.stringify(preset, null, 2) + "\n";
-  const compiled = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock });
+  const carry = inForce(context.presetText, context.lockText, sourcesOf(root), VERSIONS, preset);
+  const compiled = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock, carry });
   if ("errors" in compiled) return { code: 1, text: compiled.errors.join("\n") };
   const baseline = sha256(context.presetText + (context.lockText ?? ""));
   if (baseline !== sha256((readText(join(root, PRESET)) ?? "") + (readText(join(root, LOCK)) ?? ""))) return { code: 1, text: "Contract changed during pack operation; nothing applied. Try again." };
   if (options.preview) {
-    const proposal = proposeContract({ root, baseline, lockText: compiled.text, activate: false, writes: [{ path: join(root, PRESET), before: context.presetText, after: text }] }, true);
+    const proposal = proposeContract({ root, baseline, lockText: compiled.text, activate: false, ...(compiled.carried === undefined ? {} : { carried: compiled.carried }), writes: [{ path: join(root, PRESET), before: context.presetText, after: text }] }, true);
     const review = pendingReview(root, sha256(JSON.stringify(proposal)));
     return { ...review, text: [...note, review.text].join("\n") };
   }

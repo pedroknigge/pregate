@@ -15,6 +15,7 @@ export interface Proposal {
   activate?: boolean;
   request?: string;
   replaced?: string;
+  carried?: string[]; // fixture problems of the project's own rules that this review accepts
   writes: { path: string; before: string | null; after: string | null }[];
   engine?: EngineStamp;
 }
@@ -56,7 +57,7 @@ export function proposeContract(input: Omit<Proposal, "at" | "engine">, stable =
 
 // What a proposal changes, without when it was made or which code it replaced.
 function content(p: Omit<Proposal, "at">): string {
-  return JSON.stringify([p.root, p.lockText, p.baseline, p.activate ?? null, p.request ?? null, p.writes, p.engine ?? null]);
+  return JSON.stringify([p.root, p.lockText, p.baseline, p.activate ?? null, p.request ?? null, p.writes, p.engine ?? null, p.carried ?? null]);
 }
 
 export function readProposal(root: string, data = dataHome()): Proposal | null {

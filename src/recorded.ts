@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { approvalDeadline, pendingContract, proposeContract } from "./approval.ts";
 import { disabledNotice, enabled, enforcedHere, explicitlyDisabled } from "./consent.ts";
-import { bundledBetween, contractDiff, sourceDiff, validateContract } from "./contract.ts";
+import { bundledBetween, contractDiff, sourceDiff, validateContract, visible } from "./contract.ts";
 import { compileHere, evaluationProgress, form, fromDisk, globsOf, grammars, inputOf, type Loaded, locate, locatedForm, lockOf, recompiled, settle, sourceDirs, sourcesOf, verify } from "./contract-diagnostic.ts";
 import { blocking, decide, merge } from "./decide.ts";
 import { dependencyChangeRelevant, dependencyReviews, dependencyRules, type ImportMemo, memoizedImports, needsDependencyReview } from "./dependencies.ts";
@@ -127,8 +127,8 @@ function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context
   if (parsed !== null) importsOf?.remember(parsed);
   const line = parsed === null ? null : syntaxLine(parsed, f.base);
   checkpoint("rules");
-  const dependencies = new Set<string>();
-  const after = line === null ? analyze(lock, phase, f.rel, parsed ?? f.after, { read: (rel) => { dependencies.add(rel); return read(rel); }, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() }) : null;
+  const dependencies = new Set<string>(), unread = new Map<string, string>();
+  const after = line === null ? analyze(lock, phase, f.rel, parsed ?? f.after, { unread: (rule, reason) => unread.set(rule, reason), read: (rel) => { dependencies.add(rel); return read(rel); }, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() }) : null;
   const deferred = typeof f.before === "function";
   const primed = deferred || f.before !== null ? beforeRead.prime?.([...(deferred ? [f.rel] : []), ...dependencies]) : undefined;
   if (primed !== undefined) return { ...CLEAN, form: form(primed) };
@@ -140,15 +140,22 @@ function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context
   const baseline = beforeText === null ? null : grammarOf(was) === null ? normalize(beforeText) : parse(was, normalize(beforeText));
   try {
     if (baseline !== null && typeof baseline !== "string") importsOf?.remember(baseline);
-    const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, was, baseline, { read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
+    const before = baseline === null ? null : analyze(comparedLock(lock, after), phase, was, baseline, { unread: () => {}, read: beforeRead, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() });
     // A "before" that cannot be analyzed counts as absent: all of `after` is new (strict), which the
     // agent can still clear, unlike a deny over text it cannot change.
     const base: Analysis | null = before === null || "cause" in before ? null : before;
     const violations = [...introduced(lock, f.rel, base, after), ...adrTouch(lock, phase, f.rel, context.changed)];
-    return { violations, form: null, astHash: parsed !== null && violations.length > 0 ? astHash(parsed) : null, before: beforeText };
+    return { violations, form: unreadForm(unread), astHash: parsed !== null && violations.length > 0 ? astHash(parsed) : null, before: beforeText };
   } finally {
     if (baseline !== null && typeof baseline !== "string") { forgetPatternTree(baseline); baseline.root.tree.delete(); }
   }
+}
+
+// The rules this engine could not read, beside the findings of every other rule.
+function unreadForm(unread: ReadonlyMap<string, string>): Form | null {
+  if (unread.size === 0) return null;
+  const rules = [...unread].map(([rule, reason]) => `${rule} (${visible(reason)})`).join("; ");
+  return { cause: "rule-unreadable", line: null, said: `this engine cannot read ${rules}, so it was not checked. The other rules were checked. \`pregate update --project --preview\` proposes the repair.` };
 }
 
 // A19 + O15: an error that intersects the changed window, or any error when `base` parsed clean.
@@ -344,7 +351,8 @@ function refusedLoosening(root: string, where: "staged" | "base", loaded: Loaded
 // advisor and warn only inform. `notes` are said and never change the exit code.
 function report(loaded: Loaded, reviews: (Review & { rel: string })[], phase: Phase, out: Output): { code: 0 | 1; text: string } {
   const forms = [...(out.refused === null ? [] : [out.refused]),
-    ...reviews.flatMap((r) => (r.form !== null && blocking(loaded.lock, [], r.form.cause, { rel: r.rel, phase }).cause !== null ? [formText(r.form, r.rel).full] : []))];
+    ...reviews.flatMap((r) => (r.form !== null && blocking(loaded.lock, [], r.form.cause, { rel: r.rel, phase }).cause !== null ? [r.form.cause === "rule-unreadable" ? `PREGATE ${r.form.cause}: ${r.form.said}` : formText(r.form, r.rel).full] : []))]
+    .filter((text, i, all) => all.indexOf(text) === i); // an unreadable rule says the same for every file
   const found = reviews.flatMap((r) => r.violations);
   const blocked = blocking(loaded.lock, found, null).violations;
   const held = reviews.flatMap((r) => {
