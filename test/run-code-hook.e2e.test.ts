@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { LOCK, PRESET } from "../src/admission.ts";
 import { compile } from "../src/compile.ts";
@@ -155,7 +155,25 @@ function denied(text: string): boolean {
   return text.includes("PREGATE DENY") || text.includes('"permission":"deny"') || text.includes('"permissionDecision":"deny"') || text.includes('"decision":"deny"');
 }
 
-test("running code is allowed before enable, after enable, and after disable", () => {
+// The same hook call without blocking the runner, for calls that share no session.
+async function hookText(cli: string, harness: Harness, root: string, command: string, session: string): Promise<string> {
+  const child = Bun.spawn([cli, "hook", "pre", "--harness", harness], {
+    cwd: root, env: process.env, stdin: Buffer.from(payload(harness, root, command, session)),
+    stdout: "pipe", stderr: "pipe", timeout: 30_000,
+  });
+  const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  return `${stdout}\n${stderr}`;
+}
+
+// Runs the groups a few at a time; the calls inside a group keep their order and their session.
+async function inGroups(groups: (() => Promise<void>)[]): Promise<void> {
+  const queue = [...groups];
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(4, availableParallelism())) }, async () => {
+    for (let next = queue.shift(); next !== undefined; next = queue.shift()) await next();
+  }));
+}
+
+test("running code is allowed before enable, after enable, and after disable", async () => {
   const cli = testEngine();
   const fresh = project("fresh", false);
   const gated = project("gated", true);
@@ -168,32 +186,36 @@ test("running code is allowed before enable, after enable, and after disable", (
     "pregate enable --yes",
     "pregate disable --yes",
   ];
-  for (const harness of HARNESSES) {
-    for (const [label, root] of [["fresh", fresh], ["enabled", gated], ["disabled", off]] as const) {
-      for (const command of RUN) {
-        const out = hook(cli, harness, root, command, `${label}-${harness}`);
-        const text = `${out.stdout.toString()}\n${out.stderr.toString()}`;
-        expect(denied(text), `${harness} ${label} ${command}\n${text}`).toBe(false);
-      }
-      for (const command of [`pregate approve --yes --digest ${digest}`, "pregate check", "pregate audit", "pregate report", "! pregate approve --yes --digest " + digest]) {
-        const out = hook(cli, harness, root, command, `${label}-${harness}-pregate`);
-        const text = `${out.stdout.toString()}\n${out.stderr.toString()}`;
-        expect(denied(text), `${harness} ${label} ${command}\n${text}`).toBe(false);
-      }
+  let calls = 0;
+  const call = (harness: Harness, root: string, command: string, session: string): Promise<string> => {
+    calls += 1;
+    return hookText(cli, harness, root, command, session);
+  };
+  const allowed = HARNESSES.flatMap((harness) => ([["fresh", fresh], ["enabled", gated], ["disabled", off]] as const).map(([label, root]) => async () => {
+    for (const command of RUN) {
+      const text = await call(harness, root, command, `${label}-${harness}`);
+      expect(denied(text), `${harness} ${label} ${command}\n${text}`).toBe(false);
     }
+    for (const command of [`pregate approve --yes --digest ${digest}`, "pregate check", "pregate audit", "pregate report", "! pregate approve --yes --digest " + digest]) {
+      const text = await call(harness, root, command, `${label}-${harness}-pregate`);
+      expect(denied(text), `${harness} ${label} ${command}\n${text}`).toBe(false);
+    }
+  }));
+  const blocked = HARNESSES.map((harness) => async () => {
     for (const command of deniedWhenEnabled) {
-      const blocked = hook(cli, harness, gated, command, `deny-${harness}`);
-      const text = `${blocked.stdout.toString()}\n${blocked.stderr.toString()}`;
+      const text = await call(harness, gated, command, `deny-${harness}`);
       expect(denied(text), `${harness} enabled ${command}\n${text}`).toBe(true);
       if (command.includes(".pregate/preset.json")) expect(text, command).toContain("protected-path");
       if (command.startsWith("pregate enable") || command.startsWith("pregate disable")) expect(text).toContain("is the user's command");
       for (const root of [fresh, off]) {
-        const open = hook(cli, harness, root, command, `open-${harness}`);
-        const openText = `${open.stdout.toString()}\n${open.stderr.toString()}`;
+        const openText = await call(harness, root, command, `open-${harness}`);
         expect(denied(openText), `${harness} ${root === fresh ? "fresh" : "disabled"} ${command}\n${openText}`).toBe(false);
       }
     }
-  }
+  });
+  await inGroups([...allowed, ...blocked]);
+  // Every harness, in the three project states, saw every command.
+  expect(calls).toBe(HARNESSES.length * (3 * (RUN.length + 5) + deniedWhenEnabled.length * 3));
 });
 
 test("pnpm, npm, yarn and bun run stay allowed after the script file changes, until it writes gated source", () => {

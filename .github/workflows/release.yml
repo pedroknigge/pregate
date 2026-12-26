@@ -16,12 +16,23 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: .bun-version
+      - name: The tag is package.json's version
+        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
+      # A complete CI run of this repository on exactly this Git tree is the same evidence as testing
+      # it again, and covers more systems. Without one, every test runs here.
+      - name: Look for a complete run on this tree
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bun scripts/ci-plan.ts
       - name: Install test shells
+        if: steps.plan.outputs.mode != 'reuse'
         # The image may already carry zsh. When it does not, the package index comes from a mirror
         # that has failed to resolve for more than an hour at a time. Each attempt is bounded.
         run: |
@@ -50,12 +61,12 @@ jobs:
           git config --global user.name "Pregate CI"
           git config --global commit.gpgsign false
       - run: bun install --frozen-lockfile
-      - name: The tag is package.json's version
-        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
       - run: bun run typecheck
       # Same opt-in as CI: test/signing.e2e.test.ts contacts Sigstore only when this is set.
       - uses: sigstore/cosign-installer@cad07c2e89fa2edd6e2d7bab4c1aa38e53f76003 # v4.1.1
+        if: steps.plan.outputs.mode != 'reuse'
       - name: Tests
+        if: steps.plan.outputs.mode != 'reuse'
         env:
           PREGATE_E2E_SIGSTORE: "1"
         run: bun test

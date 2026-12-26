@@ -122,6 +122,7 @@ pregate/
 │                               text for JavaScriptCore and tinycc, and the pinned Bun, WebKit, and tinycc source links; included in each release archive
 ├─ README.md                    installation, contract, and honest limits (hook + pre-commit + CI)
 ├─ .github/workflows/ci.yml     typecheck · bun test · build 2 targets · e2e · dogfooding;
+│                               `scripts/ci-plan.ts` picks a complete, partial or reused run;
 │                               separate job: bench (does not break the suite on noise)
 ├─ .gitignore                   node_modules · dist · `*.bun-build` (bun 1.4.4 leaves a ~63 MB copy per `--compile`)
 ├─ .claude/settings.json        dogfooding: hooks written by `pregate install` **[Δ wave 3] pending (requires the user's sign-off)**

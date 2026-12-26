@@ -86,3 +86,18 @@ pregate status
 - No second person reviews a release today. That decision is open and is not made here.
 - The rollback test uses two builds of one source tree with different version numbers. It proves the procedure, not that two specific published releases judge every file the same way. A release that changes rule behavior says so in its notes and in the update review.
 - Reproducibility across machines was checked once, on one target, and failed as stated above.
+
+## What a CI run tests
+
+`scripts/ci-plan.ts` picks one of three modes. The `plan` job prints the mode and the reason.
+
+| Mode | When | What runs |
+| --- | --- | --- |
+| Reuse | A complete run of this repository already passed on the same Git tree | No tests. On `main`, the fresh-clone check still runs |
+| Partial | A pull request changes only documentation, the site or test files | The changed tests, the tests that read the documentation, the type check, the documentation checks and the contract check |
+| Complete | All other changes, `main` without an earlier result, and every doubt | Everything. macOS measures the hook latency only when the engine, the launcher or the measurement changes |
+
+- Only a complete run leaves a record: the job `full run <tree>`. A partial run never lets `main` or a release skip its tests.
+- The release workflow looks for the same record. Without one it runs every test. It always builds, checks, signs and installs its own files.
+- To force a complete run, start the CI workflow by hand.
+- `scripts/unit-timings.json` and `scripts/windows-timings.json` hold times from the CI runners. Refresh them from the job logs when the shards take unequal times.
