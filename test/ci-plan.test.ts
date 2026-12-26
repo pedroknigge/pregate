@@ -90,3 +90,13 @@ test("a release skips its tests only for a reused result, and always builds, che
   expect(needs(jobs.publish!)).toEqual(["test", "build", "native"]);
   for (const name of ["build", "native", "publish", "bootstrap", "windows-bootstrap"]) expect(jobs[name]!.if, name).toBeUndefined();
 });
+
+test("a file that the parallel shards leave out runs in a step of its own", () => {
+  const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
+  const parallel = workflow.split("\n").filter((line) => line.includes("bun test --parallel"));
+  expect(parallel).toHaveLength(2);
+  const alone = workflow.split("\n").filter((line) => /bun test (?!--parallel)/.test(line)).join("\n");
+  const [linux] = parallel.map((line) => /test\/\{([^}]+)\}/.exec(line)![1]!.split(","));
+  for (const name of linux!) expect(alone).toContain(`test/${name}.test.ts`);
+  for (const line of parallel) for (const name of ["bench-latency.e2e", "launcher.e2e", "lock-cache.e2e", "event-cap.e2e", "git"]) expect(line).toContain(name);
+});

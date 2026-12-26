@@ -161,7 +161,7 @@ jobs:
         env:
           PREGATE_E2E_SIGSTORE: "1"
         # --shard splits by measured time. --timeout matches the preload floor for local runs.
-        run: bun test --parallel=2 --shard=${{ matrix.shard }} --timings=scripts/unit-timings.json --timeout=20000 --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e}.test.ts'
+        run: bun test --parallel=2 --shard=${{ matrix.shard }} --timings=scripts/unit-timings.json --timeout=20000 --path-ignore-patterns 'test/{e2e,default-contract-budget.e2e,bench-latency.e2e,launcher.e2e,lock-cache.e2e,event-cap.e2e,git}.test.ts'
       - name: No build scratch
         run: bun scripts/no-build-scratch.ts
   e2e:
@@ -208,6 +208,10 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: End to end
         run: bun test test/e2e.test.ts
+      # These files compare short times. Another test process on the runner makes the figures false,
+      # so the parallel shards leave them out and they run here, one at a time.
+      - name: Tests that measure time
+        run: bun test --timeout=20000 test/bench-latency.e2e.test.ts test/launcher.e2e.test.ts test/lock-cache.e2e.test.ts test/event-cap.e2e.test.ts test/git.test.ts
       - name: No build scratch
         run: bun scripts/no-build-scratch.ts
   # The tracked-tree half of repo-hygiene runs in every unit shard. The fresh clone, install,
@@ -467,8 +471,12 @@ jobs:
         # deadline of its own gets 20 s here in place of Bun's 5 s. A suite's own deadline still wins.
         # --shard balances by scripts/windows-timings.json, not by file count.
         run: |
-          bun test --parallel=2 --timeout 20000 --shard=${{ matrix.shard }} --timings=scripts/windows-timings.json --path-ignore-patterns 'test/{e2e,launcher.e2e,machine.e2e,dist.e2e,default-contract-budget.e2e,repo-hygiene.e2e,bench-latency.e2e}.test.ts'
+          bun test --parallel=2 --timeout 20000 --shard=${{ matrix.shard }} --timings=scripts/windows-timings.json --path-ignore-patterns 'test/{e2e,launcher.e2e,machine.e2e,dist.e2e,default-contract-budget.e2e,repo-hygiene.e2e,bench-latency.e2e,lock-cache.e2e,event-cap.e2e,git}.test.ts'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Same reason as on Linux: these files compare short times and run with no other test process.
+      - name: Tests that measure time
+        if: needs.plan.outputs.mode == 'full' && startsWith(matrix.shard, '9/')
+        run: bun test --isolate --timeout 20000 test/lock-cache.e2e.test.ts test/event-cap.e2e.test.ts test/git.test.ts
       - name: Affected tests
         if: needs.plan.outputs.mode == 'partial'
         shell: pwsh
