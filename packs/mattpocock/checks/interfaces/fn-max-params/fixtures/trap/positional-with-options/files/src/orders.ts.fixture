@@ -1,0 +1,1 @@
+export function quote(a: A, b: B, c: C, d: D, { currency, tax }: Terms) { return a; }

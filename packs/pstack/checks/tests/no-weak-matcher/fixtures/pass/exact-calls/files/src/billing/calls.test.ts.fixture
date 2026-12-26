@@ -1,0 +1,7 @@
+it("saves one time", () => {
+  expect(save).not.toHaveBeenCalled();
+  pay(invoice);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(invoice.error).toBeUndefined();
+  expect(invoice.refund).not.toBeDefined();
+});

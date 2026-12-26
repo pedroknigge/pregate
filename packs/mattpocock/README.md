@@ -15,15 +15,15 @@ and an executable example; the seven bounded rule contracts remain unchanged.
 | --- | --- | --- |
 | `mattpocock/testing` | `MP-SELF-001` | Positive equality assertion compares the same identifier or scalar literal with itself |
 | `mattpocock/testing` | `MP-MOCK-001` | A recognized module-mock call replaces a literal relative module |
-| `mattpocock/testing` | `MP-CALLS-001` | An `expect` chain uses a recognized call-count or call-order matcher |
+| `mattpocock/testing` | `MP-CALLS-001` | An `expect` chain uses a recognized call-count or call-order matcher, other than a count of zero. Off by default |
 | `mattpocock/testing` | `MP-MOCK-BRANCH-001` | An inline `vi.fn`/`jest.fn` implementation contains an if, switch or ternary |
-| `mattpocock/design` | `MP-PARAMS-001` | A parsed function exposes more than four effective inputs |
+| `mattpocock/design` | `MP-PARAMS-001` | A parsed function takes more than four inputs in order. An object with named fields is one input |
 | `mattpocock/design` | `MP-ENUM-001` | A TypeScript `enum` or `const enum` declaration is used instead of a literal union or `as const` object |
 | `mattpocock/diagnosis` | `MP-DEBUG-001` | A direct console call contains a string/template argument starting with a temporary `[DEBUG-...]` tag |
 
-All seven defaults are **warn**, and all three manifests are **preview**. Relative modules can be system adapters; call counts/order can be externally observable contracts; stateful boundary fakes can intentionally branch. Debug logs are useful during active diagnosis. Review these findings before changing the code or upgrading severity.
+Six defaults are **warn**. `MP-CALLS-001` is **off**: the check cannot see if a call count is internal or the result under test, and in the sampled repositories it was the result. All three manifests are **preview**. Relative modules can be system adapters; call counts/order can be externally observable contracts; stateful boundary fakes can intentionally branch. Debug logs are useful during active diagnosis. Review these findings before changing the code or upgrading severity.
 
-Four inputs is a local, configurable calibration of small function interfaces, not a threshold specified by Matt Pocock. The metric includes inline object/destructuring leaves and tuple-rest slots; a named aggregate type is opaque. It does not measure module depth. Upstream explicitly rejects depth inferred from code-line ratios and an interface reduced to TypeScript declarations.
+Four inputs is a local, configurable calibration of small function interfaces, not a threshold specified by Matt Pocock. The metric counts tuple-rest slots one by one, and an object with named fields as one input: the default `exempt` holds `<named-fields>`. A placeholder parameter such as `_` is not counted. It does not measure module depth. Upstream explicitly rejects depth inferred from code-line ratios and an interface reduced to TypeScript declarations.
 
 ## Coverage and compatibility
 

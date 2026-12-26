@@ -1,0 +1,4 @@
+const run = (strict: boolean) => {
+  if (strict) return start("strict");
+  return start("loose");
+};

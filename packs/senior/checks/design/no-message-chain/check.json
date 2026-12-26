@@ -43,6 +43,9 @@
                 },
                 {
                   "regex": "^(process|globalThis|window|document|navigator|import\\.meta|expect|assert|should)\\b"
+                },
+                {
+                  "regex": "\\._[A-Za-z]"
                 }
               ]
             }

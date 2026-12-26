@@ -9,7 +9,7 @@
       "id": "SR-VAR-001",
       "check": "senior/style/no-var",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Google TypeScript style and Airbnb JavaScript style",
         "locator": "variable declarations",
@@ -17,7 +17,7 @@
       },
       "why": "var is function-scoped and leaks out of the block the reader thinks it belongs to, including a for loop.",
       "fixHint": "Use const when the binding does not change, and let when it does.",
-      "avoid": "A for loop does not make var block-scoped. The declaration is still var.",
+      "avoid": "A for loop does not make var block-scoped. The declaration is still var. An ambient var (declare var, declare global) has no other spelling and is not reported. The choice of var is a project style, so the default severity is warn.",
       "examples": {
         "pass": "pass/const-total",
         "fail": "fail/var-total"
@@ -103,11 +103,11 @@
       "source": {
         "work": "Google TypeScript style and Airbnb JavaScript style",
         "locator": "braces",
-        "paraphrase": "Always use braces for if and else. A single-statement branch is how a later edit attaches the wrong line."
+        "paraphrase": "Use braces for if and else. Both guides accept one exception: a short if that fits on one line and has no else. A single-statement branch on its own line is how a later edit attaches the wrong line."
       },
-      "why": "A braceless branch makes the next line look like it belongs to the condition. Inserting a statement later changes which line runs.",
+      "why": "A braceless branch on its own line makes the next line look like it belongs to the condition. Inserting a statement later changes which line runs.",
       "fixHint": "Wrap the branch in braces.",
-      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless. A guard on one line is reported too. That is a style choice, so the default severity is warn.",
+      "avoid": "else if is an if, and it is allowed. An else that returns without braces is still braceless, and so is an if that has an else. A guard whose branch starts on the line of the condition, such as if (!id) return, is not reported: the line cannot take a second statement by mistake, and both guides accept it. This is a style choice, so the default severity is warn.",
       "examples": {
         "pass": "pass/braced-if",
         "fail": "fail/bare-return"

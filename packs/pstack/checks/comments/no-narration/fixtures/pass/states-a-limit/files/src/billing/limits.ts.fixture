@@ -1,0 +1,6 @@
+export function total(lines: number[], strict: boolean): number {
+  // strict mode never accepts empty lines
+  if (strict && lines.length === 0) throw new Error("empty");
+  // the total a caller sees includes tax and shipping, rounded per line
+  return lines.reduce((sum, line) => sum + line, 0);
+}

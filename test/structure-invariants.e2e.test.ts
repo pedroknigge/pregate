@@ -132,7 +132,7 @@ function presetText(): string {
     ratchet: { mode: "strict" },
     scope: { include: ["**"] },
     overrides: {
-      "architecture/ARCH-FILE-001": { params: { max: 12 } },
+      "architecture/ARCH-FILE-001": { severity: "deny", params: { max: 12 } },
       "architecture/ARCH-EXPORT-001": { params: { max: 4 } },
       "architecture/ARCH-HERIT-001": { params: { max: 2 } },
     },

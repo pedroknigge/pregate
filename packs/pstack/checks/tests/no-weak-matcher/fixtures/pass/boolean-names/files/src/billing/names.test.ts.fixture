@@ -1,0 +1,9 @@
+it("stores the invoice", () => {
+  expect(result.success).toBeTruthy();
+  expect(response.ok).toBeTruthy();
+  expect(fs.existsSync("invoice.pdf")).toBeTruthy();
+});
+it("loads the invoice", () => {
+  expect(invoice).not.toBeUndefined();
+  expect(invoice!.total).toBe(1200);
+});

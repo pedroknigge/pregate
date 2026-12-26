@@ -1,0 +1,10 @@
+let client: Client | undefined;
+let rates: Rates | undefined;
+
+export function getClient(): Client {
+  if (!client) client = new Client();
+  return client;
+}
+export function getRates(): Rates {
+  return (rates ??= loadRates());
+}

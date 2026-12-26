@@ -14,7 +14,13 @@
         {
           "id": "var-decl",
           "rule": {
-            "kind": "variable_declaration"
+            "kind": "variable_declaration",
+            "not": {
+              "inside": {
+                "stopBy": "end",
+                "kind": "ambient_declaration"
+              }
+            }
           }
         }
       ]

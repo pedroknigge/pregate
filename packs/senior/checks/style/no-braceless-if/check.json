@@ -22,7 +22,21 @@
                   "not": {
                     "kind": "statement_block"
                   }
-                }
+                },
+                "any": [
+                  {
+                    "has": {
+                      "field": "alternative",
+                      "kind": "else_clause"
+                    }
+                  },
+                  {
+                    "regex": "^if\\b[^\\n]*\\)[ \\t]*(//[^\\n]*)?\\r?\\n\\s*[\\w$('\"`\\[+-]"
+                  },
+                  {
+                    "regex": "^if\\s*\\([^\\n]*\\n[\\s\\S]*\\n\\s*\\)[ \\t]*(//[^\\n]*)?\\r?\\n\\s*[\\w$]"
+                  }
+                ]
               },
               {
                 "has": {
@@ -55,6 +69,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} has a branch without braces. Put the branch in a block."
+    "message": "{symbol} has a branch without braces that starts on its own line or has an else. Put the branch in a block."
   }
 }

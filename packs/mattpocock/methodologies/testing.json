@@ -69,15 +69,15 @@
           "tests/**"
         ]
       },
-      "severity": "warn",
+      "severity": "off",
       "source": {
         "work": "Matt Pocock — Skills For Real Engineers",
         "locator": "https://github.com/mattpocock/skills/blob/4ae2317ddb22b046e26455e4f9c9b3aaaf62212d/skills/engineering/tdd/tests.md — Bad Tests / Red flags",
         "paraphrase": "Prefer observed results at the tested interface over assertions about collaborator call counts or ordering."
       },
-      "why": "Internal call counts and order often change during a refactor that preserves the user's result.",
+      "why": "Internal call counts and order often change during a refactor that preserves the user's result. The check cannot see if the count is internal, and in a cache, a retry or an event test the count is the result, so the rule is off by default.",
       "fixHint": "Assert the returned value or the state visible through the interface. Keep count/order assertions only when they are part of the boundary contract.",
-      "avoid": "Only named count/order matchers on a receiver starting with expect(...) are recognized, including .not/.resolves chains. toHaveBeenCalledWith is allowed because an external protocol may require particular arguments. This check cannot distinguish internal collaboration from observable delivery count or ordering; aliases, bracket access and custom matchers are outside scope.",
+      "avoid": "Turn it on with an override in a project that wants a review of each count. Only named count/order matchers on a receiver starting with expect(...) are recognized, including .not/.resolves chains. toHaveBeenCalledWith is allowed because an external protocol may require particular arguments, and toHaveBeenCalledTimes(0) because it says that nothing happened. This check cannot distinguish internal collaboration from observable delivery count or ordering; aliases, bracket access and custom matchers are outside scope.",
       "examples": {
         "pass": "pass/result",
         "fail": "fail/call-count"

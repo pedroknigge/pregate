@@ -1,0 +1,10 @@
+import { compiled } from "./mode";
+
+test("the parser matches the build mode", () => {
+  if (compiled) {
+    expect(parser()).toBe("compiled");
+  } else {
+    expect(parser()).toBe("runtime");
+  }
+  expect(separator()).toBe(process.platform === "win32" ? "\\" : "/");
+});

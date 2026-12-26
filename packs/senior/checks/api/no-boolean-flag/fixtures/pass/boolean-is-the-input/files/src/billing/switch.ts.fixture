@@ -1,0 +1,14 @@
+export const handleOpenChange = (open: boolean): void => {
+  if (!open) reset();
+};
+export class Panel {
+  setEnabled(enabled: boolean): void {
+    if (enabled) this.show();
+  }
+}
+export function invariant(holds: boolean, message: string): asserts holds {
+  if (!holds) throw new Error(message);
+}
+export function yesNo(value: boolean): string {
+  return value ? "yes" : "no";
+}

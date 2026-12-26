@@ -1,0 +1,3 @@
+export function assert<T>(value: unknown): asserts value is T {}
+export function assertType<T>(_value: T): void {}
+export const assertEqual = <A, B>(_same: Equal<A, B>): void => {};

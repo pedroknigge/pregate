@@ -1,0 +1,6 @@
+let region = "eu";
+if (process.env.REGION) region = process.env.REGION;
+
+export function regionName(): string {
+  return region;
+}

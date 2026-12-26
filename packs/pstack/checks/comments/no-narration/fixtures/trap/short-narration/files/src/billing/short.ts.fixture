@@ -1,0 +1,6 @@
+export function save(invoice: Invoice): Invoice {
+  // save invoice
+  store.save(invoice);
+  // return the invoice
+  return invoice;
+}

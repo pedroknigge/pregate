@@ -1,0 +1,5 @@
+it("shows the total", async () => {
+  render(<Invoice id="inv_1" />);
+  screen.getByText("loading");
+  await screen.findByText("1200");
+});

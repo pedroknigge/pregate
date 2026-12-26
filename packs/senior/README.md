@@ -18,17 +18,17 @@ Ready-made combinations live in `packs/presets/`.
 
 | ID | Forbids | Why | Default severity |
 | --- | --- | --- | --- |
-| `SR-FLAG-001` | A parameter whose type is boolean. | A boolean flag hides two operations behind one name. The call site reads notify(user, true) and the reader has to open the function to know what true means. | deny |
+| `SR-FLAG-001` | A boolean parameter that an `if` of the function body, or the returned ternary, tests directly. A function type, a declaration without a body, a callback, a handler, setter or assertion function, and test files are exempt. | A boolean that selects a branch hides two operations behind one name. The call site reads notify(user, true) and the reader has to open the function to know what true means. | warn |
 | `SR-FLAG-002` | Two or more boolean properties on one exported interface or object type. | Low-fidelity count of a hidden mode. A union is already a discriminant. A boolean parameter stays `SR-FLAG-001`. | warn |
-| `SR-CHAIN-001` | A member chain of three hops, including hops that pass through a getter call (a.getB().getC().d). Fluent calls with arguments, platform globals, fields of `this`, and tests are exempt. | The caller is navigating someone else's structure. When that structure changes, every chain breaks. The tree cannot see who owns the objects, so the default severity is warn. | warn |
-| `SR-EMPTY-001` | A function, method, or arrow whose body has no statement. A comment does not count. Constructors, inline no-op callbacks, functions named noop, and tests are exempt. | An empty body is a stub that looks finished. Callers compile against a function that does not do the thing its name says. | deny |
+| `SR-CHAIN-001` | A member chain of three hops, including hops that pass through a getter call (a.getB().getC().d). Fluent calls with arguments, underscore internals, platform globals, fields of `this`, and tests are exempt. | The caller is navigating someone else's structure. When that structure changes, every chain breaks. The tree cannot see who owns the objects, so the rule is off by default. Turn it on with an override. | off |
+| `SR-EMPTY-001` | A function, method, or arrow whose body has no statement. A comment counts only when it says that nothing is the intent. Constructors, inline no-op callbacks, members of an object literal, names such as noop or ignoreError, parameters that all start with `_`, type assertion functions, override methods, null objects, and tests are exempt. | An empty body is a stub that looks finished. Callers compile against a function that does not do the thing its name says. | warn |
 | `SR-NEST-001` | A conditional expression whose branch is another conditional expression. | A nested ternary packs two decisions into one expression. The reader cannot see which branch matches which condition without counting question marks. | warn |
 | `SR-WIDE-001` | A class with more than 8 distinct public methods or public function fields. | A wide class is a module that makes every caller learn a large surface. Ousterhout's deep module hides complexity behind a small interface; past eight public operations the type is doing several jobs. | deny |
-| `SR-VAR-001` | A var declaration, including one in a for loop. | var is function-scoped and leaks out of the block the reader thinks it belongs to, including a for loop. | deny |
+| `SR-VAR-001` | A var declaration, including one in a for loop. An ambient var (`declare global`) is exempt. | var is function-scoped and leaks out of the block the reader thinks it belongs to, including a for loop. | warn |
 | `SR-EQ-001` | == and !=, except comparisons with null or undefined. | Loose equality coerces. A string and a number can compare equal, and the bug looks like a passing check. | deny |
 | `SR-DEAD-001` | A statement that follows a return, throw, break, or continue in the same block. A hoisted function declaration is not reported. | The statement never runs. It misleads the next reader into thinking that charge or audit still happens. | deny |
 | `SR-WITH-001` | A with statement. | with adds the object's properties to the scope chain. A reader cannot tell whether a name is a local, a parameter, or a field. | deny |
-| `SR-BRACE-001` | An if or else whose branch is not a block. else if may stay an if. | A braceless branch makes the next line look like it belongs to the condition. Inserting a statement later changes which line runs. | warn |
+| `SR-BRACE-001` | An if whose branch is not a block and starts on its own line, or that has an else, and an else that is not a block. A guard on one line is exempt, and else if may stay an if. | A braceless branch on its own line makes the next line look like it belongs to the condition. Inserting a statement later changes which line runs. | warn |
 | `SR-NATIVE-001` | A write to a built-in prototype such as Array.prototype, by assignment, defineProperty, assign or setPrototypeOf. | A method added to a built-in changes the type for every module and library in the process and collides with the next version that adds the same name. | warn |
 | `SR-MUT-001` | Reassigning or incrementing/decrementing a function parameter (`param = ...`, `param += ...`, `param++`). | Reassigning a parameter obscures the caller's input and mixes input bindings with local working state. | warn |
 
@@ -39,7 +39,7 @@ Ready-made combinations live in `packs/presets/`.
 
 ## Fidelity
 
-- `SR-FLAG-001` matches a boolean parameter, including an optional one and one with a default. A boolean property is not a parameter.
+- `SR-FLAG-001` matches a boolean parameter that selects a branch, including an optional one and one with a default. A boolean that is only stored or forwarded is data and is not reported. A boolean property is not a parameter.
 - `SR-FLAG-002` is a low-fidelity count. It does not prove a hidden mode. Two or more boolean fields on one directly exported interface, or on one object type alias, are reported. A union is already a discriminant and is skipped. A local type is skipped. Optional boolean properties count. `boolean[]` does not. A boolean parameter is `SR-FLAG-001` and is not this rule, so one shape fires one rule.
 
 Non-decidable practices from the same sources are in `BACKLOG.md`.

@@ -1,0 +1,12 @@
+// Verify totals
+verifyTotals();
+
+export function pay(invoice: { paid: boolean }): void {
+  // Handle paid
+  if (invoice.paid) {
+    log("paid");
+    return;
+  }
+  // set invoice paid
+  invoice.paid = true;
+}

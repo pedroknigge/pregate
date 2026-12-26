@@ -81,6 +81,8 @@ test("mattpocock methodologies compile as optional warnings with test-only scope
   p.sources = [{ ns: "core", kind: "builtin", version: VERSIONS.core }, { ns: "mattpocock", kind: "library", version: "1.1.1" }];
   p.methodologies = ["mattpocock/testing", "mattpocock/design", "mattpocock/diagnosis"];
   p.enforcement = "enforce";
+  expect(compiled(p).rules.some((r) => r.id === "mattpocock/MP-CALLS-001")).toBe(false);   // off by default
+  p.overrides = { "mattpocock/MP-CALLS-001": "warn" };
   const lock = compiled(p);
   const code = 'vi.mock("./pricing");\nconst fn = vi.fn(x => x ? 1 : 0);\nexpect(value).toBe(value);\nexpect(fn).toHaveBeenCalledTimes(1);\nconsole.log("[DEBUG-probe] temporary");\nfunction wide(a, b, c, d, e) { return e; }\n';
   const review = (path: string) => {
@@ -99,6 +101,7 @@ test("mattpocock methodologies compile as optional warnings with test-only scope
     "mattpocock/MP-DEBUG-001", "mattpocock/MP-PARAMS-001",
   ]);
   p.methodologies = ["mattpocock/diagnosis"];
+  p.overrides = {};
   expect(compiled(p).rules.filter((r) => r.id.startsWith("mattpocock/")).map((r) => r.id))
     .toEqual(["mattpocock/MP-DEBUG-001"]);
 });

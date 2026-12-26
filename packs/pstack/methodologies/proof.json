@@ -9,15 +9,15 @@
       "id": "PS-WEAK-001",
       "check": "pstack/tests/no-weak-matcher",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "pstack principles (boundary, domain, reader load, idempotency, legacy deletion, proof)",
         "locator": "test behavior, not implementation",
         "paraphrase": "A test that would still pass when the code returns undefined is not asserting the behavior the caller observes. Assert a literal expected value."
       },
-      "why": "Those matchers pass when the value is merely present or the function was merely called. A wrong total, a wrong argument, and undefined-returning fakes still go green.",
+      "why": "Those matchers pass when the value is merely present or the function was merely called. A wrong total, a wrong argument, and an unrelated error still go green. Presence is sometimes the full contract, so the default severity is warn.",
       "fixHint": "Assert the literal the caller should observe, or toHaveBeenCalledWith the arguments that matter.",
-      "avoid": "toHaveBeenCalledWith is not this list. A bracket call such as expect(x)[\"toBeDefined\"]() is a hole. The rule only sees test files.",
+      "avoid": "Reported: toBeDefined, not.toBeUndefined, toBeTruthy, toBeFalsy and toHaveBeenCalled on expect(...). Not reported: an exact claim (toHaveBeenCalledTimes, toBeUndefined, not.toHaveBeenCalled, not.toBeDefined), toBeTruthy or toBeFalsy on a boolean expression such as a comparison, every(), includes(), existsSync() or an is/has name, or on a name such as ok, success or enabled, a getBy or findBy query, and a weak matcher in a block that also asserts more about the same value. A bracket call such as expect(x)[\"toBeDefined\"]() is a hole. The rule only sees test files.",
       "examples": {
         "pass": "pass/literal-total",
         "fail": "fail/to-be-defined"
@@ -27,15 +27,15 @@
       "id": "PS-EXPECT-001",
       "check": "pstack/tests/test-has-assertion",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "pstack principles (boundary, domain, reader load, idempotency, legacy deletion, proof)",
         "locator": "prove it works",
         "paraphrase": "Before calling the work done, check the real result. A test that does not assert a value is a self-report that the function ran."
       },
-      "why": "A test that never asserts stays green when the behavior is wrong. Running a function is not a proof of what it returned.",
+      "why": "A test that never asserts stays green when the behavior is wrong. Running a function is not a proof of what it returned. A helper from another file can assert, and one file does not show that, so the default severity is warn.",
       "fixHint": "Assert the value the caller observes, with expect(...) or assert.equal(...).",
-      "avoid": "it.each and test.skip are not exactly the names it and test, so they are holes. A local named expect that is never called does not count. Core's assertion ratchet covers a drop in assertion count across a diff; this rule covers a test that has none.",
+      "avoid": "These count as an assertion: expect and assert and names that start with them (expectTotal, util.assertEqual, .expect(200)), the node:assert functions, a t.is or t.equal of the test context, should, sinon.assert, mock.verify() and scope.done() with no argument, verify(...).once(), a Testing Library query (getByRole, findByText) and waitFor, which throw, a type assertion (expectTypeOf, satisfies, @ts-expect-error), a throw in the test body, reject(new Error(...)) in a promise, a done callback, and a function of the same file that asserts or throws. A test whose title says that nothing throws, crashes or fails is not reported. Another call that only must not throw is reported: say it with expect(() => ...).not.toThrow(). A repository method such as findByEmail and waitForTimeout do not count. it.each and test.skip are not exactly the names it and test, so they are holes. A local named expect that is never called does not count. Core's assertion ratchet covers a drop in assertion count across a diff; this rule covers a test that has none.",
       "examples": {
         "pass": "pass/expect-call",
         "fail": "fail/render-only"
@@ -51,9 +51,9 @@
         "locator": "SE-84",
         "paraphrase": "A test case reads as a linear arrange, act, assert story without selecting a result through its own branches."
       },
-      "why": "When the test chooses the expected result based on the same condition as production code, it can mirror the bug instead of detecting it.",
-      "fixHint": "Split concrete cases and assert a literal result in each. Review intentional branches in property-based tests.",
-      "avoid": "Only if, switch, and ternary expressions inside direct test/it calls in test files are matched; helper control flow is out of scope.",
+      "why": "When a condition chooses what the test asserts, a wrong condition can skip the check, or mirror the bug of the production code instead of detecting it.",
+      "fixHint": "Write one case for each result, with a literal expected value. To narrow a type, assert the condition first: expect(result.success).toBe(false), then if (!result.success).",
+      "avoid": "Reported in a direct test/it call of a test file: an if or a switch that has an expect or assert call in a branch, and a ternary in an argument of a matcher. Not reported: a branch of a component, a mock or a callback that has no assertion, an if on a value that an earlier assertion of the same block already checked, a branch whose else throws or fails, and a condition on a module constant or on process, globalThis or import.meta. A property-based test can branch on purpose.",
       "examples": { "pass": "pass/separate-cases", "fail": "fail/if-case" }
     }
   ]

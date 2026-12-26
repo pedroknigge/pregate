@@ -1,0 +1,7 @@
+export function customers(includeClosed: boolean): Customer[] {
+  return includeClosed ? all() : open();
+}
+export function onlineTotal(invoice: Invoice, withTax: boolean): number {
+  if (withTax) return taxed(invoice);
+  return invoice.total;
+}

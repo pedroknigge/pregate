@@ -1,0 +1,5 @@
+declare global {
+  var client: Client | undefined;
+}
+declare var VERSION: string;
+export const db = globalThis.client ?? connect();

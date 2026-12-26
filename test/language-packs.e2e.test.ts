@@ -263,7 +263,10 @@ test("mattpocock pass, fail and trap fixtures reach check and the Pre hook", () 
   p.approve(["init", "--preview", "--preset", "integrity-only"]);
   p.approve(["pack", "add", "--library", "mattpocock", "--source-only", "--preview"]);
   for (const method of ["testing", "design", "diagnosis"]) p.approve(["pack", "enable", `mattpocock/${method}`, "--preview"]);
-  p.request([{ op: "replace", path: "/enforcement", value: "enforce" }]);
+  p.request([
+    { op: "replace", path: "/enforcement", value: "enforce" },
+    { op: "add", path: "/overrides", value: { "mattpocock/MP-CALLS-001": "warn" } },   // off by default
+  ]);
   const shown = JSON.parse(p.run(["pack", "show", "mattpocock", "--json"]).text);
   expect(shown.packs[0].source.version).toBe("1.1.1");
   p.git("add", "-A");

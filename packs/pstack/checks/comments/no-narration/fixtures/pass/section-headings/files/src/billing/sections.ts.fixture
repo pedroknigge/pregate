@@ -1,0 +1,28 @@
+// InvoiceTotal
+export interface InvoiceTotal {
+  // total
+  total: number;
+}
+
+// --- invoice lines ---
+export const invoiceLines = ["one"];
+
+/////////   PAID INVOICE   /////////
+export const paidInvoice = 1;
+
+// save/restore invoice
+export const saveInvoice = () => paidInvoice;
+
+export const flags = [
+  // invoice identification
+  "invoice",
+];
+
+export function body(response: unknown): number {
+  // Response
+  if (response instanceof Response) {
+    const status = response.status;
+    return status;
+  }
+  return 0;
+}
