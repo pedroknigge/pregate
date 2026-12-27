@@ -1189,6 +1189,8 @@ function copiedFiles(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
 function printedWords(cmd: Command, words: Word[], ctx: Ctx): Word[] {
   const [head, ...args] = words;
   if (!ctx.direct || !ctx.prints || head?.literal !== true || !PRINTERS.has(head.text) || pipes(cmd)) return [];
+  // PowerShell reads a backtick at the end of a line as a continuation, so a pipe can follow it.
+  if (args.some((w) => w.open || w.text.includes("`\n") || w.text.includes("`\r"))) return [];
   return head.text === "printf" && args[0]?.text.startsWith("-v") ? [] : args.filter((w) => w.subs.length === 0);
 }
 const PRINTERS: ReadonlySet<string> = new Set(["echo", "printf"]);
@@ -1242,17 +1244,22 @@ function namesFile(c: Command, name: string): boolean {
 function excludedWords(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
   const [head, ...args] = words;
   if (head?.literal !== true) return [];
-  if (head.text === "find") return args.filter((w, i) => w.literal && FIND_NAME.test(args[i - 1]?.text ?? "") && leftOut(args, i, cwd, ctx));
+  if (head.text === "find") {
+    const acts = args.some((w) => FIND_ACTION.test(w.text));
+    return args.filter((w, i) => w.literal && FIND_NAME.test(args[i - 1]?.text ?? "")
+      && (acts ? leftOut(args, i, cwd, ctx) : /^(?:!|-not)$/.test(args[i - 2]?.text ?? "") || args[i + 1]?.text === "-prune"));
+  }
   if (head.text === "git") return args.filter((w) => w.literal && /^:(?:[!^]|\(exclude\))/.test(w.text));
   const [name, own] = tool(words);
   const option = EXCLUDES.get(name), end = own.findIndex((w) => w.text === "--");
   if (own.some((w) => w.text === "--delete-excluded")) return [];
+  const copies = name === "rsync" || (ARCHIVES.has(name) && !creates(own)), rewrites = copies || FIXERS.has(name) || REWRITERS.has(name);
   return own.slice(0, end < 0 ? own.length : end).filter((w, i) => {
     const [, attached, value] = /^(--[\w-]+)=(.*)$/s.exec(w.text) ?? [];
     const given = option !== undefined && (attached !== undefined ? option.test(attached)
       : option.test(own[i - 1]?.text ?? "") && (name !== "rsync" || !own[i - 2]?.text.startsWith("-") || RSYNC_PLAIN.test(own[i - 2]!.text)));
     const fixer = FIXERS.has(name) && w.text.startsWith("!");
-    return w.literal && (given || fixer) && !PART_OF_CONTRACT.test(w.text) && (creates(name, own) || !ANCHORED.test(value ?? w.text));
+    return w.literal && (given || fixer) && !(rewrites && PART_OF_CONTRACT.test(w.text)) && !(copies && ANCHORED.test(value ?? w.text));
   });
 }
 const FIND_NAME = /^-i?(?:path|wholename|name)$/;
@@ -1269,13 +1276,13 @@ const EXCLUDES = new Map<string, RegExp>([
 ]);
 // rsync options that take no value: after another one, `--exclude` can be that value.
 const RSYNC_PLAIN = /^(?:-[^-efBTM]+|--[\w-]+=.*|--(?:delete(?:-\w+)?|archive|verbose|recursive|progress|stats|dry-run|compress|update|checksum|human-readable|no-[\w-]+))$/;
-// Leaving out one file of the contract does not protect the others.
+// Leaving out one file of the contract does not protect the others from a program that writes.
+const REWRITERS = new Set(["black", "yapf", "autopep8", "stylelint", "fd", "nodemon"]);
 const PART_OF_CONTRACT = /\.pregate\/+(?![*/]+$)./;
 // rsync and tar match names inside the copy, where `./.pregate` and an absolute path name nothing.
 // A new archive changes no project file.
 const ANCHORED = /^(?:\.\/|\/.*\/[^/*])/;
-const creates = (name: string, args: Word[]): boolean => name !== "rsync" && (!ARCHIVES.has(name)
-  || args.some((w, i) => (i === 0 ? /^-?[A-Za-z]*c[A-Za-z]*$/ : /^(?:-[A-Za-z]*c[A-Za-z]*|--create)$/).test(w.text)));
+const creates = (args: Word[]): boolean => args.some((w, i) => (i === 0 ? /^-?[A-Za-z]*c[A-Za-z]*$|^--create$/ : /^(?:-[A-Za-z]*c[A-Za-z]*|--create)$/).test(w.text));
 
 // The program behind variables, wrappers and package runners, with its own arguments.
 function tool(words: Word[]): [name: string, args: Word[]] {

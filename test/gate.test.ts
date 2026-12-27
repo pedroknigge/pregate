@@ -421,7 +421,7 @@ test("a command that only seems to read, print or leave out the contract folder 
     "echo .pregate > l.txt; xargs rm -rf < l.txt", "echo .pregate > l.txt; cat l.txt | xargs rm -rf", "echo .pregate > l.txt; rm -rf $(cat l.txt)",
     "echo .pregate > l.txt; while read f; do rm -rf $f; done < l.txt", "if true; then echo .pregate; fi > l; xargs rm -rf < l",
     "exec 3> t.sh; echo 'rm -rf .pregate' >&3; sh t.sh", "echo 'clean: ; rm -rf .pregate' > Makefile && make clean",
-    "for i in 1 2; do sh t.sh; echo 'rm -rf .pregate' > t.sh; done",
+    "for i in 1 2; do sh t.sh; echo 'rm -rf .pregate' > t.sh; done", "echo .pregate `\n | Remove-Item -Recurse", "echo .pregate `\n | Remove-Item `\n -Recurse",
   ].filter((text) => cause(text) !== "protected-path")).toEqual([]);
   expect([
     // find that leaves the folder out, or only reads it
@@ -432,10 +432,11 @@ test("a command that only seems to read, print or leave out the contract folder 
     "find . -mindepth 1 -maxdepth 1 ! -name .pregate ! -name .git -exec rm -rf {} +", "find src -not -path './.pregate/*' -name '*.tmp' -delete",
     "find . -not -path './.pregate/*' -exec grep -l engine {} +", "find .. -type f -not -path '*/.pregate/*' -name '*.tmp' -delete",
     "find . -name .pregate -exec ls -d {} \\;",
+    "find . -path ./.git/hooks/pre-commit -prune -o -print",
     // readers and tools with an exclusion
     "xxd -p .pregate/preset.json", "xxd - < .pregate/preset.json", "more .pregate/preset.json", "npx prettier --write . '!.pregate'",
     "npx eslint --fix . --ignore-pattern '.pregate/**'", "python3 -m pytest --ignore .pregate", "CI=1 uv run ruff check --fix --exclude .pregate .",
-    "pnpm exec eslint --fix . --ignore-pattern .pregate", "tar czf /tmp/x.tgz --exclude=./.pregate .",
+    "pnpm exec eslint --fix . --ignore-pattern .pregate", "tar czf /tmp/x.tgz --exclude=./.pregate .", "tar -c --exclude .pregate/preset.json -f /tmp/x.tar .",
     "rsync -a --delete --exclude node_modules --exclude=/.pregate/ src/ /tmp/copy/",
     // text that no command gets
     "echo '.pregate/engine' >> .gitignore && git add .gitignore && git commit -m \"$(cat <<'EOF'\nIgnore the engine\nEOF\n)\"",
