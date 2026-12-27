@@ -439,7 +439,7 @@ function relation(key: "inside" | "has" | "precedes" | "follows", raw: unknown, 
   const stops: Stops = (t, n, now) => typeof stop === "function" && stop(t, n, {}, now) !== null;
   const free = key === "has" && stop !== "neighbor" ? freeVariables([rawInner, r.stopBy]) : null;
   // A loose rule answers for the node alone, so its own relations need no second index.
-  const possible = s.loose ? possibleNodes(() => inner) : possibleNodes(() => compileRule(rawInner, looseScope(s), at));
+  const possible = possibleNodes(s.loose ? () => inner : () => compileRule(rawInner, looseScope(s), at), () => bounded(rawInner, s));
   const search: Search = { inner, stop, stops, s, possible };
   if (key === "has") return free === null ? has(search, field) : once(has(search, field), free);
   if (key === "inside") return inside(inner, field, stop, stops);
@@ -468,53 +468,71 @@ function looseUtil(id: string, s: Scope): Test {
   return test;
 }
 
-// A list asks nodes that the direct search may never reach, and there a pair of utilities can ask each
-// other without end. The outermost list then gives up, and the direct search answers as before.
-let listing = 0;
-function listed<T>(seen: { off: boolean }, make: () => T): T | null {
-  listing++;
-  try { return make(); }
-  catch (e) {
-    if (listing > 1 || !(e instanceof RangeError)) throw e;
-    seen.off = true;
-    return null;
-  } finally { listing--; }
+// A list asks every node of the file, also those that the direct search never reaches, and there a
+// utility that reaches itself through a walk can cost without limit. Such a rule keeps the direct
+// search. A utility that only steps from a node to its own children ends with the tree.
+const RELATIONS = new Set(["has", "inside", "precedes", "follows"]);
+function bounded(raw: unknown, s: Scope): boolean {
+  const facts = new Map<string, { uses: Set<string>; walks: boolean }>();
+  const read = (value: unknown, into: { uses: Set<string>; walks: boolean }): void => {
+    if (value === null || typeof value !== "object") return;
+    for (const [key, part] of Object.entries(value)) {
+      if (key === "matches" && typeof part === "string" && Object.hasOwn(s.rawUtils, part)) into.uses.add(part);
+      const stop = RELATIONS.has(key) ? (part as { stopBy?: unknown } | null)?.stopBy ?? "neighbor" : null;
+      if (stop !== null && (key !== "has" || stop !== "neighbor")) into.walks = true;
+      read(part, into);
+    }
+  };
+  const reached = (from: Iterable<string>): Set<string> => {
+    const all = new Set(from);
+    for (const id of all) {
+      let fact = facts.get(id);
+      if (!fact) { facts.set(id, fact = { uses: new Set(), walks: false }); read(s.rawUtils[id], fact); }
+      for (const next of fact.uses) all.add(next);
+    }
+    return all;
+  };
+  const first = { uses: new Set<string>(), walks: false };
+  read(raw, first);
+  return ![...reached(first.uses)].some((id) => {
+    const own = reached(facts.get(id)!.uses);
+    return own.has(id) && [...own].some((other) => facts.get(other)!.walks && reached(facts.get(other)!.uses).has(id));
+  });
 }
 
-function possibleNodes(compiled: () => Test): Possible {
-  let loose: Test | null = null;
+// A tree too deep for the stack in a place that the direct search does not reach is no error either.
+function listed<T>(seen: { off: boolean }, make: () => T): T | null {
+  try { return make(); }
+  catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    seen.off = true;
+    return null;
+  }
+}
+
+function possibleNodes(compiled: () => Test, usable: () => boolean): Possible {
+  let loose: Test | null = null, may: boolean | null = null;
   const owner = {};
-  const state = (t: SourceTree) => t.memo(owner, () => ({ spent: 0, off: false, all: null as Uint32Array | null, asked: t.size, children: new Map<number, number[] | null>() }));
+  const state = (t: SourceTree) => t.memo(owner, () => ({ spent: 0, off: false, all: null as Uint32Array | null, children: new Map<number, number[] | null>() }));
   const holds = (t: SourceTree, n: number, now: Clock) => (loose ??= compiled())(t, n, EMPTY_ENV, now) !== null;
-  // From the last node to the first: a utility that contains itself asks here again about a node under
-  // the one that the pass is at, and those have their answer.
-  const pass = (t: SourceTree, seen: ReturnType<typeof state>, now: Clock): Uint32Array => {
-    const found = new Uint32Array(t.size);
-    let from = t.size;
-    seen.all = found.subarray(from);
-    for (let at = t.size - 1; at >= 0; at--) {
-      if (holds(t, at, now)) { found[--from] = at; seen.all = found.subarray(from); }
-      seen.asked = at;
-    }
-    return seen.all = seen.all.slice();
+  const ready = (t: SourceTree, seen: ReturnType<typeof state>): boolean => !seen.off && seen.spent > t.size && (may ??= usable());
+  const pass = (t: SourceTree, now: Clock): Uint32Array => {
+    const found: number[] = [];
+    for (let at = 0; at < t.size; at++) if (holds(t, at, now)) found.push(at);
+    return Uint32Array.from(found);
   };
   return {
     spend(t, nodes) { state(t).spent += nodes; },
     within(t, n, now) {
       const seen = state(t);
-      if (seen.off || (seen.all === null && (seen.spent <= t.size || listed(seen, () => pass(t, seen, now)) === null))) return null;
-      if (seen.all === null || n + 1 < seen.asked) return null;
-      return seen.all.subarray(lowerBound(seen.all, n + 1), lowerBound(seen.all, t.next[n]!));
+      const all = seen.all ??= ready(t, seen) ? listed(seen, () => pass(t, now)) : null;
+      return all === null ? null : all.subarray(lowerBound(all, n + 1), lowerBound(all, t.next[n]!));
     },
     children(t, parent, now) {
       const seen = state(t);
-      if (seen.off || seen.spent <= t.size) return null;
+      if (!ready(t, seen)) return null;
       let found = seen.children.get(parent);
-      if (found === undefined) {
-        seen.children.set(parent, null);   // the same question, asked while this list is made, uses the direct search
-        found = listed(seen, () => t.children(parent).filter((child) => holds(t, child, now)));
-        seen.children.set(parent, found);
-      }
+      if (found === undefined) seen.children.set(parent, found = listed(seen, () => t.children(parent).filter((child) => holds(t, child, now))));
       return found;
     },
   };
