@@ -119,7 +119,8 @@ function presets(): string {
     ...entries.map(({ path, data }) => `| [${data.name}](../${path}) | ${init.has(data.name) ? "yes" : "manual"} | ${data.enforcement ?? "enforce"} | ${data.methodologies.map((m: string) => `\`${m}\``).join(", ")} |`)].join("\n");
 }
 function documents(path: string, suffix = ".md"): string[] {
-  return readdirSync(join(root, path), { withFileTypes: true }).sort((a, b) => compareName(a.name, b.name))
+  // Fixtures are nearly all the files of a pack, and hold no check and no document.
+  return readdirSync(join(root, path), { withFileTypes: true }).filter((p) => p.name !== "fixtures").sort((a, b) => compareName(a.name, b.name))
     .flatMap((p) => p.isDirectory() ? documents(`${path}/${p.name}`, suffix) : p.name.endsWith(suffix) ? [`${path}/${p.name}`] : []);
 }
 function documentIndex(): string {

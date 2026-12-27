@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // README catalog block. Counts come from check.json files under catalog/ and packs/.
@@ -23,10 +23,10 @@ export const readmeCatalogEnd = "<!-- END readme catalog -->";
 type Check = { impl?: { kind?: string; primitive?: string; patterns?: Record<string, unknown> } };
 
 function walk(dir: string, out: string[] = []): string[] {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) walk(path, out);
-    else if (name === "check.json") out.push(path);
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "fixtures") continue;   // nearly all the files of a pack, and never a check
+    if (entry.isDirectory()) walk(join(dir, entry.name), out);
+    else if (entry.name === "check.json") out.push(join(dir, entry.name));
   }
   return out;
 }
