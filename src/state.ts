@@ -241,7 +241,8 @@ export function history(sid: string, agentH: string, fileH: string): CallEvent[]
   return eventFiles(sessionDir(sid))
     .filter((file) => basename(file).split("~")[1] === agentH && basename(file).split("~")[2] === fileH)
     .map(readEvent).filter((e) => e !== null)
-    .sort((a, b) => a.at - b.at || (a.callId < b.callId ? -1 : a.callId > b.callId ? 1 : 0));
+    // One call can record its judgement and then a note in the same millisecond: the note is the later one.
+    .sort((a, b) => a.at - b.at || (a.callId < b.callId ? -1 : a.callId > b.callId ? 1 : 0) || Number(a.form !== null) - Number(b.form !== null));
 }
 
 // Form denies included (§7.2 #14); Stop blocks are not, they have their own cap (O17).

@@ -289,7 +289,7 @@ export class SourceTree {
   }
 }
 
-function lowerBound(sorted: ArrayLike<number>, x: number): number {
+export function lowerBound(sorted: ArrayLike<number>, x: number): number {
   let lo = 0, hi = sorted.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;

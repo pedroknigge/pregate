@@ -497,6 +497,7 @@ test("watchdog cuts off a real blocked runtime and treats exit 2 without stderr 
   const runtime = join(data, "8.8.8", ENGINE_FILE);
   mkdirSync(join(data, "8.8.8"));
   copyFileSync(process.execPath, runtime);
+  expect(run([runtime, "--version"]).code).toBe(0);   // macOS scans a new program at its first run: not inside the deadline
   const raw = writePayload("codex", join(repo, ".pregate/canary.json"));
   const blocked = () => run([binary, "--supervise", data, "8.8.8", "-e", "process.stderr.write('PREGATE-CHECKPOINT dependency-review\\n'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0)"], raw);
   for (const closed of [false, true]) {

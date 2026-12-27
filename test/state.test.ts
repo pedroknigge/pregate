@@ -154,6 +154,11 @@ describe("events", () => {
     expect(history("s-never", "-", a)).toEqual([]);
   });
 
+  test("a judgement and the note of the same call in one millisecond stay in that order", () => {
+    for (const form of ["snapshot-missing", null] as const) expect(record("s-tie", event({ at: 500, callId: "one", verdict: "none", form }), null)).toBeUndefined();
+    expect(history("s-tie", "-", a).map((e) => e.form)).toEqual([null, "snapshot-missing"]);
+  });
+
   test("turn denials count the agent's denies in the turn, form denies included, Stop blocks not (O17)", () => {
     expect(turnDenials(sid, H("t1"), "-")).toBe(3);   // c1, c2, c5
     expect(turnDenials(sid, H("t1"), H("sub"))).toBe(1);

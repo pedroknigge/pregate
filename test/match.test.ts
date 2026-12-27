@@ -1,11 +1,11 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Lang, parse as oracleParse, type SgRoot } from "@ast-grep/napi";
 import { setUpGrammars } from "../src/assets.ts";
 import { clock } from "../src/gate.ts";
 import { compilePattern, findAll } from "../src/match.ts";
-import { grammarOf, type Parsed, parse } from "../src/ts.ts";
+import { grammarOf, type Parsed, parse, SourceTree } from "../src/ts.ts";
 import type { Check, Clock, Grammar, PatternConfig } from "../src/types.ts";
 import { slash } from "../src/paths.ts";
 
@@ -200,6 +200,50 @@ test("a bounded has asks one node once and still stops at each function and loop
     return calls;
   });
   expect(asked[1]!).toBeLessThan(asked[0]! * 12);   // linear in the loop body; one scan per await is a hundredfold
+});
+
+// Relations to the end of a block, asked by every identifier for every enclosing block. The search
+// changes to the nodes that can match once the direct search has read as many nodes as the file has.
+const NAME = { kind: "identifier", pattern: "$NAME" };
+const DECLARED: Config["utils"] = {
+  value: { any: [{ kind: "identifier", regex: "^evil$" }, { kind: "parenthesized_expression", has: { matches: "value" } }] },
+  declarator: { kind: "variable_declarator", all: [{ has: { field: "name", ...NAME } }, { has: { field: "value", matches: "value" } }] },
+  declaration: { kind: "lexical_declaration", has: { matches: "declarator" } },
+  other: { kind: "variable_declarator", all: [{ has: { field: "name", ...NAME } }, { not: { has: { field: "value", matches: "value" } } }] },
+};
+const callee = (enclosing: Record<string, unknown>): Config => ({ utils: DECLARED,
+  rule: { ...NAME, inside: { kind: "call_expression", field: "function" }, all: [{ inside: { stopBy: "end", ...enclosing } }] } });
+const MANY: Record<string, Config> = {
+  follows: callee({ follows: { stopBy: "end", matches: "declaration" } }),
+  precedes: callee({ precedes: { stopBy: "end", matches: "declaration" } }),
+  "has to the end": callee({ has: { stopBy: "end", matches: "declarator" } }),
+  "has to the end of a field": callee({ kind: "arrow_function", has: { field: "body", stopBy: "end", matches: "declarator" } }),
+  "has up to a function": callee({ has: { stopBy: { kind: "arrow_function" }, matches: "declarator" } }),
+  "has with not": callee({ has: { stopBy: "end", matches: "other" } }),
+  "has with a list": callee({ has: { stopBy: "end", pattern: "$NAME($$$ARGS, evil)" } }),
+  "has with a position": callee({ has: { stopBy: "end", ...NAME, nthChild: { position: 2, ofRule: { kind: "identifier" } } } }),
+  "has only a not": callee({ has: { stopBy: "end", kind: "variable_declarator", all: [{ not: { has: { field: "value", matches: "value" } } }, { has: { field: "name", ...NAME } }] } }),
+};
+const nested = (n: number) => Array.from({ length: n }, (_, i) =>
+  `const a${i} = ${i % 4 ? `b${i}` : "((evil))"}; const f${i} = () => { a${i}(1, evil); const c${i} = evil; [1].map(() => { c${i}(a${(i * 7) % n}); d${i}(c${i}, a${i}); }); const d${i} = evil; a${(i * 3) % n}(); };`).join("\n");
+
+test.each(Object.entries(MANY))("%s: the nodes that can match give the verdict of the direct search", (_name, config) => {
+  const source = nested(24), found = ours(config, source, "typescript");
+  expect(found).toEqual(oracle(config, source, "typescript"));
+  expect(found.length).toBeGreaterThan(0);
+});
+
+// As in a minified bundle: the same short names in every block, and one declaration that can match.
+const bundle = (n: number) => ["const z = evil;", ...Array.from({ length: n }, () => "const e = 1, t = (n) => { e(t); t(n); const r = e; r(n); };"), "const y = evil;"].join("\n");
+
+test.each(["follows", "precedes", "has to the end", "has up to a function"])("%s: many calls in many blocks cost in line with the file", (name) => {
+  const reads = [40, 400].map((n) => {
+    const parsed = parse("x.ts", bundle(n)), rule = compilePattern({ id: name, ...MANY[name]! }, "typescript");
+    parsed.root.tree.walked();
+    const read = spyOn(SourceTree.prototype, "textOf");
+    try { withTree(parsed, () => { findAll(parsed, rule, clock); }); return read.mock.calls.length; } finally { read.mockRestore(); }
+  });
+  expect(reads[1]!).toBeLessThan(reads[0]! * 15);   // the same relation asked of every statement is a hundredfold
 });
 
 test("utility kind candidates resolve forward references without changing captures or recursive relations", () => {
