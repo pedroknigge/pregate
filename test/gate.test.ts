@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -76,14 +76,22 @@ function preset(root: string): void {
   put(join(root, LOCK), result.text);
 }
 
-function repo(name = "repo", tracked = true): string {
-  const root = canonical(join(area, name));
+// The two first commits that the cases start from, made one time each and then copied.
+const templates = new Map<boolean, string>();
+function template(tracked: boolean): string {
+  const root = canonical(join(base, tracked ? "template" : "template-untracked"));
   put(join(root, "src/domain/a.ts"), "export const a = 1;\n");
-  git(root, "init", "-q");
+  git(root, "init", "-q", "--template=");
   if (tracked) preset(root);
   git(root, "add", ".");
   git(root, "commit", "-qm", "base");
   if (!tracked) preset(root);
+  templates.set(tracked, root);
+  return root;
+}
+function repo(name = "repo", tracked = true): string {
+  const root = canonical(join(area, name));
+  cpSync(templates.get(tracked) ?? template(tracked), root, { recursive: true });
   enable(root);
   return root;
 }
@@ -1397,7 +1405,14 @@ describe("#62: merge attribution", () => {
 
   test("merges past the per-Stop limit of per-side attribution are charged whole", async () => {
     const root = repo("merge-limit"), s = session("claude-code", "merge-limit");
-    for (let i = 0; i < 33; i++) branch(root, `b${i}`, `src/domain/b${i}.ts`, i === 0 ? broken : `export const b${i} = ${i};\n`);
+    // The 33 branches, each with one commit on the first one: one Git process instead of 132.
+    const branches = Array.from({ length: 33 }, (_, i) => {
+      const text = i === 0 ? broken : `export const b${i} = ${i};\n`;
+      return `commit refs/heads/b${i}\ncommitter W6 <w6@example.com> now\ndata <<END\nb${i}\nEND\nfrom refs/heads/start^0\nM 644 inline src/domain/b${i}.ts\ndata <<END\n${text}END\n\n`;
+    });
+    git(root, "branch", "start");
+    const made = Bun.spawnSync(["git", "fast-import", "--quiet", "--date-format=now"], { cwd: root, stdin: Buffer.from(branches.join("")), stderr: "pipe" });
+    expect(made.exitCode, made.stderr.toString()).toBe(0);
     onSessionStart({ kind: "session-start", session: s, cwd: root });
     // b0 is merged first, so it is the oldest of 33 merges and past the newest 32.
     for (let i = 0; i < 33; i++) git(root, "merge", "-q", "--no-ff", "--no-edit", `b${i}`);
