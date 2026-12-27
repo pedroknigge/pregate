@@ -9,7 +9,7 @@ const old = { version: "1.1.0", published: "2026-12-01T00:00:00Z" };
 test("the review covers the build tool, the development packages, each vendored parser and each action", () => {
   const names = pins().map((row) => row.name);
   expect(names).toContain("bun");
-  expect(names).toContain("typescript");
+  expect(names).toContain("@types/bun");
   expect(names).toContain("web-tree-sitter");
   expect(names).toContain("tree-sitter-rust");
   expect(names).toContain("actions/checkout");

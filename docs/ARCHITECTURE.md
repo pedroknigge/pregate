@@ -112,7 +112,7 @@ A7 (fuel per rule) and A8 (one child process per check in `rules test`) were rem
 ```
 pregate/
 ├─ package.json                 version (= ENGINE); build/test/typecheck/bench scripts; "dependencies": {} ;
-│                               exact devDependencies: typescript (typecheck), @types/bun, @ast-grep/napi (oracle)
+│                               exact devDependencies: @types/bun, @ast-grep/napi (oracle), fast-check (property tests)
 ├─ bun.lock                     devDependency integrity
 ├─ .bun-version                 1.5.0
 ├─ tsconfig.json                strict, noUncheckedIndexedAccess, noEmit
@@ -360,7 +360,7 @@ The launcher watchdog is 45 s and the hook `timeout` is 60 s.
 | Item | What for |
 |---|---|
 | Bun 1.3.14 | Compile to a single binary, `bun test`, macros to embed `catalog/` and the `.wasm` (verified) |
-| `typescript` + `@types/bun` | `tsc --noEmit` |
+| `@types/bun` | `bun check`, the type checker of Bun, needs the types of its own APIs |
 | `@ast-grep/napi` 0.51.4 | Differential oracle for `match.ts` |
 | `tree-sitter` CLI 0.24.4 + emsdk 3.1.64 (Docker) | Regenerate the grammar with `grammar.patch` (O18). Without the patch it reproduces the published WASM byte for byte; the recipe is in ORIGIN |
 

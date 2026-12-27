@@ -48,7 +48,7 @@
     "test:release": "bun run typecheck && bun test",
     "site:check": "bun scripts/site-check.ts",
     "deadcode": "bunx knip@5.88.1",
-    "typecheck": "tsc",
+    "typecheck": "bun check",
     "bench": "bun run scripts/bench.ts",
     "clean": "rm -rf dist *.bun-build .*.bun-build .bun-build"
   },
@@ -56,8 +56,7 @@
   "devDependencies": {
     "@ast-grep/napi": "0.51.4",
     "@types/bun": "1.5.0",
-    "fast-check": "5.0.1",
-    "typescript": "7.1.2"
+    "fast-check": "5.0.1"
   },
   "patchedDependencies": {
     "@ast-grep/napi@0.51.4": "patches/@ast-grep%2Fnapi@0.51.4.patch"

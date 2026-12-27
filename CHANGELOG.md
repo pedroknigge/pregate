@@ -36,7 +36,7 @@ Patch release that makes the end of a turn and the whole-tree commands faster, a
 - **`audit` uses its saved results by default.** `--fresh` evaluates each file again. On cal.com the first audit used 9 s of CPU and 275 MB, not 24 s and 631 MB, and the next one 1.0 s, not 23.5 s. `scan` went from 10.3 s and 832 MB to 0.6 s and 91 MB, and `layers` from 8.2 s to 1.3 s.
 - **The engine is smaller and starts with less work.** It is machine code, built on its own system, with compressed packs: 73 MB, not 127 MB, on macOS. An engine for `darwin-x64` keeps bytecode.
 - **An approval runs the fixtures of your rules only.** The release already runs those of the bundled packs.
-- **Dependencies.** Bun 1.5.0, TypeScript 7.1.2 and `@types/bun` 1.5.0.
+- **Dependencies.** Bun 1.5.0 and `@types/bun` 1.5.0. `bun check` replaces the `typescript` package, so the development install has 34 MB less.
 - **Worktrees of one repository share the results of `audit` and `check --all`.** The first audit of a new worktree evaluates only the files that are different. In a worktree of cal.com it used 2.6 s of CPU and 132 MB, not 14.4 s and 587 MB. Each result is compared with the files of the worktree before it counts; each worktree keeps its own verdict and contract. [Parallel agents](docs/features/parallel-agents.md)
 - **`NODE-EXISTS-001`** went from `deny` to `warn`. The syntax does not show whether the file is used after the check.
 

@@ -37,7 +37,7 @@ test("TypeScript accepts imported member arrays and unions as call type argument
   writeFileSync(join(compiler, "tsconfig.json"), JSON.stringify(config));
   for (const [text, valid] of [[calls.map((call, i) => `const ref${i} = ${call};`).join("\n"), true], ...invalid.map(call => [source(call), false])] as [string, boolean][]) {
     for (const ext of ["ts", "tsx"]) writeFileSync(join(compiler, `case.${ext}`), text + "\nexport {};\n");
-    const out = Bun.spawnSync([process.execPath, join(import.meta.dir, "../node_modules/typescript/bin/tsc"), "--project", join(compiler, "tsconfig.json")], { stdout: "pipe", stderr: "pipe" });
+    const out = Bun.spawnSync([process.execPath, "check", "--no-pretty", "--project", join(compiler, "tsconfig.json")], { stdout: "pipe", stderr: "pipe" });
     expect(out.exitCode === 0, out.stdout.toString() + out.stderr.toString()).toBe(valid);
     if (!valid) expect(out.stdout.toString()).toMatch(/error TS1\d{3}/);
   }
