@@ -1,0 +1,13 @@
+import DOMPurify from "dompurify";
+
+export function card(html: string): void {
+  const style = document.createElement("style");
+  style.textContent = ".card { color: red }";
+  const el = document.querySelector(".style")!;
+  el.innerHTML = DOMPurify.sanitize(html);
+  document.querySelector("#style")!.innerHTML = DOMPurify.sanitize(html);
+  const host = document.querySelector("script")!.parentElement!;
+  host.innerHTML = DOMPurify.sanitize(html);
+  const script = document.querySelector("script")!;
+  script.insertAdjacentHTML("afterend", DOMPurify.sanitize(html));
+}

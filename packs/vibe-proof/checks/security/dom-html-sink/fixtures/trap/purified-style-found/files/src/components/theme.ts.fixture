@@ -1,0 +1,20 @@
+import DOMPurify from "dompurify";
+
+let sheet: HTMLElement | undefined;
+export function theme(css: string, ref: { current: HTMLElement | null }): void {
+  const el = document.querySelector("style")!;
+  el.innerHTML = DOMPurify.sanitize(css);
+  const byTag = document.getElementsByTagName("script")[0];
+  byTag!["innerHTML"] = DOMPurify.sanitize(css);
+  document.querySelector<HTMLElement>("head > style#theme")!.innerHTML = DOMPurify.sanitize(css);
+  const byId = document.getElementById("theme") as HTMLStyleElement;
+  byId.insertAdjacentHTML("beforeend", DOMPurify.sanitize(css));
+  if (!sheet) sheet = document.createElement("style");
+  sheet.innerHTML = DOMPurify.sanitize(css);
+  ref.current = document.createElement("style");
+  ref.current!.innerHTML = DOMPurify.sanitize(css);
+  for (const each of document.querySelectorAll("style")) each.innerHTML = DOMPurify.sanitize(css);
+}
+export function fill(el: HTMLStyleElement, css: string): void {
+  el.innerHTML = DOMPurify.sanitize(css);
+}
