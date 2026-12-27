@@ -148,6 +148,23 @@ test("a path checkout stays a write on a clean tree", () => {
   }
 });
 
+test("a checkout or restore of a whole folder that rewrites the contract is protected-path", () => {
+  const rewrites = ["git checkout contract -- .", "git checkout contract .", "git restore --source=contract .", "git restore -s contract -- .",
+    "git restore --source contract --staged --worktree .", "git checkout contract -- ':(glob).pre*/**'", "git -C src checkout contract -- .."];
+  expect(rewrites.filter((command) => judge(dir, command) !== "protected-path")).toEqual([]);
+  // The same forms are quiet when the contract does not change, or was not in that revision.
+  runGit(dir, "checkout", "-q", "--orphan", "empty");
+  runGit(dir, "rm", "-rqf", "--cached", ".pregate");
+  runGit(dir, "commit", "-qm", "without a contract");
+  runGit(dir, "checkout", "-qf", "main");
+  const quiet = ["git checkout tutorial -- .", "git checkout .", "git restore .", "git restore --source=tutorial .", "git checkout contract -- src", "git restore --staged .",
+    "git restore --source=contract --staged .", "git checkout contract -- . ':!.pregate'", "git checkout empty -- .", "git checkout -p contract -- ."];
+  expect(quiet.filter((command) => judge(dir, command) !== null)).toEqual([]);
+  // An approved contract that is not committed yet would be lost.
+  put(dir, ".pregate/preset.json", "{\"name\":\"approved\"}\n");
+  expect(["git checkout -- .", "git restore ."].map((command) => judge(dir, command))).toEqual(["protected-path", "protected-path"]);
+});
+
 test("a dirty worktree keeps the branch switch a write", () => {
   put(dir, "src/a.ts", "export const a = 3;\n");
   expect(judge(dir, "git switch tutorial")).toBeNull();

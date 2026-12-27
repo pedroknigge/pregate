@@ -2019,18 +2019,17 @@ function git(args: Word[], cwd: string | null, ctx: Ctx): Cause | null {
 
 // A git command that rewrites the worktree or the index from another commit, a stash or nothing
 // (clean): which files it changes depends on the repository, so GuardContext.gitChanges answers.
-// Branch creation at HEAD, listings, dry runs and path checkouts (judged above) move nothing.
+// Branch creation at HEAD, listings and dry runs move nothing.
 function movesHistory(sub: string, rest: Word[], dash: number): boolean {
   const flag = (re: RegExp) => rest.some((w) => re.test(w.text));
   const cluster = (letter: string) => rest.some((w) => /^-[A-Za-z]+$/.test(w.text) && w.text.includes(letter));
   switch (sub) {
     case "reset": return !flag(/^--soft$/) && (flag(/^--(hard|merge|keep)$/) || rest.some((w, k) => !/^-./.test(w.text) && (dash < 0 || k < dash)));
     case "checkout": {
-      if (dash >= 0) return false;
       const { flags, operands } = getopt(rest, ["-b", "-B", "--orphan"]);
-      if (flags.some(([f]) => f === "--orphan")) return false;
-      return operands.length === 1 && operands[0]!.text !== "." || flags.some(([f]) => f === "--detach") && operands.length === 1;
+      return operands.length > 0 && !flags.some(([f]) => f === "--orphan");
     }
+    case "restore": return true;
     case "switch": {
       const { flags, operands } = getopt(rest, ["-c", "-C", "--create", "--force-create", "--orphan"]);
       return operands.length > 0 || flags.some(([f]) => f === "--orphan");
