@@ -317,8 +317,10 @@ export function validateContract(input: {
   if ("errors" in result) return result;
   const preset = JSON.parse(input.presetText) as Preset;
   const errors: string[] = [], carried: string[] = [];
-  for (const source of preset.sources.filter((s) => s.kind !== "builtin")) {
-    const problems = input.carry?.has(source.ns) === true && source.kind !== "library" ? carried : errors;
+  // Builtin and library rules are part of this engine, and the release ran their fixtures
+  // (scripts/build.ts). Only the rules that a project or a Git pack brings are run here.
+  for (const source of preset.sources.filter((s) => s.kind === "path" || s.kind === "git")) {
+    const problems = input.carry?.has(source.ns) === true ? carried : errors;
     const files = input.filesOf(source);
     if (files === null) { errors.push(`${source.ns}: source not found`); continue; }
     const listed = listChecks(files);
