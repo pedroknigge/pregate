@@ -12,31 +12,35 @@ const fake = join(bin, process.platform === "win32" ? "git.exe" : "git");
 const worker = join(area, "worker.ts");
 const compiled = join(area, process.platform === "win32" ? "worker.exe" : "worker");
 
-beforeAll(() => {
+beforeAll(async () => {
   mkdirSync(bin);
   const source = join(area, "fake-git.ts");
   // A real native executable works on Windows too. Its partial output must never be accepted.
   // The eventual exit bounds the negative control even if the production deadline is removed.
   writeFileSync(source, `import { writeFileSync } from "node:fs";
+if (process.argv[2] === "warm") process.exit(0);
 writeFileSync(process.env.PREGATE_GIT_PID!, String(process.pid));
 process.stdout.write("partial-output");
 if (process.platform !== "win32") process.on("SIGTERM", () => {});
 setTimeout(() => process.exit(0), 7000);
 `);
   writeFileSync(worker, `import { git, catFileBytesBatch } from ${JSON.stringify(join(import.meta.dir, "../src/git.ts"))};
+if (process.argv[2] === "warm") process.exit(0);
 try {
   const result = process.argv[2] === "batch" ? catFileBytesBatch(process.cwd(), ["HEAD:x"]) : git(process.cwd(), ["status"]);
   console.log(JSON.stringify({ result }));
 } catch (error) { console.log(JSON.stringify({ error: (error as Error).message })); }
 `);
-  for (const [input, output] of [[source, fake], [worker, compiled]]) {
+  await Promise.all([[source, fake], [worker, compiled]].map(async ([input, output]) => {
     // Build outside the repository: the compile hard-links its cache into the cwd.
     const scratch = mkdtempSync(join(tmpdir(), "pregate-compile-"));
-    const result = Bun.spawnSync([process.execPath, "build", input!, "--compile", "--minify", "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv", `--outfile=${output}`],
-      { cwd: scratch, stdout: "pipe", stderr: "pipe", timeout: 60_000 });
-    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    const run = (cmd: string[], cwd: string) => runAsync(cmd, { cwd, env: process.env, timeout: 60_000 });
+    const result = await run([process.execPath, "build", input!, "--compile", "--minify", "--no-compile-autoload-bunfig", "--no-compile-autoload-dotenv", `--outfile=${output}`], scratch);
+    expect(result.code, result.stderr).toBe(0);
     rmSync(scratch, { recursive: true, force: true });
-  }
+    // macOS scans a new executable for seconds before its first run. That time is not part of a deadline.
+    expect((await run([output!, "warm"], area)).code).toBe(0);
+  }));
 });
 afterAll(() => removeTree(area));
 
