@@ -33,14 +33,20 @@ export function auditFile(lock: Lock, rel: string, text: string, host: Host): { 
 }
 
 function auditUnparsed(lock: Lock, rel: string, text: string, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
-  const result = analyze(lock, "ci", rel, text, { ...host, hash: false });
+  const errors: AuditError[] = [];
+  const result = analyze(lock, "ci", rel, text, { ...host, hash: false, unread: unreadIn(rel, errors) });
   if ("cause" in result) return { findings: [], errors: [{ path: rel, cause: result.cause, line: result.line }] };
   const findings: AuditFinding[] = [];
   for (const v of canonical(result.violations)) {
     const rule = lock.rules.find((r) => r.id === v.rule)!;
     findings.push({ ...v, check: rule.check, enforcement: enforcementOf(lock, rule), message: violationMessage(v, lock), fix: ruleFix(v, lock).text });
   }
-  return { findings, errors: [] };
+  return { findings, errors };
+}
+
+// One error for each file: the rule was not checked there, and the other rules were.
+function unreadIn(rel: string, errors: AuditError[]): NonNullable<Host["unread"]> {
+  return () => { if (!errors.some((e) => e.cause === "rule-unreadable")) errors.push({ path: rel, cause: "rule-unreadable", line: null }); };
 }
 
 function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
@@ -53,7 +59,7 @@ function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host): { fin
     for (const imports of [false, true]) {
       const selected = { ...lock, rules: lock.rules.filter((r) => isImportRule(r) === imports) };
       if (selected.rules.length === 0) continue;
-      const result = analyze(selected, "ci", rel, parsed, { ...host, hash: false, importsOf });
+      const result = analyze(selected, "ci", rel, parsed, { ...host, hash: false, importsOf, unread: unreadIn(rel, errors) });
       if ("cause" in result) errors.push({ ...result, path: rel });
       else for (const v of canonical(result.violations)) {
         const rule = lock.rules.find((r) => r.id === v.rule)!;

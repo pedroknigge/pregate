@@ -5,15 +5,16 @@ import { approvalRecordVia, approvalRefusal, approve, discardProposal, proposeCo
 import { BUILTIN } from "./assets.ts";
 import { enable } from "./consent.ts";
 import { applyRequest, compile } from "./compile.ts";
-import { bundledBetween, reviewDiff, sourceDiff, validateContract } from "./contract.ts";
+import { bundledBetween, reviewDiff, inForce, sourceDiff, validateContract, type Validated } from "./contract.ts";
 import { readTree, writeAtomic } from "./disk.ts";
 import { git, uncommittedPackFiles } from "./git.ts";
 import { grammars, sourcesOf } from "./contract-diagnostic.ts";
 import { clock, LOCK, PRESET, readText, VERSIONS, within } from "./admission.ts";
 import { recordApproval } from "./loosening.ts";
 import { sha256 } from "./state.ts";
-import { approvalCode, BATCH_STALE, batchItemError, batchReview, consentLine, currentProposal as current, digestMismatch, pendingBatch, pendingReview, presetGlobLines, proposalDiff, writeDiffs } from "./pending-review.ts";
+import { approvalCode, carriedLines, BATCH_STALE, batchItemError, batchReview, consentLine, currentProposal as current, digestMismatch, pendingBatch, pendingReview, presetGlobLines, proposalDiff, writeDiffs } from "./pending-review.ts";
 import { discardBatch, engineLabel, engineStamp, type Batch } from "./proposal.ts";
+import type { Preset } from "./types.ts";
 export { pendingReview } from "./pending-review.ts";
 
 type ReviewedResult = { code: number; text: string; discard?: boolean } | {
@@ -21,10 +22,19 @@ type ReviewedResult = { code: number; text: string; discard?: boolean } | {
   checked: Exclude<ReturnType<typeof validate>, { errors: string[] }>;
 };
 
-function validate(proposal: Proposal): ReturnType<typeof validateContract> {
+// A review names the fixture problems it accepts. The approval accepts those exact ones only.
+function validate(proposal: Proposal): Validated {
+  const checked = validated(proposal);
+  if ("errors" in checked) return checked;
+  const now = checked.carried ?? [];
+  return JSON.stringify(now) === JSON.stringify(proposal.carried ?? []) ? checked : { errors: [...now, "The fixture problems of this project's rules differ from the reviewed ones."] };
+}
+
+function validated(proposal: Proposal): Validated {
   const preset = proposal.writes.find((w) => pathKey(w.path) === pathKey(join(proposal.root, PRESET)));
   const presetText = preset === undefined ? readText(join(proposal.root, PRESET)) : preset.after;
-  return validateContract({ presetText: presetText ?? "", versions: VERSIONS, now: clock, filesOf: (source) => {
+  const carry = proposal.carried === undefined ? undefined : new Set((JSON.parse(presetText ?? "{}") as Partial<Preset>).sources?.map((s) => s.ns));
+  return validateContract({ presetText: presetText ?? "", versions: VERSIONS, now: clock, carry, filesOf: (source) => {
     if (source.kind === "builtin") return BUILTIN;
     if (source.kind === "git" || source.kind === "library") return sourcesOf(proposal.root, true)(source);
     const dir = resolve(proposal.root, source.path);
@@ -53,7 +63,7 @@ export async function approvePending(root: string, yes = false, digest?: string,
   const diff = proposalDiff(proposal);
   const id = sha256(JSON.stringify(proposal));
   const shown = digest !== undefined && approvalCode(id, digest) ? digest : id.slice(0, 12);
-  const shownText = brief ?? [...diff.summary, ...presetGlobLines(root, proposal), consentLine(proposal)].join("\n");
+  const shownText = brief ?? [...diff.summary, ...presetGlobLines(root, proposal), ...carriedLines(proposal.carried), consentLine(proposal)].join("\n");
   if (!await approve(shownText, diff.warning, yes, yes)) {
     return { code: 1, text: approvalRefusal({ roots: [root], command: `pregate approve ${shown}` }) };
   }
@@ -264,27 +274,31 @@ function equalPacks(a: Record<string, string>, b: Record<string, string>): boole
 }
 
 // `stable`: an identical rerun of this preview keeps the pending code (see proposeContract).
-type ApplyMode = { yes?: boolean; preview?: boolean; activate?: boolean; request?: string; stable?: boolean };
+// `migrate`: the engine moves under rules the project already has, so no fixture of theirs refuses it.
+type ApplyMode = { yes?: boolean; preview?: boolean; activate?: boolean; request?: string; stable?: boolean; migrate?: boolean };
 
 export async function applyPreset(root: string, text: string, mode: ApplyMode = {}): Promise<{ code: number; text: string }> {
-  const { yes = false, preview = false, activate = false, request, stable = false } = mode;
+  const { yes = false, preview = false, activate = false, request, stable = false, migrate = false } = mode;
   const before = readText(join(root, PRESET));
   const baseline = sha256((before ?? "") + (readText(join(root, LOCK)) ?? ""));
-  const result = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock });
+  const next = JSON.parse(text) as Preset;
+  const carry = migrate ? new Set(next.sources.map((s) => s.ns)) : inForce(before, readText(join(root, LOCK)), sourcesOf(root), VERSIONS, next);
+  const result = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock, carry });
   if ("errors" in result) return { code: 1, text: [...result.errors, "Request not applied."].join("\n") };
   if (preview) {
     if (baseline !== sha256((readText(join(root, PRESET)) ?? "") + (readText(join(root, LOCK)) ?? ""))) return { code: 1, text: "Contract changed during request preview; nothing applied. Review the new proposal." };
-    const proposal = proposeContract({ root, baseline, lockText: result.text, activate, ...(request === undefined ? {} : { request }), writes: [{ path: join(root, PRESET), before, after: text }] }, stable);
+    const proposal = proposeContract({ root, baseline, lockText: result.text, activate, ...(result.carried === undefined ? {} : { carried: result.carried }), ...(request === undefined ? {} : { request }), writes: [{ path: join(root, PRESET), before, after: text }] }, stable);
     return pendingReview(root, sha256(JSON.stringify(proposal)));
   }
   const diff = reviewDiff(readText(join(root, LOCK)), result.lock, bundledBetween(before, text));
-  if (!await approve(`Update ${PRESET} in ${root}.\n${diff.summary.join("\n")}\n${sourceDiff(PRESET, readText(join(root, PRESET)), text)}`, diff.warning, yes)) return { code: 1, text: "Human approval unavailable or rejected; request not applied." };
-  const checked = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock });
-  if (baseline !== sha256((readText(join(root, PRESET)) ?? "") + (readText(join(root, LOCK)) ?? "")) || "errors" in checked || checked.text !== result.text) {
+  if (!await approve(`Update ${PRESET} in ${root}.\n${[...diff.summary, ...carriedLines(result.carried)].join("\n")}\n${sourceDiff(PRESET, readText(join(root, PRESET)), text)}`, diff.warning, yes)) return { code: 1, text: "Human approval unavailable or rejected; request not applied." };
+  const checked = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock, carry });
+  if (baseline !== sha256((readText(join(root, PRESET)) ?? "") + (readText(join(root, LOCK)) ?? "")) || "errors" in checked || checked.text !== result.text
+    || JSON.stringify(checked.carried) !== JSON.stringify(result.carried)) {
     return { code: 1, text: "Contract or sources changed during approval; nothing applied. Review the new proposal." };
   }
   writeAtomic(join(root, PRESET), text);
   writeAtomic(join(root, LOCK), result.text);
   recordApproval(root, result.text, approvalRecordVia());
-  return { code: 0, text: `${PRESET} updated and ${LOCK} written (${result.lock.rules.length} rules); commit it.` };
+  return { code: 0, text: [`${PRESET} updated and ${LOCK} written (${result.lock.rules.length} rules); commit it.`, ...carriedLines(result.carried)].join("\n") };
 }

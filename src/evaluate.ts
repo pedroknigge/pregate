@@ -65,7 +65,7 @@ export function analyze(lock: Lock, phase: Phase, rel: string, state: string | P
     const impl = r.impl;
     if (impl.kind === "primitive" && !KNOWN_PRIMITIVES.has(impl.primitive)) throw new Error(`unknown primitive "${impl.primitive}" in rule ${r.id}: refusing to skip it silently`);
     if (impl.kind === "primitive" && !EVALUATED_PRIMITIVES.includes(impl.primitive)) continue;
-    const form = ruleProgress(host, r, (): Form | null => {
+    const form = readable(host, r, () => ruleProgress(host, r, (): Form | null => {
       if (impl.kind === "pattern") {
         const g = grammarOf(rel);
         const form = p && g && matched(r, impl.patterns[g === "tsx" ? "typescript" : g] ?? [], p, host, report);
@@ -112,7 +112,7 @@ export function analyze(lock: Lock, phase: Phase, rel: string, state: string | P
       // The pin runs on raw text, which has no parse. It stays in this return so the function
       // stays at the length it already had; a new statement here is a new clean-code warning.
       return impl.kind === "primitive" && impl.primitive === "dependency-pin" ? (reportDependencyPin(r, rel, text, report), null) : null;
-    });
+    }));
     if (form) return form;
   }
   const importRules = rules.filter(r => isImportRule(r) && !(r.impl.kind === "primitive" && r.impl.primitive === "drizzle-bounded-select"));
@@ -308,7 +308,21 @@ function pure(n: Node, allow: string[]): boolean {
 function pattern(c: PatternConfig, g: Grammar): Compiled {
   const byGrammar = compiled.get(c) ?? {};
   compiled.set(c, byGrammar);
-  return (byGrammar[g] ??= compilePattern(c, g));
+  try { return (byGrammar[g] ??= compilePattern(c, g)); }
+  catch (e) { throw new UnreadableRule((e as Error).message); }
+}
+
+class UnreadableRule extends Error {}
+
+// One rule this engine cannot read must not stop the others: a host that listens is told, and the
+// rule alone is skipped. Every other error, and a host that does not listen, still throws.
+function readable(host: Host, r: LockRule, run: () => Form | null): Form | null {
+  try { return run(); }
+  catch (e) {
+    if (!(e instanceof UnreadableRule) || host.unread === undefined) throw e;
+    host.unread(r.id, e.message);
+    return null;
+  }
 }
 
 type Report = (r: LockRule, line: number, symbol: string, measured?: number | null, limit?: number | null) => Violation;

@@ -1,4 +1,5 @@
-import { compile, listChecks } from "./compile.ts";
+import { compile, listChecks, patternsOf } from "./compile.ts";
+import { compilePattern } from "./match.ts";
 import { testCheck } from "./fixtures.ts";
 import { equal } from "./schema.ts";
 import { enforcementOf } from "./enforcement.ts";
@@ -270,23 +271,62 @@ function ruleChanges(before: LockRule, after: LockRule, oldPolicy: string, polic
   return changes.join(" ");
 }
 
+type Compiled = Exclude<ReturnType<typeof compile>, { errors: string[] }>;
+export type Validated = (Compiled & { carried?: string[] }) | { errors: string[] };
+
+// The namespaces whose exact source the active contract already uses. A lock behind its sources
+// proves nothing about them, so then there are none.
+export function inForce(presetText: string | null, lockText: string | null, filesOf: Parameters<typeof compile>[1], versions: { engine: string; core: string }, next: Preset): ReadonlySet<string> {
+  if (presetText === null || lockText === null) return new Set();
+  const active = compile(presetText, filesOf, versions);
+  if ("errors" in active || active.text !== lockText.replaceAll("\r\n", "\n")) return new Set();
+  const sources = (JSON.parse(presetText) as Preset).sources;
+  return new Set(next.sources.filter((s) => sources.some((was) => equal(was, s))).map((s) => s.ns));
+}
+
+// Rules of the project's own packs whose pattern this engine cannot compile, with the reason.
+export function unreadableRules(lock: Lock, preset: Preset): { id: string; reason: string }[] {
+  const own = new Set(preset.sources.filter((s) => s.kind === "path" || s.kind === "git").map((s) => s.ns));
+  return lock.rules.filter((rule) => own.has(nsOf(rule.id))).flatMap((rule) => {
+    const reason = patternProblem(rule);
+    return reason === null ? [] : [{ id: rule.id, reason }];
+  });
+}
+
+function patternProblem(rule: LockRule): string | null {
+  for (const language of ruleLanguages(rule)) {
+    const patterns = rule.impl.kind === "pattern" ? rule.impl.patterns[language] ?? [] : patternsOf(rule.impl);
+    for (const grammar of language === "typescript" ? ["typescript", "tsx"] as const : [language]) for (const config of patterns) {
+      try { compilePattern(config, grammar); }
+      catch (e) { // fail-closed: a pattern that does not compile is reported, never taken as checked
+        return (e as Error).message;
+      }
+    }
+  }
+  return null;
+}
+
 export function validateContract(input: {
   presetText: string; filesOf: (source: Preset["sources"][number]) => Files | null;
   versions: { engine: string; core: string }; now: Clock;
-}): ReturnType<typeof compile> {
+  // Namespaces whose rules the project already lives with: their fixture problems are returned in
+  // `carried` for the review instead of refusing the contract. Every other source stays strict.
+  carry?: ReadonlySet<string>;
+}): Validated {
   const result = compile(input.presetText, input.filesOf, input.versions);
   if ("errors" in result) return result;
   const preset = JSON.parse(input.presetText) as Preset;
-  const errors: string[] = [];
+  const errors: string[] = [], carried: string[] = [];
   for (const source of preset.sources.filter((s) => s.kind !== "builtin")) {
+    const problems = input.carry?.has(source.ns) === true && source.kind !== "library" ? carried : errors;
     const files = input.filesOf(source);
     if (files === null) { errors.push(`${source.ns}: source not found`); continue; }
     const listed = listChecks(files);
     if ("errors" in listed) { errors.push(...listed.errors); continue; }
     for (const id of listed.ids) {
       const run = testCheck(files, id, input.now);
-      if (!run.ok) errors.push(...run.lines.filter((line) => !line.startsWith("ok")));
+      if (!run.ok) problems.push(...run.lines.filter((line) => !line.startsWith("ok")));
     }
   }
-  return errors.length === 0 ? result : { errors };
+  return errors.length === 0 ? { ...result, ...(carried.length === 0 ? {} : { carried }) } : { errors };
 }

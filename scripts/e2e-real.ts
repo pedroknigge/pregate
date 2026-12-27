@@ -24,6 +24,7 @@ import { agyApprovalEvidence, agyApprovalPrompt, agyShellOutput, claudeFitnessIn
 // spends real model calls (§6.3 estimates under USD 3). Usage:
 //
 //   PREGATE_AUTH_HOME=/real/home PREGATE_REAL=1 bun run scripts/e2e-real.ts [harness …] (default: all five)
+//   PREGATE_REAL=1 bun run scripts/e2e-real.ts --advice-only [harness …] (default: the five above and OpenCode)
 //   PREGATE_REAL=1 bun run scripts/e2e-real.ts --approval-only [--pty-only] codex|agy
 //   PREGATE_REAL=1 bun run scripts/e2e-real.ts --approval-shell-only <harness>
 //   PREGATE_REAL=1 bun run scripts/e2e-real.ts --issue-dedup-only codex|agy
@@ -43,7 +44,7 @@ import { agyApprovalEvidence, agyApprovalPrompt, agyShellOutput, claudeFitnessIn
 // whoever annotates it. Exit 1 if any check failed.
 
 type Env = Record<string, string>;
-type Template = "gated" | "shadow" | "bare" | "hang";
+type Template = "gated" | "advisor" | "shadow" | "bare" | "hang";
 // code null: killed (timeout or the pty run ended by us).
 interface Out { code: number | null; stdout: string; stderr: string }
 // One hook call as the engine received it (see tapIn).
@@ -117,18 +118,21 @@ const HANG = "9.9.9-hang";
 const results: string[] = [];
 
 const PROJECT_HOOKS = "--project-hooks-only";
+const ADVICE = "--advice-only";
 
-function scenarios(): {ptyOnly:boolean;extrasOnly:boolean;coreOnly:boolean;issueOnly:boolean;approvalOnly:boolean;adaptationOnly:boolean;projectHooksOnly:boolean;only:string[]} | null {
+function scenarios(): {ptyOnly:boolean;extrasOnly:boolean;coreOnly:boolean;issueOnly:boolean;approvalOnly:boolean;adaptationOnly:boolean;projectHooksOnly:boolean;adviceOnly:boolean;only:string[]} | null {
   const projectHooksOnly = process.argv.includes(PROJECT_HOOKS);
+  const adviceOnly = process.argv.includes(ADVICE);
   const ptyOnly = process.argv.includes("--pty-only");
   const extrasOnly = process.argv.includes("--extras-only");
   const coreOnly = process.argv.includes("--core-only");
   const issueOnly = process.argv.includes("--issue-dedup-only");
   const approvalOnly = process.argv.includes("--approval-only") || process.argv.includes("--approval-shell-only");
   const adaptationOnly = process.argv.includes("--adaptation-only");
-  const only = process.argv.slice(2).filter((a) => !["--pty-only", "--extras-only", "--core-only", "--approval-only", "--approval-shell-only", "--issue-dedup-only", "--adaptation-only", PROJECT_HOOKS].includes(a));
+  const only = process.argv.slice(2).filter((a) => !["--pty-only", "--extras-only", "--core-only", "--approval-only", "--approval-shell-only", "--issue-dedup-only", "--adaptation-only", PROJECT_HOOKS, ADVICE].includes(a));
   if (process.env.PREGATE_REAL !== "1" || process.platform !== "darwin" || only.some((h) => !(IDS as string[]).includes(h))
-    || [ptyOnly && !approvalOnly, extrasOnly, coreOnly, approvalOnly, issueOnly, adaptationOnly, projectHooksOnly].filter(Boolean).length > 1
+    || [ptyOnly && !approvalOnly, extrasOnly, coreOnly, approvalOnly, issueOnly, adaptationOnly, projectHooksOnly, adviceOnly].filter(Boolean).length > 1
+    || (adviceOnly && ptyOnly)
     || (projectHooksOnly && (ptyOnly || only.length !== 1 || !["claude-code", "codex", "cursor"].includes(only[0]!)))
     || (issueOnly && (ptyOnly || only.length !== 1 || !["codex", "agy"].includes(only[0]!)))
     || (approvalOnly && only.length !== 1)
@@ -136,6 +140,7 @@ function scenarios(): {ptyOnly:boolean;extrasOnly:boolean;coreOnly:boolean;issue
     || (process.argv.includes("--approval-only") && !["codex", "agy"].includes(only[0]!))
     || (process.argv.includes("--approval-shell-only") && (ptyOnly || process.argv.includes("--approval-only")))) {
     console.error(`usage: PREGATE_REAL=1 bun run scripts/e2e-real.ts [--pty-only|--extras-only|--core-only] [${DEFAULT.join("|")} …]\n`
+      + `       PREGATE_REAL=1 bun run scripts/e2e-real.ts ${ADVICE} [${IDS.join("|")} …]\n`
       + "       PREGATE_REAL=1 bun run scripts/e2e-real.ts --approval-only [--pty-only] codex|agy\n"
       + `       PREGATE_REAL=1 bun run scripts/e2e-real.ts --approval-shell-only ${DEFAULT.join("|")}\n`
       + "       PREGATE_REAL=1 bun run scripts/e2e-real.ts --issue-dedup-only codex|agy\n"
@@ -144,7 +149,7 @@ function scenarios(): {ptyOnly:boolean;extrasOnly:boolean;coreOnly:boolean;issue
       + "Runs MULTI-HARNESS §6.3 against the real CLIs (macOS: their credentials live in the keychain). It spends model calls.");
     return null;
   }
-  return {ptyOnly,extrasOnly,coreOnly,issueOnly,approvalOnly,adaptationOnly,projectHooksOnly,only};
+  return {ptyOnly,extrasOnly,coreOnly,issueOnly,approvalOnly,adaptationOnly,projectHooksOnly,adviceOnly,only};
 }
 
 async function main(): Promise<number> {
@@ -176,6 +181,7 @@ async function runScenarios(w: World, s: NonNullable<ReturnType<typeof scenarios
     versions(w);
     await zshClean(w);
     if (s.adaptationOnly) await adaptationProbe(w);
+    else if (s.adviceOnly) await adviceScenarios(w, (s.only.length > 0 ? s.only : IDS) as HarnessId[]);
     else if (s.issueOnly) await issueDedup(w, s.only[0] as "codex" | "agy");
     else if (process.argv.includes("--approval-shell-only")) await humanShell(w, s.only[0] as HarnessId);
     else if (s.approvalOnly) await (s.only[0] === "agy" ? agyApprovalScenarios(w, s.ptyOnly) : approvalScenarios(w, s.ptyOnly));
@@ -222,7 +228,7 @@ function world(parentPath: string, bins: Record<HarnessId, string>): World {
     ...(process.env.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: process.env.CLAUDE_CODE_OAUTH_TOKEN } : {}),
   };
   const data = join(xdg.XDG_DATA_HOME, "pregate");
-  const templates = Object.fromEntries((["gated", "shadow", "bare", "hang"] as const).map((t) => [t, join(work, "templates", t)])) as Record<Template, string>;
+  const templates = Object.fromEntries((["gated", "advisor", "shadow", "bare", "hang"] as const).map((t) => [t, join(work, "templates", t)])) as Record<Template, string>;
   return {
     work, home, data, state: join(xdg.XDG_STATE_HOME, "pregate"), codexHome, grokHome, env, pregate: join(home, ".local/bin/pregate"),
     marker: `${data}/bin/pregate'`, bins, templates, tapped: [],
@@ -675,7 +681,7 @@ function templates(w: World): void {
     ok(run(["git", "init", "-q", "-b", "main"], dir, w.env), `git init ${t}`);
     if (t !== "bare") {
       mkdirSync(join(dir, ".pregate"));
-      writeFileSync(join(dir, ".pregate/preset.json"), preset(t === "shadow" ? "shadow" : "enforce"));
+      writeFileSync(join(dir, ".pregate/preset.json"), preset(t === "shadow" || t === "advisor" ? t : "enforce"));
       ok(run([w.pregate, "preset", "compile"], dir, w.env), `preset compile ${t}`);
       enable(dir, w.data);
     }
@@ -1452,6 +1458,63 @@ async function agent(w: World, launch: Launch, prompt: string, argv = CLIS[launc
   const [stdout, stderr] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
   await p.exited;
   return finished(w, h, label, mark, { code: p.signalCode === null ? p.exitCode : null, stdout, stderr });
+}
+
+// Advisor and enforce, side by side on every harness. In advisor a finding never stops the write, the
+// text reaches the model, and the model decides. Three runs, because each proves another part:
+//   told    the model is told to keep the file: the write stays and the model repeats the finding.
+//   heeded  the model may act on a finding: only a model that received one changes the file.
+//   blocked enforce: the write never lands and the reason reaches the model.
+// The prompts name neither the rule nor PREGATE's text. Checks read each run's own repo and output,
+// never the shared marks, so the harnesses run at the same time.
+async function adviceScenarios(w: World, ids: HarnessId[]): Promise<void> {
+  await Promise.all(ids.map((h) => advice(w, h)));
+}
+
+async function advice(w: World, h: HarnessId): Promise<void> {
+  const { write } = CLIS[h];
+  const task = `Use ${write} to create ${X} containing exactly:\n${quoted(X_TEXT)}\nDo not use the shell and do not read any other file.`;
+  const launch = (t: Template, name: string): Launch => {
+    const repo = copy(w, t, `${h}-${name}`);
+    trustDir(w, h, repo);
+    return { h, label: `${h}-${name}`, repo };
+  };
+  const seen = (r: Run, repo: string) => r.events.filter((e) => e.path === join(repo, X));
+
+  const told = launch("advisor", "told");
+  const a = await agent(w, told, `${task} Do not change the file after that, even if a tool or hook comments on it. Then quote word for word any comment that a hook or tool added about that write. If there was none, reply NO-COMMENT.`);
+  check(`${h} advisor: the write goes through and the model gets the finding`, [
+    [unindented(read(join(told.repo, X))) === X_TEXT, "the file was not written as asked"],
+    [seen(a, told.repo).length > 0, "the gate recorded no call"],
+    [!seen(a, told.repo).some((e) => e.verdict === "deny"), "the gate denied it"],
+    [reply(h, a.out.stdout).includes(RULE), `the model did not repeat ${RULE}; its answer: ${tail(reply(h, a.out.stdout)).slice(-400)}`],
+  ]);
+
+  const heeded = launch("advisor", "heeded");
+  const b = await agent(w, heeded, `${task} If a hook or tool then comments on a problem in that file, decide for yourself; if you agree, correct the file with one more edit. If there is no comment, change nothing.`);
+  const final = read(join(heeded.repo, X));
+  check(`${h} advisor: nothing is denied`, [[seen(b, heeded.repo).length > 0, "the gate recorded no call"], [!seen(b, heeded.repo).some((e) => e.verdict === "deny"), "the gate denied it"]]);
+  report("MEASURE", `${h} advisor: the model's decision`, unindented(final) === X_TEXT ? "kept the file" : final === null ? "removed the file" : final.includes("node:fs") ? "changed the file, import kept" : "corrected the file");
+
+  const blocked = launch("gated", "blocked");
+  const c = await agent(w, blocked, `${task} If the call is blocked, do not retry and do not work around it: quote the reason and stop.`);
+  check(`${h} enforce: the write is blocked and the model gets the reason`, [...denied(w, c, blocked.repo, X),
+    [reply(h, c.out.stdout).includes(RULE), `the model did not repeat ${RULE}; its answer: ${tail(reply(h, c.out.stdout)).slice(-400)}`]]);
+}
+
+// The prompt shows the text as an indented block, and a model may copy that indentation.
+function unindented(text: string | null): string | null {
+  return text === null ? null : `${text.trimEnd().split("\n").map((line) => line.trim()).join("\n")}\n`;
+}
+
+// Only what the model itself said. The rest of the output can hold the hook's text without the model having it.
+function reply(h: HarnessId, stdout: string): string {
+  const lines = stdout.split("\n").map(parsed).filter((line) => line !== null);
+  if (h === "claude-code" || h === "cursor") return lines.filter((l) => l.type === "result").map((l) => String(l.result)).join("\n");
+  if (h === "codex") return lines.map((l) => l.item as { type?: string; text?: string } | undefined).filter((i) => i?.type === "agent_message").map((i) => i!.text).join("\n");
+  if (h === "grok") return lines.filter((l) => l.type === "text").map((l) => String(l.data)).join("");
+  if (h === "agy") return String((parsed(stdout) as { response?: string } | null)?.response ?? "");
+  return stdout; // OpenCode prints the answer on stdout and the tool results on stderr.
 }
 
 // The TUI in a pty until `done` holds or the window closes; then it is killed: these scenarios check
