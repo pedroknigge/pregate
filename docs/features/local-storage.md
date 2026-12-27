@@ -4,7 +4,7 @@ These commands are in 0.0.20. Linux and Windows builds stay experimental until n
 
 PREGATE's session state can contain complete local source text. It is not a
 hash-only log. Session retention is explicit: session records do not expire or
-get deleted automatically. The opt-in [audit cache](whole-project-audit.md#incremental-audits-and-checkpoint-resume)
+get deleted automatically. The [audit cache](whole-project-audit.md#incremental-audits-and-checkpoint-resume)
 is disposable and has separate automatic byte/project limits.
 
 ## Inspect what is retained

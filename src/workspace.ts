@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, statSync, type Dirent, type Stats } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { enabled } from "./consent.ts";
 import { canonical, findRoot } from "./disk.ts";
@@ -43,17 +43,16 @@ export function listedPaths(root: string): string[] | null {
   catch { return null; }
 }
 
-export function workspaceRegularFile(root: string, rel: string): boolean {
-  return regularPath(root, rel.split("/"));
-}
-
-function regularPath(root: string, parts: string[]): boolean {
+// `real` keeps the folders already seen to be no link, for a caller that asks about a whole tree.
+export function workspaceRegularFile(root: string, rel: string, real = new Set<string>()): boolean {
   try {
-    for (let i = 1; i <= parts.length; i++) {
-      const stat = lstatSync(join(root, ...parts.slice(0, i)));
-      if (i === parts.length ? !stat.isFile() : !stat.isDirectory()) return false;
+    for (let end = rel.indexOf("/"); end >= 0; end = rel.indexOf("/", end + 1)) {
+      const dir = rel.slice(0, end);
+      if (real.has(dir)) continue;
+      if (!lstatSync(join(root, dir)).isDirectory()) return false;
+      real.add(dir);
     }
-    return true;
+    return lstatSync(join(root, rel)).isFile();
   } catch (e) {
     if (["ENOENT", "ENOTDIR"].includes((e as NodeJS.ErrnoException).code ?? "")) return false;
     throw e;
@@ -73,11 +72,79 @@ export function contextFile(rel: string): boolean {
   return grammarOf(rel) !== null || rel.endsWith(".json") || /(^|\/)(go\.(mod|work)|Cargo\.toml|\.cargo\/config(?:\.toml)?)$/.test(rel);
 }
 
-export function workspacePaths(root: string, keep: (rel: string) => boolean = contextFile, skipDir?: (rel: string) => boolean): string[] {
+// What the project's folders held when one command listed them, relative to the root. Every walk and
+// probe of that command shares it, so a folder is read once.
+export interface Folders {
+  entries(rel: string): Dirent[];
+  // True when a listed folder proves that no regular file is at `rel`; false says nothing.
+  absent(rel: string): boolean;
+  // Whether every listed folder still holds what was listed.
+  same(): boolean;
+}
+
+// `watched`: the caller asks `same` at the end, so each folder's mark is taken as it is listed.
+export function projectFolders(root: string, watched = false): Folders {
+  const listed = new Map<string, { entries: Dirent[]; mark: string | null }>(), names = new Map<string, Map<string, Dirent> | null>();
+  const pathOf = (rel: string): string => rel === "" ? root : `${root}/${rel}`;
+  const entries = (rel: string): Dirent[] => {
+    const known = listed.get(rel);
+    if (known) return known.entries;
+    // The mark comes first: a change between the two calls then shows as a difference.
+    const mark = watched ? markOf(statSync(pathOf(rel)), Date.now()) : null, found = readdirSync(pathOf(rel), { withFileTypes: true });
+    listed.set(rel, { entries: found, mark });
+    return found;
+  };
+  const namesIn = (rel: string): Map<string, Dirent> | null => {
+    const known = names.get(rel);
+    if (known !== undefined) return known;
+    const found = listed.get(rel)?.entries;
+    const map = found?.every((entry) => PLAIN_NAME.test(entry.name)) ? new Map(found.map((entry) => [entry.name.toLowerCase(), entry])) : null;
+    if (found) names.set(rel, map);
+    return map;
+  };
+  return {
+    entries,
+    absent: (rel) => {
+      for (let start = 0; ;) {
+        const end = rel.indexOf("/", start), last = end < 0, name = last ? rel.slice(start) : rel.slice(start, end);
+        const folder = namesIn(start === 0 ? "" : rel.slice(0, start - 1));
+        if (folder === null || !PLAIN_NAME.test(name)) return false;
+        const entry = folder.get(name.toLowerCase());
+        if (entry === undefined) return true;
+        // Another spelling of a listed name is a file on some file systems: the disk answers.
+        if (entry.name !== name) return false;
+        if (last) return entry.isDirectory();
+        if (entry.isFile()) return true;
+        start = end + 1;
+      }
+    },
+    same: () => [...listed].every(([rel, { entries, mark }]) => {
+      try {
+        if (mark !== null) return markOf(statSync(pathOf(rel)), Infinity) === mark;
+        const kinds = (list: Dirent[]): string => JSON.stringify(list.map((entry) => [entry.name, entry.isFile(), entry.isDirectory()]).sort());
+        return kinds(readdirSync(pathOf(rel), { withFileTypes: true })) === kinds(entries);
+      } catch { return false; /* fail-closed: a folder that cannot be read again is not the same */ }
+    }),
+  };
+}
+
+// Names every file system compares as they are written, except for ASCII case. Windows also opens a
+// file by a short name with `~`, and drops a final dot or space.
+const PLAIN_NAME = /^[\w@$()[\]{}+,=#%&!^'; .-]*[\w@$()[\]{}+,=#%&!^';-]$/;
+
+// What a file or folder looked like at `at`. Every write moves its change time, which no tool can set
+// back, so the same mark later is the same content. null when the last change was too recent: a second
+// one in the same clock tick would leave the same mark, so the caller compares the content itself.
+const SETTLED_MS = 3000;
+export function markOf(stat: Stats, at: number): string | null {
+  return stat.ctimeMs > at - SETTLED_MS ? null : `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+}
+
+export function workspacePaths(root: string, keep: (rel: string) => boolean = contextFile, skipDir?: (rel: string) => boolean, folders = projectFolders(root)): string[] {
   const paths: string[] = [];
   let hasBuild = false;
   const walk = (rel: string): void => {
-    for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
+    for (const entry of folders.entries(rel)) {
       if (entry.name === "target" && entry.isDirectory() && existsSync(join(root, rel, "Cargo.toml"))) continue;
       if (SKIP.has(entry.name)) {
         hasBuild ||= entry.name === "build" && entry.isDirectory();

@@ -9,9 +9,9 @@ No Git repository or machine-local consent is required for this read-only audit.
 pregate audit
 pregate audit --json
 pregate audit --repo /path/to/project --json
-pregate audit --incremental --plan --json
+pregate audit --plan --json
 pregate audit --fresh --json
-pregate audit --incremental --jsonl > audit.jsonl
+pregate audit --jsonl > audit.jsonl
 pregate audit --sarif > audit.sarif
 pregate audit --strict
 ```
@@ -130,30 +130,44 @@ representative benchmarks and unchanged correctness/coverage.
 
 ## Incremental audits and checkpoint resume
 
-`audit --incremental` reuses complete file-analysis results after checking the
+`audit` reuses complete file-analysis results after checking the
 normalized source content and every dependency/configuration input read during
 that analysis, including absent files. Imports, barrel exports and configuration
-changes invalidate affected importers. A changed contract, inventory or evaluator
-implementation starts a new cache. The build-time evaluator identity includes
+changes invalidate affected importers, and so does a new file at a path that an
+import looked for. A changed contract or evaluator implementation starts a new cache. The build-time evaluator identity includes
 source, schemas, executable parser inputs and Bun version, even for development
 builds sharing an engine version.
 
 Every invocation still walks the current inventory, verifies the complete
 contract, checks coverage, detects read/tree changes and evaluates project fitness.
-Missing proof remains unverified. Enforcement through hooks or `check` does not
-read this cache. `audit` without cache flags remains cold; `audit --fresh` performs
-a cold audit and refreshes the cache. It also works with `--incremental`.
+Missing proof remains unverified. Hooks do not read this cache, and `check --all`
+keeps results of its own under the same conditions. `audit --fresh` performs
+a cold audit and refreshes the cache. `--incremental` names the default and is
+still accepted.
 
-Atomic checkpoints are saved after each 32 newly evaluated files and at normal
-completion. Run the same command to resume an interrupted audit: valid completed
+The worktrees of one repository share their results. Each worktree writes its own
+file. When that file does not exist, or 32 files have no valid result in it, the run
+also looks in the most recent files of the other worktrees that have the same
+contract and evaluator, three at most. The conditions do not change: the file and
+each input that its analysis read must have the same content in this worktree. Thus
+a new worktree evaluates only the files that are different. A clone is another
+repository and shares nothing.
+
+Every source is read and hashed on each run. At the end, a file or folder whose
+change time is older than the run by more than three seconds and has not moved is
+known to be the same; any other one is read again.
+
+Atomic checkpoints are saved after 32 newly evaluated files, then each time a
+quarter more is done, and at normal completion. Run the same command to resume an interrupted audit: valid completed
 entries are reused, unfinished files are evaluated. A checkpoint is not a
 completed audit. Transient I/O and regex-budget failures are not cached; syntax
 and import-resolution diagnostics can be reused when all inputs remain equal.
 
 The protected local state directory's `audits/` contains disposable JSON
 checkpoints with hashes, finding locations/symbols, diagnostics and repair text,
-but no source-file bodies. Persisted project files are capped at 4 MiB each;
-checkpoint writes retain at most 64 recently written project files. Oversized
+but no source-file bodies. Persisted project files are capped at 16 MiB each;
+checkpoint writes retain at most 64 recently written project files, and at most
+eight of them for the worktrees of one repository. Oversized
 individual entries and external-root dependencies are evaluated without reuse.
 Previously loaded entries remain available while the bounded write set changes,
 so a tree larger than the cache can still reuse its retained subset. These are
@@ -163,7 +177,7 @@ reuse; input validation still applies. Interrupted temporary files are outside
 the retained-project-file count.
 
 JSON `incremental` reports the evaluator identity, reused/evaluated/invalidated
-files, retained entries, checkpoint-write outcome, cache errors and limits. Text
+files, how many of the reused ones came from other worktrees (`reusedFromWorktrees`), retained entries, checkpoint-write outcome, cache errors and limits. Text
 shows work counts. Invalid or unavailable caches fall back to analysis. See
 tests, resume evidence and cold/warm measurements.
 
@@ -177,7 +191,7 @@ exit code. See [maintainability progression](maintainability-and-bulk-audit.md).
 ## Streaming results
 
 Use `audit --jsonl` to receive newline-delimited JSON during analysis. Combine it
-with `--repo`, `--incremental` or `--fresh`. It cannot be combined with `--json`
+with `--repo` or `--fresh`. It cannot be combined with `--json`
 or `--plan`; ranked plans require the complete buffered report.
 
 All records have `schemaVersion: 1` and a `type`:

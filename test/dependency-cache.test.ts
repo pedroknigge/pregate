@@ -75,3 +75,24 @@ test("CLI stdin checks persist cold resolver reads and retain warm unchanged-imp
   expect(warm.exitCode).toBe(1);
   expect(warm.stdout.toString()).toBe(cold.stdout.toString());
 }), 30_000);
+
+test("a new worktree starts from the signed reads of its repository; a clone or an altered file does not", () => isolated(root => {
+  const context = sha256("contract"), source = 'import "./value";', reads = new Map([["src/value.ts", sha256("export const value = 1;")]]);
+  const git = (...args: string[]) => {
+    const run = Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: root, stderr: "pipe" });
+    if (run.exitCode !== 0) throw new Error(run.stderr.toString());
+  };
+  mkdirSync(root, { recursive: true });
+  git("init", "-q"); git("commit", "-qm", "base", "--allow-empty");
+  git("worktree", "add", "-q", "--detach", root + "-tree"); git("clone", "-q", root, root + "-clone");
+  const cache = openDependencyCache(root);
+  rememberDependencyInputs(cache, "src/use.ts", source, context, { inputs: reads }); saveDependencyCache(cache);
+  const tree = openDependencyCache(root + "-tree");
+  expect(cachedDependencyInputs(tree, "src/use.ts", source, context, { hash: path => reads.get(path)! })).not.toBeNull();
+  expect(cachedDependencyInputs(tree, "src/use.ts", source, context, { hash: () => sha256("another branch") })).toBeNull();
+  expect(openDependencyCache(root + "-clone").entries.size).toBe(0);
+  const text = readFileSync(cache.file, "utf8"), saved = JSON.parse(text);
+  saved.entries[0].inputs = []; saved.digest = sha256(JSON.stringify(saved.entries));
+  writeFileSync(cache.file, JSON.stringify(saved));
+  expect(openDependencyCache(root + "-tree").entries.size).toBe(0);
+}));

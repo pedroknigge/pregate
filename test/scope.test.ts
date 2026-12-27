@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { detectExclusions, gitignoreDirectories, gitmodulesPaths, type DirFacts, type ExcludeCandidate, type ExcludeFacts } from "../src/scope.ts";
 import { scanExclusions } from "../src/exclude-scan.ts";
 import { inScope } from "../src/paths.ts";
+import { projectFolders } from "../src/workspace.ts";
 import type { Lock } from "../src/types.ts";
 
 function dir(path: string, over: Partial<DirFacts> = {}): DirFacts {
@@ -132,6 +133,9 @@ test("gitignore directory patterns name only folders that exist", () => {
     "coverage", "dist", "secret", "src/dist", "vendor", "web/coverage",
   ]);
   expect(gitignoreDirectories("/dist/\n", "packages/app", ["packages/app/dist", "other/dist"])).toEqual(["packages/app/dist"]);
+  // A nested file speaks only for the folders below it.
+  expect(gitignoreDirectories("cache/\n", "packages/app", ["cache", "packages/app/cache", "packages/app/src/cache", "packages/application/cache"]))
+    .toEqual(["packages/app/cache", "packages/app/src/cache"]);
   expect(gitmodulesPaths('[submodule "dep"]\n\tpath = libs/dep\n\tpath = ../outside\n')).toEqual(["libs/dep"]);
 });
 
@@ -154,6 +158,20 @@ test("a real tree reports generated headers, a gitignored folder and a Cargo tar
   expect(at(found, "scratch").reason).toBe("listed in .gitignore");
   expect(at(found, "pkg/target").reason).toBe("dependency directory");
   expect(found.some((item) => item.path === "src")).toBe(false);
+});
+
+test("a folder known to hold a plain source file gives the same proposals, and a mixed folder is not generated", () => {
+  const root = mkdtempSync(join(tmpdir(), "pregate-plain-")), policy = { layerGlobs: ["src/**"], excludeGlobs: [] };
+  const put = (path: string, text: string) => { mkdirSync(join(root, path, ".."), { recursive: true }); writeFileSync(join(root, path), text); };
+  put("api/a.ts", "// @generated\nexport {};\n"); put("api/b.ts", "// @generated\nexport {};\n");
+  put("mixed/a.ts", "// @generated\nexport {};\n"); put("mixed/b.ts", "export {};\n"); put("dist/a.js", "export {};\n"); put("src/a.ts", "export {};\n");
+  const cold = scanExclusions(root, policy);
+  expect(at(cold, "api").reason).toBe("generated output");
+  expect(cold.some((item) => item.path === "mixed")).toBe(false);
+  expect(scanExclusions(root, policy, { folders: projectFolders(root), plain: new Set(["mixed", "dist", "src"]) })).toEqual(cold);
+  // A layer glob that can cover any folder leaves nothing to propose, so the tree is not read.
+  const unread = { ...projectFolders(root), entries: () => { throw new Error("read"); } };
+  expect(scanExclusions(root, { layerGlobs: ["**/domain/**"], excludeGlobs: [] }, { folders: unread, plain: new Set() })).toEqual([]);
 });
 
 test("inScope skips an accepted folder and still analyzes source", () => {

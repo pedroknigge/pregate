@@ -39,6 +39,16 @@ describe("matches (A26)", () => {
   for (const [glob, rel, expected] of cases) test(`${glob} ~ ${rel}`, () => expect(matches(glob, rel)).toBe(expected));
 });
 
+test("ruleApplies answers for the rule and the file it is asked about, in any order", () => {
+  const rule = (paths: string[], exclude: string[] = [], within?: string[]) => ({ params: { paths, exclude, ...(within ? { within } : {}) } });
+  const rules = [rule(["**"]), rule(["src/**"]), rule(["src/**"]), rule(["src/**"], ["src/a.ts"]), rule(["**"], [], ["src/b/**"])];
+  const expected: Record<string, boolean[]> = { "src/a.ts": [true, true, true, false, false], "src/b/c.ts": [true, true, true, true, true], "test/a.ts": [true, false, false, false, false] };
+  for (const rel of ["src/a.ts", "test/a.ts", "src/a.ts", "src/b/c.ts"]) {
+    expect(rules.map((r) => ruleApplies(r, rel))).toEqual(expected[rel]!);
+    expect(rules.map((r) => ruleApplies(r, rel))).toEqual(expected[rel]!);
+  }
+});
+
 describe("ruleApplies with a literal bracket path (#66)", () => {
   const page = "src/app/(dashboard)/sales/[view]/[[...rest]]/page.tsx";
   const rule = (exclude: string[]) => ({ params: { paths: ["src/**/*.tsx"], exclude } });

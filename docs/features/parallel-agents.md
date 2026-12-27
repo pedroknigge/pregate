@@ -18,6 +18,19 @@ A checkout nested inside the project, such as an agent worktree or a vendored cl
 is never reported as the outer project's stale lock. A worktree that has been removed
 is skipped at Stop.
 
+## Worktrees share work, not verdicts
+
+`pregate audit` and `pregate check --all` in a new worktree start from the results of
+the other worktrees of the repository, and evaluate only the files that are different.
+The record of import reads that hooks and `check` use starts the same way. Each saved
+result is compared with the files of this worktree before it counts, and it applies only
+to the same contract and the same PREGATE build.
+
+PREGATE still judges each worktree alone, because each one can have different code and a
+different contract. There is no common process and no lock: agents in several worktrees can
+run at the same time, and each one writes only its own file. See
+[incremental audits](whole-project-audit.md#incremental-audits-and-checkpoint-resume).
+
 ## Subagents are checked when they finish
 
 In Claude Code and Codex, `SubagentStop` checks each subagent on the files it edited, when it

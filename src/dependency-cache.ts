@@ -1,9 +1,12 @@
 import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
+import { savedBeside } from "./audit-cache.ts";
+import { repositoryKey } from "./consent.ts";
 import { absolutePath, slash } from "./paths.ts";
 import { sha256, stateDir } from "./state.ts";
 import type { DependencyGraph } from "./dependencies.ts";
 
+const VERSION = 2;
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_PROJECTS = 32;
 // Bump when import extraction, candidate filtering or resolver reads change.
@@ -34,16 +37,24 @@ export function openDependencyCache(root: string): DependencyCache {
 
 function loadSavedEntries(cache: DependencyCache): void {
   try {
-    if (!existsSync(cache.file)) return;
-    const saved = readSaved(cache.file);
-    if (saved.version !== 1 || saved.resolver !== RESOLVER || saved.root !== cache.root || !Array.isArray(saved.entries)) return;
+    // A new worktree starts from the reads of the last one saved in its repository: every read is
+    // compared with this worktree before it counts.
+    const own = existsSync(cache.file), file = own ? cache.file : savedBeside(cache.file, headOf(cache.root))[0];
+    if (file === undefined) return;
+    const saved = readSaved(file);
+    if (saved.version !== VERSION || saved.resolver !== RESOLVER || typeof saved.root !== "string" || !Array.isArray(saved.entries)
+      || (own ? saved.root !== cache.root : saved.repository !== repositoryKey(cache.root))) return;
     const entriesJson = JSON.stringify(saved.entries);
     if (saved.digest !== sha256(entriesJson) || !saved.entries.every(validEntry)
-      || saved.signature !== signature(cache, entriesJson, false)) return;
+      || saved.signature !== signature(cache.file, saved.root, entriesJson, false)) return;
     for (const entry of saved.entries as DependencyInputs[]) {
       cache.entries.set(entry.path, entry); cache.bytes += entryBytes(entry);
     }
   } catch { cache.stats.error = "Dependency cache unavailable; resolver reads will be rebuilt."; }
+}
+
+function headOf(root: string): string {
+  return `"version":${VERSION},"resolver":${JSON.stringify(RESOLVER)},"repository":"${repositoryKey(root)}",`;
 }
 
 function readSaved(file: string) {
@@ -112,16 +123,20 @@ export function saveDependencyCache(cache: DependencyCache): void {
 function writeCheckpoint(cache: DependencyCache, entries: DependencyInputs[], folder: string, temporary: string): void {
   try {
     mkdirSync(folder, { recursive: true });
-    const entriesJson = JSON.stringify(entries), digest = sha256(entriesJson), sig = signature(cache, entriesJson, true);
-    const text = `{"version":1,"resolver":${JSON.stringify(RESOLVER)},"root":${JSON.stringify(cache.root)},"entries":${entriesJson},"digest":${JSON.stringify(digest)},"signature":${JSON.stringify(sig)}}`;
+    const entriesJson = JSON.stringify(entries), digest = sha256(entriesJson), sig = signature(cache.file, cache.root, entriesJson, true);
+    const text = `{${headOf(cache.root)}"root":${JSON.stringify(cache.root)},"entries":${entriesJson},"digest":${JSON.stringify(digest)},"signature":${JSON.stringify(sig)}}`;
     if (Buffer.byteLength(text) > MAX_BYTES) { cache.stats.error = "Dependency cache byte budget reached; resolution remains valid."; return; }
     const files = readdirSync(folder).filter(path => /^[0-9a-f]{64}\.json$/.test(path)).map(path => join(folder, path))
-      .filter(path => path !== cache.file).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-    for (const file of files.slice(MAX_PROJECTS - 1)) rmSync(file);
+      .filter(path => path !== cache.file).sort((a, b) => modified(b) - modified(a));
+    for (const file of files.slice(MAX_PROJECTS - 1)) rmSync(file, { force: true });
     writeFileSync(temporary, text, { mode: 0o600 }); renameSync(temporary, cache.file); chmodSync(cache.file, 0o600);
     cache.dirty = false; cache.stats.persisted = true;
   } catch { cache.stats.error = "Dependency cache checkpoint unavailable; resolution remains valid."; }
   finally { removeTemporary(cache, temporary); }
+}
+
+function modified(file: string): number {
+  return statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0; // another process can trim at the same time
 }
 
 function removeTemporary(cache: DependencyCache, temporary: string): void {
@@ -131,11 +146,11 @@ function removeTemporary(cache: DependencyCache, temporary: string): void {
 // A content checksum alone cannot prove that a graph lists every resolver read.
 // Authenticate engine-produced checkpoints with a separate key in protected
 // engine state. Whoever controls both files is the trusted local state owner.
-function signature(cache: DependencyCache, entriesJson: string, create: boolean): string {
-  const file = join(dirname(cache.file), "checkpoint.key");
+function signature(beside: string, root: string, entriesJson: string, create: boolean): string {
+  const file = join(dirname(beside), "checkpoint.key");
   if (create && !existsSync(file)) createCheckpointKey(file);
   const key = closingAfter(openSync(file, "r"), readCheckpointKey);
-  return new Bun.CryptoHasher("sha256", key).update(`[1,${JSON.stringify(RESOLVER)},${JSON.stringify(cache.root)},${entriesJson}]`).digest("hex");
+  return new Bun.CryptoHasher("sha256", key).update(`[${VERSION},${JSON.stringify(RESOLVER)},${JSON.stringify(root)},${entriesJson}]`).digest("hex");
 }
 
 function createCheckpointKey(file: string): void {

@@ -32,7 +32,7 @@ try {
   let reference = "";
   for (let i = 0; i < 5; i++) {
     const start = performance.now();
-    const result = Bun.spawnSync([binary, "audit", "--strict", "--json"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
+    const result = Bun.spawnSync([binary, "audit", "--strict", "--json", "--fresh"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
     wall.push(Math.round((performance.now() - start) * 10) / 10);
     maxRSS.push(result.resourceUsage.maxRSS);
     const report = JSON.parse(result.stdout.toString());
@@ -61,7 +61,7 @@ async function streamingSamples(binary: string, root: string, env: Record<string
 }
 
 function streamingAudit(binary: string, root: string, env: Record<string, string | undefined>) {
-  return Bun.spawn([binary, "audit", "--strict", "--jsonl"], { cwd: root, env, stdout: "pipe", stderr: "inherit", timeout: 120000 });
+  return Bun.spawn([binary, "audit", "--strict", "--jsonl", "--fresh"], { cwd: root, env, stdout: "pipe", stderr: "inherit", timeout: 120000 });
 }
 
 async function streamingSample(child: ReturnType<typeof streamingAudit>, start: number, complete: CompleteAudit) {
@@ -92,16 +92,17 @@ async function streamingSample(child: ReturnType<typeof streamingAudit>, start: 
 
 function incrementalSamples(binary: string, root: string, env: Record<string, string | undefined>, reference: string) {
   const samples = [];
+  rmSync(join(env.XDG_STATE_HOME!, "pregate/audits"), { recursive: true, force: true });   // the cold samples filled it
   for (const label of ["cache-cold", "warm-1", "warm-2", "warm-3", "one-file-change"]) {
     if (label === "one-file-change") {
       const file = join(root, "src/file99.ts");
       writeFileSync(file, readFileSync(file, "utf8").replace("a: number", "alpha: number").replace("a + b", "alpha + b"));
-      const cold = Bun.spawnSync([binary, "audit", "--strict", "--json"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
+      const cold = Bun.spawnSync([binary, "audit", "--strict", "--json", "--fresh"], { cwd: root, env: { ...env, XDG_STATE_HOME: `${env.XDG_STATE_HOME}-reference` }, stdout: "pipe", stderr: "pipe", timeout: 120000 });
       const report = JSON.parse(cold.stdout.toString());
       reference = JSON.stringify([report.findings, report.errors, report.fileHashes, report.fitness]);
     }
     const start = performance.now();
-    const result = Bun.spawnSync([binary, "audit", "--strict", "--json", "--incremental"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
+    const result = Bun.spawnSync([binary, "audit", "--strict", "--json"], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
     const wallMs = Math.round((performance.now() - start) * 10) / 10, report = JSON.parse(result.stdout.toString());
     if (result.exitCode !== 2 || JSON.stringify([report.findings, report.errors, report.fileHashes, report.fitness]) !== reference) throw new Error("Incremental audit differs from the complete audit");
     samples.push({ label, auditMs: report.elapsedMs, wallMs, ...report.incremental });

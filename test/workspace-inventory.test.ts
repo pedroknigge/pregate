@@ -7,7 +7,7 @@ import { compile } from "../src/compile.ts";
 import { LOCK, PRESET, sourcesOf, VERSIONS } from "../src/gate.ts";
 import { repoFiles } from "../src/init.ts";
 import { scopeCoverage } from "../src/onboard.ts";
-import { workspacePaths } from "../src/workspace.ts";
+import { projectFolders, workspacePaths, workspaceRegularFile } from "../src/workspace.ts";
 import { policyFixture } from "./policy-fixtures.ts";
 import { removeTree } from "./remove-tree.ts";
 
@@ -66,6 +66,52 @@ test("standalone build outputs remain excluded and broken Git never falls back t
     Bun.spawnSync(["git", "init", "-q", root]);
     process.env.GIT_CONFIG_COUNT = "invalid";
     expect(() => workspacePaths(root)).toThrow("Git could not inventory");
+  });
+});
+
+test("a listing proves a file absent only where every file system agrees", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pregate-folders-"));
+  const put = (rel: string) => { mkdirSync(dirname(join(root, rel)), { recursive: true }); writeFileSync(join(root, rel), ""); };
+  await removing(root, async () => {
+    put("src/a.ts"); put("src/lib/index.ts"); put("odd/caf\u00e9.ts");
+    symlinkSync(join(root, "src"), join(root, "linked"), "junction");
+    const folders = projectFolders(root);
+    expect(folders.absent("src/missing.ts")).toBe(false);   // nothing is listed yet
+    workspacePaths(root, () => true, undefined, folders);
+    for (const absent of ["missing.ts", "missing/x.ts", "src/missing.ts", "src/lib", "src/lib/a.ts", "src/a.ts/index.ts"]) expect([absent, folders.absent(absent)]).toEqual([absent, true]);
+    for (const unknown of ["src/a.ts", "src/A.ts", "SRC/a.ts", "linked/a.ts", "linked/missing.ts", "src/a~1.ts", "src/\u00e9.ts", "odd/missing.ts", "src/a.ts.", "src/../missing.ts", "src//a.ts"]) {
+      expect([unknown, folders.absent(unknown)]).toEqual([unknown, false]);
+    }
+    expect(folders.same()).toBe(true);
+    put("src/lib/new.ts");
+    expect(folders.same()).toBe(false);
+  });
+});
+
+test("a regular file is one with no link on its path, also when its folder was seen before", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pregate-regular-")), real = new Set<string>();
+  await removing(root, async () => {
+    mkdirSync(join(root, "src/lib"), { recursive: true }); writeFileSync(join(root, "src/lib/a.ts"), "");
+    symlinkSync(join(root, "src/lib"), join(root, "src/linked"), "junction");
+    for (const seen of [undefined, real, real]) {
+      const answers = ["src/lib/a.ts", "src/linked/a.ts", "src/lib", "src/lib/missing.ts", "src/lib/a.ts/x.ts"].map((rel) => workspaceRegularFile(root, rel, seen));
+      expect(answers).toEqual([true, false, false, false, false]);
+    }
+    expect([...real]).toEqual(["src", "src/lib"]);
+  });
+});
+
+test("an inventory reads a file only when its text is asked for", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pregate-lazy-"));
+  await removing(root, async () => {
+    writeFileSync(join(root, "a.ts"), "export const a = 1;"); writeFileSync(join(root, "b.ts"), "export const b = 1;"); writeFileSync(join(root, "c.rb"), "puts 1");
+    const files = repoFiles(root);
+    writeFileSync(join(root, "a.ts"), "export const a = 2;");
+    expect(files["a.ts"]).toBe("export const a = 2;");
+    writeFileSync(join(root, "a.ts"), "export const a = 3;");
+    expect(files["a.ts"]).toBe("export const a = 2;");   // one text for the whole command
+    expect({ ...files }).toEqual({ "a.ts": "export const a = 2;", "b.ts": "export const b = 1;", "c.rb": "" });
+    expect(files["missing.ts"]).toBeUndefined();
   });
 });
 

@@ -6,9 +6,11 @@ import { setUpGrammars } from "../src/assets.ts";
 import { compile, fixtureLock } from "../src/compile.ts";
 import { sourcesOf } from "../src/contract-diagnostic.ts";
 import { analyze } from "../src/evaluate.ts";
+import { importCycles } from "../src/import-cycles.ts";
 import { check } from "../src/recorded.ts";
 import { introduced } from "../src/ratchet.ts";
-import type { Check, Read } from "../src/types.ts";
+import { parse } from "../src/ts.ts";
+import type { Check, Host, Lock, LockRule, Read } from "../src/types.ts";
 import { VERSIONS } from "../src/versions.ts";
 
 beforeAll(setUpGrammars);
@@ -125,4 +127,30 @@ test("check --all reports a committed .env and not a sample or a source mention"
   expect(report.text).toContain("local/LOCAL-ENV-001 .env:1");
   expect(report.text).not.toContain(".env.example:");
   expect(report.text).not.toContain("src/note.ts");
+});
+
+test("a run that keeps the import graph reports the same cycles and reads each file once", () => {
+  const files: Record<string, string> = {
+    "src/a.ts": 'import { b } from "./b";\nexport const a = b;\n', "src/b.ts": 'import { c } from "./c";\nexport const b = c;\n',
+    "src/c.ts": 'import { a } from "./a";\nimport { d } from "./d";\nexport const c = [a, d];\n', "src/d.ts": "export const d = 1;\n",
+    "src/self.ts": 'import * as me from "./self";\nexport const x = me;\n', "test/e.ts": 'import { a } from "../src/a";\nexport const e = a;\n',
+  };
+  const lock = { scope: { include: ["**"], exclude: [] }, layers: {} } as unknown as Lock, rule = { params: { paths: ["src/**"], exclude: [] } } as unknown as LockRule;
+  const reads: string[] = [], list = Object.keys(files);
+  const host = { read: (path: string) => { if (files[path] !== undefined) reads.push(path); return files[path] ?? null; }, now: () => 0, list: () => list };
+  const kept: Host = { ...host, graph: new Map() };
+  const cycles = (path: string, text: string, use: Host) => {
+    const parsed = parse(path, text);
+    try { return importCycles(lock, rule, parsed, use); } finally { parsed.root.tree.delete(); }
+  };
+  const sizes = (use: Host) => list.map((path) => cycles(path, files[path]!, use));
+  const cold = sizes(host);
+  expect(cold.map((c) => c.size)).toEqual([3, 3, 3, 0, 1, 0]);
+  expect(sizes(kept)).toEqual(cold);
+  reads.length = 0;
+  expect(sizes(kept)).toEqual(cold);
+  expect(reads).toEqual([]);
+  // The reviewed file is judged by the text it is given, not by the one that is kept.
+  expect(cycles("src/c.ts", "export const c = 1;\n", kept).size).toBe(0);
+  expect(sizes(kept)).toEqual(cold);
 });

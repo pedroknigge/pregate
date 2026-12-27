@@ -11,7 +11,8 @@ import { scriptControlCause } from "./control.ts";
 import { acceptedByEnvironment, loosening, looseningText } from "./loosening.ts";
 import { canonical, escapedRoot, findRoot, readTree, samePlace } from "./disk.ts";
 import { analyze, placement, readsText } from "./evaluate.ts";
-import { cachedReview, openCheckCache, rememberReview, saveCheckCache, type CheckCache } from "./check-cache.ts";
+import { cachedAnalysis, checkpointResults, COLLECT_BYTES, saveAuditCache, sourceReader } from "./audit-cache.ts";
+import { openCheckCache, rememberReview } from "./check-cache.ts";
 import { causeFix } from "./fix.ts";
 import { ruleEnforcements } from "./enforcement.ts";
 import { adoptedFitness, fitnessViolations, projectFitness } from "./fitness-command.ts";
@@ -34,8 +35,8 @@ import { validate } from "./schema.ts";
 import * as state from "./state.ts";
 import { eventFiles, readEvent, sha256, snapshotRoots } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
-import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
-import { accepted, changed, changes, contextFile, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
+import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Host, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
+import { accepted, changed, changes, contextFile, type FileState, type Folders, overlaid, type Overlay, owned, projectFolders, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
 
 export interface Finding { id: string; session: string; folder: string; event: CallEvent }
 
@@ -49,7 +50,7 @@ export function unifyRoot(records: Recorded[], root: string): Recorded[] {
   });
 }
 export type CheckMode = { kind: "stdin"; path: string; text: string } | { kind: "staged" } | { kind: "base"; sha: string; ratchet?: boolean; noFitness?: boolean } | { kind: "tree"; noFitness?: boolean };
-export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[]; recordsBefore?: boolean }
+export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[]; recordsBefore?: boolean; graph?: Host["graph"] }
 export type JudgedFile = Omit<FileState, "before"> & { before: string | null | BaselineRead };
 export interface Review { violations: Violation[]; form: Form | null; astHash: string | null; before?: string | null }
 interface Planned { c: ProposedChange; abs: string; disk: string | null; current: string | null; r: ReturnType<typeof apply> }
@@ -120,12 +121,12 @@ export function judge(lock: Lock, phase: Phase, f: JudgedFile, read: Read, conte
 
 function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context: JudgeContext, parsed: Parsed | null): Review {
   const beforeRead: BaselineRead = context.beforeRead ?? read;
-  const { importsOf, list } = context;
+  const { importsOf, list, graph } = context;
   if (parsed !== null) importsOf?.remember(parsed);
   const line = parsed === null ? null : syntaxLine(parsed, f.base);
   checkpoint("rules");
   const dependencies = new Set<string>(), unread = new Map<string, string>();
-  const after = line === null ? analyze(lock, phase, f.rel, parsed ?? f.after, { unread: (rule, reason) => unread.set(rule, reason), read: (rel) => { dependencies.add(rel); return read(rel); }, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() }) : null;
+  const after = line === null ? analyze(lock, phase, f.rel, parsed ?? f.after, { unread: (rule, reason) => unread.set(rule, reason), read: (rel) => { dependencies.add(rel); return read(rel); }, now: clock, hash: false, importsOf, list, graph, commits: context.commits, ...evaluationProgress() }) : null;
   const deferred = typeof f.before === "function";
   const adr = adrTouch(lock, phase, f.rel, context.changed);
   // A clean result needs no "before": no Git process and no second parse. A finding made outside
@@ -181,50 +182,56 @@ function syntaxLine(after: Parsed, base: string | null): number | null {
 // A lockfile is not a grammar, so the ordinary tree walk never opens yarn, pnpm, or bun locks.
 // package.json and package-lock.json are already JSON context files. When a pin rule is on,
 // the other lockfiles are judged too. A project without that rule keeps the previous walk.
-function withDependencyPins(root: string, lock: Lock, files: FileState[]): FileState[] {
+function withDependencyPins(root: string, lock: Lock, files: TreeFile[], folders: Folders): TreeFile[] {
   if (!usesPrimitive(lock, "dependency-pin")) return files;
   const have = new Set(files.map((file) => file.rel));
-  const extra = workspacePaths(root, (rel) => !have.has(rel) && isDependencyPinFile(rel) && inScope(lock, rel));
-  return [...files, ...extra.map((rel) => ({ rel, base: null, before: null, after: textOf(readText(join(root, rel))) }))];
+  const extra = workspacePaths(root, (rel) => !have.has(rel) && isDependencyPinFile(rel) && inScope(lock, rel), undefined, folders);
+  return [...files, ...extra.map((rel) => ({ rel, base: null, before: null, after: "" }))];
 }
 
-function withForbidden(root: string, lock: Lock, files: FileState[]): FileState[] {
+function withForbidden(root: string, lock: Lock, files: TreeFile[], folders: Folders): TreeFile[] {
   const rules = lock.rules.filter((rule) => rule.impl.kind === "primitive" && rule.impl.primitive === "forbidden-path");
   if (!rules.length) return files;
   const have = new Set(files.map((file) => file.rel));
   const extra = workspacePaths(root, (rel) => !have.has(rel) && rules.some((rule) => {
     const globs = Array.isArray(rule.params.globs) ? rule.params.globs.filter((glob): glob is string => typeof glob === "string") : [];
     return globs.some((glob) => matches(glob, rel));
-  }));
-  return [...files, ...extra.map((rel) => ({ rel, base: null, before: null, after: textOf(readText(join(root, rel))) }))];
+  }), undefined, folders);
+  return [...files, ...extra.map((rel) => ({ rel, base: null, before: null, after: "" }))];
 }
 
 // A Node pin file is not source, so the ordinary tree walk never opens it. When a node-pin
 // rule is active, `check --all` judges that path too. A diff check already sees it when the change includes it.
-function withNodePins(root: string, lock: Lock, files: FileState[]): FileState[] {
+function withNodePins(root: string, lock: Lock, files: TreeFile[], folders: Folders): TreeFile[] {
   if (!lock.rules.some((rule) => rule.impl.kind === "primitive" && rule.impl.primitive === "node-pin")) return files;
   const have = new Set(files.map((file) => file.rel));
-  const extra = workspacePaths(root, (rel) => !have.has(rel) && isNodePinFile(rel));
-  return [...files, ...extra.map((rel) => ({ rel, base: null, before: null, after: textOf(readText(join(root, rel))) }))];
+  const extra = workspacePaths(root, (rel) => !have.has(rel) && isNodePinFile(rel), undefined, folders);
+  return [...files, ...extra.map((rel) => ({ rel, base: null, before: null, after: "" }))];
 }
 
 // Tree checks only need files the contract can judge, plus excluded/layer paths when a CI placement
 // rule exists. Skipping unrelated directories avoids walking and reading large fixture trees.
-function treeFiles(root: string, lock: Lock): FileState[] {
+// `unread`: only the path is judged, so its content stays closed. Every other text is read when its
+// turn comes and let go after it.
+type TreeFile = FileState & { unread?: true };
+function treeFiles(root: string, lock: Lock, folders: Folders): TreeFile[] {
   const placement = lock.rules.some((rule) => rule.phases.includes("ci") && rule.impl.kind === "primitive" && rule.impl.primitive === "placement");
   const scope = placement ? { ...lock, scope: { ...lock.scope, include: [...lock.scope.include, ...lock.scope.exclude, ...Object.values(lock.layers).flatMap((layer) => layer.paths)] } } : lock;
-  const paths = workspacePaths(root, placement ? contextFile : (rel) => contextFile(rel) && inScope(lock, rel), (dir) => !scopeUnder(scope, dir));
-  const needsContent = (rel: string): boolean => !placement || inScope(lock, rel);
-  return paths.map((rel) => {
-    let cached: string | null | undefined;
-    const file: FileState = { rel, base: null, before: null, after: "" };
-    Object.defineProperty(file, "after", {
-      configurable: true, enumerable: true,
-      get() { if (cached === undefined) cached = needsContent(rel) ? textOf(readText(join(root, rel))) : ""; return cached; },
-      set(value: string | null) { cached = value; },
-    });
-    return file;
-  });
+  const paths = workspacePaths(root, placement ? contextFile : (rel) => contextFile(rel) && inScope(lock, rel), (dir) => !scopeUnder(scope, dir), folders);
+  return paths.map((rel) => ({ rel, base: null, before: null, after: "", ...(placement && !inScope(lock, rel) ? { unread: true as const } : {}) }));
+}
+
+// Resolution asks for the same configs and barrels again and again; the rest is not worth keeping.
+const READ_CACHE_BYTES = 8 * 1024 * 1024;
+function boundedRead(read: Read): Read {
+  const seen = new Map<string, string | null>();
+  let bytes = 0;
+  return (rel) => {
+    if (seen.has(rel)) return seen.get(rel)!;
+    const text = read(rel), size = (text?.length ?? 0) * 2;
+    if (seen.size < 8192 && bytes + size <= READ_CACHE_BYTES) { seen.set(rel, text); bytes += size; }
+    return text;
+  };
 }
 
 let evaluatorId: string | null = null;
@@ -240,8 +247,9 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const loaded = m.kind === "stdin" ? fromDisk(root) : recompiled(root, m.kind === "staged");
   if ("errors" in loaded) return failed(loaded.errors.join("\n"));
   if (m.kind === "tree") Bun.gc(true);
+  const folders = projectFolders(root);
   const files = m.kind === "stdin" ? stdinFile(root, m.path, m.text) : m.kind === "tree"
-    ? treeFiles(root, loaded.lock) : changes(root, m);
+    ? withNodePins(root, loaded.lock, withDependencyPins(root, loaded.lock, withForbidden(root, loaded.lock, treeFiles(root, loaded.lock, folders), folders), folders), folders) : changes(root, m);
   if (isCause(files)) return failed(formText(form(files), null).full);
   const phase: Phase = m.kind === "stdin" ? "pre" : m.kind === "staged" ? "commit" : "ci";
   const disk = reader(root, m.kind === "staged");
@@ -254,63 +262,44 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const diff = !wantsAdr || m.kind === "tree" ? undefined : m.kind === "stdin" ? worktreePaths(root) : files.flatMap((f) => f.from === undefined ? [f.rel] : [f.rel, f.from]);
   const diffPaths = diff === undefined || diff === null ? undefined : [...new Set([...diff, ...files.map((f) => f.rel)])];
   const commits = usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(root) : undefined;
-  const judged = m.kind === "tree" ? withNodePins(root, loaded.lock, withDependencyPins(root, loaded.lock, withForbidden(root, loaded.lock, files))) : files;
   let listed: readonly string[] | undefined;
-  const list = () => listed ??= workspacePaths(root);
-  const cache: CheckCache | null = m.kind === "tree" && !usesPrimitive(loaded.lock, "adr-touch") && !usesPrimitive(loaded.lock, "churn-ratchet") && !usesPrimitive(loaded.lock, "import-cycles")
+  const list = () => listed ??= workspacePaths(root, undefined, undefined, folders);
+  // Whole-tree results depend on the texts each analysis read, except for the rules that read history or the file list.
+  const tree = m.kind === "tree" ? sourceReader(root, folders, { file: Infinity, cache: READ_CACHE_BYTES }) : null;
+  const cache = tree !== null && !["adr-touch", "churn-ratchet", "import-cycles"].some((primitive) => usesPrimitive(loaded.lock, primitive))
     ? openCheckCache(root, sha256(JSON.stringify([checkEvaluator(), loaded.hash, phase]))) : null;
-  if (cache) Bun.gc(true);
-  const items = judged.filter((f) => m.kind === "stdin" || (f.rel !== PRESET && f.rel !== LOCK));
-  const reviews: (Review & { rel: string })[] = new Array(items.length);
-  const pending: { index: number; file: FileState; hash: string }[] = [];
+  const items = files.filter((f) => m.kind === "stdin" || (f.rel !== PRESET && f.rel !== LOCK));
+  const reviews: (Review & { rel: string })[] = [];
   const changedFiles = new Set(files.map((f) => f.rel));
   const needsDependencies = m.kind !== "tree" && needsDependencyReview(loaded.lock, phase, changedFiles);
   const importsOf = memoizedImports(!needsDependencies);
-  const readCache = new Map<string, string | null>();
-  let cachedBytes = 0;
-  const cachedDisk: Read = (rel) => {
-    if (readCache.has(rel)) return readCache.get(rel)!;
-    const text = disk(rel);
-    const size = text === null ? 0 : text.length * 2;
-    if (readCache.size < 8192 && cachedBytes + size <= 8 * 1024 * 1024) { readCache.set(rel, text); cachedBytes += size; }
-    return text;
-  };
-  let cached = 0, reviewed = 0, parsedCount = 0;
-  for (let index = 0; index < items.length; index++) {
-    const f = items[index]!;
-    if (cache) {
-      const hash = sha256(f.after ?? ""), hit = cachedReview(cache, f.rel, hash, cachedDisk);
-      if (hit) { reviews[index] = { rel: f.rel, ...hit }; f.after = null; if (++cached % 32 === 0) Bun.gc(true); continue; }
-      pending.push({ index, file: f, hash });
-    } else pending.push({ index, file: f, hash: "" });
-  }
-  let grammarReady = false;
-  for (const item of pending) {
-    const f = item.file;
-    if (cache) {
-      if (!grammarReady) { await grammars(); grammarReady = true; }
-      const inputs: Record<string, string | null> = Object.create(null);
-      const tracked: Read = (rel) => {
-        const text = cachedDisk(rel);
-        if (!(rel in inputs)) inputs[rel] = text === null ? null : sha256(text);
-        return text;
-      };
-      const result = review(loaded.lock, phase, f, tracked, before, { changed: diffPaths, commits, list, importsOf });
-      rememberReview(cache, f.rel, item.hash, inputs, result);
-      if (cache.stats.evaluatedFiles % 256 === 0) saveCheckCache(cache);
-      reviews[item.index] = { rel: f.rel, ...result };
-      f.after = null;
-    } else {
-      if (!grammarReady) { await grammars(); grammarReady = true; }
-      reviews[item.index] = { rel: f.rel, ...review(loaded.lock, phase, f, cachedDisk, before, { changed: diffPaths, commits, list, importsOf }) };
-      f.after = null;
+  const source = tree?.read ?? boundedRead(disk), graph: Host["graph"] = tree === null ? undefined : new Map();
+  let parsedBytes = 0;
+  for (const f of items) {
+    const inputs: Record<string, string | null> = Object.create(null);
+    let hash: string | null = null, read = source;
+    const unread = (f as TreeFile).unread === true;
+    if (tree !== null && !unread) {
+      const content = tree.load(f.rel);
+      hash = content?.hash ?? null;
+      const hit = cache === null || hash === null ? null : cachedAnalysis(cache, f.rel, hash, tree.hashOf);
+      if (hit) { reviews.push({ rel: f.rel, ...hit }); continue; }
+      f.after = content?.text() ?? null;
+      read = (rel) => { const text = source(rel); inputs[rel] = tree.hashOf(rel); return text; };
     }
-    // The columns of a tree are short-lived per file; explicit periodic collection bounds peak RSS
-    // in bulk checks without waiting for the young-generation limit.
-    reviewed++;
-    if (grammarOf(f.rel) !== null && ++parsedCount % 64 === 0) Bun.gc(true);
+    if (!unread) await grammars();
+    const result = review(loaded.lock, phase, f, read, before, { changed: diffPaths, commits, list, graph, importsOf });
+    reviews.push({ rel: f.rel, ...result });
+    if (cache !== null && hash !== null) {
+      rememberReview(cache, f.rel, hash, inputs, result);
+      if (tree!.stable()) checkpointResults(cache);
+    }
+    // WASM tree-sitter wrappers and the pattern tree are short-lived per file; explicit periodic
+    // collection bounds peak RSS in bulk checks without waiting for the young-generation limit.
+    if (grammarOf(f.rel) !== null && (parsedBytes += f.after?.length ?? 0) > COLLECT_BYTES) { parsedBytes = 0; Bun.gc(true); }
+    f.after = null;
   }
-  if (cache) saveCheckCache(cache);
+  if (cache !== null && tree!.stable()) saveAuditCache(cache);
   const paths = m.kind === "staged" ? changed(root, ["ls-files", "-z", "--", "."]) ?? [] : [];
   if (needsDependencies) {
     checkpoint("dependency-review");

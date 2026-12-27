@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { audit } from "../src/audit-command.ts";
 import { cachedAnalysis, openAuditCache, rememberAnalysis, saveAuditCache } from "../src/audit-cache.ts";
+import { openCheckCache, rememberReview } from "../src/check-cache.ts";
 import { compile } from "../src/compile.ts";
 import { canonical, evaluationFingerprint } from "../src/disk.ts";
 import { LOCK, PRESET, sourcesOf, VERSIONS } from "../src/gate.ts";
@@ -52,6 +53,16 @@ function observations(r: Awaited<ReturnType<typeof report>>) {
     .map((k) => [k, r.data[k]])) };
 }
 
+const cacheFile = () => join(process.env.XDG_STATE_HOME!, "pregate/audits", sha256(canonical(root)) + ".json");
+// The reference for every reuse: no result of an earlier run, and the saved ones stay as they were.
+async function coldAudit() {
+  const saved = existsSync(cacheFile()) ? readFileSync(cacheFile()) : null;
+  const fresh = await report("--fresh");
+  expect(fresh.data.incremental.reusedFiles).toBe(0);
+  if (saved !== null) writeFileSync(cacheFile(), saved);
+  return fresh;
+}
+
 async function streamed(...flags: string[]) {
   const records: Record<string, any>[] = [];
   const result = await audit(["--repo", root, "--jsonl", ...flags], (record) => records.push(record));
@@ -63,14 +74,14 @@ async function streamed(...flags: string[]) {
 
 test("streamed cold, warm and fresh audits preserve every finding, diagnostic, hash and fitness result", async () => {
   put("src/domain/syntax.ts", "export const = ;\n"); put("src/legacy.swift", "func main() {}\n"); put("src/uncovered.py", "pass\n");
-  const cold = await report();
+  const reference = await coldAudit();
   for (const flags of [[], ["--incremental"], ["--incremental"], ["--fresh"]]) {
     const stream = await streamed(...flags);
-    expect(observations(stream)).toEqual(observations(cold));
-    expect(stream.records[0]).toMatchObject({ schemaVersion: 1, type: "start", root, lockHash: cold.data.lockHash });
+    expect(observations(stream)).toEqual(observations(reference));
+    expect(stream.records[0]).toMatchObject({ schemaVersion: 1, type: "start", root, lockHash: reference.data.lockHash });
     const files = stream.records.filter((r) => r.type === "file");
-    expect(files.map((f) => ({ path: f.path, hash: f.hash }))).toEqual(cold.data.fileHashes);
-    expect(files.flatMap((f) => f.errors)).toEqual(cold.data.errors);
+    expect(files.map((f) => ({ path: f.path, hash: f.hash }))).toEqual(reference.data.fileHashes);
+    expect(files.flatMap((f) => f.errors)).toEqual(reference.data.errors);
     expect(stream.records.filter((r) => r.type === "end")).toHaveLength(1);
   }
 });
@@ -143,11 +154,11 @@ test("production JSONL arrives before process exit; interruption has no end and 
     expect(resumed.data.incremental.reusedFiles).toBeGreaterThanOrEqual(32);
     expect(resumed.data.filesScanned).toBe(124);
     expect(resumed.data.summary.violations).toBe(7682);
-    expect(observations(resumed)).toEqual(observations(await report()));
+    expect(observations(resumed)).toEqual(observations(await coldAudit()));
   }, async () => { child.kill(); await child.exited; reader.releaseLock(); });
 }, 30000);
 
-test("repeat reuse preserves all findings, coverage and fitness; default audit stays cold", async () => {
+test("repeat reuse preserves all findings, coverage and fitness, with or without --incremental", async () => {
   const cold = await report("--incremental");
   expect(cold.data.incremental).toMatchObject({ enabled: true, evaluatedFiles: 4, reusedFiles: 0, persisted: true });
   expect(cold.data.summary.violations).toBeGreaterThan(0);
@@ -157,7 +168,7 @@ test("repeat reuse preserves all findings, coverage and fitness; default audit s
   const fresh = await report("--fresh");
   expect(fresh.data.incremental).toMatchObject({ evaluatedFiles: 4, reusedFiles: 0 });
   expect(observations(fresh)).toEqual(observations(cold));
-  const ordinary = await report(); expect(ordinary.data.incremental).toEqual({ enabled: false });
+  const ordinary = await report(); expect(ordinary.data.incremental).toMatchObject({ enabled: true, evaluatedFiles: 0, reusedFiles: 4 });
   expect(observations(ordinary)).toEqual(observations(cold));
 });
 
@@ -176,12 +187,12 @@ test("mixed language findings and syntax diagnostics match cold audits after cha
   put("src/python.py", "def f(a): pass\n");
   const repaired = await report("--incremental");
   expect(repaired.data.incremental).toMatchObject({ reusedFiles: 5, evaluatedFiles: 1, invalidatedFiles: 1 });
-  expect(observations(repaired)).toEqual(observations(await report()));
+  expect(observations(repaired)).toEqual(observations(await coldAudit()));
   put("src/go.go", "package app\nfunc {\n");
   const broken = await report("--incremental"), repeated = await report("--incremental");
   expect(broken.data.errors.some((e: { path: string; cause: string }) => e.path === "src/go.go" && e.cause === "syntax")).toBe(true);
   expect(repeated.data.incremental.reusedFiles).toBe(6);
-  expect(observations(repeated)).toEqual(observations(await report()));
+  expect(observations(repeated)).toEqual(observations(await coldAudit()));
 });
 
 test("warm audits reevaluate newly admitted and expired project fitness evidence", async () => {
@@ -204,7 +215,7 @@ test("warm audits reevaluate newly admitted and expired project fitness evidence
   expect(expired.data.incremental.reusedFiles).toBe(4);
   expect(expired.data.fitness[0].status).toBe("unverified");
   expect(expired.data.fitness[0].reason).toContain("expired");
-  expect(observations(expired)).toEqual(observations(await report()));
+  expect(observations(expired)).toEqual(observations(await coldAudit()));
 });
 
 test("dependency and reexport changes invalidate unchanged importers", async () => {
@@ -213,12 +224,12 @@ test("dependency and reexport changes invalidate unchanged importers", async () 
   const changed = await report("--incremental");
   expect(changed.data.incremental.invalidatedFiles).toBeGreaterThanOrEqual(2);
   expect(changed.data.incremental.reusedFiles).toBeGreaterThan(0);
-  expect(observations(changed)).toEqual(observations(await report()));
+  expect(observations(changed)).toEqual(observations(await coldAudit()));
   put("src/domain/value.ts", 'export const = ;\n');
   const broken = await report("--incremental");
   expect(broken.data.incremental.invalidatedFiles).toBeGreaterThanOrEqual(2);
   expect(broken.data.errors.some((e: { cause: string }) => e.cause === "unresolvable-import")).toBe(true);
-  expect(observations(broken)).toEqual(observations(await report()));
+  expect(observations(broken)).toEqual(observations(await coldAudit()));
 });
 
 test("configuration, absent imports, inventory and policy changes cannot reuse stale results", async () => {
@@ -228,22 +239,22 @@ test("configuration, absent imports, inventory and policy changes cannot reuse s
   put("tsconfig.json", JSON.stringify({ compilerOptions: { baseUrl: ".", paths: { "@target": ["src/infra/provider"] } } }));
   const remapped = await report("--incremental");
   expect(remapped.data.incremental.invalidatedFiles).toBeGreaterThan(0);
-  expect(observations(remapped)).toEqual(observations(await report()));
+  expect(observations(remapped)).toEqual(observations(await coldAudit()));
   put("src/domain/a.ts", 'import { absent } from "./missing";\nexport const answer = absent;\n');
   const absent = await report("--incremental");
-  expect(observations(absent)).toEqual(observations(await report()));
-  const cacheFile = join(process.env.XDG_STATE_HOME!, "pregate/audits", sha256(canonical(root)) + ".json");
-  const entry = JSON.parse(readFileSync(cacheFile, "utf8")).entries.find((e: { path: string }) => e.path === "src/domain/a.ts");
-  expect(entry.inputs["src/domain/missing.ts"]).toBeNull();
+  expect(observations(absent)).toEqual(observations(await coldAudit()));
+  const saved = JSON.parse(readFileSync(cacheFile(), "utf8")), entry = saved.entries.find((e: { path: string }) => e.path === "src/domain/a.ts");
+  expect(Object.fromEntries(entry.inputs.map((i: number) => [saved.paths[i], saved.hashes[i]]))).toMatchObject({ "src/domain/missing.ts": null });
   put("src/domain/missing.ts", "export const absent = 3;\n");
   const added = await report("--incremental");
-  expect(added.data.incremental.reusedFiles).toBe(0); expect(added.data.errors).toEqual([]);
-  expect(observations(added)).toEqual(observations(await report()));
+  // Its importer and the new file are analyzed; a file that never asked for it keeps its result.
+  expect(added.data.incremental).toMatchObject({ evaluatedFiles: 2, invalidatedFiles: 1 }); expect(added.data.errors).toEqual([]);
+  expect(observations(added)).toEqual(observations(await coldAudit()));
   const preset = JSON.parse(readFileSync(join(root, PRESET), "utf8")); preset.overrides["CC-FN-002"] = { params: { max: 5 } };
   put(PRESET, JSON.stringify(preset)); refreshContract();
   const policy = await report("--incremental");
   expect(policy.data.incremental.reusedFiles).toBe(0);
-  expect(observations(policy)).toEqual(observations(await report()));
+  expect(observations(policy)).toEqual(observations(await coldAudit()));
 });
 
 test("corrupt cache is disposable and byte changes invalidate even with unchanged file size", async () => {
@@ -253,11 +264,43 @@ test("corrupt cache is disposable and byte changes invalidate even with unchange
   put("src/domain/value.ts", "export const value = 4;\n");
   expect(statSync(join(root, "src/domain/value.ts")).size).toBe(size);
   const changed = await report("--incremental"); expect(changed.data.incremental.invalidatedFiles).toBeGreaterThan(0);
-  expect(observations(changed)).toEqual(observations(await report()));
+  expect(observations(changed)).toEqual(observations(await coldAudit()));
   const saved = JSON.parse(readFileSync(file, "utf8")); saved.entries[0].result.findings = []; writeFileSync(file, JSON.stringify(saved));
   const corrupted = await report("--incremental"); expect(corrupted.data.incremental.reusedFiles).toBe(0);
-  expect(observations(corrupted)).toEqual(observations(await report()));
+  expect(observations(corrupted)).toEqual(observations(await coldAudit()));
   if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+});
+
+test("a project that changes while it is audited is not a result, also when its files are old", async () => {
+  put("src/domain/zz.ts", "export const last = 1;\n");
+  await report();
+  // Older than the settle time: from here on an unchanged file is known by its marks, not by its bytes.
+  await Bun.sleep(3100);
+  expect((await report()).data).toMatchObject({ changedDuringAudit: false, incremental: { reusedFiles: 5 } });
+  const read = readFileSync(join(root, "src/domain/a.ts"), "utf8"), changes: (() => void)[] = [
+    () => put("src/domain/a.ts", read.replace("answer", "ANSWER")),                              // same size
+    () => { put("src/domain/a.ts", read); utimesSync(join(root, "src/domain/a.ts"), 1, 1); },     // the old modification time
+    () => put("src/domain/new.ts", "export {};\n"),
+    () => rmSync(join(root, "src/domain/new.ts")),
+    () => put("tsconfig.json", "{}"),                                                            // absent, and read by an analysis
+  ];
+  for (const change of changes) {
+    await Bun.sleep(3100);
+    let done = false;
+    const records: Record<string, any>[] = [];
+    await audit(["--repo", root, "--jsonl"], (record) => { records.push(record); if (record.path === "src/domain/zz.ts" && !done) { done = true; change(); } });
+    expect(records.at(-1)).toMatchObject({ type: "end", code: 2, report: { changedDuringAudit: true } });
+  }
+});
+
+test("a dependency over the size limit is an error of its importers, not of the audit", async () => {
+  put("src/infra/provider/index.ts", "");
+  truncateSync(join(root, "src/infra/provider/index.ts"), 32 * 1024 * 1024 + 1);
+  const result = await report(), causes = result.data.errors.map((e: { path: string; cause: string }) => [e.path, e.cause]);
+  expect(result.code).toBe(2);
+  expect(causes).toContainEqual(["src/domain/a.ts", "audit-input-limit"]);
+  expect(causes).toContainEqual(["src/infra/provider/index.ts", "audit-input-limit"]);
+  expect(result.data.fileHashes.map((f: { path: string }) => f.path)).toContain("src/domain/value.ts");
 });
 
 test("cache identity, absent dependencies, escaped paths and project budgets", () => {
@@ -270,6 +313,10 @@ test("cache identity, absent dependencies, escaped paths and project budgets", (
   expect(cache.entries.has("src/escape.ts")).toBe(false);
   rememberAnalysis(cache, "src/budget.ts", hash, {}, { findings: [], errors: [{ path: "src/budget.ts", cause: "regex-limit", line: 1 }] });
   expect(cache.entries.has("src/budget.ts")).toBe(false);
+  // The same holds for check: a regex that ran out of time is judged again, a syntax error is not.
+  const checks = openCheckCache(root, "identity"), review = (cause: "regex-limit" | "syntax") => ({ violations: [], form: { cause, line: 1 }, astHash: null });
+  rememberReview(checks, "src/a.ts", hash, {}, review("syntax")); rememberReview(checks, "src/b.ts", hash, {}, review("regex-limit"));
+  expect([...checks.entries.keys()]).toEqual(["src/a.ts"]);
   writeFileSync(join(dirname(cache.file), "notes.json"), "unrelated");
   for (let i = 0; i < cache.stats.maxProjects + 2; i++) {
     const next = openAuditCache(root + i, "identity", false);
@@ -305,7 +352,7 @@ test("new excluded dependency invalidates an importer without an inventory chang
   expect(after.data.fileHashes).toEqual(before.data.fileHashes);
   expect(after.data.incremental.reusedFiles).toBeGreaterThan(0);
   expect(after.data.incremental.invalidatedFiles).toBeGreaterThan(0);
-  expect(observations(after)).toEqual(observations(await report()));
+  expect(observations(after)).toEqual(observations(await coldAudit()));
   expect(after.data.summary.violations).toBeGreaterThan(before.data.summary.violations);
 });
 
@@ -346,11 +393,11 @@ test("an actual killed compiled audit resumes completed checkpoints and matches 
   child.kill("SIGKILL"); await child.exited;
   const completed = JSON.parse(readFileSync(file, "utf8")); expect(completed.entries.length).toBeGreaterThanOrEqual(32);
   const run = (...args: string[]) => Bun.spawnSync([binary, "audit", "--json", ...args], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 20000 });
-  const resumed = run("--incremental"), cold = run();
-  const data = JSON.parse(resumed.stdout.toString()), reference = JSON.parse(cold.stdout.toString());
+  const resumed = run("--incremental"), fresh = run("--fresh");
+  const data = JSON.parse(resumed.stdout.toString()), reference = JSON.parse(fresh.stdout.toString());
   expect(data.incremental.reusedFiles).toBeGreaterThanOrEqual(32);
   expect(data.incremental.evaluatedFiles).toBeGreaterThan(0);
-  expect(observations({ code: resumed.exitCode!, data })).toEqual(observations({ code: cold.exitCode!, data: reference }));
+  expect(observations({ code: resumed.exitCode!, data })).toEqual(observations({ code: fresh.exitCode!, data: reference }));
 }, 30000);
 
 test("evaluation identity changes with executable source, schema and parser bytes", () => {
@@ -363,4 +410,94 @@ test("evaluation identity changes with executable source, schema and parser byte
     const before = evaluationFingerprint(fixture); writeFileSync(join(fixture, path), Buffer.from([0xff, 0x00, 0x80]));
     expect(evaluationFingerprint(fixture)).not.toBe(before);
   }
+});
+
+// Worktrees of the fixture project. Each one is a new root with no saved result of its own.
+function gitIn(cwd: string, ...args: string[]): void {
+  const run = Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
+  if (run.exitCode !== 0) throw new Error(run.stderr.toString());
+}
+function repository(): void { for (const args of [["init", "-q"], ["add", "."], ["commit", "-qm", "base"]]) gitIn(root, ...args); }
+function worktree(name: string): string { gitIn(root, "worktree", "add", "-q", "--detach", `${area}/${name}`); return `${area}/${name}`; }
+async function auditOf(dir: string, ...flags: string[]) { const result = await audit(["--repo", dir, "--json", ...flags]); return { code: result.code, data: JSON.parse(result.text) }; }
+
+test("a new worktree reuses the results of its repository and evaluates only what differs", async () => {
+  repository();
+  const first = await report(), files = first.data.filesScanned, tree = worktree("one");
+  expect(first.data.incremental).toMatchObject({ reusedFiles: 0, reusedFromWorktrees: 0 });
+  const second = await auditOf(tree);
+  expect(second.data.incremental).toMatchObject({ reusedFiles: files, reusedFromWorktrees: files, evaluatedFiles: 0 });
+  expect(observations(second)).toEqual(observations(first));
+  // From here on it has its own file, also when the other one is gone.
+  rmSync(cacheFile());
+  expect((await auditOf(tree)).data.incremental).toMatchObject({ reusedFiles: files, reusedFromWorktrees: 0, evaluatedFiles: 0 });
+  // A changed dependency takes its unchanged importer with it, here and not in the other worktree.
+  const other = worktree("two");
+  writeFileSync(join(other, "src/infra/provider/index.ts"), "export const value = 3;\nexport function wide(a: number, b: number, c: number) { return a + b + c; }\n");
+  const changed = await auditOf(other);
+  expect(changed.data.incremental).toMatchObject({ reusedFromWorktrees: files - 2, evaluatedFiles: 2 });
+  expect(observations(changed)).toEqual(observations(await auditOf(other, "--fresh")));
+  expect(changed.data.findings.some((f: { path: string }) => f.path === "src/infra/provider/index.ts")).toBe(true);
+  expect(observations(await report())).toEqual(observations(first));
+});
+
+test("--fresh, another contract, another repository and a damaged file reuse nothing of a worktree", async () => {
+  repository();
+  const files = (await report()).data.filesScanned, reused = async (dir: string, ...flags: string[]) => (await auditOf(dir, ...flags)).data.incremental.reusedFiles;
+  expect(await reused(worktree("fresh"), "--fresh")).toBe(0);
+  rmSync(join(process.env.XDG_STATE_HOME!, "pregate/audits", sha256(canonical(`${area}/fresh`)) + ".json"));
+  // A clone is another repository. It has the same files and the same contract.
+  gitIn(area, "clone", "-q", root, `${area}/clone`);
+  expect(await reused(`${area}/clone`)).toBe(0);
+  const tree = worktree("contract"), preset = JSON.parse(readFileSync(join(tree, PRESET), "utf8"));
+  preset.overrides["CC-FN-002"] = { params: { max: 3 } };
+  writeFileSync(join(tree, PRESET), JSON.stringify(preset));
+  const looser = await auditOf(tree);
+  expect(looser.data.incremental.reusedFiles).toBe(0);
+  expect(looser.data.findings.some((f: { rule: string }) => f.rule === "CC-FN-002")).toBe(false);
+  rmSync(join(process.env.XDG_STATE_HOME!, "pregate/audits", sha256(canonical(tree)) + ".json"));
+  const saved = readFileSync(cacheFile(), "utf8");
+  writeFileSync(cacheFile(), saved.replace('"findings":[]', '"findings":[ ]'));
+  expect(await reused(worktree("damaged"))).toBe(0);
+  writeFileSync(cacheFile(), saved);
+  // The results of a removed worktree stay valid: they are bound to contents, not to a place.
+  expect(await reused(worktree("whole"))).toBe(files);
+  rmSync(cacheFile()); gitIn(root, "worktree", "remove", "--force", `${area}/whole`);
+  expect(await reused(worktree("after"))).toBe(files);
+});
+
+test("agents that audit and check their worktrees at the same time get the results of a cold run", async () => {
+  for (let i = 0; i < 40; i++) put(`src/domain/many${i}.ts`, `import { value } from "./value";\nexport function many${i}(a: number, b: number, c: number) { return a + b + c + value; }\n`);
+  repository();
+  const trees = [root, ...["a", "b", "c", "d"].map(worktree)];
+  trees.forEach((tree, i) => writeFileSync(join(tree, "src/domain/own.ts"), `export function own${i}(a: number, b: number, c: number) { return a + b + c; }\n`));
+  const run = async (tree: string, ...args: string[]) => {
+    const child = Bun.spawn([binary, ...args], { cwd: tree, env: { ...process.env, CI: "1", PREGATE_UNATTENDED_APPROVAL: "1" }, stdout: "pipe", stderr: "pipe" });
+    const [text, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    return { code, text };
+  };
+  const auditIn = async (tree: string, ...flags: string[]) => { const r = await run(tree, "audit", "--json", ...flags); return { code: r.code, data: JSON.parse(r.text) }; };
+  const round = () => Promise.all(trees.map((tree) => auditIn(tree)));
+  const cold = [];
+  for (const tree of trees) cold.push(observations(await auditIn(tree, "--fresh")));
+  removeTree(dirname(cacheFile()));
+  for (const results of [await round(), await round()]) {
+    expect(results.map(observations)).toEqual(cold);
+    expect(results.map((r) => r.data.incremental.error)).toEqual(trees.map(() => null));
+  }
+  const checks = () => Promise.all(trees.map((tree) => run(tree, "check", "--all")));
+  const before = await checks();
+  expect(await checks()).toEqual(before);
+  expect(before.every((r) => r.code === 1)).toBe(true);
+});
+
+test("the worktrees of one repository keep a bounded number of files", () => {
+  repository();
+  const hash = sha256("source"), trees = Array.from({ length: 11 }, (_, i) => `${root}/.claude/worktrees/${i}`);
+  const save = (dir: string) => { const cache = openAuditCache(dir, "identity", false); rememberAnalysis(cache, "src/a.ts", hash, {}, { findings: [], errors: [] }); saveAuditCache(cache); return cache; };
+  const alone = save(`${area}/elsewhere`);
+  utimesSync(alone.file, 1, 1);
+  for (const dir of trees) save(dir);
+  expect(readdirSync(dirname(alone.file))).toHaveLength(9);
+  expect(existsSync(alone.file)).toBe(true);
 });
