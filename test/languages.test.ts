@@ -149,6 +149,11 @@ test("Go resolves nearest module and local replacements as package directories, 
   expect(resolve("internal/core/a.go", "fmt", null, read)).toBe("external");
   expect(resolve("internal/core/a.go", "example.com/app/../infra", null, read)).toBe("unresolved");
   expect(resolve("nested/core/a.go", "nested/app/infra", null, reader({ "go.mod": "module outer/app\n", "nested/go.mod": "module nested/app\n" }))).toEqual({ rel: "nested/infra/" });
+  // Go reads "(" as its own token, so the space before it is free.
+  for (const open of ["replace (", "replace(", "replace  ("]) {
+    const block = reader({ "go.mod": `module example.com/app\n${open}\n\texample.com/lib => ./internal/lib\n)\n` });
+    expect(resolve("internal/core/a.go", "example.com/lib/store", null, block)).toEqual({ rel: "internal/lib/store/" });
+  }
   for (const config of ["module broken extra\n", "module example.com/app\nreplace example.com/lib => ../outside\n", "module example.com/app\nreplace example.com/lib v1.0.0 => ./lib\n"]) {
     expect(resolve("core/a.go", "example.com/lib", null, reader({ "go.mod": config }))).toBe("unresolved");
   }

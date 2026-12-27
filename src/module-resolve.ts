@@ -81,7 +81,7 @@ function goModule(text: string): { name: string; replacements: Replacement[] } |
   const replacements: Replacement[] = [];
   let block = false;
   for (const line of lines) {
-    if (line === "replace (") { if (block) return null; block = true; continue; }
+    if (/^replace\s*\($/.test(line)) { if (block) return null; block = true; continue; }
     if (block && line === ")") { block = false; continue; }
     const replacement = block ? line : /^replace\s/.test(line) ? line.slice(7).trim() : null;
     if (replacement === null) continue;
