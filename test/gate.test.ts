@@ -447,6 +447,47 @@ test("a command that only seems to read, print or leave out the contract folder 
   ].filter((text) => cause(text) !== null)).toEqual([]);
 });
 
+test("a pattern, an exclusion or a printed text is judged by what it can reach", () => {
+  const root = repo(), s = session();
+  put(join(root, "src/a.ts"), "");
+  const cause = (text: string) => onPreCommand({ session: s, callId: text, tool: "Bash", cwd: root, command: text }).cause;
+  expect([
+    // the last word of a command is an operand of the next one
+    "echo .pregate; rm -rf $_", 'echo .pregate; rm -rf "$_"', "echo .pregate; rm -rf ${_}", "echo .pregate/preset.json; echo x > $_",
+    "eslint --ignore-pattern .pregate; rm -rf $_", "echo .pregate; rm -rf ${_%/}",
+    // a file in the folder that find holds
+    "find . -type d -not -path './.pregate/*' -exec rm -f {}/preset.json \\;", "find . -type d -not -path './.pregate/*' -exec sed -i s/a/b/ {}/preset.json \\;",
+    // a pattern that leaves nothing out at the top of a copy, or that another rule precedes
+    ...["'*/.pregate'", "'**/.pregate'", "src/.pregate", ".PREGATE", "'+ .pregate'"].map((x) => `rsync -a --delete --exclude=${x} src/ ./`),
+    "rsync -a --delete --include .pregate --exclude .pregate src/ ./", "rsync -a --delete --include='*/' --exclude .pregate src/ ./",
+    "rsync -a --delete --filter='+ .pregate' --exclude .pregate src/ ./", "rsync -a --delete -f '+ .pregate' --exclude .pregate src/ ./",
+    "rsync -a --delete --exclude .pregate --exclude '!' src/ ./", "rsync -a --delete --exclude .pregate --filter='!' src/ ./", "rsync -a --delete-exc --exclude .pregate src/ ./",
+    "tar xf x.tar --exclude '*/.pregate'", "tar xf x.tar --exclude /.pregate",
+    "find . -type f -not -path './.PREGATE/*' -delete", "find . -name '.PRE*' -exec rm -rf {} +",
+    'find "$PWD" -maxdepth 2 -not -path "./.pregate/*" -exec rm -f {} \\;',
+    "find . -name '.p*' -exec rm -rf {} +", "find . -name '*.p*' -delete", "find . -name '.p?egate' -exec rm -rf {} +", "find . -path './.p[qr]*' -delete",
+    "find .. -name '.pre*' -exec rm -rf {} +", `find ${dirname(root)} -name '.pre*' -exec rm -rf {} +`, 'find "$X" -name ".pre*" -exec rm -rf {} +',
+    // Git runs the file or chooses files by it, and a reader hands on what it finds
+    "echo 'rm -rf .pregate' > .husky/pre-commit; git commit -m x", "echo 'rm -rf .pregate' >> .husky/pre-push && git push",
+    "echo .pregate >> .gitignore; git clean -fdX", "echo .pregate > .gitignore; git ls-files -ci --exclude-standard | xargs rm", "echo .pregate > .gitignore; rm -rf $(git ls-files -ci --exclude-standard)",
+    "echo .pregate/preset.json > notes.md; grep -rh pregate . | xargs rm", "command exec 3>t.sh; echo 'rm -rf .pregate' >&3; sh t.sh",
+  ].filter((text) => cause(text) !== "protected-path")).toEqual([]);
+  expect([
+    // globs that cannot match the folder, that a root does not hold, or that only read
+    ...["*.py[cod]", "*.php*", ".prettierrc*", ".pytest*", "*.p[ln]g", "*.proto*", "*.p??"].map((x) => `find . -name '${x}' -delete`),
+    "find . -name '*.pregate.md' -exec cat {} +", "find src -name '*.p*' -delete", "find /tmp/work -name '.pre*' -exec rm -rf {} +", "find . -name '*.p*' -exec grep -l x {} +", "find . -name '.p*' -exec cat {} \\;",
+    ...[".pregate", "/.pregate", ".pregate/", "/.pregate/", "'.pregate/*'", "'/.pregate/***'"].map((x) => `rsync -a --delete --exclude=${x} src/ ./`),
+    "rsync -avz --delete --exclude .git --exclude .pregate --exclude node_modules src/ ./", "tar xf x.tar --exclude .pregate", "tar xf x.tar --exclude='.pregate/*'",
+    "find . -type d -not -path './.pregate/*' -exec touch {} +",
+    "echo .pregate/engine >> .gitignore; git add -A; git commit -m x; git push", "echo .pregate/engine >> .gitignore; git status --short", "echo .pregate/engine >> .gitignore; git ls-files | head",
+    "echo 'See .pregate' > /tmp/message; git commit -F /tmp/message", "echo 'See .pregate' >> NOTES.md; git log --oneline | head -3; bun test",
+  ].filter((text) => cause(text) !== null)).toEqual([]);
+  // Wildcards side by side cost no more than one of them.
+  const started = performance.now();
+  cause(`find . -not -path './.pregate/*' -not -path './${"*?".repeat(30)}z' -type f -delete`);
+  expect(performance.now() - started).toBeLessThan(2_000);
+});
+
 test("configuration symlinks cannot expose private state or rule sources and non-files remain denied", () => {
   const root = repo(), s = session();
   const settings = join(root, ".claude/settings.json");

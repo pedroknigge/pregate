@@ -94,9 +94,10 @@ export interface GitChanges { worktree: string[]; index: string[] }
 // that applies only with a root, kept while the rest of the command is read. `origin`: the call's
 // cwd, where a command whose cwd is unknown most likely runs. `bound`: the variables the command
 // line binds POSIX-style, shared by its nested scripts. `alone`: the command line is one command.
-// `prints`: what the command prints reaches no other command.
+// `prints`: what the command prints reaches no other command. `again`: the line asks for the last
+// word of a command (`$_`), so a word that only seems to be text can be an operand.
 type Ctx = GuardContext & { machineOnly: boolean; harness: HarnessId; held: Cause | null; origin: string; guideInspection: boolean; configurationInspection: boolean;
-  vars: Map<string, string>; pendingProtected: Set<string>; bound: Set<string>; ciSet: boolean; direct: boolean; alone: boolean; prints: boolean };
+  vars: Map<string, string>; pendingProtected: Set<string>; bound: Set<string>; ciSet: boolean; direct: boolean; alone: boolean; prints: boolean; again: boolean };
 
 // What denies in any session: the machine's protected paths (isProtected answers which), what
 // switches off the hooks of every repo, and an agent granting itself approval. The rest needs a
@@ -298,7 +299,7 @@ const INTERPRETERS = new Map<string, RegExp>([
 // or a directory outside the session. A non-literal `cd` still makes the directory unknown.
 export function guard(command: string, cwd: string, context: GuardContext & { machineOnly: boolean; harness: HarnessId }): Cause | null {
   const ctx: Ctx = { ...context, held: null, origin: cwd, guideInspection: isolatedGuideInspection(command), configurationInspection: isolatedConfigurationInspection(command),
-    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true, alone: true, prints: !LINE_OUTPUT.test(command) };
+    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true, alone: true, prints: !LINE_OUTPUT.test(command), again: LAST_WORD.test(command) };
   const cause = script(command, cwd, ctx) ?? (command.includes("\\") ? script(command.replace(/\\(?=[\w.-])/g, "/"), cwd, ctx) : null);
   if (cause !== null) return cause;
   return ctx.held !== null && ctx.touched() ? ctx.held : null;
@@ -1188,7 +1189,7 @@ function copiedFiles(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
 // What `echo` and `printf` print is text, unless a pipe, a block, a file or a substitution hands it on.
 function printedWords(cmd: Command, words: Word[], ctx: Ctx): Word[] {
   const [head, ...args] = words;
-  if (!ctx.direct || !ctx.prints || head?.literal !== true || !PRINTERS.has(head.text) || pipes(cmd)) return [];
+  if (!ctx.direct || !ctx.prints || ctx.again || head?.literal !== true || !PRINTERS.has(head.text) || pipes(cmd)) return [];
   // PowerShell reads a backtick at the end of a line as a continuation, so a pipe can follow it.
   if (args.some((w) => w.open || w.text.includes("`\n") || w.text.includes("`\r"))) return [];
   return head.text === "printf" && args[0]?.text.startsWith("-v") ? [] : args.filter((w) => w.subs.length === 0);
@@ -1196,11 +1197,17 @@ function printedWords(cmd: Command, words: Word[], ctx: Ctx): Word[] {
 const PRINTERS: ReadonlySet<string> = new Set(["echo", "printf"]);
 // The output of the whole line goes to a process substitution or a coprocess.
 const LINE_OUTPUT = />\(|\bcoproc\b/;
+const LAST_WORD = /\$(?:_(?!\w)|\{!?_(?!\w))/;
 const DEVICE = /^\/dev\/(?:null|stdout|stderr|tty)$/;
 // Files that no program runs. Text in another file can be a script, or what a tool loads.
 const NOTE_FILE = /(?:^|\/)\.[\w-]*ignore$|(?<!CMakeLists)\.(?:md|txt|log|csv)$/i;
 const PASSIVE: ReadonlySet<string> = new Set([...SURE, "cd", "mkdir", "exit"]);
 const PASSIVE_GIT = /^(?:add|commit|push|status|log|show|diff)$/;
+// Git runs the hooks of the project, which can be the file or run it. A message in /tmp is no hook.
+const GIT_HOOKS = /^(?:commit|push)$/;
+const TEMPORARY = /^(?:\/private)?\/tmp\//;
+// These choose files by the ignore files of the project, without a word that names one.
+const GIT_IGNORED = /\bgit\b.*\b(?:clean|ls-files|check-ignore|status)\b/s;
 
 const pipes = (c: Command): boolean => c.op === "|" || c.op === "|&";
 
@@ -1218,14 +1225,21 @@ function closes(c: Command): boolean {
 function handing(calls: Command[]): (at: number) => boolean {
   const defines = calls.some((c, k) => c.words[0]?.text === "function" || (c.op === "(" && c.words.length === 1 && calls[k + 1]?.op === ")" && calls[k + 1]!.words.length === 0));
   if (defines || calls.some((c) => closes(c) && pipes(c))) return () => true;
-  const shared = calls.filter((c) => closes(c) || c.words[0]!.text === "exec").flatMap((c) => writtenFiles(c.redirs));
-  const active = activeCalls(calls);
+  const shared = calls.filter((c) => closes(c) || c.words.find((w) => !/^(?:command|builtin)$/.test(w.text))?.text === "exec").flatMap((c) => writtenFiles(c.redirs));
+  const active = new Set(activeCalls(calls));
   const again = calls.some((c) => c.op === "&" || c.words[0]?.text === "done");   // a command before this one can run after it
+  const uses = (k: number, file: string): boolean => {
+    const call = calls[k]!, [head, sub] = call.words;
+    if (!NOTE_FILE.test(file)) return active.has(k) || (head?.text === "git" && GIT_HOOKS.test(sub?.text ?? "") && !TEMPORARY.test(file));
+    // A reader hands on what it finds: `grep -r x . | xargs rm` names no file.
+    return active.has(k) && (passive(call) || namesFile(call, posix.basename(file))
+      || (/ignore$/i.test(file) && GIT_IGNORED.test(call.words.flatMap((w) => [w.text, ...w.subs]).join(" "))));
+  };
   // The last command that can use each file.
   const users = new Map<string, number>();
   const user = (file: Word): number => {
     const text = file.literal ? file.text : "";
-    if (!users.has(text)) users.set(text, active.findLast((k) => !NOTE_FILE.test(text) || namesFile(calls[k]!, posix.basename(text))) ?? -1);
+    if (!users.has(text)) users.set(text, calls.findLastIndex((_, k) => uses(k, text)));
     return users.get(text)!;
   };
   return (at) => [...writtenFiles(calls[at]!.redirs), ...shared].some((file) => !DEVICE.test(file.text) && user(file) > (again ? -1 : at));
@@ -1257,7 +1271,7 @@ function namesFile(c: Command, name: string): boolean {
 // The names a command is told to leave alone: it does not open them.
 function excludedWords(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
   const [head, ...args] = words;
-  if (head?.literal !== true) return [];
+  if (head?.literal !== true || ctx.again) return [];
   if (head.text === "find") {
     const acts = args.some((w) => FIND_ACTION.test(w.text));
     return args.filter((w, i) => w.literal && FIND_NAME.test(args[i - 1]?.text ?? "")
@@ -1266,18 +1280,18 @@ function excludedWords(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
   if (head.text === "git") return args.filter((w) => w.literal && /^:(?:[!^]|\(exclude\))/.test(w.text));
   const [name, own] = tool(words);
   const option = EXCLUDES.get(name), end = own.findIndex((w) => w.text === "--");
-  if (own.some((w) => w.text === "--delete-excluded")) return [];
+  // A short spelling is the same option for some copies of rsync, and the rule `!` clears those before it.
+  if (own.some((w) => /^--delete-e/.test(w.text) || (name === "rsync" && /^(?:--[a-z-]+=)?!\s*$/.test(w.text)))) return [];
   const copies = name === "rsync" || (ARCHIVES.has(name) && !creates(own)), rewrites = copies || FIXERS.has(name) || REWRITERS.has(name);
   return own.slice(0, end < 0 ? own.length : end).filter((w, i) => {
     const [, attached, value] = /^(--[\w-]+)=(.*)$/s.exec(w.text) ?? [];
     const given = option !== undefined && (attached !== undefined ? option.test(attached)
       : option.test(own[i - 1]?.text ?? "") && (name !== "rsync" || !own[i - 2]?.text.startsWith("-") || RSYNC_PLAIN.test(own[i - 2]!.text)));
     const fixer = FIXERS.has(name) && w.text.startsWith("!");
-    return w.literal && (given || fixer) && !(rewrites && PART_OF_CONTRACT.test(w.text)) && !(copies && ANCHORED.test(value ?? w.text));
+    return w.literal && (given || fixer) && !(rewrites && PART_OF_CONTRACT.test(w.text)) && !(copies && !leavesCopy(name, own.slice(0, i), value ?? w.text));
   });
 }
 const FIND_NAME = /^-i?(?:path|wholename|name)$/;
-const CONTRACT_PATTERN = /\.pregate|(?:^|[/*])\.p[a-z]*[*?[]/i;
 // Per program, the option whose value is a name to leave out. Another program can read the same
 // letters as a flag of its own (`tee --ignore` is short for --ignore-interrupts).
 const EXCLUDE = /^--exclude$/, IGNORE = /^--ignore(?:-dir)?$/;
@@ -1296,6 +1310,15 @@ const PART_OF_CONTRACT = /\.pregate\/+(?![*/]+$)./;
 // rsync and tar match names inside the copy, where `./.pregate` and an absolute path name nothing.
 // A new archive changes no project file.
 const ANCHORED = /^(?:\.\/|\/.*\/[^/*])/;
+// Of the patterns for the contract folder, only these leave it out of a copy: `*/.pregate` does not
+// match it at the top, and rsync takes the first rule that matches, which can be one before this one.
+const RSYNC_CONTRACT = /^\/?\.pregate(?:\/|\/\*{1,3})?$/, TAR_CONTRACT = /^\.pregate(?:\/\*{1,2})?$/;
+const RSYNC_RULE = /^(?:--(?:include(?:-from)?|filter)(?:=|$)|-[^-]*[fF])/;
+function leavesCopy(name: string, before: Word[], pattern: string): boolean {
+  if (ANCHORED.test(pattern)) return false;
+  if (/\.pregate/i.test(pattern) && !(name === "rsync" ? RSYNC_CONTRACT : TAR_CONTRACT).test(pattern)) return false;
+  return name !== "rsync" || !before.some((w) => RSYNC_RULE.test(w.text));
+}
 const creates = (args: Word[]): boolean => args.some((w, i) => (i === 0 ? /^-?[A-Za-z]*c[A-Za-z]*$|^--create$/ : /^(?:-[A-Za-z]*c[A-Za-z]*|--create)$/).test(w.text));
 
 // The program behind variables, wrappers and package runners, with its own arguments.
@@ -1328,9 +1351,46 @@ const FIND_TRUE = /^-(?:print0?|ls|true|d|depth|x|xdev|mount|follow|noleaf|dayst
 const FIND_FLAG = /^-(?:empty|false|readable|writable|executable|nouser|nogroup)$/;
 const FIND_VALUE = /^-(?:maxdepth|mindepth|fprint0?|fls|size|perm|user|group|uid|gid|links|inum|samefile|fstype|flags|regextype|i?regex|i?lname|xtype|[amc](?:min|time)|[ac]?newer|newer[aBcm][aBcmt])$/;
 
+const HERE: Word[] = [{ text: ".", literal: true, subs: [] }];
+
+// The search roots: the words before the expression.
+function searchRoots(args: Word[]): Word[] {
+  const from = args.findIndex((w) => !/^-(?:[HLPEXdsx]+|O\d)$/.test(w.text));
+  const start = args.findIndex((w, i) => i >= from && /^[-(!]/.test(w.text));
+  return args.slice(from, start);
+}
+
+// A pattern that names the contract folder, or a glob such as `.pre*` that can match it, when the
+// command can reach the folder: a root holds it, and an action does more than read.
+function namesContract(args: Word[], at: number, cwd: string | null, ctx: Ctx): boolean {
+  const pattern = args[at]!.text, named = /\.pregate/i.test(pattern);
+  if (!named && !pattern.split("/").some(spellsContract)) return false;
+  const roots = searchRoots(args);
+  const reached = named || (roots.length === 0 ? HERE : roots).some((root) => {
+    const base = root.literal ? resolve(cwd, root.text)?.replace(/\/+$/, "") : undefined;
+    return base === undefined || [cwd, ctx.origin].some((dir) => dir !== null && `${pathKey(dir)}/`.startsWith(`${pathKey(base)}/`));
+  });
+  return reached && args.some((w, i) => {
+    if (!/^-(?:delete|(?:exec|ok)(?:dir)?)$/.test(w.text)) return false;
+    const end = args.findIndex((e, k) => k > i && (e.text === ";" || e.text === "+"));
+    return w.text === "-delete" || !onlyReads(args.slice(i + 1, end < 0 ? args.length : end));
+  });
+}
+
+// A segment of a glob that starts with `.p` and can match `.pregate`: what it says up to its first
+// `*` is the start of the name, or all of it.
+function spellsContract(segment: string): boolean {
+  const glob = /(?:^|\*)(\.p[^*]*)(\*?)/i.exec(segment);
+  if (glob === null || !/[*?[]/.test(glob[0].replace(/^\*/, ""))) return false;
+  const letters = glob[1]!.match(/\[[^\]]*\]?|./gs)!, name = ".pregate";
+  return (glob[2] === "*" ? letters.length <= name.length : letters.length === name.length)
+    && letters.every((letter, i) => letter === "?" || letter.startsWith("[") || letter.toLowerCase() === name[i]);
+}
+
 // The pattern at `at` names a protected path, and no action of the expression can run on that path
 // or on what it holds. Each search root spells the path in its own way, so each one is asked.
 function leftOut(args: Word[], at: number, cwd: string | null, ctx: Ctx): boolean {
+  if (args.length > 400) return false;   // each pattern reads the whole expression: no command needs this many
   const from = args.findIndex((w) => !/^-(?:[HLPEXdsx]+|O\d)$/.test(w.text));
   const start = args.findIndex((w, i) => i >= from && /^[-(!]/.test(w.text));
   const roots = args.slice(from, start), pattern = args[at]!.text;
@@ -1340,10 +1400,12 @@ function leftOut(args: Word[], at: number, cwd: string | null, ctx: Ctx): boolea
   const last = (name: string, none: number): number => Number(args.findLast((_, i) => args[i - 1]?.text === name)?.text ?? none);
   const max = last("-maxdepth", Infinity), min = last("-mindepth", 0);
   const depth = args.some((w, i) => /^-(?:depth|delete)$/.test(w.text) || w.text === "-d" || (i < from && w.text.includes("d")));
-  return (roots.length === 0 ? [{ text: ".", literal: true, subs: [] }] : roots).every((root) => {
+  return (roots.length === 0 ? HERE : roots).every((root) => {
     const prefix = root.text.replace(/\/+$/, "");
-    const below = floating ? bare : belowRoot(bare, root, cwd);
-    if (below === null) return true;
+    const written = floating ? bare : belowRoot(bare, root, cwd);
+    if (written === null) return true;
+    // The entry has the name of the folder on disk, whatever letters the pattern uses.
+    const below = written.split("/").map((part) => PROTECTED_NAMES.find((n) => n === part.toLowerCase()) ?? part).join("/");
     const path = `${prefix}/${below}`, level = below.split("/").length;
     const held = (p: string): boolean => protectedOrParent(resolve(cwd ?? ctx.origin, p)!, ctx) !== false;
     if (!held(path) || held(posix.dirname(path))) return false;   // a part of a protected folder: the rest is not left out
@@ -1363,7 +1425,7 @@ function leftOut(args: Word[], at: number, cwd: string | null, ctx: Ctx): boolea
 // A root that is not known holds it under a name the pattern cannot match.
 function belowRoot(bare: string, root: Word, cwd: string | null): string | null {
   const base = root.literal ? resolve(cwd, root.text)?.replace(/\/+$/, "") : undefined, path = resolve(cwd, bare);
-  if (base === undefined || path === null) return bare;
+  if (base === undefined || path === null) return posix.normalize(bare);
   return path.startsWith(`${base}/`) ? path.slice(base.length + 1) : null;
 }
 
@@ -1428,7 +1490,8 @@ class Walk {
   }
   private named(name: string, pattern: Word | undefined): Answer {
     if (pattern?.literal !== true || /[[\\]/.test(pattern.text)) return null;
-    const source = pattern.text.replace(/[.+^${}()|\]]/g, "\\$&").replace(/\*+/g, ".*").replaceAll("?", ".");
+    const source = pattern.text.replace(/[.+^${}()|\]]/g, "\\$&")
+      .replace(/[*?]+/g, (run) => ".".repeat(run.replaceAll("*", "").length) + (run.includes("*") ? ".*" : ""));
     const path = this.entry.path;
     const found = new RegExp(`^${source}$`, name.startsWith("-i") ? "is" : "s").test(/name$/.test(name) && !/whole/.test(name) ? posix.basename(path) : path);
     return found || this.entry.kind !== "inside" ? found : null;
@@ -1446,6 +1509,7 @@ class Walk {
 
 // These refuse this folder, or change only its date. No system lets `rm` or `mv` take `.`.
 function leavesFolder([head, ...args]: Word[], path: string): boolean {
+  if (args.some((w) => w.text !== "{}" && w.text.includes("{}"))) return false;   // a file in the folder
   const name = head?.text ?? "";
   if (name === "sed" || name === "touch") return true;
   if (/^(?:rm|mv)$/.test(name) && /(?:^|\/)\.{1,2}\/?$/.test(path)) return true;
@@ -2331,7 +2395,7 @@ function movesHistory(sub: string, rest: Word[], dash: number): boolean {
 
 function find(args: Word[], cwd: string | null, ctx: Ctx): Cause | null {
   // A pattern such as `*.pregate*` is no path of its own.
-  if (args.some((w) => FIND_ACTION.test(w.text)) && args.some((w, i) => FIND_NAME.test(args[i - 1]?.text ?? "") && CONTRACT_PATTERN.test(w.text) && !leftOut(args, i, cwd, ctx))) return "protected-path";
+  if (args.some((w) => FIND_ACTION.test(w.text)) && args.some((w, i) => FIND_NAME.test(args[i - 1]?.text ?? "") && namesContract(args, i, cwd, ctx) && !leftOut(args, i, cwd, ctx))) return "protected-path";
   const execs = args.flatMap((w, i) => (/^-(exec|ok)(dir)?$/.test(w.text) ? [i] : []));
   return first(execs, (i) => {
     const end = args.findIndex((w, k) => k > i && (w.text === ";" || w.text === "+"));

@@ -174,7 +174,7 @@ Windows PowerShell, experimental:
 irm https://github.com/pedroknigge/pregate/releases/latest/download/install.ps1 | iex
 ```
 
-The npm package is a launcher. On first run it downloads the release archive for that version (about 55 MB), verifies `SHA256SUMS`, and runs the same installer. Bun is needed only to build from source.
+The npm package is a launcher. On first run it downloads the release archive for that version (about 31 MB on macOS ARM64), verifies `SHA256SUMS`, and runs the same installer. Bun is needed only to build from source.
 
 The installer runs `pregate setup`, which changes global agent settings. It installs the engine, a launcher and the `/pregate` skill, and registers hooks for each agent it detects. It does not create a repository contract or a CI workflow. The hooks act only in a directory where a human ran `pregate enable`; a contract committed by someone else does not activate them. A repository can also register its own hooks with no machine-wide setup.
 
