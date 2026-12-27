@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 import { enabled } from "./consent.ts";
 import { canonical, findRoot } from "./disk.ts";
-import { catFileBatch, git, gitFailure, gitInput, repositoryFailure } from "./git.ts";
+import { blobText, catFileBatch, git, gitFailure, gitInput, indexBlobs, repositoryFailure } from "./git.ts";
 import { isCause, PRESET, readText } from "./admission.ts";
 import { grammarOf } from "./languages.ts";
 import { pathKey } from "./paths.ts";
@@ -341,12 +341,21 @@ export function changed(root: string, args: string[]): string[] | null {
 }
 
 // pre-commit resolves imports against the index, the tree being committed; the rest against disk.
-export function reader(root: string, staged = false): Read {
-  if (!staged) return (rel) => readText(join(root, rel));
+export function reader(root: string, fromIndex = false): Read {
+  if (!fromIndex) return (rel) => readText(join(root, rel));
   const seen = new Map<string, string | null>();
+  // One listing answers for the many paths that are probed and absent (a package.json or .nvmrc of
+  // each folder). Git reads a path this list cannot name.
+  let blobs: Map<string, string> | null | undefined;
+  const staged = (rel: string): string | null => {
+    if (blobs === undefined) blobs = indexBlobs(root);
+    if (blobs === null || rel.startsWith("../") || posix.normalize(rel) !== rel) return catFileBatch(root, [`:./${rel}`])?.[0] ?? null;
+    const sha = blobs.get(rel);
+    return sha === undefined ? null : blobText(root, sha, join(root, rel));
+  };
   return (rel) => {
     // Installed packages are not in the index; tsconfig presets are read from them on disk.
-    if (!seen.has(rel)) seen.set(rel, catFileBatch(root, [`:./${rel}`])?.[0] ?? (/(^|\/)node_modules\//.test(rel) ? readText(join(root, rel)) : null));
+    if (!seen.has(rel)) seen.set(rel, staged(rel) ?? (/(^|\/)node_modules\//.test(rel) ? readText(join(root, rel)) : null));
     return seen.get(rel)!;
   };
 }

@@ -11,6 +11,7 @@ import {
   EVENT_READ_CAP, H, beforeText, beforeTexts, ensureSnapshot, eventFiles, eventName, eventWindow, firstContact, history, key, record, roots, sessionDir, sha256, snapshot, sourcesOk, stateDir, stopBlocks, turnDenials,
 } from "../src/state.ts";
 import type { CallEvent, Snapshot } from "../src/types.ts";
+import { reader } from "../src/workspace.ts";
 import { removeTree } from "./remove-tree.ts";
 
 function withCleanup<T>(work: () => T, cleanup: () => void): T {
@@ -387,6 +388,20 @@ describe("git", () => {
     expect(indexFiles(root, "./.pregate/rules")).toEqual({ "check.json": '{"id":"c"}' });
     expect(indexFiles(root, `${root}/.pregate/rules`)).toEqual({ "check.json": '{"id":"c"}' });
     expect(indexFiles(root, "nothing-here")).toEqual({});
+  });
+
+  test("a staged read gives the index text of every path, also where the disk differs", () => {
+    writeFileSync(`${root}/src/half.ts`, "export const staged = 1;\n");
+    sh(root, "add", "src/half.ts");
+    writeFileSync(`${root}/src/half.ts`, "export const unstaged = 1;\n");
+    const paths = ["src/clean.ts", "src/half.ts", "src/edited.ts", "src/deleted.ts", "src/untracked.ts", "src/nope.ts", "src", "src/in head.ts", "src/renamed.ts", "src/../docs/readme.md", "../outside.ts", "docs/readme.md/x"];
+    const expected = paths.map((rel) => catFileBatch(root, [`:./${rel}`])![0] ?? null);
+    withCleanup(() => {
+      const read = reader(root, true);
+      expect(paths.map(read)).toEqual(expected);
+      expect(expected[1]).toBe("export const staged = 1;\n");
+      expect(expected[2]).toBe("export const v = 1;\n");
+    }, () => { sh(root, "rm", "-qf", "--cached", "src/half.ts"); unlinkSync(`${root}/src/half.ts`); });
   });
 
   test("Git reads the caller's alternate index without changing the normal index", () => {
