@@ -88,7 +88,7 @@ test("a release skips its tests only for a reused result, and always builds, che
   const step = jobs.test!.steps!.find(({ name }) => name === "Tests")!;
   expect(step).toMatchObject({ if: "steps.plan.outputs.mode != 'reuse'", run: "bun test" });
   expect(needs(jobs.publish!)).toEqual(["test", "build", "native"]);
-  for (const name of ["build", "native", "publish", "bootstrap", "windows-bootstrap"]) expect(jobs[name]!.if, name).toBeUndefined();
+  for (const name of ["engines", "build", "native", "publish", "bootstrap", "windows-bootstrap"]) expect(jobs[name]!.if, name).toBeUndefined();
 });
 
 test("a file that the parallel shards leave out runs in a step of its own", () => {

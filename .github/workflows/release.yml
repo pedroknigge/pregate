@@ -70,8 +70,41 @@ jobs:
         env:
           PREGATE_E2E_SIGSTORE: "1"
         run: bun test
-  build:
+  # Bun compiles to machine code only for the system it runs on, so each target is built on its own
+  # system. darwin-x64 has no runner here: it is built on Linux, with bytecode and the JIT.
+  engines:
     needs: test
+    strategy:
+      matrix:
+        include:
+          - os: macos-26
+            targets: darwin-arm64
+          - os: ubuntu-24.04
+            targets: linux-x64 darwin-x64
+          - os: ubuntu-24.04-arm
+            targets: linux-arm64
+          - os: windows-2022
+            targets: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run build --archives ${{ matrix.targets }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            dist/pregate-*.tar.gz
+            dist/pregate-*.zip
+  build:
+    needs: engines
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -92,9 +125,14 @@ jobs:
             echo "${entry%%:*}=$path" >> "$GITHUB_ENV"
           done
       - run: bun install --frozen-lockfile
-      # rules test catalog, every target, install.sh and SHA256SUMS; it refuses an install.sh whose
-      # DEFAULT_VERSION is not package.json's.
-      - run: bun run build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: engine-*
+          merge-multiple: true
+          path: dist
+      # rules test catalog, install.sh and SHA256SUMS of every target; it refuses a missing archive
+      # and an install.sh whose DEFAULT_VERSION is not package.json's.
+      - run: bun run build --finish
       - run: bun run manifests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
