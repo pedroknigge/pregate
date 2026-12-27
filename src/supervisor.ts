@@ -114,8 +114,9 @@ async function child(engine: string, argv: string[], raw: string | Buffer, dir: 
 
 function spawnEngine(engine: string, argv: string[], raw: string | Buffer, fds: number[], watch: Watch): ReturnType<typeof Bun.spawn> {
   try {
+    // A hook ends before the last compiler tiers (FTL, and OMG for WebAssembly) pay back their CPU and memory.
     return Bun.spawn([engine, ...argv], { stdin: Buffer.from(raw), stdout: fds[0]!, stderr: fds[1]!,
-      env: { ...process.env, PREGATE_APPROVAL_DEADLINE: watch.extension, PREGATE_PROGRESS: "1" } });
+      env: { ...process.env, PREGATE_APPROVAL_DEADLINE: watch.extension, PREGATE_PROGRESS: "1", BUN_JSC_useFTLJIT: "0", BUN_JSC_useOMGJIT: "0" } });
   } finally {
     fds.forEach(closeSync);
   }

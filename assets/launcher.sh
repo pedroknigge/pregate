@@ -454,7 +454,8 @@ arm() {
 run() {
   e=$data/$1/pregate
   shift
-  PREGATE_LAUNCHER_PID=$$ PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PATH=$path "$e" "$@" <&3 >"$tmp/out" 2>"$tmp/err" 5>"$tmp/trace" 3<&- 4>&- &
+  # A hook ends before the last compiler tiers (FTL, and OMG for WebAssembly) pay back their CPU and memory.
+  PREGATE_LAUNCHER_PID=$$ BUN_JSC_useFTLJIT=0 BUN_JSC_useOMGJIT=0 PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PATH=$path "$e" "$@" <&3 >"$tmp/out" 2>"$tmp/err" 5>"$tmp/trace" 3<&- 4>&- &
   pid=$!
   while :; do
     extended=

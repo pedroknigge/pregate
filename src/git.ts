@@ -91,6 +91,7 @@ export function unmerged(root: string, paths: string[]): string[] {
 
 // Fitness verification fingerprints exact index bytes, including binary verifier inputs.
 export function catFileBytesBatch(root: string, objs: string[]): (Uint8Array | null)[] | null {
+  if (objs.length === 0) return [];
   if (objs.some((o) => o.includes("\n"))) return null;   // would desynchronize the batch protocol
   const out = spawn(root, ["cat-file", "--batch"], new TextEncoder().encode(objs.map((o) => `${o}\n`).join("")));
   return out === null ? null : batchBytes(out, objs.length);

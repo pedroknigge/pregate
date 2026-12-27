@@ -107,19 +107,22 @@ export function stopFiles(sid: string, snap: Snapshot): FileState[] | Cause {
     }
     return files;
   }
-  const trackedPaths = snap.head === null ? ["ls-files", "-z", "--", "."] : ["diff", "--name-only", "--relative", "--no-renames", "-z", snap.head, "--", "."];
-  const listed = changed(root, trackedPaths);
+  const diff = snap.head === null ? null : changed(root, ["diff", "--name-status", "--relative", "--no-renames", "-z", snap.head, "--", "."]);
+  const listed = snap.head === null ? changed(root, ["ls-files", "-z", "--", "."]) : diff?.filter((_, i) => i % 2 === 1) ?? null;
   const fresh = changed(root, ["ls-files", "--others", "--exclude-standard", "-z", "--", "."]);
   if (listed === null || fresh === null) return gitFailure();
+  const candidates = owned(root, [...new Set([...listed, ...fresh, ...Object.keys(snap.dirty)])].sort(), accepted(sid));
+  if (candidates.length === 0) return [];   // a turn that changed nothing: no more Git processes
   const arrived = arrivedWithHead(sid, snap);
-  const rels = owned(root, [...new Set([...listed, ...fresh, ...Object.keys(snap.dirty)])].sort(), accepted(sid)).filter((rel) => !arrived.has(rel));
+  const rels = candidates.filter((rel) => !arrived.has(rel));
   const fromHead = rels.filter((rel) => !Object.hasOwn(snap.dirty, rel));
   const heads = snap.head === null ? fromHead.map(() => null) : catFileBatch(root, fromHead.map((rel) => `${snap.head}:./${rel}`));
   if (heads === null) return gitFailure();
   // A rename's absent source is not a deleted file (issue #61). The destination
   // keeps that baseline, so assertion counts compare the moved test with itself.
   // A source that still exists is a new file at the old path and stays in review.
-  const moved = renamedSince(snap);
+  // Git pairs an added path with a deleted one: without both there is no rename to ask for.
+  const moved = diff?.includes("A") && diff.includes("D") ? renamedSince(snap) : new Map<string, string>();
   const reviewed = new Set(rels);
   const renamedAway = new Set([...moved].filter(([dest]) => reviewed.has(dest)).map(([, source]) => source));
   const files: FileState[] = [];
@@ -143,12 +146,12 @@ export function stopFiles(sid: string, snap: Snapshot): FileState[] | Cause {
 // mid-session is still charged whole.
 export function arrivedWithHead(sid: string, snap: Snapshot): Set<string> {
   const root = snap.root;
-  const head = git(root, ["rev-parse", "--verify", "-q", "HEAD"])?.trim() ?? null;
-  if (snap.head === null || snap.tips === undefined || head === null) return new Set();
-  const incoming = mergeHead(root);
+  if (snap.head === null || snap.tips === undefined) return new Set();
+  const [prefix, merging, head] = git(root, ["rev-parse", "--show-prefix", "--git-path", "MERGE_HEAD", "--verify", "-q", "HEAD"])?.split("\n") ?? [];
+  if (prefix === undefined || !merging || !head) return new Set();
+  const incoming = mergeHead(root, merging);
   const still = head === snap.head;
-  const prefix = still && incoming === null ? null : git(root, ["rev-parse", "--show-prefix"])?.trim();
-  if (prefix === null || prefix === undefined) return new Set();
+  if (still && incoming === null) return new Set();
   const repo: History = { root, prefix, tips: snap.tips };
   const moved = still ? [] : names(root, snap.head, head);
   const dirty = names(root, "HEAD");
@@ -250,9 +253,8 @@ function sideArrivals(root: string, ours: string, theirs: string, result: string
 
 // The commit a merge in progress brings: the first id in the MERGE_HEAD pseudoref file. A branch
 // named MERGE_HEAD is not a merge in progress, so rev-parse of the name is not used.
-function mergeHead(root: string): string | null {
-  const path = git(root, ["rev-parse", "--git-path", "MERGE_HEAD"])?.trim();
-  const id = path ? readText(resolve(root, path))?.split("\n")[0]?.trim() : undefined;
+function mergeHead(root: string, path: string): string | null {
+  const id = readText(resolve(root, path))?.split("\n")[0]?.trim();
   if (id === undefined || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(id)) return null;
   return git(root, ["rev-parse", "-q", "--verify", `${id}^{commit}`])?.trim() || null;
 }

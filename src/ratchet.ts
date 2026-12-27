@@ -85,6 +85,15 @@ export function comparedLock(lock: Lock, after: Analysis): Lock {
   return { ...lock, rules: lock.rules.filter((r) => violated.has(r.id) || isImportRule(r) || (r.impl.kind === "primitive" && (r.impl.primitive === "diff" || r.impl.primitive === "churn-ratchet"))) };
 }
 
+// Whether introduced() can report anything for this "after": a violation, a size, or a count that the
+// "before" may beat. When it cannot, the "before" changes nothing and nobody has to read it.
+export function comparesBefore(lock: Lock, after: Analysis): boolean {
+  return after.violations.length > 0 || Object.keys(after.sizes ?? {}).length > 0 || lock.rules.some((r) => {
+    const now = after.counts[r.id];
+    return now !== undefined && (now > 0 || !(r.impl.kind === "primitive" && r.impl.primitive === "diff" && r.impl.op === "no-increase"));
+  });
+}
+
 // no-new: on a symbol the "before" had, a rule whose count in the file grew reports the symbols whose
 // own count grew. A symbol it did not have is new, unless its body is an unchanged body that moved
 // here by rename, move or extraction. Only the violations the old symbol no longer carries can move,

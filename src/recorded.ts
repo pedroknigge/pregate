@@ -27,7 +27,7 @@ import { WINDOWS } from "./platform.ts";
 import { checkpoint, importReviewProgress } from "./progress.ts";
 import { adrTouch, usesPrimitive } from "./proxy-checks.ts";
 import { commitCounts, worktreePaths } from "./proxy-diff.ts";
-import { comparedLock, introduced } from "./ratchet.ts";
+import { comparedLock, comparesBefore, introduced } from "./ratchet.ts";
 import { apply, normalize, window } from "./reconstruct.ts";
 import type { Recorded } from "./report.ts";
 import { sarifFailure, sarifReport } from "./sarif.ts";
@@ -50,7 +50,7 @@ export function unifyRoot(records: Recorded[], root: string): Recorded[] {
   });
 }
 export type CheckMode = { kind: "stdin"; path: string; text: string } | { kind: "staged" } | { kind: "base"; sha: string; ratchet?: boolean; noFitness?: boolean } | { kind: "tree"; noFitness?: boolean };
-export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[] }
+export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[]; recordsBefore?: boolean }
 export type JudgedFile = Omit<FileState, "before"> & { before: string | null | BaselineRead };
 export interface Review { violations: Violation[]; form: Form | null; astHash: string | null; before?: string | null }
 interface Planned { c: ProposedChange; abs: string; disk: string | null; current: string | null; r: ReturnType<typeof apply> }
@@ -130,6 +130,12 @@ function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context
   const dependencies = new Set<string>(), unread = new Map<string, string>();
   const after = line === null ? analyze(lock, phase, f.rel, parsed ?? f.after, { unread: (rule, reason) => unread.set(rule, reason), read: (rel) => { dependencies.add(rel); return read(rel); }, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() }) : null;
   const deferred = typeof f.before === "function";
+  const adr = adrTouch(lock, phase, f.rel, context.changed);
+  // A clean result needs no "before": no Git process and no second parse. A finding made outside
+  // this function still records it.
+  if (after !== null && !("cause" in after) && adr.length === 0 && context.recordsBefore !== true && !comparesBefore(lock, after)) {
+    return { ...CLEAN, form: unreadForm(unread), ...(typeof f.before === "function" ? {} : { before: f.before }) };
+  }
   const primed = deferred || f.before !== null ? beforeRead.prime?.([...(deferred ? [f.rel] : []), ...dependencies]) : undefined;
   if (primed !== undefined) return { ...CLEAN, form: form(primed) };
   const beforeText = typeof f.before === "function" ? f.before(f.rel) : f.before;
@@ -144,7 +150,7 @@ function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context
     // A "before" that cannot be analyzed counts as absent: all of `after` is new (strict), which the
     // agent can still clear, unlike a deny over text it cannot change.
     const base: Analysis | null = before === null || "cause" in before ? null : before;
-    const violations = [...introduced(lock, f.rel, base, after), ...adrTouch(lock, phase, f.rel, context.changed)];
+    const violations = [...introduced(lock, f.rel, base, after), ...adr];
     return { violations, form: unreadForm(unread), astHash: parsed !== null && violations.length > 0 ? astHash(parsed) : null, before: beforeText };
   } finally {
     if (baseline !== null && typeof baseline !== "string") { forgetPatternTree(baseline); baseline.root.tree.delete(); }
@@ -643,12 +649,12 @@ async function edit(call: Rooted, lockState: Loaded | Cause, f: Omit<Planned, "c
   const snap = state.ensureSnapshot(sid, call.root, null);
   if (isCause(snap)) return settle(call, { ...known, form: form(snap) });
   const before = snapshotReader(sid, snap);
-  await grammars();
+  if (grammarOf(call.rel) !== null) await grammars();
   const memo = needsDependencyReview(loaded.lock, "pre", new Set([call.rel])) ? importsOf : undefined;
   const touched = usesPrimitive(loaded.lock, "adr-touch") ? worktreePaths(call.root) : undefined;
   let listed: readonly string[] | undefined;
   const list = () => listed ??= workspacePaths(call.root);
-  const j = judge(loaded.lock, "pre", { rel: call.rel, base: f.current, before, after }, read, { beforeRead: before, importsOf: memo, list,
+  const j = judge(loaded.lock, "pre", { rel: call.rel, base: f.current, before, after }, read, { beforeRead: before, importsOf: memo, list, recordsBefore: placed.length > 0,
     changed: touched === undefined || touched === null ? undefined : [...new Set([...touched, call.rel])],
     commits: usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(call.root) : undefined });
   return settle(call, { ...known, introduced: [...placed, ...j.violations], form: j.form, astHash: j.astHash, after: f.r.after, before: j.before ?? null });
