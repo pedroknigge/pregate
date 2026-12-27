@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app/tests/page.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "app-route-named-tests",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "In the App Router /tests is a URL, and only a file named page is an entry. A folder named tests holds no entries only when it is above app or pages."
+  }
+}

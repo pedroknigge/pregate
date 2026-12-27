@@ -26,7 +26,7 @@
       },
       "why": "Next.js and similar file routers call the default export of a page or layout. A named export alone is not the entry.",
       "fixHint": "Default-export the page or layout component. typescript/named-exports excludes these globs by default and keeps the named-export ban for the rest of the program.",
-      "avoid": "Test files, test directories and declaration files under pages are not entries and are not read. A comment that looks like export default does not create one. export { Page as default } does. Assigning exports.default is not this syntax.",
+      "avoid": "Test files, declaration files and an app or pages folder inside a test folder are not entries and are not read. A folder named test or e2e below app or pages is a route and is read. A comment that looks like export default does not create one. export { Page as default } does. Assigning exports.default is not this syntax.",
       "examples": {
         "pass": "pass/default-page",
         "fail": "fail/named-page"
