@@ -89,6 +89,7 @@ const CAUSE_EN: Record<Cause, string> = {
   "git-not-repository": "PREGATE could not evaluate this call: this directory is not a Git repository, or its .git directory was removed.",
   "git-error": "PREGATE could not evaluate this call: git returned an error.",
   "regex-limit": "PREGATE could not evaluate this call: the regex of a rule hit the backtracking limit of the regex engine on this file.",
+  "rule-unreadable": "this engine cannot read the pattern of a project rule, so that rule was not checked. The other rules were checked.",
   "contract-loosened": "the contract enforces less than it did when the session started, and no human approval of that change was recorded. Do not loosen the contract; propose a request for human review instead.",
 };
 
@@ -107,6 +108,7 @@ const WHY: Record<Cause | Halt, string> = {
   "git-not-repository": "this directory is not a Git repository, or its .git directory was removed. Fix: run `git init` here, or restore the removed .git directory. For a scratch directory that should not be gated, ask the human to run `pregate disable`.",
   "git-error": "git returned an error. Fix: run `git status` in this directory and repair the Git error. For a scratch directory that should not be gated, ask the human to run `pregate disable`.",
   "regex-limit": "a rule regex hit its backtracking limit; rewrite it without repeated groups and run `pregate preset compile`.",
+  "rule-unreadable": "this engine cannot read the pattern of a project rule; correct the pattern, or review `pregate update --project --preview`, which proposes to turn that rule off.",
   "contract-loosened": "the contract was loosened during the session without a recorded human approval; the human restores it (git checkout -- .pregate) or applies the change through a reviewed preview and their own approval.",
 };
 
@@ -285,6 +287,7 @@ const NOTE_EN: Partial<Record<Cause, string>> = {
   "git-not-repository": "this directory is not a Git repository, so this call was not checked. Run `git init` here, or restore the removed .git folder.",
   "git-error": "git returned an error, so this call was not checked. `git status` here shows it.",
   "regex-limit": "a rule regex hit its backtracking limit on this file, so that rule was not checked.",
+  "rule-unreadable": "this engine cannot read the pattern of a project rule, so that rule was not checked. `pregate update --project --preview` proposes the repair.",
   "contract-loosened": "the contract here enforces less than at session start. Nothing is blocked locally; the pull request review and `pregate check --ratchet` in CI decide.",
 };
 

@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { approvalRefusal, approve, proposeContract, readProposal } from "./approval.ts";
 import { clock, LOCK, PRESET, readText, VERSIONS } from "./admission.ts";
 import { grammars, sourcesOf } from "./contract-diagnostic.ts";
-import { bundledBetween, reviewDiff, validateContract } from "./contract.ts";
+import { bundledBetween, inForce, reviewDiff, validateContract } from "./contract.ts";
 import { git } from "./git.ts";
+import { carriedLines } from "./pending-review.ts";
 import { sha256 } from "./state.ts";
 import {
   candidateBlock, detectExclusions, gitignoreDirectories, gitmodulesPaths, proposalText, readsGeneratedHeader,
@@ -46,9 +47,9 @@ export function auditExclusionReview(root: string, policy: { layerGlobs: string[
     return { found, text: held(found, "A different contract review is already pending. Run pregate approve --preview. These exclusions were not prepared."), accept: null };
   }
   const before = readText(join(root, PRESET));
-  const compiled = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock });
+  const compiled = validateExclusions(root, before, text);
   if ("errors" in compiled) return { found, text: held(found, compiled.errors.join(" ")), accept: null };
-  const proposal = stageExclusions(root, before, text, compiled.text, false);
+  const proposal = stageExclusions(root, before, text, compiled, false);
   const accept = `pregate approve --yes --digest ${sha256(JSON.stringify(proposal))}`;
   return { found, text: `\n${proposalText(found, accept)}\n`, accept };
 }
@@ -84,15 +85,18 @@ async function reviewExclusions(root: string, preset: Preset, found: ExcludeCand
   }
   const before = readText(join(root, PRESET));
   await grammars();
-  const compiled = validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock });
-  if ("errors" in compiled) return { code: 1, text: [...compiled.errors, "Exclusions were not written and protection was not enabled."].join("\n") };
-  const proposal = stageExclusions(root, before, text, compiled.text, true);
+  const compiled = validateExclusions(root, before, text);
+  // A contract this engine refuses to write is still one it can judge by. Refusing here left a
+  // project with older rules no way out: the update it asks for is a separate review.
+  if ("errors" in compiled) return { note: [candidateBlock(found), "These exclusions were not written, because this engine cannot write the contract yet:", ...compiled.errors.slice(0, 5).map((e) => `  ${e}`),
+    "Protection starts with the contract as it is. Run pregate update --project to review the repair, then run pregate enable again to add the exclusions."].join("\n") };
+  const proposal = stageExclusions(root, before, text, compiled, true);
   const diff = reviewDiff(readText(join(root, LOCK)), compiled.lock, bundledBetween(before, text));
   const code = sha256(JSON.stringify(proposal)).slice(0, 12);
   // `enable --yes` is not `pregate approve`. CI alone must not accept the globs.
   // Enable stays on a terminal. --yes here is not the harness form: it confirms only with
   // PREGATE_UNATTENDED_APPROVAL, the same as before terminalOnly existed.
-  if (!await approve([candidateBlock(found), ...diff.summary].join("\n"), diff.warning, yes, false, true)) {
+  if (!await approve([candidateBlock(found), ...diff.summary, ...carriedLines(compiled.carried)].join("\n"), diff.warning, yes, false, true)) {
     return { code: 1, text: `${candidateBlock(found)}\n${approvalRefusal({ roots: [root], command: `pregate approve ${code}` })}` };
   }
   const { applyReviewedProposal } = await import("./approval-command.ts");
@@ -101,9 +105,14 @@ async function reviewExclusions(root: string, preset: Preset, found: ExcludeCand
   return { code: 0, text: `${candidateBlock(found)}\n${applied.text}\nCommit ${PRESET} and ${LOCK} with the project.` };
 }
 
-function stageExclusions(root: string, before: string | null, text: string, lockText: string, activate: boolean) {
+function stageExclusions(root: string, before: string | null, text: string, compiled: { text: string; carried?: string[] }, activate: boolean) {
   const baseline = sha256((before ?? "") + (readText(join(root, LOCK)) ?? ""));
-  return proposeContract({ root, baseline, lockText, activate, writes: [{ path: join(root, PRESET), before, after: text }] }, true);
+  return proposeContract({ root, baseline, lockText: compiled.text, activate, ...(compiled.carried === undefined ? {} : { carried: compiled.carried }), writes: [{ path: join(root, PRESET), before, after: text }] }, true);
+}
+
+function validateExclusions(root: string, before: string | null, text: string) {
+  const carry = inForce(before, readText(join(root, LOCK)), sourcesOf(root), VERSIONS, JSON.parse(text) as Preset);
+  return validateContract({ presetText: text, filesOf: sourcesOf(root, true), versions: VERSIONS, now: clock, carry });
 }
 
 function withExcludes(preset: Preset, globs: string[]): Preset {

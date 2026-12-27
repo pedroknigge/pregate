@@ -69,9 +69,19 @@ function reviewLines(root: string, proposal: Proposal, full = false, globs = tru
   const diff = proposalDiff(proposal);
   if (!full) return [...(diff.warning ? ["WARNING: this may weaken protection."] : []), ...diff.summary,
     `Writes: ${proposal.writes.map((w) => relativePath(root, w.path)).join(", ")}`,
-    ...(globs ? presetGlobLines(root, proposal) : []), consentLine(proposal)];
+    ...(globs ? presetGlobLines(root, proposal) : []), ...carriedLines(proposal.carried), consentLine(proposal)];
   return [...(diff.warning ? ["WARNING: this may weaken protection."] : []), ...writeDiffs(root, proposal.writes, true),
-    ...diff.summary, ...(globs ? presetGlobLines(root, proposal) : []), "Per-rule changes:", ...diff.lines, consentLine(proposal)];
+    ...diff.summary, ...(globs ? presetGlobLines(root, proposal) : []), "Per-rule changes:", ...diff.lines, ...carriedLines(proposal.carried, Infinity), consentLine(proposal)];
+}
+
+const CARRIED_LINES = 10;
+
+// The fixture problems a review accepts: the rules stay active, and their author corrects the tests.
+export function carriedLines(carried: string[] | undefined, max = CARRIED_LINES): string[] {
+  if (carried === undefined || carried.length === 0) return [];
+  const left = carried.length - max;
+  return [`${carried.length} fixture problem${carried.length === 1 ? "" : "s"} in this project's own rules ${carried.length === 1 ? "does" : "do"} not block this review. The rules stay as listed above; correct the fixtures later and run pregate rules test <pack folder>.`,
+    ...carried.slice(0, max).map((line) => `  ${line}`), ...(left > 0 ? [`  +${left} more: pregate approve --preview --full`] : [])];
 }
 
 // Globs the proposed preset writes that match no project file (#66); none when the preset is unchanged.

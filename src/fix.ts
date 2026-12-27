@@ -83,6 +83,8 @@ export function causeFix(cause: Cause, rel: string | null, line: number | null, 
       return side(null, "pregate storage inspect", "No code path is declared for this cause. Run pregate storage inspect and review pregate storage recover --preview.");
     case "regex-limit":
       return side(null, "pregate preset compile", "No code path is declared for this cause. Rewrite the rule regex without repeated groups and run pregate preset compile.");
+    case "rule-unreadable":
+      return side(null, "pregate update --project --preview", "No code path is declared for this cause. Correct the pattern of the rule, or review pregate update --project --preview, which proposes to turn that rule off.");
     case "contract-loosened":
       return side(null, "a reviewed request", "No code path is declared for this cause. The human restores the contract or applies a reviewed preview.");
     case "shell-uncertain":

@@ -21,6 +21,16 @@ CI fails a pull request that sets a new version while a newer dependency has no 
 - `bun scripts/docs-reference.ts --check` matches the generated references.
 - [Candidate verification](../features/release-verification.md) has a record for this commit.
 
+## Advisor and enforce in each harness
+
+Run this on a Mac where the five CLIs are signed in. It uses an isolated home and spends 15 short model calls, about 2 minutes:
+
+```sh
+PREGATE_REAL=1 bun scripts/e2e-real.ts --advice-only claude-code codex opencode grok agy
+```
+
+Every line must be `PASS`. In advisor mode the write goes through, and the model itself repeats the finding. In enforce mode the file is never written, and the model repeats the reason. The `MEASURE` lines tell what each model decided to do with the advice; every decision is valid.
+
 ## Real repositories
 
 Pull-request CI does not clone external repositories. The evidence run is [real repository evidence](../../.github/workflows/real-repo-evidence.yml). It starts on `workflow_dispatch`, and again when the version tag is pushed.

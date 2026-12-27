@@ -20,6 +20,8 @@ export interface Host {
   resolutionProgress?: <T>(run: () => T) => T;
   // Commits that touch this path. null: Git could not answer, so a churn gate stays quiet.
   commits?: (rel: string) => number | null;
+  // Told of a rule this engine cannot read, which is then skipped alone. Absent: that rule throws.
+  unread?: (rule: string, reason: string) => void;
 } // baselines need findings, not a whole-tree hash
 
 // ── Causes other than a rule violation (closed list). A hook blocks only on CONTROL (decide.ts) ──
@@ -30,14 +32,14 @@ export type Cause =
   // only the human can fix it ⇒ a note in a hook, a failure in `check`
   | "payload-unrecognized" | "lock-stale" | "version-mismatch"
   | "snapshot-missing" | "state-io" | "git-missing" | "git-not-repository" | "git-error"
-  | "regex-limit" | "contract-loosened";
+  | "regex-limit" | "rule-unreadable" | "contract-loosened";
 export const FIXABLE_BY = Object.freeze({
   "protected-path": "agent", "request-invalid": "agent", "tool-will-fail": "agent",
   "cannot-reconstruct": "agent", "syntax": "agent", "unresolvable-import": "agent",
   "shell-write": "agent", "shell-admin": "agent", "shell-uncertain": "agent", "hook-switch": "agent", "approval": "agent",
   "payload-unrecognized": "human", "lock-stale": "human", "version-mismatch": "human",
   "snapshot-missing": "human", "state-io": "human", "git-missing": "human", "git-not-repository": "human",
-  "git-error": "human", "regex-limit": "human",
+  "git-error": "human", "regex-limit": "human", "rule-unreadable": "human",
   "contract-loosened": "human",
 } as const satisfies Record<Cause, "agent" | "human">);
 // "lock-stale" covers a missing, invalid or old lock, sources that fail verification and a vanished
@@ -45,7 +47,8 @@ export const FIXABLE_BY = Object.freeze({
 // a hook notes that the call was not checked. "timeout" and "engine-crash" are not causes: launcher.sh emits them (A6).
 // "shell-uncertain": the shell lexer cannot finish a token, so the command was not classified.
 // "regex-limit": a rule's regex may have given up on this file, so its "no match" is not an answer
-// (O27); the rule's author fixes it. "contract-loosened": the contract now enforces less than the
+// (O27); the rule's author fixes it. "rule-unreadable": this engine cannot compile the pattern of a
+// rule, written for an older one; the other rules still judge. "contract-loosened": the contract now enforces less than the
 // session started with, and no human approval of it was recorded. "approval": the agent set
 // PREGATE_UNATTENDED_APPROVAL, PREGATE_TESTING, PREGATE_TEST_ANSWER or PREGATE_ACCEPT_CONTRACT.
 

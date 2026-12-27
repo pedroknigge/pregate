@@ -61,6 +61,16 @@ pregate approve <code>              # the human approves; the contract change is
 
 The review states whether any effective rule changes. When it says `No effective rule changes`, the approved rules are the same and only the recorded version moves. The approval is one commit that touches only `.pregate/`.
 
+### A project with older rules of its own
+
+A newer engine can ask more of a rule than the engine it was written for: more fixtures, or a pattern without lookaround. This does not lock the project out:
+
+- `pregate enable` starts protection with the contract as it is. If it cannot write new exclusions yet, it says so and names the update.
+- A rule whose pattern this engine cannot read is skipped alone, with the note `rule-unreadable`. The other rules still judge the edit. `pregate check` fails until the rule is corrected or turned off.
+- `pregate update --project --preview` proposes that rule as `"off"` in `overrides`, with the reason, and lists the fixture problems that the review accepts. The approval accepts only those exact problems. To use the rule again, correct its pattern and remove the override.
+
+Later changes to the same project do not fail on the accepted problems while the rule sources stay the same. `pregate rules test`, `pregate preset compile` and a pack that is new to the project stay strict.
+
 In CI, `check` fails when a lock that the same engine version wrote does not match the preset: run `pregate preset compile` and commit the lock. A lock from another version is judged from the preset.
 
 ## Roll back
