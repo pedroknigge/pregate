@@ -935,17 +935,21 @@ export function symbols(p: Parsed): string[] {
   return [...out].sort();
 }
 
-const rootHashes = new Map<string, string>();
+const rootHashes = new Map<string, string>();   // by the hash of the text, which is not kept
+
+export function textHash(text: string): string {
+  return (require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(text).digest("hex");
+}
 
 // Pre-order over the tree without comments: whitespace is not in the tree and every other character
 // of the text lives in a leaf, so the hash changes exactly when the code (not its layout) changes.
 export function astHash(p: Parsed): string {
   const g = !p.root || p.root.id === 0 ? grammarOf(p.rel) : null;
-  const key = g ? `${g}\0${p.text}` : null;
+  const key = g ? textHash(`${g}\0${p.text}`) : null;
   if (key && rootHashes.has(key)) return rootHashes.get(key)!;
   const own = p.root ? null : parse(p.rel, p.text);
   const hash = hashedTree(p, own);
-  if (key && rootHashes.size < 4096 && key.length <= 262144) rootHashes.set(key, hash);
+  if (key && rootHashes.size < 4096) rootHashes.set(key, hash);
   return hash;
 }
 
@@ -977,7 +981,7 @@ function treeHash(t: SourceTree, root: number): string {
     }
     at = after;
   }
-  return (require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(out).digest("hex");
+  return textHash(out);
 }
 
 const ALL_FUNCTIONS = [...FUNCTION_KINDS, ...OTHER_FUNCTIONS, ...RUST_FUNCTIONS];

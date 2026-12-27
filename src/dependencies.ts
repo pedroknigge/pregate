@@ -2,7 +2,7 @@ import { analyze, isImportRule } from "./evaluate.ts";
 import { inScope, ruleApplies } from "./paths.ts";
 import { introduced } from "./ratchet.ts";
 import { loadTsPaths, reexportTargets, resolve } from "./resolve.ts";
-import { astHash, grammarOf, imports, parse, type Parsed } from "./ts.ts";
+import { astHash, grammarOf, imports, parse, type Parsed, textHash } from "./ts.ts";
 import { enforcementOf } from "./enforcement.ts";
 import { languageApplies } from "./languages.ts";
 import { rustResolutionKey } from "./rust-facts.ts";
@@ -137,18 +137,18 @@ function changesResolution(rel: string, context: DependencyContext): boolean {
 // from it when a rule asks. Without it they are read at once, for a review that comes after the tree.
 export type ImportMemo = ImportsOf & { remember(parsed: Parsed): void };
 export function memoizedImports(onDemand = false): ImportMemo {
-  const facts = new Map<string, ImportFacts>();
-  let bytes = 0, lent: Parsed | null = null;
+  const facts = new Map<string, ImportFacts>();   // by the hash of the text, which is not kept
+  let lent: Parsed | null = null;
   const keyOf = (rel: string, text: string): string => {
     const g = grammarOf(rel);
     const scope = g === "rust" ? rel : g === "python" && /(^|\/)__init__\.py$/i.test(rel) ? "python:init" : g ?? rel;
-    return `${scope}\0${text}`;
+    return textHash(`${scope}\0${text}`);
   };
   const remember = (parsed: Parsed): ImportFacts => {
     const key = keyOf(parsed.rel, parsed.text), old = facts.get(key);
     if (old) return old;
     const found: ImportFacts = { hasError: parsed.root.hasError, imports: imports(parsed), ...(grammarOf(parsed.rel) === "rust" ? { resolutionKey: rustResolutionKey(parsed) } : {}) };
-    if (facts.size < 8192 && bytes + key.length * 2 <= 32 * 1024 * 1024) { facts.set(key, found); bytes += key.length * 2; }
+    if (facts.size < 8192) facts.set(key, found);
     return found;
   };
   return Object.assign((rel: string, text: string): ImportFacts => {
