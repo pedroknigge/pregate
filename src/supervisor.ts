@@ -1,6 +1,6 @@
 import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { canonical, STDIN_TIMEOUT } from "./disk.ts";
 import { enabled } from "./consent.ts";
 import { pendingRoot } from "./proposal.ts";
@@ -11,6 +11,7 @@ import { nativePreAllow } from "./harness/cursor.ts";
 import { HARNESSES, profile } from "./harness/profile.ts";
 import type { Decision, Emission, HarnessId } from "./types.ts";
 import { ENGINE_FILE } from "./platform.ts";
+import { VERSIONS } from "./versions.ts";
 import { progressOutput } from "./progress.ts";
 import { uncertaintyAllows } from "./uncertainty.ts";
 
@@ -112,11 +113,15 @@ async function child(engine: string, argv: string[], raw: string | Buffer, dir: 
   return { code, stdout: readFileSync(out, "utf8"), stderr: readFileSync(err, "utf8") };
 }
 
+// A hook ends before the last compiler tiers (FTL, and OMG for WebAssembly) pay back their CPU and
+// memory, so only a function that runs far longer than usual gets them. These names belong to one Bun
+// release, and Bun stops on a name it does not know: only the engine of this same version gets them.
+const LATE_TIERS = { BUN_JSC_thresholdForFTLOptimizeAfterWarmUp: "1000000", BUN_JSC_thresholdForOMGOptimizeAfterWarmUp: "1000000" };
+
 function spawnEngine(engine: string, argv: string[], raw: string | Buffer, fds: number[], watch: Watch): ReturnType<typeof Bun.spawn> {
   try {
-    // A hook ends before the last compiler tiers (FTL, and OMG for WebAssembly) pay back their CPU and memory.
     return Bun.spawn([engine, ...argv], { stdin: Buffer.from(raw), stdout: fds[0]!, stderr: fds[1]!,
-      env: { ...process.env, PREGATE_APPROVAL_DEADLINE: watch.extension, PREGATE_PROGRESS: "1", BUN_JSC_useFTLJIT: "0", BUN_JSC_useOMGJIT: "0" } });
+      env: { ...process.env, PREGATE_APPROVAL_DEADLINE: watch.extension, PREGATE_PROGRESS: "1", ...(basename(dirname(engine)) === VERSIONS.engine ? LATE_TIERS : {}) } });
   } finally {
     fds.forEach(closeSync);
   }
