@@ -1,0 +1,37 @@
+export async function POST(request: Request) {
+  let body;
+  try {
+    body = await request.json();
+    const order = Order.parse(body);
+    log.info(order.id);
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  await db.insert(orders).values(body);
+  return new Response(null, { status: 201 });
+}
+
+export async function PUT(request: Request) {
+  let body;
+  try {
+    body = await request.json();
+    await save(Order.parse(body));
+  } catch {
+    await db.insert(rejected).values({ body });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const body = await request.json();
+  const order = Order.parse(body);
+  await save(order.mode === "raw" && body);
+}
+
+export function reader(request: Request) {
+  let body;
+  const load = async () => {
+    body = await request.json();
+    return Order.parse(body);
+  };
+  return load().then(() => save(body));
+}

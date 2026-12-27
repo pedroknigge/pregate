@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "vibe-proof/security/unvalidated-body",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "area": "security",
   "cardinality": "singleton",
   "dimension": "security.unvalidated-body",
@@ -125,6 +125,17 @@
                         },
                         "all": [
                           {
+                            "has": {
+                              "stopBy": "end",
+                              "kind": "variable_declarator",
+                              "has": {
+                                "field": "name",
+                                "kind": "identifier",
+                                "pattern": "$BODY"
+                              }
+                            }
+                          },
+                          {
                             "not": {
                               "has": {
                                 "stopBy": "end",
@@ -167,7 +178,10 @@
                                     {
                                       "inside": {
                                         "kind": "binary_expression",
-                                        "regex": "(===?|!==?)"
+                                        "has": {
+                                          "field": "operator",
+                                          "regex": "^[!=]==?$"
+                                        }
                                       }
                                     },
                                     {
@@ -187,7 +201,10 @@
                               }
                             }
                           }
-                        ]
+                        ],
+                        "inside": {
+                          "kind": "@fn"
+                        }
                       }
                     }
                   ]
