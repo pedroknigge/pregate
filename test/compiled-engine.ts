@@ -40,6 +40,9 @@ export function engineAt(outfile: string, testApproval = false): void {
   const target = process.platform === "win32" && !outfile.toLowerCase().endsWith(".exe") ? `${outfile}.exe` : outfile;
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(built(testApproval), target);
+  // macOS scans a new executable before its first run. On a loaded computer that takes longer than the
+  // five seconds that some tests give the engine, so the first run is here and has no deadline.
+  if (process.platform === "darwin") Bun.spawnSync([target, "--version"], { stdout: "ignore", stderr: "ignore" });
 }
 
 // The shared engine itself, for a suite that only runs it: no copy, and macOS scans it one time for

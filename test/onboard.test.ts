@@ -7,7 +7,7 @@ import { compile } from "../src/compile.ts";
 import { clock, grammars, VERSIONS } from "../src/gate.ts";
 import { deadGlobLines, deriveLayers, layerEvidence, layerEvidenceLines, detectedScope, detectLayers, detectStack, emptyLayerLines, initialScope, onboardingCard, onboardingPreset, scopeCoverage } from "../src/onboard.ts";
 import type { Files } from "../src/types.ts";
-import { engineAt, sharedEngine } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { ENGINE_FILE } from "../src/platform.ts";
 import { repoFiles } from "../src/init.ts";
 import { librarySources } from "../src/library.ts";
@@ -509,7 +509,7 @@ test.each(["claude-code", "codex", "cursor", "grok", "agy"] as const)("initial r
   // The shared suite binary sits one directory deep, so it would protect every fixture under the
   // temp root and read the digest as a protected path. The installed layout does not.
   const installed = join(data, VERSIONS.engine, ENGINE_FILE);
-  engineAt(installed, true);
+  expect(readFileSync(installed).equals(readFileSync(binary))).toBe(true);   // setup put the suite binary there
   const run = (argv: string[], raw = JSON.stringify(payload)) => Bun.spawnSync(argv, { cwd: join(root, "src"), env, stdin: Buffer.from(raw), stdout: "pipe", stderr: "pipe" });
   const args = ["hook", "pre", "--harness", h];
   for (const argv of [[installed, ...args], [installed, "--supervise", data, pkg.version, ...args]]) {
