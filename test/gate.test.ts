@@ -1859,6 +1859,26 @@ describe("rejected envelopes", () => {
     // Reading is fine, whatever its shape.
     expect(answer("claude-code", { ...claudePre(join(root, preset)), tool_name: "FutureRead" })).toMatchObject({ verdict: "none" });
   });
+  test("a refused edit of a user-level file does not write it, and a path the file system refuses is no error", () => {
+    const root = repo(), env = { grokEvent: null, projectDir: null, remote: false };
+    const answer = (path: string, more: object, id: string | null) => {
+      const payload = { session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "Write", tool_use_id: "t1", tool_input: { file_path: path, content: "{}", ...more } };
+      const refused = claude("pre", JSON.stringify(payload), env) as Rejected;
+      return rejected(id === null ? { ...refused, session: null } : refused);
+    };
+    const machine = [join(area, "home/.claude/settings.json"), join(area, "claude/settings.json"), join(area, "state/pregate/consent/x.json"), join(area, "codex/hooks.json")];
+    for (const id of ["s1", null]) {
+      for (const file of machine) {
+        const folder = dirname(file), dotted = `${folder}/../${basename(folder)}/${basename(file)}`;
+        for (const [path, more] of [[file, { z: 1 }], [dotted, {}], [`${folder}//${basename(file)}`, {}]] as const) {
+          expect({ id, path, ...answer(path, more, id) }).toMatchObject({ id, path, verdict: "deny", cause: "protected-path" });
+        }
+      }
+      for (const path of [join(area, "home/notes.md"), `${root}/x\0y`, `${root}/${"n".repeat(300)}`]) {
+        expect({ id, path, ...answer(path, { z: 1 }, id) }).toMatchObject({ id, path, verdict: "none", cause: "payload-unrecognized" });
+      }
+    }
+  });
   test("missing directories deny; a rejected Stop respects human-cause reentry", () => {
     expect(rejected(refusal([], null)).verdict).toBe("none");
     expect(rejected({ ...refusal([], null), kind: "stop", reentry: true }).verdict).toBe("none");
