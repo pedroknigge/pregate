@@ -13,7 +13,7 @@ import { librarySource, librarySources } from "./library.ts";
 import { cachedSourcesMatch, loadCompiledLock, loadCompiledPreset, storeCompiledLock } from "./lock-cache.ts";
 import { briefing, formText, notice, violationMessage } from "./message.ts";
 import { cachedPack } from "./packs.ts";
-import { inScope, machineGlobs, pathKey, protectedGlobs, slash } from "./paths.ts";
+import { inScope, machineGlobs, matches, pathKey, protectedGlobs, protects, relativePath, REQUESTS, slash } from "./paths.ts";
 import { homeDir } from "./platform.ts";
 import { ruleEvaluationProgress, sharedResolutionProgress } from "./progress.ts";
 import { pendingRoot } from "./proposal.ts";
@@ -67,9 +67,10 @@ export function delegate(_dir: string, _argv: string[], _data = engineHome()): {
 export function rejected(r: Rejected): Decision {
   if (r.kind === "post-invocation" || !reaches(r)) return told(null);
   const call: Call = { session: NOBODY, kind: r.kind, callId: "", abs: null, root: null, rel: null, startedAt: clock() };
+  const guarded = r.kind === "pre-edit" && (r.files ?? []).some(protectedFile);
   const input: DecideInput = {
     lock: null, lockHash: null, launcher: launcher(), session: call.session,
-    event: call.kind, path: null, introduced: [], form: { cause: r.cause, line: null }, protectedPath: false,
+    event: call.kind, path: null, introduced: [], form: { cause: guarded ? "protected-path" : r.cause, line: null }, protectedPath: guarded,
     history: [], turnDenials: 0, astHash: null, stop: r.kind === "stop" ? { blocks: 0, reentry: r.reentry, approved: [] } : null,
   };
   const d = decide(input);
@@ -77,6 +78,19 @@ export function rejected(r: Rejected): Decision {
     state.queuePostInvocation(state.key(r.session), d);
   }
   return d;
+}
+
+// Both readings of `..`: before the links of the path are followed, and after.
+function protectedFile(file: string): boolean {
+  return [resolve(file), file].some((path) => {
+    try {
+      const abs = canonical(path), root = findRoot(dirname(abs), enabled);
+      if (root !== null && matches(REQUESTS, relativePath(root, abs))) return false;
+      return protects(abs, globsOf("", root, null));
+    } catch {
+      return false; // fail-closed: a path the file system refuses is not written by the tool either
+    }
+  });
 }
 
 function reaches(r: Rejected): boolean {

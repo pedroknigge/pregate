@@ -14,7 +14,7 @@ import * as state from "../src/state.ts";
 import * as workspace from "../src/workspace.ts";
 import * as gitHost from "../src/git.ts";
 import * as contractDiagnostic from "../src/contract-diagnostic.ts";
-import type { Decision, Edit, HookEvent, ProposedChange, Rejected, Session } from "../src/types.ts";
+import type { Decision, Edit, HarnessId, HookEvent, ProposedChange, Rejected, Session } from "../src/types.ts";
 import { engineAt } from "./compiled-engine.ts";
 import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
 import { canonical } from "../src/disk.ts";
@@ -1731,6 +1731,39 @@ describe("rejected envelopes", () => {
     onSessionStart({ kind: "session-start", session: session(), cwd: root });
     expect(rejected(refusal([area]))).toMatchObject(noted);
     expect(rejected(refusal([area], session("codex")))).toMatchObject({ verdict: "none", cause: null, full: "" });
+  });
+  test("a refused edit that names a protected file by another spelling does not write it", () => {
+    const root = repo(), env = { grokEvent: null, projectDir: null, remote: false };
+    const preset = ".pregate/preset.json";
+    const claudePre = (path: string, more: object = {}) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "Write", tool_use_id: "t1", tool_input: { file_path: path, content: "{}", ...more } });
+    const patchOf = (path: string) => `*** Begin Patch \n*** Update File: ${path}\n@@\n-a\n+b\n*** End Patch`;
+    const calls: [HarnessId, (path: string) => object][] = [
+      ["claude-code", claudePre],
+      ["cursor", (path) => ({ session_id: "s1", cwd: root, workspace_roots: [root], cursor_version: "1", hook_event_name: "preToolUse", tool_name: "Write", tool_use_id: "t1", tool_input: { file_path: path, content: "{}" } })],
+      ["cursor", (path) => ({ session_id: "s1", cwd: root, workspace_roots: [root], cursor_version: "1", hook_event_name: "preToolUse", tool_name: "MCP:write", tool_use_id: "t1", tool_input: { path } })],
+      ["grok", (path) => ({ sessionId: "s1", cwd: root, hookEventName: "pre_tool_use", toolName: "write", toolUseId: "t1", toolInputTruncated: false, toolInput: { file_path: path, content: "{}" } })],
+      ["agy", (path) => ({ conversationId: "s1", workspacePaths: [root], cwd: root, stepIdx: 1, toolCall: { name: "write_file", args: { Path: path, Content: "{}" } } })],
+      ["opencode", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "write", tool_use_id: "t1", tool_input: { filePath: path, content: "{}" } })],
+      ["opencode", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "patch", tool_use_id: "t1", tool_input: { patchText: patchOf(path) } })],
+      ["codex", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "apply_patch", tool_use_id: "t1", tool_input: { command: patchOf(path) } })],
+    ];
+    const answer = (harness: HarnessId, payload: object) => {
+      const refused = HARNESSES[harness].decode("pre", JSON.stringify(payload), env) as Rejected;
+      expect({ harness, refused: Object.hasOwn(refused, "cause") }).toEqual({ harness, refused: true });
+      return rejected({ ...refused, dirs: [root, ...refused.dirs] });
+    };
+    for (const [harness, call] of calls) {
+      for (const path of [`${root}//${preset}`, `${root}/src/../${preset}`, `${root}/src/domain/../../.pregate//pregate.lock.json`]) {
+        expect({ harness, path, ...answer(harness, call(path)) }).toMatchObject({ harness, path, verdict: "deny", cause: "protected-path" });
+      }
+      for (const path of [`${root}//src/domain/a.ts`, `${root}/.pregate//requests/a.json`]) {
+        expect({ harness, path, ...answer(harness, call(path)) }).toMatchObject({ harness, path, verdict: "none" });
+      }
+    }
+    expect(answer("claude-code", claudePre(preset))).toMatchObject({ verdict: "deny", cause: "protected-path" });
+    expect(answer("claude-code", claudePre(join(root, preset), { mode: "x" }))).toMatchObject({ verdict: "deny", cause: "protected-path" });
+    // Reading is fine, whatever its shape.
+    expect(answer("claude-code", { ...claudePre(join(root, preset)), tool_name: "FutureRead" })).toMatchObject({ verdict: "none" });
   });
   test("missing directories deny; a rejected Stop respects human-cause reentry", () => {
     expect(rejected(refusal([], null)).verdict).toBe("none");

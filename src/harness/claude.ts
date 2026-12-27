@@ -1,5 +1,5 @@
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, Rejected, Session } from "../types.ts";
-import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
+import { absolute, absoluteLocation, deliver, isObject, keys, namedFiles, type Payload, parse, type WireDecision } from "./wire.ts";
 
 // The Claude Code adapter; its profile lives here as constants (MH-01). decode is strict where a key
 // can change what gets written, and encode has no branch that grants anything: "allow" never leaves.
@@ -80,9 +80,10 @@ function sessionOf(p: Payload, env: HookEnv): Session | null {
 
 function refuse(event: HookKind, p: Payload | null, env: HookEnv): Rejected {
   const dirs = [p?.cwd, env.projectDir].filter(absoluteLocation);
+  const input = isObject(p?.tool_input) && [...EDITS, "write", "search_replace"].includes(p.tool_name as string) ? p.tool_input : {};
   return {
     cause: BAD, kind: event === "pre" ? "pre-edit" : event, reentry: p?.stop_hook_active === true,
-    session: p === null ? null : sessionOf(p, env), dirs,
+    session: p === null ? null : sessionOf(p, env), dirs, ...namedFiles(p?.cwd, [input.file_path, input.notebook_path]),
   };
 }
 
