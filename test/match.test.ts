@@ -517,7 +517,7 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
   let compared = 0;
   const accepted = (["typescript", "tsx"] as const).map((g) => configs.filter(({ where, config }) => {
     const mine = attempt(() => compilePattern({ id: "t", ...config }, g));
-    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(config as never));
+    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(spelledOut(config) as never));
     if (mine !== theirs) differences.push(`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`);
     return mine && theirs;
   }));
@@ -527,7 +527,7 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
     const source = readFileSync(file, "utf8");
     const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source)];
     for (const { where, config } of accepted[g === "tsx" ? 1 : 0]!) {
-      const [a, b] = [ours(config, mineRoot, g), oracle(config, theirRoot, g)];
+      const [a, b] = [ours(config, mineRoot, g), oracle(spelledOut(config), theirRoot, g)];
       compared++;
       if (JSON.stringify(a) !== JSON.stringify(b)) differences.push(`${where} on ${file}:\n  ours ${a.join("; ")}\n  ast-grep ${b.join("; ")}`);
     }
@@ -556,6 +556,16 @@ test("dcouplr source patterns agree with ast-grep on their fixtures", () => {
   expect(fixtures).toBeGreaterThanOrEqual(140);
   expect(compared).toBeGreaterThanOrEqual(fixtures);
 }, 30_000);
+
+// ast-grep does not know the alias @fn, so it gets the kinds that the alias names.
+function spelledOut<T>(config: T): T {
+  const kinds = ["function_declaration", "generator_function_declaration", "function_expression", "generator_function", "arrow_function", "method_definition"].map((kind) => ({ kind }));
+  return JSON.parse(JSON.stringify(config), (_, rule) => {
+    if (rule?.kind !== "@fn") return rule;
+    const { kind: _alias, all = [], ...rest } = rule;
+    return { ...rest, all: [{ any: kinds }, ...all] };
+  });
+}
 
 function attempt(f: () => unknown): boolean {
   try {
