@@ -11,7 +11,7 @@ import { clock, grammars, LOCK, PRESET, readText, sourcesOf, VERSIONS } from "./
 import { librarySource, librarySources } from "./library.ts";
 import { git } from "./git.ts";
 import { foldArkgate } from "./arkgate-import.ts";
-import { detectLayers, detectStack, initialScope, layersMatchAny, onboardingCard, onboardingFile, onboardingPreset } from "./onboard.ts";
+import { detectLayers, detectStack, initialScope, layersMatchAny, lazily, onboardingCard, onboardingFile, onboardingPreset } from "./onboard.ts";
 import { INIT_PRESET_NAMES } from "./init-presets.ts";
 import { pendingReview } from "./pending-review.ts";
 import { composePackPlan } from "./pack-command.ts";
@@ -45,8 +45,9 @@ export function repoFiles(root: string): Files {
   if (listed === null && hasRepository(root)) throw new Error("Git could not inventory this repository; fix Git before initializing.");
   const paths = listed === null ? workspacePaths(root, onboardingFile) : [...new Set(listed.split("\0").filter(Boolean))];
   const tracked = new Set(listed === null || !paths.some(p => p.split("/").includes("build")) ? [] : trackedWorkspacePaths(root));
-  return Object.fromEntries(paths.filter((p) => workspaceFile(p, tracked.has(p)) && onboardingFile(p)
-    && workspaceRegularFile(root, p)).map((p) => [p, contextFile(p) ? readFileSync(join(root, p), "utf8") : ""]));
+  const files: Files = {}, real = new Set<string>();
+  for (const p of paths) if (workspaceFile(p, tracked.has(p)) && onboardingFile(p) && workspaceRegularFile(root, p, real)) lazily(files, p, () => contextFile(p) ? readFileSync(join(root, p), "utf8") : "");
+  return files;
 }
 
 export async function init(args: string[], selection: InitSelection = {}, directory = process.cwd()): Promise<Result> {
