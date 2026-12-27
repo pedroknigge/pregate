@@ -6,7 +6,8 @@ import { bundledBetween, bundledNamespaces, contractDiff, reviewDiff, sourceDiff
 import { clock, grammars, VERSIONS } from "../src/gate.ts";
 import { encode } from "../src/harness/agy.ts";
 import { enabledWire } from "../src/harness/wire.ts";
-import type { Decision, Lock } from "../src/types.ts";
+import { librarySource } from "../src/library.ts";
+import type { Decision, Files, Lock, Preset } from "../src/types.ts";
 import { policyFixtureSource } from "./policy-fixtures.ts";
 
 // Cases spawn git or the engine; on Windows each spawn costs 0.3-1 s.
@@ -244,6 +245,18 @@ test("contract validation rejects invalid schema and a pack without real fixture
   const result = validateContract({ presetText: JSON.stringify(preset), filesOf: (s) => s.kind === "path" ? files : policyFixtureSource(s), versions: VERSIONS, now: clock });
   expect(result).toHaveProperty("errors");
   if ("errors" in result) expect(result.errors.join("\n")).toContain("fixtures");
+});
+
+// The release runs the fixtures of each bundled pack, and library.test.ts does it here. An approval
+// runs again only the fixtures of the rules that the project brings.
+test("contract validation runs no fixture of a bundled pack, and still refuses one that the engine does not carry", async () => {
+  await grammars();
+  expect((JSON.parse(text) as Preset).sources.some((s) => s.kind === "library")).toBe(true);
+  const validated = (pack: (ns: string) => Files | null) => validateContract({ presetText: text, versions: VERSIONS, now: clock,
+    filesOf: (s) => s.kind === "library" ? pack(s.ns) : policyFixtureSource(s) });
+  // Without its fixtures a pack of the project is refused, as the test above shows.
+  expect(validated((ns) => librarySource(ns))).not.toHaveProperty("errors");
+  expect(validated(() => null)).toHaveProperty("errors");
 });
 
 test("agy rejects contract permission requests without trusted parent context", () => {
