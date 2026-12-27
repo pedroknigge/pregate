@@ -1131,10 +1131,11 @@ const localRules = (rule: object): Record<string, string> => ({
 const GIVES_UP = { rule: { regex: "(a+)+b" }, content: `export const ${"a".repeat(70_000)}X = 1;\n` };
 // The compiled engine answers each regex in linear time, so a regex cannot hang it. Here each name of
 // a list looks at all the names before it, four times nested: hours of work for one small file.
+// The repeated group keeps the direct search: without one, an index of the nodes that can match answers at once.
 const behind = (rule: object, depth: number): object =>
   depth === 0 ? rule : { follows: { kind: "identifier", stopBy: "end", ...behind(rule, depth - 1) } };
 const HANGS = {
-  rule: { any: [{ regex: "a+b" }, behind({ regex: "^absent$" }, 4)] },
+  rule: { any: [{ regex: "(?:a)+b" }, behind({ regex: "^absent$" }, 4)] },
   content: `export const names = [${"x, ".repeat(400)}x];\n`,
 };
 

@@ -149,15 +149,27 @@ export function ruleTokens(text: string, sentence = false): string[] {
   return [...new Set(words.filter((w) => /^[a-z]/.test(w) && !STOP.has(w)).map(stem).filter((w) => !STOP.has(w)))];
 }
 
+// The words of a catalog rule, once: a guide asks each rule about each statement of the documents.
+interface EntryTokens { ids: Set<string>; structural: Set<string>; all: Set<string> }
+const tokensOfEntry = new WeakMap<CatalogEntry, EntryTokens>();
+function entryTokens(entry: CatalogEntry): EntryTokens {
+  let known = tokensOfEntry.get(entry);
+  if (known === undefined) {
+    const ids = new Set(ruleTokens(`${entry.alias.id} ${entry.check.id}`));
+    const structural = new Set([...ids, ...ruleTokens(entry.check.feedback.message)]);
+    const all = new Set([...structural, ...ruleTokens(`${entry.alias.source.paraphrase} ${entry.alias.why} ${entry.alias.fixHint}`)]);
+    tokensOfEntry.set(entry, known = { ids, structural, all });
+  }
+  return known;
+}
+
 // A catalog rule matches when it mentions every word of the sentence, and at least two of them in
 // what it checks (its ids and message), not only in its rationale. Strongest structural match first.
 export function catalogMatches<T extends CatalogEntry>(sentence: string, entries: T[]): T[] {
   const tokens = ruleTokens(sentence, true);
   if (tokens.length < 2) return [];
   const scored = entries.map((entry) => {
-    const ids = new Set(ruleTokens(`${entry.alias.id} ${entry.check.id}`));
-    const structural = new Set([...ids, ...ruleTokens(entry.check.feedback.message)]);
-    const all = new Set([...structural, ...ruleTokens(`${entry.alias.source.paraphrase} ${entry.alias.why} ${entry.alias.fixHint}`)]);
+    const { ids, structural, all } = entryTokens(entry);
     return { entry, every: tokens.every((t) => all.has(t)), shape: tokens.filter((t) => structural.has(t)).length, id: tokens.filter((t) => ids.has(t)).length };
   });
   return scored.filter((s) => s.every && s.shape >= 2)
