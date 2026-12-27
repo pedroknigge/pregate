@@ -1,4 +1,4 @@
-import { memoizedImports } from "./dependencies.ts";
+import { type ImportMemo, memoizedImports } from "./dependencies.ts";
 import { analyze, isImportRule } from "./evaluate.ts";
 import { forgetPatternTree } from "./match.ts";
 import { enforcementOf } from "./enforcement.ts";
@@ -26,10 +26,11 @@ export function auditRules(lock: Lock) {
   return { lock: { ...lock, rules }, skipped };
 }
 
-export function auditFile(lock: Lock, rel: string, text: string, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
+// importsOf: one memo for a whole audit, so a barrel that a hundred files import is parsed once.
+export function auditFile(lock: Lock, rel: string, text: string, host: Host, importsOf = memoizedImports(true)): { findings: AuditFinding[]; errors: AuditError[] } {
   if (grammarOf(rel) === null) return auditUnparsed(lock, rel, text, host);
   const parsed = parse(rel, text);
-  return auditParsed(lock, rel, parsed, host);
+  return auditParsed(lock, rel, parsed, host, importsOf);
 }
 
 function auditUnparsed(lock: Lock, rel: string, text: string, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
@@ -49,11 +50,11 @@ function unreadIn(rel: string, errors: AuditError[]): NonNullable<Host["unread"]
   return () => { if (!errors.some((e) => e.cause === "rule-unreadable")) errors.push({ path: rel, cause: "rule-unreadable", line: null }); };
 }
 
-function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
+function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host, importsOf: ImportMemo): { findings: AuditFinding[]; errors: AuditError[] } {
   try {
     const line = errorIn(parsed, null);
     if (line !== null) return { findings: [], errors: [{ path: rel, cause: "syntax", line }] };
-    const findings: AuditFinding[] = [], errors: AuditError[] = [], importsOf = memoizedImports();
+    const findings: AuditFinding[] = [], errors: AuditError[] = [];
     importsOf.remember(parsed);
     // Keep independently established metric/pattern findings even if import resolution fails.
     for (const imports of [false, true]) {

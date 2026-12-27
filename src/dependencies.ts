@@ -133,10 +133,12 @@ function changesResolution(rel: string, context: DependencyContext): boolean {
 
 // One operation owns these facts. Current and baseline bytes share a parsed fact
 // only when grammar and complete text agree; no tree or verdict is retained.
+// onDemand: remember() only lends the parsed file until the next one is lent, and the facts are read
+// from it when a rule asks. Without it they are read at once, for a review that comes after the tree.
 export type ImportMemo = ImportsOf & { remember(parsed: Parsed): void };
-export function memoizedImports(): ImportMemo {
+export function memoizedImports(onDemand = false): ImportMemo {
   const facts = new Map<string, ImportFacts>();
-  let bytes = 0;
+  let bytes = 0, lent: Parsed | null = null;
   const keyOf = (rel: string, text: string): string => {
     const g = grammarOf(rel);
     const scope = g === "rust" ? rel : g === "python" && /(^|\/)__init__\.py$/i.test(rel) ? "python:init" : g ?? rel;
@@ -153,8 +155,9 @@ export function memoizedImports(): ImportMemo {
     const key = keyOf(rel, text);
     const old = facts.get(key);
     if (old) return old;
+    if (lent?.text === text && keyOf(lent.rel, text) === key) return remember(lent);
     return withTree(parse(rel, text), remember);
-  }, { remember });
+  }, { remember: onDemand ? (parsed: Parsed) => { lent = parsed; } : remember });
 }
 
 function withTree<T>(parsed: Parsed, use: (parsed: Parsed) => T): T {

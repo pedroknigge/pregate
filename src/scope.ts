@@ -42,15 +42,15 @@ export function readsGeneratedHeader(name: string): boolean {
 }
 
 export function detectExclusions(facts: ExcludeFacts): ExcludeCandidate[] {
+  if (blocksExclusions(facts.layerGlobs)) return [];
+  const layers = facts.layerGlobs.map(literalHead);
   const ignored = new Set(facts.ignored);
   const submodules = new Set(facts.submodules);
   const cargo = new Set(facts.cargoDirs);
   const found: ExcludeCandidate[] = [];
   for (const dir of facts.dirs) {
-    if (dir.path === "" || protectedPath(dir.path) || dropsLayer(dir.path, facts.layerGlobs)) continue;
-    if (alreadyExcluded(dir.path, facts.excludeGlobs)) continue;
-    const kind = classify(dir, ignored.has(dir.path), submodules.has(dir.path), cargo.has(parentOf(dir.path)));
-    if (kind === null) continue;
+    const kind = dir.path === "" ? null : classify(dir, ignored.has(dir.path), submodules.has(dir.path), cargo.has(parentOf(dir.path)));
+    if (kind === null || protectedPath(dir.path) || dropsLayer(dir.path, layers) || alreadyExcluded(dir.path, facts.excludeGlobs)) continue;
     found.push({ path: dir.path, glob: treeGlob(dir.path), reason: kind.reason, evidence: kind.evidence });
   }
   return outermost(found);
@@ -66,18 +66,15 @@ export function proposalText(candidates: ExcludeCandidate[], command: string): s
 }
 
 // Directory patterns from one .gitignore. `base` is the directory that holds the file ("" at the
-// root). Only a pattern that names a directory we actually saw is returned. Negations and
-// wildcards are not proposals: a wildcard does not name one folder.
+// root); a pattern speaks only for folders below it. Only a pattern that names a directory we
+// actually saw is returned. Negations and wildcards are not proposals: a wildcard does not name one folder.
 export function gitignoreDirectories(text: string, base: string, dirs: readonly string[]): string[] {
-  const have = new Set(dirs);
-  const found: string[] = [];
-  for (const pattern of ignorePatterns(text)) {
-    for (const dir of dirs) {
-      if (!matchesIgnore(pattern, base, dir) || !have.has(dir) || found.includes(dir)) continue;
-      found.push(dir);
-    }
+  const below = base === "" ? dirs : dirs.filter((dir) => dir.startsWith(`${base}/`)), found = new Set<string>();
+  for (const { rooted, parts } of ignorePatterns(text)) {
+    const exact = joinBase(base, parts), suffix = `/${parts}`;
+    for (const dir of below) if (dir === exact || (!rooted && dir.endsWith(suffix))) found.add(dir);
   }
-  return found.sort(byPath);
+  return [...found].sort(byPath);
 }
 
 export function gitmodulesPaths(text: string): string[] {
@@ -139,15 +136,15 @@ function protectedPath(path: string): boolean {
 }
 
 // A layer glob names the source under its literal prefix. Excluding that folder, anything inside
-// it, or an ancestor that contains it would drop gated source. A glob with no literal prefix
-// (`**` or `**/domain/**`) can overlap any folder, so it blocks every exclusion proposal.
-function dropsLayer(dir: string, globs: string[]): boolean {
-  for (const glob of globs) {
-    const head = literalHead(glob);
-    if (head === "") return true;
-    if (dir === head || dir.startsWith(`${head}/`) || head.startsWith(`${dir}/`)) return true;
-  }
-  return false;
+// it, or an ancestor that contains it would drop gated source.
+function dropsLayer(dir: string, heads: string[]): boolean {
+  return heads.some((head) => dir === head || dir.startsWith(`${head}/`) || head.startsWith(`${dir}/`));
+}
+
+// A layer glob with no literal prefix (`**` or `**/domain/**`) can overlap any folder, so it blocks
+// every exclusion proposal and the tree need not be read for one.
+export function blocksExclusions(layerGlobs: string[]): boolean {
+  return layerGlobs.some((glob) => literalHead(glob) === "");
 }
 
 function literalHead(glob: string): string {
@@ -204,11 +201,6 @@ function cutComment(line: string): string {
     if (line[i] === "#" && line[i - 1] !== "\\") return line.slice(0, i).trim();
   }
   return line;
-}
-
-function matchesIgnore(pattern: IgnorePattern, base: string, dir: string): boolean {
-  if (pattern.rooted) return dir === joinBase(base, pattern.parts);
-  return dir === pattern.parts || dir.endsWith(`/${pattern.parts}`);
 }
 
 function joinBase(base: string, parts: string): string {

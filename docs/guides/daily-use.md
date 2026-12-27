@@ -163,7 +163,7 @@ The command `audit --plan --json` ranks repairs by live policy and observed
 matches, labels rule families and suggests test levels. It preserves missing
 ownership, test commands and coverage instead of inventing them. Review its
 priorities against your business risks; it does not certify maintainability.
-Use `audit --incremental --plan --json` while repeating audits during refactoring.
+Use `audit --plan --json` while repeating audits during refactoring.
 It rehashes retained inputs and reports reused/evaluated files. Rerun the same
 command after interruption to resume valid checkpoints. Use `audit --fresh` for
 a cold comparison; coverage gaps and fitness evidence are reported either way.

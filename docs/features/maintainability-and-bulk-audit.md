@@ -15,7 +15,7 @@ Run `pregate audit --plan` for ranked repairs beside the complete audit. Add
 `--json` for the structured `refactorPlan`, including classification basis,
 locations, observed counts, suggested test levels, missing evidence and commands.
 The plan does not change the audit's [exit codes](whole-project-audit.md).
-For repeated audits use `audit --incremental --plan --json`; use `audit --fresh`
+A repeated audit reuses the results of files that did not change; use `audit --fresh`
 to force cold analysis and refresh the disposable cache. All dependency inputs
 are rehashed, and fitness is evaluated on each invocation. The
 [incremental audit contract](whole-project-audit.md#incremental-audits-and-checkpoint-resume)
