@@ -1,13 +1,13 @@
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readTree } from "./disk.ts";
-import { readLibrary } from "./disk.ts" with { type: "macro" };
+import { packedFixtures } from "./disk.ts" with { type: "macro" };
 import type { Files } from "./types.ts";
 
 // The fixtures of the bundled packs. A run from source reads the whole tree (17,000 files) when it
 // loads the module with this macro, so consumers `require` this module only to run fixtures.
-export function libraryFixtures(): Files {
-  return readLibrary();
+export function libraryFixtures(): Record<string, string> {
+  return packedFixtures();
 }
 
 // Only explicit fixture data is included: notes and unrelated project files stay local.

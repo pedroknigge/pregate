@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, readFileSync, readlinkSync, read, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import type { Files } from "./types.ts";
+import type { Files, LibrarySource } from "./types.ts";
 import { pathKey, slash } from "./paths.ts";
 
 // One reader for every rule source: the builtin catalog (at bundle time, as a macro) and `path`
@@ -52,19 +52,50 @@ export function builtinContentHash(): string {
   return hashPolicy(readCatalog());
 }
 
-export function libraryPackHashes(): Record<string, string> {
+// The bundled packs by namespace. A folder without source.json is not a pack. The macros of one
+// module share one read of the tree.
+const packTrees = new Map<boolean, [string, Files][]>();
+function libraryPacks(withFixtures: boolean): [string, Files][] {
+  const known = packTrees.get(withFixtures);
+  if (known) return known;
   const grouped = new Map<string, Files>();
-  for (const [path, text] of Object.entries(readLibrary(false))) {
-    const slash = path.indexOf("/");
-    const ns = path.slice(0, slash);
-    const rel = path.slice(slash + 1);
-    const pack = grouped.get(ns) ?? {};
-    pack[rel] = text;
+  for (const [path, text] of Object.entries(readLibrary(withFixtures))) {
+    const at = path.indexOf("/");
+    const ns = path.slice(0, at), pack = grouped.get(ns) ?? {};
+    pack[path.slice(at + 1)] = text;
     grouped.set(ns, pack);
   }
-  const hashes: Record<string, string> = {};
-  for (const [ns, files] of grouped) if (files["source.json"] !== undefined) hashes[ns] = hashPolicy(files);
-  return hashes;
+  const packs = [...grouped].filter(([, files]) => files["source.json"] !== undefined);
+  packTrees.set(withFixtures, packs);
+  return packs;
+}
+
+export function libraryPackHashes(): Record<string, string> {
+  return Object.fromEntries(libraryPacks(false).map(([ns, files]) => [ns, hashPolicy(files)]));
+}
+
+export function libraryPins(): LibrarySource[] {
+  return libraryPacks(false).map(([ns, files]) => ({ ns, kind: "library", version: (JSON.parse(files["source.json"]!) as { version: string }).version }));
+}
+
+// The packs are 11 MB of text, and a command reads one pack at a time, so each pack is embedded
+// compressed. A fixture pack names each policy file as null: its text is in the policy pack.
+export function packedLibrary(): Record<string, string> {
+  return Object.fromEntries(libraryPacks(false).map(([ns, files]) => [ns, packed(files)]));
+}
+
+export function packedFixtures(): Record<string, string> {
+  const isPolicy = (path: string) => path.endsWith(".json") && !path.includes("/fixtures/");
+  return Object.fromEntries(libraryPacks(true).map(([ns, files]) =>
+    [ns, packed(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, isPolicy(path) ? null : text])))]));
+}
+
+function packed(files: Record<string, string | null>): string {
+  return Bun.zstdCompressSync(JSON.stringify(files)).toString("base64");
+}
+
+export function unpack<T extends string | null>(text: string): Record<string, T> {
+  return JSON.parse(Bun.zstdDecompressSync(Buffer.from(text, "base64")).toString()) as Record<string, T>;
 }
 
 function sha256(text: string): string {

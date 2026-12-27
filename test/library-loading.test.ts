@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Lang, parse } from "@ast-grep/napi";
+import { packedLibrary, readTree } from "../src/disk.ts";
+import { librarySource, librarySources } from "../src/library.ts";
 import { removeTree } from "./remove-tree.ts";
 
 test.each(["readable", "minified"])("bundled library constructs policy and fixtures only at first lookup (%s)", async variant => {
@@ -24,22 +26,34 @@ console.log(JSON.stringify({ observed, sources: sources.length, fixtures: Object
     const root = parse(Lang.JavaScript, code).root();
     // Observe the actual emitted literals after bundling, so instrumentation cannot
     // change Bun's decision to hoist their initializers out of a lazy module.
-    const literals = root.findAll({ rule: { kind: "pair", has: { field: "key", regex: '^"angular/source\\.json"$' } } })
-      .map(pair => pair.parent()!);
+    // The pack maps are the literals whose angular entry is compressed text; the hash map has 64 characters.
+    const literals = root.findAll({ rule: { kind: "pair", has: { field: "key", regex: '^"?angular"?$' } } })
+      .map(pair => ({ map: pair.parent()!, size: pair.text().length })).filter(({ size }) => size > 200);
     expect(literals).toHaveLength(2);
-    const edits = literals.map(literal => {
-      const counter = literal.text().includes("/fixtures/pass/") ? "fixtureConstructions" : "policyConstructions";
-      return literal.replace(`(globalThis.${counter} = (globalThis.${counter} ?? 0) + 1, ${literal.text()})`);
+    const policySize = packedLibrary().angular!.length;
+    const edits = literals.map(({ map, size }) => {
+      const counter = Math.abs(size - policySize) < 20 ? "policyConstructions" : "fixtureConstructions";
+      return map.replace(`(globalThis.${counter} = (globalThis.${counter} ?? 0) + 1, ${map.text()})`);
     });
     const executable = join(area, "observed.js");
     writeFileSync(executable, root.commitEdits(edits));
     const run = Bun.spawnSync([process.execPath, executable], { stdout: "pipe", stderr: "pipe" });
     expect(run.exitCode, run.stderr.toString()).toBe(0);
     expect(JSON.parse(run.stdout.toString())).toEqual({
-      observed: [[0, 0], [1, 0], [1, 0], [1, 1], [1, 1]], sources: 50, fixtures: true,
+      observed: [[0, 0], [0, 0], [1, 0], [1, 1], [1, 1]], sources: 50, fixtures: true,
     });
   });
 }, 60_000); // Bun.build of the whole library alone takes ~5 s on a Windows runner.
+
+test("a bundled pack is unpacked to exactly the files of its folder, in the same order", () => {
+  const shipped = (ns: string, fixtures: boolean) => Object.entries(readTree(join(import.meta.dir, "../packs", ns), fixtures))
+    .filter(([path]) => /^(source\.json$|checks\/|methodologies\/)/.test(path));
+  const same = (ns: string, fixtures: boolean) => JSON.stringify(Object.entries(librarySource(ns, fixtures)!)) === JSON.stringify(shipped(ns, fixtures));
+  expect(librarySources().filter(({ ns }) => !same(ns, false))).toEqual([]);
+  expect(["typescript", "nextjs", "go", "rust"].filter((ns) => !same(ns, true))).toEqual([]);
+  expect(librarySource("no-such-pack")).toBeNull();
+  expect(librarySource("constructor", true)).toBeNull();
+});
 
 async function inScratch(dir: string, use: () => Promise<void>): Promise<void> {
   try { await use(); } finally { removeTree(dir); }
