@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/server/upstream.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 7
+      }
+    ]
+  },
+  "trap": {
+    "family": "server-beside-client",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A server that calls another tRPC server imports the client too. The value import of @trpc/server shows where it runs."
+  }
+}
