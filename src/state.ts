@@ -1,4 +1,4 @@
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { markReached } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
@@ -90,17 +90,26 @@ function blob(dir: string, text: string): string {
 // The first writer wins and the file never changes afterwards (A12).
 function writeOnce(path: string, text: string): void {
   const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  writeFileSync(tmp, text);
-  linkOnce(tmp, path);
+  try {
+    writeFileSync(tmp, text);
+    linkOnce(tmp, path);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
+
+// exFAT, some network shares and some container mounts have no hard links. Every writer of one path
+// writes the same bytes, so a rename there publishes the same file.
+const NO_LINKS = new Set(["ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EPERM", "EINVAL"]);
 
 function linkOnce(tmp: string, path: string): void {
   try {
     linkSync(tmp, path);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-  } finally {
-    unlinkSync(tmp);
+    const code = (e as NodeJS.ErrnoException).code ?? "";
+    if (code === "EEXIST") return;
+    if (!NO_LINKS.has(code)) throw e;
+    renameSync(tmp, path);
   }
 }
 
@@ -419,10 +428,23 @@ function dirtyTexts(root: string, prefix: string, keep: (rel: string) => boolean
     for (const rel of paths.map((p) => p.slice(prefix.length)).filter(keep)) {
       const stat = statSync(`${root}/${rel}`, { throwIfNoEntry: false });
       if (stat === undefined) texts[rel] = null;
-      else if (stat.isFile()) texts[rel] = readFileSync(`${root}/${rel}`, "utf8");
+      else if (stat.isFile()) {
+        const text = readable(`${root}/${rel}`);
+        if (text !== null) texts[rel] = text;
+      }
     }
   }
   return texts;
+}
+
+// A file of another user, as a container leaves behind, keeps its committed text as the baseline.
+function readable(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (e) {
+    if (["EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? "")) return null;
+    throw e;
+  }
 }
 
 // The snapshot of (session, root), created on first contact. `start` is SessionStart's filter of
@@ -514,15 +536,14 @@ export function beforeTexts(sid: string, snap: Snapshot, rels: string[]): Record
   if (pending.length === 0) return result;
   const texts = catFileBatch(snap.root, pending.map((rel) => `${snap.head}:./${rel}`));
   if (texts === null) return gitFailure();
-  const saved = io(() => {
+  for (const [i, rel] of pending.entries()) result[rel] = texts[i] ?? null;
+  // The copies only save a Git read. Without them the edit is still judged against the same commit.
+  io(() => {
     mkdirSync(headDir, { recursive: true });
     for (const file of damaged) rmSync(file, { force: true });
-    for (const [i, rel] of pending.entries()) {
-      result[rel] = texts[i] ?? null;
-      writeOnce(`${headDir}/${H(rel)}.json`, JSON.stringify({ text: result[rel] }));
-    }
+    for (const rel of pending) writeOnce(`${headDir}/${H(rel)}.json`, JSON.stringify({ text: result[rel] }));
   });
-  return saved === "state-io" ? saved : result;
+  return result;
 }
 
 // §4.1 step 6: the sourcesHash is verified once per lock. The verdict is cached only next to an

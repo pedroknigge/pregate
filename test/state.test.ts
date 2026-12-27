@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, spyOn, test } from "bun:test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { canonical } from "../src/disk.ts";
@@ -536,4 +536,35 @@ describe("a damaged state file", () => {
     expect(drainPostInvocation(own)).toEqual({ halt: null, warnings: ["told"] });
     expect(hasPostInvocation(own)).toBe(false);
   });
+});
+
+test("a state folder on a disk without hard links still keeps the text of an edit", () => {
+  const links = spyOn(fs, "linkSync").mockImplementation(() => { throw Object.assign(new Error("ENOTSUP"), { code: "ENOTSUP" }); });
+  withCleanup(() => {
+    const after = "export const kept = 1;\n";
+    expect(record("no-links", event({ afterSha: sha256(after) }), after)).toBeUndefined();
+    expect(readdirSync(`${sessionDir("no-links")}/blobs`)).toEqual([sha256(after)]);
+  }, () => links.mockRestore());
+});
+
+test("an edit is still compared with its commit when the state folder cannot keep a copy", () => {
+  const snap = ensureSnapshot("no-copy", root, null) as Snapshot;
+  const full = spyOn(fs, "linkSync").mockImplementation(() => { throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }); });
+  withCleanup(() => {
+    expect(beforeTexts("no-copy", snap, ["src/clean.ts"])).toEqual({ "src/clean.ts": "export const clean = 1;\n" });
+    expect(readdirSync(`${sessionDir("no-copy")}/${H(root)}/head`)).toEqual([]);
+  }, () => full.mockRestore());
+});
+
+test.skipIf(WINDOWS || process.getuid?.() === 0)("one file the user cannot read does not cost the session its baseline", () => {
+  const mini = `${base}/locked`;
+  put(`${mini}/src/kept.ts`, "export const kept = 1;\n");
+  sh(mini, "init", "-q");
+  sh(mini, "add", ".");
+  sh(mini, "commit", "-qm", "init");
+  put(`${mini}/src/kept.ts`, "export const kept = 2;\n");
+  put(`${mini}/src/owned.ts`, "export const owned = 1;\n");
+  chmodSync(`${mini}/src/owned.ts`, 0o000);
+  const snap = ensureSnapshot("locked", mini, () => true) as Snapshot;
+  expect(Object.keys(snap.dirty)).toEqual(["src/kept.ts"]);
 });
