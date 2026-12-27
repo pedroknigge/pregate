@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "nuxt/server/no-server-import-in-app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "server",
   "cardinality": "singleton",
   "dimension": "nuxt.no-server-import-in-app",
@@ -20,8 +20,8 @@
             "inside": {
               "stopBy": "end",
               "any": [
-                { "kind": "import_statement" },
-                { "kind": "export_statement" },
+                { "kind": "import_statement", "not": { "regex": "^import\\s+type\\s+(\\{|\\*|[\\w$]+\\s+from\\b)" } },
+                { "kind": "export_statement", "not": { "regex": "^export\\s+type\\s*(\\{|\\*)" } },
                 { "kind": "call_expression", "has": { "field": "function", "kind": "import" } },
                 { "kind": "call_expression", "has": { "field": "function", "regex": "^require$" } }
               ]

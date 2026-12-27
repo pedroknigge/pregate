@@ -1,0 +1,7 @@
+// todo fix rounding
+export function tax(total: number): number {
+  /**
+   * fixme the rate is a guess
+   */
+  return total; // later, todo: read the rate
+}

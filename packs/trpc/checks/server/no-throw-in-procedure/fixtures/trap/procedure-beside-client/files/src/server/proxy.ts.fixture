@@ -1,0 +1,7 @@
+import { createTRPCClient } from "@trpc/client";
+import { publicProcedure } from "./trpc";
+
+export const upstream = createTRPCClient({ links: [] });
+export const status = publicProcedure.query(() => {
+  throw new Error("upstream is down");
+});

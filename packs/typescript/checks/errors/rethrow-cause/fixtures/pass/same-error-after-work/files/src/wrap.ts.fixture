@@ -1,0 +1,9 @@
+export function wrap(run: () => void, close: () => void): void {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof RangeError) return;
+    close();
+    throw error;
+  }
+}

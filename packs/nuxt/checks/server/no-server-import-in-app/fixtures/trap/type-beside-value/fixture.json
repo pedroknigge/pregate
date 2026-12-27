@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "composables/useOrders.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "type-beside-value",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "An inline type modifier does not erase the import of the value beside it."
+  }
+}

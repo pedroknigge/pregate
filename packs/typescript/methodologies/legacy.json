@@ -17,7 +17,7 @@
       },
       "why": "A reference directive hides the dependency from the module graph. Imports name the dependency where the file declares it.",
       "fixHint": "Replace the directive with an import of the types the file uses.",
-      "avoid": "A types directive is the same mechanism as a path directive. Both must become imports.",
+      "avoid": "A types directive is the same mechanism as a path directive. Both must become imports. next-env.d.ts is written by Next.js at each build and is not read.",
       "examples": {
         "pass": "pass/import-type",
         "fail": "fail/path-reference"
