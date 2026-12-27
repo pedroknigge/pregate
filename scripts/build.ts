@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
-import { librarySources } from "../src/library.ts";
 import { PS_MODULES } from "../src/windows-command.ts";
 
 // The release (MULTI-HARNESS MH-32): the catalog must pass `rules test`, then one binary per target,
@@ -113,7 +112,7 @@ if (import.meta.main) {
   run([process.execPath, "scripts/invariant-coverage.ts", "--check"]);
   run([process.execPath, "scripts/docs-reference.ts", "--check"]);
   run([process.execPath, "src/main.ts", "rules", "test", "catalog"]);
-  for (const source of librarySources()) run([process.execPath, "src/main.ts", "rules", "test", "--library", source.ns]);
+  run([process.execPath, "scripts/test-library.ts"]);
   const targets = asked.length > 0 ? (asked as Target[]) : TARGETS;
   const assets = [...targets.map(release), "install.sh", "install.ps1"];
   copyFileSync(join(ROOT, "install.sh"), join(DIST, "install.sh"));
