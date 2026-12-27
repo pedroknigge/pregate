@@ -1,6 +1,6 @@
 import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
-import { savedBeside } from "./audit-cache.ts";
+import { checkpointKey, savedBeside } from "./audit-cache.ts";
 import { repositoryKey } from "./consent.ts";
 import { absolutePath, slash } from "./paths.ts";
 import { sha256, stateDir } from "./state.ts";
@@ -143,26 +143,9 @@ function removeTemporary(cache: DependencyCache, temporary: string): void {
   try { rmSync(temporary, { force: true }); } catch { cache.stats.error = "Dependency cache temporary-file cleanup unavailable."; }
 }
 
-// A content checksum alone cannot prove that a graph lists every resolver read.
-// Authenticate engine-produced checkpoints with a separate key in protected
-// engine state. Whoever controls both files is the trusted local state owner.
+// A content checksum alone cannot prove that a graph lists every resolver read (see checkpointKey).
 function signature(beside: string, root: string, entriesJson: string, create: boolean): string {
-  const file = join(dirname(beside), "checkpoint.key");
-  if (create && !existsSync(file)) createCheckpointKey(file);
-  const key = closingAfter(openSync(file, "r"), readCheckpointKey);
-  return new Bun.CryptoHasher("sha256", key).update(`[${VERSION},${JSON.stringify(RESOLVER)},${JSON.stringify(root)},${entriesJson}]`).digest("hex");
-}
-
-function createCheckpointKey(file: string): void {
-  try { closingAfter(openSync(file, "wx", 0o600), fd => writeFileSync(fd, crypto.getRandomValues(new Uint8Array(32)))); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
-}
-
-function readCheckpointKey(fd: number): Buffer {
-  if (fstatSync(fd).size !== 32) throw new Error("Dependency checkpoint key invalid");
-  const key = Buffer.alloc(33), bytes = readSync(fd, key, 0, key.length, null);
-  if (bytes !== 32) throw new Error("Dependency checkpoint key changed");
-  return key.subarray(0, 32);
+  return new Bun.CryptoHasher("sha256", checkpointKey(dirname(beside), create)).update(`[${VERSION},${JSON.stringify(RESOLVER)},${JSON.stringify(root)},${entriesJson}]`).digest("hex");
 }
 
 const safePaths = new Map<string, boolean>();

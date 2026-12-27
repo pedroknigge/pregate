@@ -5,6 +5,7 @@ import { approve, humanApprovalInstructions, PENDING_MS } from "./approval.ts";
 import { dataHome, enabled } from "./consent.ts";
 import { pathLabel, sourceDiff, visible } from "./contract.ts";
 import { diagnosticNotice, evaluationProgress, form, grammars, inputOf, locate, lockOf, recordedChecks, settle, turnOf, verify } from "./contract-diagnostic.ts";
+import { type CheckResult, IMPORTERS, keptReviews, RESOLUTION } from "./check-cache.ts";
 import { blocking, CONTROL, decide } from "./decide.ts";
 import { dependencyReviews, dependencyRules, needsDependencyReview } from "./dependencies.ts";
 import { openDependencyCache } from "./dependency-cache.ts";
@@ -17,14 +18,14 @@ import { violationMessage } from "./message.ts";
 import { pathKey, relativePath as relative } from "./paths.ts";
 import { storeDraft } from "./proposal.ts";
 import { checkpoint, importReviewProgress, stopRootProgress } from "./progress.ts";
-import { review } from "./recorded.ts";
+import { boundedRead, checkEvaluator, review } from "./recorded.ts";
 import * as state from "./state.ts";
 import { beforeTexts, H, sessionDir, sha256, snapshot } from "./state.ts";
 import { lockPrune } from "./state-lease.ts";
 import { contractState } from "./status.ts";
 import { usesPrimitive } from "./proxy-checks.ts";
 import { commitCounts } from "./proxy-diff.ts";
-import { accepted, arrivedWithHead, owned, reader, snapshotReader, stopFiles, workspacePaths } from "./workspace.ts";
+import { accepted, arrivedWithHead, type Folders, owned, projectFolders, reader, snapshotReader, stopFiles, workspacePaths } from "./workspace.ts";
 import { blockAt } from "./harness/wire.ts";
 import type { CallEvent, Decision, DecideInput, Form, HookEvent, Lock, Session, Snapshot, Violation } from "./types.ts";
 
@@ -37,7 +38,7 @@ interface RebaseReview {
 }
 interface RootResult {
   root: string; rel: string | null; lock: Lock | null; lockHash: string | null; form: Form | null;
-  introduced: Violation[]; approved: Violation[];
+  introduced: Violation[]; approved: Violation[]; folders?: Folders;
 }
 interface StopControl { turn: string; reentry: boolean; skipped: string[]; deadline: number }
 type StopScope = { agent: boolean; roots: (root: string) => boolean; files: (abs: string) => boolean };
@@ -311,7 +312,8 @@ function stopFingerprint(sid: string, results: RootResult[], deadline: number): 
   let bytes = 0;
   const identities = [];
   for (const result of results) {
-    const paths = owned(result.root, workspacePaths(result.root, () => true), accepted(sid));
+    const folders = result.folders ?? projectFolders(result.root);
+    const paths = owned(result.root, workspacePaths(result.root, () => true, undefined, folders), accepted(sid), folders);
     const files = [];
     for (const rel of paths) {
       const path = join(result.root, rel);
@@ -354,30 +356,41 @@ async function stopRoot(sid: string, root: string, scope: StopScope): Promise<Ro
   if (isCause(loaded)) return { ...none, form: form(loaded) };
   // Project fitness belongs to the turn, not to one subagent's files.
   const fitness = scope.agent ? null : projectFitness(root, loaded.lock, "stop");
-  const known = { ...none, lock: loaded.lock, lockHash: loaded.hash };
+  const folders = projectFolders(root), known = { ...none, lock: loaded.lock, lockHash: loaded.hash, folders };
   if (fitness !== null) known.introduced.push(...fitnessViolations(loaded.lock, fitness));
   checkpoint("stop-inventory");
   const all = stopFiles(sid, snap);
   if (isCause(all)) return { ...known, form: form(all) };
   const files = all.filter((f) => scope.files(join(root, f.rel)));
   if (files.length > 0) await grammars();   // a Stop with nothing to judge does not load the parsers
-  const read = reader(root);
-  const before = snapshotReader(sid, snap);
+  const read = boundedRead(reader(root));
+  const before = snapshotReader(sid, snap, all);
   // Only this root's exact admitted contract pair is exempt from source rules. lockOf/verify
   // above still reject tampering; other files under .pregate keep their placement checks.
   const changedFiles = new Set(files.map((f) => f.rel));
   const diffPaths = usesPrimitive(loaded.lock, "adr-touch") ? [...changedFiles] : undefined;
   const commits = usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(root) : undefined;
   let listed: readonly string[] | undefined;
-  const list = () => listed ??= workspacePaths(root);
-  const reviews = files.filter((f) => f.rel !== PRESET && f.rel !== LOCK)
-    .map((f) => ({ rel: f.rel, ...review(loaded.lock, "stop", f, read, before, { changed: diffPaths, commits, list }) }));
+  const list = () => listed ??= workspacePaths(root, undefined, undefined, folders);
+  const kept = keptReviews(root, state.sha256(JSON.stringify([checkEvaluator(), loaded.hash, "stop"])), read, before);
+  const cycles = usesPrimitive(loaded.lock, "import-cycles");
+  const reviews: { rel: string; violations: Violation[]; form: Form | null }[] = files.filter((f) => f.rel !== PRESET && f.rel !== LOCK).map((f) => {
+    const [{ violations, form }] = kept.results(f.rel, [f, diffPaths, commits?.(f.rel), cycles ? list() : null], (now, was) => {
+      const found = review(loaded.lock, "stop", f, now, was, { changed: diffPaths, commits, list });
+      return [{ violations: found.violations, form: found.form, astHash: null }];
+    }) as [CheckResult];
+    return { rel: f.rel, violations, form };
+  });
   if (needsDependencyReview(loaded.lock, "stop", changedFiles)) {
     checkpoint("dependency-review");
-    reviews.push(...importReviewProgress(dependencyRules(loaded.lock, "stop").map(rule => rule.id), () =>
-      dependencyReviews(() => owned(root, workspacePaths(root), accepted(sid)), { lock: loaded.lock, phase: "stop", changed: changedFiles, read, before, now: clock, cache: openDependencyCache(root), ...evaluationProgress(),
-        identity: rel => relative(root, canonical(join(root, rel))) })));
+    const inventory = owned(root, [...list()], accepted(sid), folders);
+    // Everything this review reads is an input of its result, so an unchanged tree needs no resolver.
+    const found = kept.results(IMPORTERS, [inventory, [...changedFiles]], (now, was) => importReviewProgress(dependencyRules(loaded.lock, "stop").map(rule => rule.id), () =>
+      dependencyReviews(inventory, { lock: loaded.lock, phase: "stop", changed: changedFiles, read: now, before: was, now: clock, cache: openDependencyCache(root), ...evaluationProgress(),
+        fact: (rel, texts, make) => kept.fact(RESOLUTION + rel, texts, make), identity: rel => relative(root, canonical(join(root, rel))) })));
+    for (const { rel, violations, form } of found) reviews.push({ rel: rel!, violations, form });
   }
+  kept.save();
   let muted: Pick<RootResult, "rel" | "form"> | null = null;
   for (const r of reviews) {
     const f = { rel: r.rel, after: read(r.rel) };

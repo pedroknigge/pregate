@@ -363,13 +363,30 @@ export function changes(root: string, m: StagedOrBaseMode): FileState[] | Cause 
 }
 
 // §4.1 step 4: a file below a nested accepted root is that root's, and only its lock judges it.
-export function owned(root: string, rels: string[], isAccepted: (dir: string) => boolean): string[] {
+// `folders`: a listing that already read each folder of `rels`. A nested project shows there, so a path
+// with none of the two names above it asks the disk nothing.
+export function owned(root: string, rels: string[], isAccepted: (dir: string) => boolean, folders?: Folders): string[] {
   const seen = new Map<string, boolean>();
   const ok = (d: string): boolean => {
     if (!seen.has(d)) seen.set(d, d === root || isAccepted(d));
     return seen.get(d)!;
   };
-  return rels.filter((rel) => findRoot(dirname(join(root, rel)), ok) === root);
+  const nested = new Map<string, boolean>([["", false]]);
+  const inNested = (dir: string): boolean => {
+    let found = nested.get(dir);
+    if (found === undefined) nested.set(dir, found = folders === undefined || folders.entries(dir).some(({ name }) => /^\.(?:git|pregate)$/i.test(name))
+      || inNested(dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : ""));
+    return found;
+  };
+  const homes = new Map<string, boolean>([[root, true]]);   // by folder: its files have one answer
+  return rels.filter((rel) => {
+    const at = rel.lastIndexOf("/"), dir = at < 0 ? "" : rel.slice(0, at);
+    if (folders !== undefined && !inNested(dir)) return true;
+    const folder = dirname(join(root, rel));
+    let home = homes.get(folder);
+    if (home === undefined) homes.set(folder, home = findRoot(folder, ok) === root);
+    return home;
+  });
 }
 
 // Windows file times can sit a little ahead of Date.now(). Only the first contact, which has no
@@ -444,8 +461,9 @@ export function revisionReader(root: string, revision: string | null): BaselineR
   return read;
 }
 
-export function snapshotReader(sid: string, snap: Snapshot): BaselineRead {
-  const seen = new Map<string, string | null>();
+// `known`: the changed files that stopFiles already read, with the baseline text it gave them.
+export function snapshotReader(sid: string, snap: Snapshot, known: readonly FileState[] = []): BaselineRead {
+  const seen = new Map<string, string | null>(known.map(({ rel, before }) => [rel, before]));
   let moved: Map<string, string> | null = null;
   const read: BaselineRead = (rel) => {
     if (rel.startsWith("node_modules/")) return readText(join(snap.root, rel));

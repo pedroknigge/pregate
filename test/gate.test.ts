@@ -29,6 +29,7 @@ import { commandOnPath } from "../src/control-file.ts";
 import { proposeBatch } from "../src/proposal.ts";
 import { findings, judge } from "../src/recorded.ts";
 import { inert, projectUpdateMention } from "../src/admission.ts";
+import { SourceTree } from "../src/ts.ts";
 import { pendingRoot } from "../src/proposal.ts";
 import { issueContent } from "../src/issue.ts";
 import { removeTree } from "./remove-tree.ts";
@@ -1047,6 +1048,70 @@ test("an alias remap is blocked through Pre, Stop, CI and the staged tree withou
   git(root, "add", "tsconfig.json");
   put(join(root, "tsconfig.json"), config("src/domain/a.ts"));
   expect((await check(root, { kind: "staged" })).code).toBe(1);
+});
+
+describe("a Stop keeps what it judged", () => {
+  const BARREL = 'export { a } from "./a";\n', BROKEN = 'export { a } from "../infra/a";\n';
+  // One changed file with a finding, one without, and an unchanged importer behind a barrel.
+  async function turns() {
+    const root = repo(), s = session("claude-code", state.H(root));
+    put(join(root, "src/infra/a.ts"), "export const a = 2;\n");
+    put(join(root, "src/domain/barrel.ts"), BARREL);
+    put(join(root, "src/domain/use.ts"), 'import { a } from "./barrel";\nexport const used = a;\n');
+    git(root, "add", "."); git(root, "commit", "-qm", "barrel baseline");
+    onSessionStart({ kind: "session-start", session: s, cwd: root });
+    put(join(root, "src/domain/invoice.ts"), SETTER);
+    put(join(root, "src/domain/barrel.ts"), BARREL + "export const more = 1;\n");
+    const stop = async (of = s) => {
+      const walked = spyOn(SourceTree.prototype, "walked");
+      try {
+        await onStop({ kind: "stop", session: of, cwd: root, reentry: false });
+        const found = state.history(state.key(of), "-", "stop").at(-1)!.violations.map((v) => `${v.rule} ${v.path}`).sort();
+        return { found, parsed: walked.mock.calls.length > 0 };
+      } finally { walked.mockRestore(); }
+    };
+    return { root, stop, stored: join(state.stateDir(), "stops", `${state.sha256(root)}.json`) };
+  }
+  const SET = "ddd/DDD-ENT-001 src/domain/invoice.ts";
+
+  test("an unchanged tree gets the same findings without parsing a file, also in another session", async () => {
+    const { root, stop } = await turns();
+    const first = await stop();
+    expect(first.found).toContain(SET); expect(first.parsed).toBe(true);
+    expect(await stop()).toEqual({ found: first.found, parsed: false });
+    const other = session("claude-code", "other");
+    onSessionStart({ kind: "session-start", session: other, cwd: root });
+    put(join(root, "src/domain/late.ts"), SETTER.replace("Invoice", "Late"));
+    expect((await stop(other)).found).toEqual(["ddd/DDD-ENT-001 src/domain/late.ts"]);   // its own baseline, not the kept one
+  });
+
+  test("a changed file, dependency or missing candidate is judged again", async () => {
+    const { root, stop } = await turns();
+    await stop();
+    put(join(root, "src/domain/invoice.ts"), "export const fixed = 1;\n");
+    expect((await stop()).found).toEqual([]);
+    put(join(root, "src/domain/barrel.ts"), BROKEN);
+    const broken = (await stop()).found;
+    expect(broken).toContain("architecture/CA-DEP-001 src/domain/use.ts");
+    put(join(root, "src/domain/barrel.ts"), BARREL);
+    expect((await stop()).found).toEqual([]);
+    // `./barrel` resolves to the .ts file; a rewritten target changes the verdict of a file nobody touched.
+    put(join(root, "src/domain/a.ts"), 'export { a } from "../infra/a";\n');
+    expect((await stop()).found.some((finding) => finding.startsWith("architecture/CA-DEP-001"))).toBe(true);
+  });
+
+  test("a file that Pregate did not write is not read", async () => {
+    const { stop, stored } = await turns();
+    const { found } = await stop();
+    const body = readFileSync(stored, "utf8").replace(/^\{"digest":"[0-9a-f]{64}",/, "").replace(/"violations":\[\{.*?\}\]/g, '"violations":[]');
+    expect(body).not.toContain("DDD-ENT-001");
+    for (const text of [`{"digest":"${state.sha256(body)}",${body}`, "{", ""]) {
+      put(stored, text);
+      expect(await stop()).toEqual({ found, parsed: true });
+    }
+    rmSync(join(dirname(stored), "checkpoint.key"));
+    expect(await stop()).toEqual({ found, parsed: true });
+  });
 });
 
 test("changed barrel exports reevaluate unchanged importers", async () => {

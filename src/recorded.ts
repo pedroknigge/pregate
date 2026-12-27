@@ -223,7 +223,7 @@ function treeFiles(root: string, lock: Lock, folders: Folders): TreeFile[] {
 
 // Resolution asks for the same configs and barrels again and again; the rest is not worth keeping.
 const READ_CACHE_BYTES = 8 * 1024 * 1024;
-function boundedRead(read: Read): Read {
+export function boundedRead(read: Read): Read {
   const seen = new Map<string, string | null>();
   let bytes = 0;
   return (rel) => {
@@ -235,7 +235,7 @@ function boundedRead(read: Read): Read {
 }
 
 let evaluatorId: string | null = null;
-function checkEvaluator(): string {
+export function checkEvaluator(): string {
   return evaluatorId ??= (require("./embedded.ts") as typeof import("./embedded.ts")).evaluator();
 }
 
@@ -303,8 +303,10 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const paths = m.kind === "staged" ? changed(root, ["ls-files", "-z", "--", "."]) ?? [] : [];
   if (needsDependencies) {
     checkpoint("dependency-review");
+    // One Git process for the baselines of all changed files, not one for each.
+    (before as BaselineRead).prime?.([...changedFiles]);
     reviews.push(...importReviewProgress(dependencyRules(loaded.lock, phase).map(rule => rule.id), () =>
-      dependencyReviews(() => owned(root, m.kind === "staged" ? paths : workspacePaths(root), tracked), { lock: loaded.lock, phase, changed: changedFiles, read, before, now: clock,
+      dependencyReviews(() => m.kind === "staged" ? owned(root, paths, tracked) : owned(root, workspacePaths(root, undefined, undefined, folders), tracked, folders), { lock: loaded.lock, phase, changed: changedFiles, read, before, now: clock,
         cache: openDependencyCache(root), ...evaluationProgress(),
         ...(m.kind === "staged" ? {} : { identity: (rel: string) => relative(root, canonical(join(root, rel))) }) })));
   }

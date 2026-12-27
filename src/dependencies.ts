@@ -18,6 +18,8 @@ export interface DependencyGraph {
 }
 interface DependencyContext { lock: Lock; phase: Phase; changed: Set<string>; read: Read; before: BaselineRead; now: Clock; importsOf?: ImportsOf; identity?: (rel: string) => string;
   cache?: DependencyGraph; inputHash?: (rel: string) => string | null; cacheContext?: string;
+  // Keeps an answer that two texts of one file decide, for a later review of the same texts.
+  fact?: (rel: string, texts: (string | null)[], make: () => boolean) => boolean;
   ruleProgress?: <T>(rule: string, run: () => T) => T; resolutionProgress?: <T>(run: () => T) => T }
 
 // Shadow/warn importer observations belong to audit/commit/CI, not a global
@@ -85,7 +87,9 @@ export function dependencyReviews(paths: string[] | (() => string[]), context: D
     return hash;
   };
   const relevant = (rel: string): boolean => inScope(lock, rel) || dependencyChangeRelevant(lock, rel, shared.read(rel), shared.before(rel));
-  shared.changed = new Set([...changed].filter(rel => relevant(rel) && changesResolution(rel, shared)));
+  const resolutionChanged = (rel: string): boolean => context.fact === undefined ? changesResolution(rel, shared)
+    : context.fact(rel, [shared.read(rel), shared.before(rel)], () => changesResolution(rel, shared));
+  shared.changed = new Set([...changed].filter(rel => relevant(rel) && resolutionChanged(rel)));
   if (!shared.changed.size) return [];
   const inventory = typeof paths === "function" ? paths() : paths;
   const selected = inventory.filter((rel) => !changed.has(rel) && inScope(lock, rel) && grammarOf(rel) !== null && imports.rules.some(rule => ruleApplies(rule, rel) && languageApplies(rule, rel)));

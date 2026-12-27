@@ -11,7 +11,7 @@ import type { Read } from "./types.ts";
 
 // Disposable, local per-file results of `audit` and `check --all`. A result is reused only while the
 // evaluator, the contract, the file's text and every file its analysis read, absent ones included,
-// are the same. Hooks never read it. Each worktree writes its own file. What that file does not hold
+// are the same. Of the hooks only the end of a turn reads one, and its file is signed. Each worktree writes its own file. What that file does not hold
 // is looked up in the files of the other worktrees of the repository, under the same conditions: to
 // this store a worktree is the same project after a checkout.
 const VERSION = 3;
@@ -34,6 +34,7 @@ interface Entry<R> { path: string; hash: string; inputs: number[]; result: R; by
 type SavedEntry<R> = Omit<Entry<R>, "bytes">;
 export interface ResultCache<R> {
   root: string; file: string; identity: string; valid: (path: string, result: unknown) => result is R;
+  signed: boolean;
   inputs: Input[]; inputAt: Map<string, number>; checked: Map<number, boolean>;
   entries: Map<string, Entry<R>>; available: Map<string, Entry<R>>; bytes: number; dirty: boolean; unsaved: number;
   worktrees: { files: string[] | null; read: Map<string, Entry<R>>[]; misses: number };
@@ -52,8 +53,8 @@ export function rememberAnalysis(cache: AuditCache, path: string, hash: string, 
   rememberResult(cache, path, hash, inputs, result.errors.every((e) => e.cause === "syntax" || e.cause === "unresolvable-import") ? result : null);
 }
 
-export function openResults<R>(folder: "audits" | "checks", of: Pick<ResultCache<R>, "root" | "identity" | "valid">, fresh: boolean): ResultCache<R> {
-  const cache: ResultCache<R> = { ...of, file: join(stateDir(), folder, sha256(of.root) + ".json"),
+export function openResults<R>(folder: "audits" | "checks" | "stops", of: Pick<ResultCache<R>, "root" | "identity" | "valid">, fresh: boolean): ResultCache<R> {
+  const cache: ResultCache<R> = { ...of, file: join(stateDir(), folder, sha256(of.root) + ".json"), signed: folder === "stops",
     inputs: [], inputAt: new Map(), checked: new Map(), entries: new Map(), available: new Map(), bytes: 0, dirty: false, unsaved: 0,
     worktrees: { files: fresh ? [] : null, read: [], misses: 0 },
     stats: { reusedFiles: 0, reusedFromWorktrees: 0, evaluatedFiles: 0, invalidatedFiles: 0, storedFiles: 0, persisted: false, error: null, maxBytesPerProject: MAX_BYTES, maxProjects: MAX_PROJECTS } };
@@ -74,7 +75,7 @@ function loadSavedEntries<R>(cache: ResultCache<R>): void {
 }
 
 function savedEntries<R>(cache: ResultCache<R>, file: string, ours: (saved: Record<string, unknown>) => boolean): Map<string, Entry<R>> | null {
-  const saved = closingAfter(openSync(file, "r"), readBoundedJson);
+  const saved = closingAfter(openSync(file, "r"), (fd) => readBoundedJson(fd, digestOf(cache, false)));
   if (saved === null || saved.version !== VERSION || saved.identity !== cache.identity || !ours(saved)
     || !validInputs(saved.paths, saved.hashes) || !Array.isArray(saved.entries)) return null;
   const { paths, hashes } = saved as { paths: string[]; hashes: (string | null)[] };
@@ -130,7 +131,7 @@ function closingAfter<T>(fd: number, use: (fd: number) => T): T {
 
 // The digest comes first and covers every byte after it, so a damaged file is refused before it is read.
 const DIGEST = /^\{"digest":"([0-9a-f]{64})",/;
-function readBoundedJson(fd: number): Record<string, unknown> | null {
+function readBoundedJson(fd: number, digest: (body: string | Uint8Array) => string): Record<string, unknown> | null {
   const size = fstatSync(fd).size;
   if (size > MAX_BYTES) throw new Error("Cache exceeds byte budget");
   const bytes = Buffer.allocUnsafe(size + 1);
@@ -142,8 +143,34 @@ function readBoundedJson(fd: number): Record<string, unknown> | null {
   }
   if (count !== size) throw new Error("Cache changed during bounded read");
   const head = DIGEST.exec(bytes.toString("latin1", 0, 80));
-  if (head === null || sha256(bytes.subarray(head[0].length, count)) !== head[1]) return null;
+  if (head === null || digest(bytes.subarray(head[0].length, count)) !== head[1]) return null;
   return JSON.parse(bytes.toString("utf8", 0, count));
+}
+
+// A digest finds damage. It cannot prove that Pregate wrote the file, so what a hook reads is signed
+// with a key in protected engine state. Whoever controls both files is the trusted owner of that state.
+function digestOf<R>(cache: ResultCache<R>, create: boolean): (body: string | Uint8Array) => string {
+  if (!cache.signed) return sha256;
+  const key = checkpointKey(dirname(cache.file), create);
+  return (body) => new Bun.CryptoHasher("sha256", key).update(body).digest("hex");
+}
+
+export function checkpointKey(folder: string, create: boolean): Buffer {
+  const file = join(folder, "checkpoint.key");
+  if (create && !existsSync(file)) createCheckpointKey(file);
+  return closingAfter(openSync(file, "r"), readCheckpointKey);
+}
+
+function createCheckpointKey(file: string): void {
+  try { closingAfter(openSync(file, "wx", 0o600), fd => writeFileSync(fd, crypto.getRandomValues(new Uint8Array(32)))); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+}
+
+function readCheckpointKey(fd: number): Buffer {
+  if (fstatSync(fd).size !== 32) throw new Error("Checkpoint key invalid");
+  const key = Buffer.alloc(33), bytes = readSync(fd, key, 0, key.length, null);
+  if (bytes !== 32) throw new Error("Checkpoint key changed");
+  return key.subarray(0, 32);
 }
 
 // `current` gives the hash of a file as this run sees it, null when it is absent.
@@ -230,17 +257,16 @@ export function saveAuditCache<R>(cache: ResultCache<R>): void {
   cache.inputs.forEach((input, id) => { if (input.uses > 0) { at.set(id, paths.push(input.path) - 1); hashes.push(input.hash); } });
   const entries = [...cache.entries.values()].map(({ path, hash, inputs, result }) => ({ path, hash, inputs: inputs.map((id) => at.get(id)!), result }));
   const body = JSON.stringify({ version: VERSION, repository: repositoryKey(cache.root), identity: cache.identity, root: cache.root, paths, hashes, entries }).slice(1);
-  const text = `{"digest":"${sha256(body)}",${body}`;
-  if (Buffer.byteLength(text) > MAX_BYTES) { cache.stats.error = "Cache byte budget reached; current analysis results remain valid."; return; }
-  writeCheckpoint(cache, text, `${cache.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
+  if (Buffer.byteLength(body) + 80 > MAX_BYTES) { cache.stats.error = "Cache byte budget reached; current analysis results remain valid."; return; }
+  writeCheckpoint(cache, body, `${cache.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
 }
 
-function writeCheckpoint<R>(cache: ResultCache<R>, text: string, temporary: string): void {
+function writeCheckpoint<R>(cache: ResultCache<R>, body: string, temporary: string): void {
   try {
     const folder = dirname(cache.file);
     mkdirSync(folder, { recursive: true });
     trimProjects(cache);
-    writeFileSync(temporary, text, { mode: 0o600 }); renameSync(temporary, cache.file); chmodSync(cache.file, 0o600);
+    writeFileSync(temporary, `{"digest":"${digestOf(cache, true)(body)}",${body}`, { mode: 0o600 }); renameSync(temporary, cache.file); chmodSync(cache.file, 0o600);
     cache.dirty = false; cache.stats.persisted = true;
   } catch { // fail-closed: a failed checkpoint leaves the current analysis valid without persistence.
     cache.stats.error = "Cache checkpoint unavailable; current analysis results remain valid.";
