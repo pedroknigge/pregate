@@ -44,6 +44,7 @@ function compiledGlob(glob: string): Bun.Glob {
 // The fallback only adds matches; `protects` keeps exact Bun.Glob semantics (its globs are escaped).
 // It compares the raw glob, not `pathKey(glob)`: a `\` stays an escape and `..` stays unresolved.
 export function matches(glob: string, rel: string): boolean {
+  if (glob === "**") return true;
   const key = pathKey(rel);
   return compiledGlob(glob).match(key) || glob.toLowerCase() === key;
 }
@@ -182,11 +183,31 @@ export function inScope(lock: Lock | null, rel: string): boolean {
   return lock.scope.include.some((glob) => matches(glob, rel)) && !lock.scope.exclude.some((glob) => matches(glob, rel));
 }
 
-// Optional ownership scopes narrow existing rule paths; they never replace a pack's file restriction.
+// Most rules of a contract share a few path lists, and each file is asked about every rule several
+// times: the answer is kept per distinct list, for the file in hand.
+const LISTS = new WeakMap<object, number>(), KNOWN_LISTS = new Map<string, number>();
+let asked = "", answers: (boolean | undefined)[] = [];
+
 export function ruleApplies(rule: Pick<LockRule, "params">, rel: string): boolean {
-  const paths = rule.params.paths as string[];
-  const exclude = rule.params.exclude as string[];
-  const within = rule.params.within as string[] | undefined;
+  if (rel !== asked) { asked = rel; answers = []; }
+  return answers[listsOf(rule.params)] ??= listed(rule.params, rel);
+}
+
+function listsOf(params: LockRule["params"]): number {
+  let id = LISTS.get(params);
+  if (id === undefined) {
+    const key = JSON.stringify([params.paths, params.exclude, params.within]);
+    id = KNOWN_LISTS.get(key) ?? KNOWN_LISTS.size;
+    KNOWN_LISTS.set(key, id); LISTS.set(params, id);
+  }
+  return id;
+}
+
+// Optional ownership scopes narrow existing rule paths; they never replace a pack's file restriction.
+function listed(params: LockRule["params"], rel: string): boolean {
+  const paths = params.paths as string[];
+  const exclude = params.exclude as string[];
+  const within = params.within as string[] | undefined;
   return paths.some(glob => matches(glob, rel)) && !exclude.some(glob => matches(glob, rel))
     && (within === undefined || within.some(glob => matches(glob, rel)));
 }

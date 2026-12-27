@@ -45,10 +45,11 @@ export function languageApplies(r: { impl: Impl; languages?: RuleLanguage[] }, r
   return g !== null && ruleLanguages(r).includes(g === "tsx" ? "typescript" : g);
 }
 
+const STATIC_RULES = new WeakMap<Lock, Lock["rules"]>();
 export function staticRulesFor(lock: Lock, rel: string) {
-  return lock.rules.filter((r) => !lock.ownedByArkgate.includes(r.id) && languageApplies(r, rel)
-    && (r.impl.kind === "pattern" || STATIC_PRIMITIVES.includes(r.impl.primitive))
-    && ruleApplies(r, rel));
+  let rules = STATIC_RULES.get(lock);
+  if (!rules) STATIC_RULES.set(lock, rules = lock.rules.filter((r) => !lock.ownedByArkgate.includes(r.id) && (r.impl.kind === "pattern" || STATIC_PRIMITIVES.includes(r.impl.primitive))));
+  return rules.filter((r) => languageApplies(r, rel) && ruleApplies(r, rel));
 }
 
 export function missingLanguagePolicy(lock: Lock, rel: string): boolean {

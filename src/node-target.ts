@@ -47,7 +47,19 @@ function join(dir: string, name: string): string {
   return dir === "" ? name : `${dir}/${name}`;
 }
 
-function packagePins(text: string): Array<number | null | undefined> {
+// Every file of a project asks about the same few manifests.
+type Pins = Array<number | null | undefined>;
+const PINS = new Map<string, Pins>();
+function packagePins(text: string): Pins {
+  const known = PINS.get(text);
+  if (known) return known;
+  if (PINS.size >= 256) PINS.clear();
+  const pins = readPins(text);
+  PINS.set(text, pins);
+  return pins;
+}
+
+function readPins(text: string): Pins {
   let doc: unknown;
   try { doc = JSON.parse(text.replace(/^\uFEFF/, "")); }
   catch (error) {
