@@ -23,7 +23,7 @@ export function importCycles(lock: Lock, rule: LockRule, rel: string, text: stri
   const self = (adj.get(rel) ?? []).some((edge) => edge.to === rel);
   if (component.length < 2 && !self) return { size: 0, sites: [] };
   const members = new Set(component);
-  const sites = (adj.get(rel) ?? []).filter((edge) => members.has(edge.to)).map((edge) => ({ line: edge.line, key: `${edge.line}\0${edge.spec}` }));
+  const sites = (adj.get(rel) ?? []).filter((edge) => members.has(edge.to)).map((edge) => ({ line: edge.line, key: edge.spec }));   // no line in the key: an edit above moves it
   return { size: Math.max(component.length, 1), sites };
 }
 
