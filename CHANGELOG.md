@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.35] - 2026-12-27
+
+Patch release that makes the end of a turn and the whole-tree commands faster, and corrects the false findings of issues #198 to #202.
+
 ### Fixed
 
 - **Private keys with a label are found.** `VP-SECRET-001` knew only the `BEGIN PRIVATE KEY` header. It now also finds RSA, EC, DSA, OPENSSH, ENCRYPTED and PGP keys, when the start of the key body is in the same literal or comment. A header alone, as in code that strips it, is not a finding. The output of a failed fitness command is stored without the complete key block; before, only the plain header was removed and the key stayed. The Python, Go and Rust rule of `cyber-hardening` finds the same labels. (#199)
