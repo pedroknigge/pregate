@@ -1,0 +1,8 @@
+export function shown(user: string, password: string, host: string, clear: boolean, params: URLSearchParams, key?: string): string[] {
+  return [
+    `postgres://${user}:${password ? "***" : ""}@${host}/invoices`,
+    `redis://${user}:${password ? "[redacted]" : "(none)"}@${host}`,
+    `postgres://${user}:${clear ? password : "****"}@${host}/invoices`,
+    `postgres://${user}:${params.get(key ?? "password")}@${host}/invoices`,
+  ];
+}

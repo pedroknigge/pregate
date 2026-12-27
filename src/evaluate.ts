@@ -387,7 +387,7 @@ function checkImports(lock: Lock, p: Parsed, rules: LockRule[], host: Host, repo
   const found = all.filter((x) => x.literal);
   const ts = found.length && (grammar === "typescript" || grammar === "tsx") ? resolutionProgress(host, () => loadTsPaths(read, rel)) : null;
   for (const i of found) {
-    const { reached, tooDeep } = reachedEdges(host, rel, i, ts);
+    const { reached, tooDeep } = reachedEdges(host, rel, i, ts, lock);
     const lost = reached.find((e) => e.to === "unresolved");
     const byTsconfig = ts === "invalid" && lost !== undefined && !/^\.\.?(\/|$)|[?\\]|.#/.test(lost.spec);
     if (restricted && (tooDeep || lost)) return { cause: "unresolvable-import", line: i.line, ...(byTsconfig ? { detail: TSCONFIG_INVALID } : {}) };
@@ -412,8 +412,8 @@ function checkImports(lock: Lock, p: Parsed, rules: LockRule[], host: Host, repo
 }
 
 // Every edge of one import: what it names, then what those modules re-export.
-function reachedEdges(host: Host, rel: string, i: { spec: string; base?: string }, ts: ReturnType<typeof loadTsPaths>): { reached: Edge[]; tooDeep: boolean } {
-  const direct = resolutionProgress(host, () => importEdges(rel, i, ts, host.read));
+function reachedEdges(host: Host, rel: string, i: { spec: string; base?: string }, ts: ReturnType<typeof loadTsPaths>, lock: Lock): { reached: Edge[]; tooDeep: boolean } {
+  const direct = sourceEdges(resolutionProgress(host, () => importEdges(rel, i, ts, host.read)), lock);
   const reached = [...direct], seen = new Set<string>();
   let tooDeep = false;
   for (const { to, condition } of direct) {
@@ -426,6 +426,15 @@ function reachedEdges(host: Host, rel: string, i: { spec: string; base?: string 
     else if (!to.workspace) tooDeep = true;
   }
   return { reached, tooDeep };
+}
+
+// A `#name` can give the source to one condition and the build output to the others. A file in no layer is
+// then that output, and it must not matter whether the project is built: the first source file is the module.
+function sourceEdges(edges: Edge[], lock: Lock): Edge[] {
+  const layered = (e: Edge): boolean => typeof e.to === "object" && layerOf(lock, e.to.rel) !== null;
+  const first = edges.length > 1 ? edges.find(layered) : undefined;
+  if (first === undefined || !edges[0]!.spec.startsWith("#") || typeof edges[0]!.to !== "object" || layered(edges[0]!)) return edges;
+  return edges.flatMap((e) => e === first ? [{ spec: e.spec, to: e.to }] : typeof e.to === "object" && !layered(e) ? [] : [e]);
 }
 
 // fs ≡ node:fs: Node's builtins answer to both names.

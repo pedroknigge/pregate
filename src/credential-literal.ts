@@ -29,15 +29,15 @@ export function credentialLiterals(p: Parsed): Node[] {
   return p.root.descendantsOfType(["string", "template_string", "comment"]).filter(node => {
     if (!node.isNamed) return false;
     if (TOKEN.test(node.text)) return true;
-    if (node.type === "template_string" ? !TEMPLATE_URL.test(literalText(node)) : !CREDENTIAL_URL.test(node.text)) return false;
+    if (node.type === "template_string" ? !TEMPLATE_URL.test(literalText(node, TEST_FILE.test(p.rel))) : !CREDENTIAL_URL.test(node.text)) return false;
     return !TEST_FILE.test(p.rel) || !placeholder(node);
   });
 }
 
-function literalText(node: Node): string {
+function literalText(node: Node, inTest: boolean): string {
   let text = node.text;
   for (const child of node.namedChildren.filter((item) => item.type === "template_substitution").reverse()) {
-    const mark = child.namedChildren.some(holdsLiteral) ? "\u0002" : "\u0001";
+    const mark = child.namedChildren.some((part) => holdsLiteral(part, inTest)) ? "\u0002" : "\u0001";
     text = `${text.slice(0, child.startIndex - node.startIndex)}${mark}${text.slice(child.endIndex - node.startIndex)}`;
   }
   return text;
@@ -45,32 +45,31 @@ function literalText(node: Node): string {
 
 // Whether the value of an expression can come from a literal in the source: the literal itself, a fallback or a
 // branch. A string that only names the value, as in `env["DB_PASSWORD"]` or `getEnv("DB_PASSWORD")`, is not it.
-function holdsLiteral(node: Node): boolean {
+// Nor is a mask that code puts in the place of a password before it writes a log, or, in a test, a placeholder.
+const MASK = /^(?:[*x.\u2022\u00b7\u25cf]+|\[[^\]]*\]|<[^>]*>|\([^)]*\))$/i;
+const PLACEHOLDER = /^(?:secret|password|changeme)$/;
+function holdsLiteral(node: Node, inTest: boolean): boolean {
+  const holds = (part: Node): boolean => holdsLiteral(part, inTest);
+  const text = (value: string): boolean => value !== "" && !MASK.test(value) && !(inTest && PLACEHOLDER.test(value));
   const parts = (...fields: string[]): boolean => fields.some((field) => {
     const part = node.childForFieldName(field);
-    return part !== null && holdsLiteral(part);
+    return part !== null && holds(part);
   });
   switch (node.type) {
-    case "string": return node.namedChildren.length > 0;
-    case "template_string": return node.namedChildren.some((part) => part.type === "template_substitution" ? part.namedChildren.some(holdsLiteral) : true);
+    case "string": return text(node.text.slice(1, -1));
+    case "template_string": return node.namedChildren.some((part) => part.type === "template_substitution" ? part.namedChildren.some(holds) : text(part.text));
     case "ternary_expression": return parts("consequence", "alternative");
     case "binary_expression": return FALLBACK.has(node.childForFieldName("operator")?.type ?? "") && parts("left", "right");
     case "member_expression": return parts("object");
-    case "call_expression": return parts("function") || argumentsHoldLiteral(node);
+    case "call_expression": return parts("function") || (ENCODERS.test(node.childForFieldName("function")?.text ?? "") && (node.childForFieldName("arguments")?.namedChildren ?? []).some(holds));
     case "parenthesized_expression": case "as_expression": case "satisfies_expression": case "non_null_expression":
-      return node.namedChildren.slice(0, 1).some(holdsLiteral);
+      return node.namedChildren.slice(0, 1).some(holds);
     default: return false;
   }
 }
 const FALLBACK: ReadonlySet<string> = new Set(["||", "??", "&&", "+"]);
+// An encoder gives back its argument. In any other call a string, also a fallback, can be a name.
 const ENCODERS = /^(?:encodeURIComponent|encodeURI|String)$/;
-
-// An encoder gives back its argument. In any other call a plain string is a name, but a fallback is a value.
-function argumentsHoldLiteral(call: Node): boolean {
-  const encoder = ENCODERS.test(call.childForFieldName("function")?.text ?? "");
-  return (call.childForFieldName("arguments")?.namedChildren ?? [])
-    .some((argument) => (encoder || /^(?:\|\||\?\?)$/.test(argument.childForFieldName("operator")?.type ?? "")) && holdsLiteral(argument));
-}
 
 function placeholder(node: Node): boolean {
   const value = node.text.slice(1, -1);

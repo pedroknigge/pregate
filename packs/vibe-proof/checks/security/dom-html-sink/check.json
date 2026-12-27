@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "vibe-proof/security/dom-html-sink",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "area": "security",
   "cardinality": "singleton",
   "dimension": "security.dom-html-sink",
@@ -323,83 +323,52 @@
                       "matches": "element-name"
                     },
                     {
-                      "inside": {
-                        "stopBy": "end",
-                        "any": [
-                          {
-                            "has": {
-                              "any": [
-                                {
-                                  "kind": "lexical_declaration"
-                                },
-                                {
-                                  "kind": "variable_declaration"
-                                }
-                              ],
-                              "has": {
-                                "kind": "variable_declarator",
-                                "all": [
-                                  {
-                                    "has": {
-                                      "field": "name",
-                                      "matches": "element-name"
-                                    }
-                                  },
-                                  {
-                                    "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
-                                    "not": {
-                                      "regex": "\\.(closest|parent|next|previous)"
-                                    }
-                                  }
-                                ]
-                              }
-                            }
-                          },
-                          {
-                            "kind": "for_in_statement",
-                            "all": [
+                      "any": [
+                        {
+                          "inside": {
+                            "stopBy": "end",
+                            "any": [
                               {
                                 "has": {
-                                  "field": "left",
-                                  "matches": "element-name"
+                                  "any": [
+                                    {
+                                      "kind": "lexical_declaration"
+                                    },
+                                    {
+                                      "kind": "variable_declaration"
+                                    }
+                                  ],
+                                  "has": {
+                                    "kind": "variable_declarator",
+                                    "all": [
+                                      {
+                                        "has": {
+                                          "field": "name",
+                                          "matches": "element-name"
+                                        }
+                                      },
+                                      {
+                                        "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
+                                        "not": {
+                                          "regex": "\\.(closest|parent|next|previous)"
+                                        }
+                                      }
+                                    ]
+                                  }
                                 }
                               },
                               {
-                                "has": {
-                                  "field": "right",
-                                  "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
-                                  "not": {
-                                    "regex": "\\.(closest|parent|next|previous)"
-                                  }
-                                }
-                              }
-                            ]
-                          },
-                          {
-                            "kind": "@fn",
-                            "has": {
-                              "field": "parameters",
-                              "has": {
+                                "kind": "for_in_statement",
                                 "all": [
                                   {
-                                    "any": [
-                                      {
-                                        "kind": "required_parameter"
-                                      },
-                                      {
-                                        "kind": "optional_parameter"
-                                      }
-                                    ]
-                                  },
-                                  {
                                     "has": {
-                                      "field": "pattern",
+                                      "field": "left",
                                       "matches": "element-name"
                                     }
                                   },
                                   {
                                     "has": {
-                                      "field": "type",
+                                      "field": "right",
                                       "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
                                       "not": {
                                         "regex": "\\.(closest|parent|next|previous)"
@@ -407,35 +376,195 @@
                                     }
                                   }
                                 ]
-                              }
-                            }
-                          },
-                          {
-                            "kind": "program",
-                            "has": {
-                              "stopBy": "end",
-                              "kind": "assignment_expression",
-                              "all": [
-                                {
+                              },
+                              {
+                                "kind": "@fn",
+                                "has": {
+                                  "field": "parameters",
                                   "has": {
-                                    "field": "left",
-                                    "matches": "element-name"
-                                  }
-                                },
-                                {
-                                  "has": {
-                                    "field": "right",
-                                    "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
-                                    "not": {
-                                      "regex": "\\.(closest|parent|next|previous)"
-                                    }
+                                    "all": [
+                                      {
+                                        "any": [
+                                          {
+                                            "kind": "required_parameter"
+                                          },
+                                          {
+                                            "kind": "optional_parameter"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "has": {
+                                          "field": "pattern",
+                                          "matches": "element-name"
+                                        }
+                                      },
+                                      {
+                                        "has": {
+                                          "field": "type",
+                                          "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
+                                          "not": {
+                                            "regex": "\\.(closest|parent|next|previous)"
+                                          }
+                                        }
+                                      }
+                                    ]
                                   }
                                 }
-                              ]
-                            }
+                              },
+                              {
+                                "all": [
+                                  {
+                                    "any": [
+                                      {
+                                        "has": {
+                                          "any": [
+                                            {
+                                              "kind": "lexical_declaration"
+                                            },
+                                            {
+                                              "kind": "variable_declaration"
+                                            }
+                                          ],
+                                          "has": {
+                                            "kind": "variable_declarator",
+                                            "has": {
+                                              "field": "name",
+                                              "matches": "element-name"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "kind": "@fn",
+                                        "has": {
+                                          "field": "parameters",
+                                          "has": {
+                                            "any": [
+                                              {
+                                                "kind": "required_parameter"
+                                              },
+                                              {
+                                                "kind": "optional_parameter"
+                                              }
+                                            ],
+                                            "has": {
+                                              "field": "pattern",
+                                              "matches": "element-name"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "has": {
+                                      "stopBy": "end",
+                                      "kind": "assignment_expression",
+                                      "all": [
+                                        {
+                                          "has": {
+                                            "field": "left",
+                                            "matches": "element-name"
+                                          }
+                                        },
+                                        {
+                                          "has": {
+                                            "field": "right",
+                                            "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
+                                            "not": {
+                                              "regex": "\\.(closest|parent|next|previous)"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
                           }
-                        ]
-                      }
+                        },
+                        {
+                          "all": [
+                            {
+                              "inside": {
+                                "stopBy": "end",
+                                "kind": "program",
+                                "has": {
+                                  "stopBy": "end",
+                                  "kind": "assignment_expression",
+                                  "all": [
+                                    {
+                                      "has": {
+                                        "field": "left",
+                                        "matches": "element-name"
+                                      }
+                                    },
+                                    {
+                                      "has": {
+                                        "field": "right",
+                                        "regex": "(?i)createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]|getElementsByTagName(NS)?(<[^>]*>)?\\([^)]*[\"'`](script|style)[\"'`]|querySelector(All)?(<[^>]*>)?\\(\\s*[\"'`]([^)]*[\\s>+~,])?(script|style)([^\\w-]|$)|\\b(HTML|SVG)(Script|Style)Element\\b",
+                                        "not": {
+                                          "regex": "\\.(closest|parent|next|previous)"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "not": {
+                                "inside": {
+                                  "stopBy": "end",
+                                  "any": [
+                                    {
+                                      "has": {
+                                        "any": [
+                                          {
+                                            "kind": "lexical_declaration"
+                                          },
+                                          {
+                                            "kind": "variable_declaration"
+                                          }
+                                        ],
+                                        "has": {
+                                          "kind": "variable_declarator",
+                                          "has": {
+                                            "field": "name",
+                                            "matches": "element-name"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "kind": "@fn",
+                                      "has": {
+                                        "field": "parameters",
+                                        "has": {
+                                          "any": [
+                                            {
+                                              "kind": "required_parameter"
+                                            },
+                                            {
+                                              "kind": "optional_parameter"
+                                            }
+                                          ],
+                                          "has": {
+                                            "field": "pattern",
+                                            "matches": "element-name"
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }

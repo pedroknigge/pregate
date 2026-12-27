@@ -222,8 +222,8 @@ function dependencyAffected(rel: string, text: string, context: DependencyContex
       : /\b(import|require|__import__)\b|importlib\.import_module\b/.test(text) || (/\bexport\b/.test(text) && /\bfrom\b/.test(text))) {
       const ts = grammar === "typescript" || grammar === "tsx" ? loadTsPaths(current, rel) : null;
       for (const imp of importsOf!(rel, text).imports.filter((i) => i.literal)) {
-        for (const { to, condition } of importEdges(rel, imp, ts, current)) {
-          if (typeof to === "object" && !condition) reexportTargets(to.rel, ts, current, importsOf);
+        for (const { to } of importEdges(rel, imp, ts, current)) {
+          if (typeof to === "object") reexportTargets(to.rel, ts, current, importsOf);
         }
       }
     }

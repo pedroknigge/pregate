@@ -1,0 +1,18 @@
+export async function POST(req: Request): Promise<Response> {
+  const body = await req.json();
+  if (Array.isArray(body)) return new Response(null, { status: 400 });
+  if (body) return Response.json(await save(Order.parse(body)));
+  return new Response(null, { status: 400 });
+}
+
+export async function PUT(req: Request): Promise<Response> {
+  const body = await req.json();
+  const order = body && Order.parse(body);
+  return Response.json(await save(order));
+}
+
+export async function PATCH(req: Request): Promise<Response> {
+  const body = await req.json();
+  const order = body ? Order.parse(body) : null;
+  return Response.json(await save(order));
+}
