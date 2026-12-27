@@ -15,6 +15,7 @@ import { catFileBatch, git, gitInput, repositoryFailure } from "./git.ts";
 import { type Call, clock, isCause, LOCK, NOTHING, PRESET, readText, told, VERSIONS, within } from "./admission.ts";
 import { violationMessage } from "./message.ts";
 import { pathKey, relativePath as relative } from "./paths.ts";
+import { storeDraft } from "./proposal.ts";
 import { checkpoint, importReviewProgress, stopRootProgress } from "./progress.ts";
 import { review } from "./recorded.ts";
 import * as state from "./state.ts";
@@ -143,9 +144,7 @@ async function rebaseSession(root: string, session: string, flags: string[]): Pr
   try {
     await grammars();
     if (flags.length === 1 && flags[0] === "--preview") {
-      const plan = reviewBaseline(root, session, Date.now()), text = JSON.stringify(plan), digest = sha256(text);
-      mkdirSync(join(dataHome(), "session-drafts"), { recursive: true });
-      writeAtomic(draftPath(digest), text);
+      const plan = reviewBaseline(root, session, Date.now()), digest = storeDraft("session-drafts", JSON.stringify(plan));
       return { code: 0, text: summary(plan, digest) };
     }
     const [flag, digest, yes] = flags;

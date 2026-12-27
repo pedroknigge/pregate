@@ -95,7 +95,7 @@ export interface GitChanges { worktree: string[]; index: string[] }
 // cwd, where a command whose cwd is unknown most likely runs. `bound`: the variables the command
 // line binds POSIX-style, shared by its nested scripts.
 type Ctx = GuardContext & { machineOnly: boolean; harness: HarnessId; held: Cause | null; origin: string; guideInspection: boolean; configurationInspection: boolean;
-  vars: Map<string, string>; pendingProtected: Set<string>; bound: Set<string>; ciSet: boolean; direct: boolean };
+  vars: Map<string, string>; pendingProtected: Set<string>; bound: Set<string>; ciSet: boolean; direct: boolean; prints: boolean };
 
 // What denies in any session: the machine's protected paths (isProtected answers which), what
 // switches off the hooks of every repo, and an agent granting itself approval. The rest needs a
@@ -297,7 +297,7 @@ const INTERPRETERS = new Map<string, RegExp>([
 // or a directory outside the session. A non-literal `cd` still makes the directory unknown.
 export function guard(command: string, cwd: string, context: GuardContext & { machineOnly: boolean; harness: HarnessId }): Cause | null {
   const ctx: Ctx = { ...context, held: null, origin: cwd, guideInspection: isolatedGuideInspection(command), configurationInspection: isolatedConfigurationInspection(command),
-    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true };
+    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true, prints: !BLOCK_OUTPUT.test(command) };
   const cause = script(command, cwd, ctx) ?? (command.includes("\\") ? script(command.replace(/\\(?=[\w.-])/g, "/"), cwd, ctx) : null);
   if (cause !== null) return cause;
   return ctx.held !== null && ctx.touched() ? ctx.held : null;
@@ -1086,7 +1086,7 @@ function simple(cmd: Command, cwd: string | null, ctx: Ctx, pipedIn: boolean): C
   const contractInput = head !== undefined && head.literal && (precheck || basename(slash(head.text)).replace(/\.exe$/i, "") === "pregate")
     ? readContractInput(words.slice(words.indexOf(head) + 1), cwd) : null;
   const guideInputs = ctx.guideInspection && head !== undefined ? guideInputPaths(words.slice(words.indexOf(head) + 1)) : [];
-  const descriptions = commandDescriptions(words);
+  const descriptions = [...commandDescriptions(words), ...printedWords(cmd, words, ctx), ...excludedWords(words)];
   const inspectedPython = head !== undefined && /^python[\d.]*$/.test(basename(slash(head.text)))
     && head.literal && pythonInspection(words.slice(words.indexOf(head) + 1));
   const paths = [...words, ...redirs.filter((r) => !DATA_REDIRS.has(r.op)).map((r) => r.target)];
@@ -1095,8 +1095,9 @@ function simple(cmd: Command, cwd: string | null, ctx: Ctx, pipedIn: boolean): C
   const configurationInput = (w: Word) => ctx.configurationInspection && words.slice(1).includes(w)
     && ctx.configurationRead?.(resolve(cwd, w.text) ?? "") === true;
   // Redirection targets are not in `words`, so a write through one is still judged.
-  const readable = onlyReads(words) ? words.slice(1).filter((w) => readsContract(w, words[0]!.text, cwd, ctx)) : [];
-  const reads = words.slice(1).every((w) => w.literal || readable.includes(w)) ? readable : [];
+  const readable = onlyReads(words) ? words.slice(1).filter((w) => /^(?:test|\[)$/.test(words[0]!.text) || readsContract(w, words[0]!.text, cwd, ctx)) : [];
+  const inputs = redirs.filter((r) => r.op === "<" && readsContract(r.target, "", cwd, ctx)).map((r) => r.target);
+  const reads = [...(words.slice(1).every((w) => w.literal || readable.includes(w)) ? readable : []), ...copiedFiles(words, cwd, ctx), ...inputs];
   if (paths.some((w) => !exempt.has(w) && !((precheck || engineInspection) && w === head) && !(inspectedPython && w === words.at(-1)) && w !== contractInput && !guideInputs.includes(w) && !descriptions.includes(w) && mentionsProtected(w, cwd, ctx) && !policyInput(w) && !configurationInput(w) && !reads.includes(w))) return "protected-path";
   if (usedVar && (precheck || engineInspection)) ctx.pendingProtected.delete(usedVar);
   // A redirection from a literal file keeps the path: a shell or an interpreter that runs its stdin
@@ -1110,7 +1111,7 @@ function simple(cmd: Command, cwd: string | null, ctx: Ctx, pipedIn: boolean): C
   return run(words, cwd, ctx, stdin) ?? writes(outputs.map((r) => r.target), cwd, ctx);
 }
 
-const GIT_READS: ReadonlySet<string> = new Set(["status", "log", "diff", "show", "ls-files", "blame", "rev-parse", "cat-file", "ls-tree"]);
+const GIT_READS: ReadonlySet<string> = new Set(["status", "log", "diff", "show", "ls-files", "blame", "rev-parse", "cat-file", "ls-tree", "check-ignore"]);
 const READERS: ReadonlySet<string> = new Set(["head", "tail", "wc", "stat", "grep", "egrep", "fgrep", "rg", "jq", "shasum", "sha256sum", "md5", "md5sum", "du"]);
 
 function policyReadKind(words: Word[]): "admitted" | "inspect" | "inventory" | null {
@@ -1121,17 +1122,26 @@ function policyReadKind(words: Word[]): "admitted" | "inspect" | "inventory" | n
   if (head === "cat" && words.slice(1).every(w => w.text === "--" || !w.text.startsWith("-"))) return "inspect";
   // Commands that only read. An option that writes a file (--output) or runs a program on the
   // files it found (--ext-diff, --textconv, rg --pre) is not a read.
-  // Git accepts any unique prefix of a long option, so the refusal is by prefix. `git grep` is not
-  // in the list: its -O runs a program on each file, also inside a short-option bundle.
+  // Git accepts any unique prefix of a long option, so the refusal is by prefix. `git grep` reads
+  // unless a word can hold its -O, which runs a program on each file.
+  if (head === "git" && words[1]?.text === "grep" && !words.some(w => /^-(-op|[^-]*O)/.test(w.text))) return "inventory";
   if (head === "git" && GIT_READS.has(words[1]?.text ?? "") && !words.some(w => /^--(ou|ext|textc|filt)/.test(w.text))) return "inventory";
   if (READERS.has(head) && !words.some(w => /^(--pre|--pre-glob|--hostname-bin)(=|$)/.test(w.text))) return "inventory";
   return head === "ls" ? "inventory" : null;
 }
 
 // Readers beyond READERS, each with the options that write a file or run a program.
-const PLAIN_READERS: ReadonlySet<string> = new Set(["cat", "ls", "nl", "diff", "cmp", "test", "[", "readlink", "realpath"]);
+const PLAIN_READERS: ReadonlySet<string> = new Set(["cat", "ls", "nl", "diff", "cmp", "test", "[", "readlink", "realpath", "basename", "dirname",
+  "cut", "comm", "paste", "fold", "column", "tac", "rev", "od", "hexdump", "strings", "cksum", "sha1sum", "b2sum", "more"]);
+// Readers with an option that writes a file or runs a program: any word that can hold it is refused.
+const OPTION_READERS = new Map<string, RegExp>([
+  ["sort", /^-(?:[^-]*o|-o|-co)/], ["file", /^-(?:[^-]*C|-com)/], ["less", /^(?:-[^-]*[oOkK]|--(?:LOG|log|lesskey)|\+)/], ["bat", /^(?:--pager|cache$)/], ["tree", /^-(?:[^-]*o|-output)/],
+]);
 const FIND_ACTION = /^-(exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
-const SED_PRINT = /^(?:(?:\d+|\$)(?:,(?:\d+|\$))?p;?)+$/;
+// sed statements that print, delete, quit or substitute. `w`, `e` and `r` stay out, also as flags of `s`.
+const SED_ADDRESS = String.raw`(?:\d+|\$|/(?:[^/\\\n]|\\.)*/I?)`;
+const SED_STATEMENT = String.raw`(?:${SED_ADDRESS}(?:,${SED_ADDRESS})?)?\s*!?(?:[pdq=]|s/(?:[^/\\\n]|\\.)*/(?:[^/\\\n]|\\.)*/[gpI\d]*)`;
+const SED_READ = new RegExp(String.raw`^\s*${SED_STATEMENT}(?:\s*[;\n]\s*${SED_STATEMENT})*\s*;?\s*$`);
 
 // The command only reads, whatever file it names.
 function onlyReads(words: Word[]): boolean {
@@ -1139,10 +1149,58 @@ function onlyReads(words: Word[]): boolean {
   const [head, ...args] = words.map((w) => w.text) as [string, ...string[]];
   if (PLAIN_READERS.has(head)) return true;
   if (head === "find") return !args.some((a) => FIND_ACTION.test(a));
-  if (head === "tree") return !args.some((a) => /^-(?:[^-]*o|-output)/.test(a));
-  if (head === "sed") return args[0] === "-n" && SED_PRINT.test(args[1] ?? "") && !args.slice(2).some((a) => a.startsWith("-"));
+  const refused = OPTION_READERS.get(head);
+  if (refused !== undefined) return !args.some((a) => refused.test(a));
+  // The second operand of xxd is a file it writes.
+  if (head === "xxd") return args.filter((a) => !a.startsWith("-")).length === 1;
+  if (head === "sed") {
+    const at = args.findIndex((a) => !/^-[nEr]+$/.test(a));
+    return SED_READ.test(args[at] ?? "") && !args.slice(at + 1).some((a) => a.startsWith("-"));
+  }
+  if (head === "awk") return awkReads(args);
   return policyReadKind(words.map((w) => ({ ...w, literal: true }))) === "inventory" || (head === "git" && args[0] === "diff" && !args.some((a) => /^--(ou|ext|textc)/.test(a)));
 }
+
+// The program is the first operand. It prints to stdout only: no redirection, pipe, or call that runs
+// a command. `>` stays a comparison only in a program that does not print.
+function awkReads(args: string[]): boolean {
+  let at = 0;
+  while (/^-[Fv]/.test(args[at] ?? "")) at += args[at]!.length === 2 ? 2 : 1;
+  const program = args[at] ?? "";
+  if (program.startsWith("-") || args.slice(at + 1).some((a) => a.startsWith("-"))) return false;
+  return !/system|getline|close|@|(?<!\|)\|(?!\|)/.test(program) && (!/print/.test(program) || !/>(?!=)/.test(program));
+}
+
+// `cp` of single files out of the contract folder reads them. The destination keeps its check, a
+// link would be a second name of the file, and a copy of the folder itself makes another contract.
+function copiedFiles(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
+  if (words[0]?.literal !== true || words[0].text !== "cp" || !words.every((w) => w.literal)) return [];
+  const { flags, operands } = getopt(words.slice(1), []);
+  if (!flags.every(([flag]) => ["-f", "-p", "-n", "-v"].includes(flag))) return [];
+  return operands.slice(0, -1).filter((w) => /\.json$/.test(w.text) && readsContract(w, "cp", cwd, ctx));
+}
+
+// What `echo` and `printf` print is text, unless a pipe, a block or a substitution hands it on.
+function printedWords(cmd: Command, words: Word[], ctx: Ctx): Word[] {
+  const [head, ...args] = words;
+  if (!ctx.direct || !ctx.prints || head?.literal !== true || !["echo", "printf"].includes(head.text) || cmd.op.startsWith("|")) return [];
+  return head.text === "printf" && args[0]?.text.startsWith("-v") ? [] : args.filter((w) => w.subs.length === 0);
+}
+// The output of a loop, a condition or a group that goes to a pipe, and of a process substitution.
+const BLOCK_OUTPUT = /(?:\b(?:done|fi|esac)|[)}])[^\n;&|]*\||>\(/;
+
+// The names a command is told to leave alone: it does not open them.
+function excludedWords(words: Word[]): Word[] {
+  const [head, ...args] = words;
+  if (head?.literal !== true || args.some((w) => w.text === "--delete-excluded")) return [];
+  const before = (i: number, name: RegExp) => name.test(args[i - 1]?.text ?? "");
+  return args.filter((w, i) => w.literal && (head.text === "find"
+    ? before(i, FIND_NAME) && (/^(?:!|-not)$/.test(args[i - 2]?.text ?? "") || args[i + 1]?.text === "-prune")
+    : head.text === "git" ? /^:(?:[!^]|\(exclude\))/.test(w.text)
+    : /^--(?:exclude|ignore)(?:-dir|-pattern)?=/.test(w.text) || before(i, /^--(?:exclude|ignore)(?:-dir|-pattern)?$/)
+      || (FIXERS.has(basename(slash(head.text))) && w.text.startsWith("!"))));
+}
+const FIND_NAME = /^-i?(?:path|wholename|name)$/;
 
 // A word of a command that only reads, when it names the contract folder or the installed skill:
 // `.pregate*`, `HEAD:.pregate/preset.json`, `--glob=!.pregate/**`, `~/.agents/skills/pregate/SKILL.md`.
@@ -1352,10 +1410,11 @@ function commandDescriptions(words: Word[]): Word[] {
   if (GREPS.has(name)) return grepPatterns(args);
   if (name === "git") {
     const operands = getopt(args, ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"], true).operands;
-    if (!operands[0]?.literal || operands[0].text !== "commit") return [];
+    if (!operands[0]?.literal || !["commit", "tag", "notes", "stash", "merge"].includes(operands[0].text)) return [];
     data = operands.slice(1); flags = ["-m", "--message"];
-  } else if (name === "gh" && args[0]?.literal && args[0].text === "pr" && args[1]?.literal && ["create", "edit"].includes(args[1].text)) {
-    data = args.slice(2); flags = ["-t", "--title", "-b", "--body"];
+  } else if (name === "gh" && args[0]?.literal && ["pr", "issue", "release"].includes(args[0].text) && args[1]?.literal
+    && ["create", "edit", "comment", "review", "close", "merge"].includes(args[1].text)) {
+    data = args.slice(2); flags = ["-t", "--title", "-b", "--body", "-n", "--notes", "-c", "--comment"];
   } else return [];
   const values: Word[] = [];
   for (let i = 0; i < data.length && data[i]!.text !== "--"; i++) {
@@ -1960,18 +2019,17 @@ function git(args: Word[], cwd: string | null, ctx: Ctx): Cause | null {
 
 // A git command that rewrites the worktree or the index from another commit, a stash or nothing
 // (clean): which files it changes depends on the repository, so GuardContext.gitChanges answers.
-// Branch creation at HEAD, listings, dry runs and path checkouts (judged above) move nothing.
+// Branch creation at HEAD, listings and dry runs move nothing.
 function movesHistory(sub: string, rest: Word[], dash: number): boolean {
   const flag = (re: RegExp) => rest.some((w) => re.test(w.text));
   const cluster = (letter: string) => rest.some((w) => /^-[A-Za-z]+$/.test(w.text) && w.text.includes(letter));
   switch (sub) {
     case "reset": return !flag(/^--soft$/) && (flag(/^--(hard|merge|keep)$/) || rest.some((w, k) => !/^-./.test(w.text) && (dash < 0 || k < dash)));
     case "checkout": {
-      if (dash >= 0) return false;
       const { flags, operands } = getopt(rest, ["-b", "-B", "--orphan"]);
-      if (flags.some(([f]) => f === "--orphan")) return false;
-      return operands.length === 1 && operands[0]!.text !== "." || flags.some(([f]) => f === "--detach") && operands.length === 1;
+      return operands.length > 0 && !flags.some(([f]) => f === "--orphan");
     }
+    case "restore": return true;
     case "switch": {
       const { flags, operands } = getopt(rest, ["-c", "-C", "--create", "--force-create", "--orphan"]);
       return operands.length > 0 || flags.some(([f]) => f === "--orphan");

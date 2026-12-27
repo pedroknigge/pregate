@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { markReached } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
@@ -60,6 +60,23 @@ function readOrNull(path: string): string | null {
   }
 }
 
+// A power loss can leave an empty or cut file behind a completed rename. Every hook of the session
+// reads these files, so a damaged one counts as absent instead of failing each later hook.
+export function jsonOrNull<T extends object>(text: string | null): T | null {
+  if (text === null) return null;
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" ? value as T | null : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+export function readEvent(file: string): CallEvent | null {
+  return jsonOrNull<CallEvent>(readFileSync(file, "utf8"));
+}
+
 function blob(dir: string, text: string): string {
   const sha = sha256(text);
   const path = `${dir}/blobs/${sha}`;
@@ -75,17 +92,26 @@ function blob(dir: string, text: string): string {
 // The first writer wins and the file never changes afterwards (A12).
 function writeOnce(path: string, text: string): void {
   const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  writeFileSync(tmp, text);
-  linkOnce(tmp, path);
+  try {
+    writeFileSync(tmp, text);
+    linkOnce(tmp, path);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
+
+// exFAT, some network shares and some container mounts have no hard links. Every writer of one path
+// writes the same bytes, so a rename there publishes the same file.
+const NO_LINKS = new Set(["ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EPERM", "EINVAL"]);
 
 function linkOnce(tmp: string, path: string): void {
   try {
     linkSync(tmp, path);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-  } finally {
-    unlinkSync(tmp);
+    const code = (e as NodeJS.ErrnoException).code ?? "";
+    if (code === "EEXIST") return;
+    if (!NO_LINKS.has(code)) throw e;
+    renameSync(tmp, path);
   }
 }
 
@@ -197,7 +223,7 @@ function eventAt(path: string, times: EventTimes): number {
   const key = eventKey(times.folder, path);
   const known = times.known.get(key);
   if (known !== undefined) return known;
-  const read = (JSON.parse(readFileSync(path, "utf8")) as { at?: unknown }).at;
+  const read: unknown = readEvent(path)?.at;
   const at = typeof read === "number" && Number.isFinite(read) ? read : 0;
   times.opened.push(`${key} ${at}\n`);
   return at;
@@ -214,7 +240,7 @@ function eventNames(sid: string): string[] {
 export function history(sid: string, agentH: string, fileH: string): CallEvent[] {
   return eventFiles(sessionDir(sid))
     .filter((file) => basename(file).split("~")[1] === agentH && basename(file).split("~")[2] === fileH)
-    .map((file) => JSON.parse(readFileSync(file, "utf8")) as CallEvent)
+    .map(readEvent).filter((e) => e !== null)
     .sort((a, b) => a.at - b.at || (a.callId < b.callId ? -1 : a.callId > b.callId ? 1 : 0));
 }
 
@@ -237,9 +263,10 @@ export function editedPaths(sid: string): Set<string> {
   for (const file of eventFiles(sessionDir(sid))) {
     const fileH = basename(file).split("~")[2];
     if (fileH === undefined || fileH === "-" || fileH === "stop" || read.has(fileH)) continue;
+    const event = readEvent(file);
+    if (event === null) continue;   // another event of the same file can still name it
     read.add(fileH);
-    const path = (JSON.parse(readFileSync(file, "utf8")) as CallEvent).path;
-    if (path !== null) paths.add(pathKey(path));
+    if (event.path !== null) paths.add(pathKey(event.path));
   }
   return paths;
 }
@@ -250,7 +277,8 @@ export function turnPaths(sid: string, turnH: string): string[] {
   for (const file of eventFiles(sessionDir(sid))) {
     const [turn, , fileH] = basename(file).split("~");
     if (turn !== turnH || fileH === undefined || fileH === "-" || fileH === "stop" || paths.has(fileH)) continue;
-    paths.set(fileH, (JSON.parse(readFileSync(file, "utf8")) as CallEvent).path);
+    const event = readEvent(file);
+    if (event !== null) paths.set(fileH, event.path);
   }
   return [...paths.values()].filter((path) => path !== null);
 }
@@ -267,9 +295,10 @@ export function agentEdits(sid: string): Map<string, { paths: Set<string>; finis
     agents.set(agent, entry);
     if (fileH === "stop") entry.finished ||= verdict !== "deny";
     else if (!read.has(`${agent}~${fileH}`)) {
+      const event = readEvent(file);
+      if (event === null) continue;
       read.add(`${agent}~${fileH}`);
-      const path = (JSON.parse(readFileSync(file, "utf8")) as CallEvent).path;
-      if (path !== null) entry.paths.add(pathKey(path));
+      if (event.path !== null) entry.paths.add(pathKey(event.path));
     }
   }
   return agents;
@@ -287,7 +316,7 @@ export function disputeMarks(folder: string): DisputeMark[] {
   const dir = join(folder, "disputes");
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((name) => /^[0-9a-f]{12}\.json$/.test(name))
-    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")) as DisputeMark);
+    .map((name) => jsonOrNull<DisputeMark>(readFileSync(join(dir, name), "utf8"))).filter((mark) => mark !== null);
 }
 
 // `after` goes to blobs/ (with deny, ask, shadowed or a told finding) before the event that names it.
@@ -319,39 +348,41 @@ export function snapshot(sid: string, root: string): Snapshot | "missing" | null
   const dir = `${sessionDir(sid)}/${H(root)}`;
   if (!existsSync(dir)) return null;
   const text = readOrNull(`${dir}/snapshot.json`);
-  if (text === null) return "missing";
-  const original = JSON.parse(text) as Snapshot;
-  const reviewed = readOrNull(`${dir}/reviewed-baseline.json`);
-  if (reviewed === null) return original;
-  const baseline = JSON.parse(reviewed) as { root: string; head: string; snapshotHash: string; digest: string };
+  const original = jsonOrNull<Snapshot>(text);
+  if (text === null || original === null) return "missing";
+  // Without a readable reviewed baseline the session keeps its first one, which excuses less.
+  const baseline = jsonOrNull<{ root: string; head: string; snapshotHash: string; digest: string }>(readOrNull(`${dir}/reviewed-baseline.json`));
+  if (baseline === null) return original;
   if (baseline.root !== root || baseline.snapshotHash !== sha256(text) || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(baseline.head)
     || !/^[0-9a-f]{64}$/.test(baseline.digest)) throw new Error("Invalid reviewed session baseline; inspect pregate report.");
   return { ...original, head: baseline.head, dirty: {} };
 }
 
 export function roots(sid: string): string[] {
-  return snapshotFiles(sid)
+  return snapshotRoots(sessionDir(sid));
+}
+
+export function snapshotRoots(folder: string): string[] {
+  return snapshotFiles(folder)
     .flatMap((path) => {
-      const text = readOrNull(path);
-      return text === null ? [] : [(JSON.parse(text) as Snapshot).root];
+      const snap = jsonOrNull<Snapshot>(readOrNull(path));
+      return snap === null ? [] : [snap.root];
     })
     .sort();
 }
 
 // MH-33: snapshot.at is stable even if the snapshot is copied or its metadata changes.
 export function firstContact(sid: string): number | null {
-  const times = snapshotFiles(sid).flatMap((path) => {
-    const text = readOrNull(path);
-    if (text === null) return [];
-    const snap = JSON.parse(text) as Snapshot & { at?: number };
+  const times = snapshotFiles(sessionDir(sid)).flatMap((path) => {
+    const snap = jsonOrNull<Snapshot & { at?: number }>(readOrNull(path));
+    if (snap === null) return [];
     // Existing 0.1 snapshots have no timestamp; retain their original acceptance boundary.
     return snap.at ?? statSync(path).ctimeMs;
   });
   return times.length === 0 ? null : Math.min(...times);
 }
 
-function snapshotFiles(sid: string): string[] {
-  const dir = sessionDir(sid);
+function snapshotFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((n) => /^[0-9a-f]{12}$/.test(n)).map((n) => `${dir}/${n}/snapshot.json`);
 }
@@ -432,10 +463,23 @@ function dirtyTexts(root: string, prefix: string, keep: (rel: string) => boolean
     for (const rel of paths.map((p) => p.slice(prefix.length)).filter(keep)) {
       const stat = statSync(`${root}/${rel}`, { throwIfNoEntry: false });
       if (stat === undefined) texts[rel] = null;
-      else if (stat.isFile()) texts[rel] = readFileSync(`${root}/${rel}`, "utf8");
+      else if (stat.isFile()) {
+        const text = readable(`${root}/${rel}`);
+        if (text !== null) texts[rel] = text;
+      }
     }
   }
   return texts;
+}
+
+// A file of another user, as a container leaves behind, keeps its committed text as the baseline.
+function readable(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (e) {
+    if (["EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? "")) return null;
+    throw e;
+  }
 }
 
 // The snapshot of (session, root), created on first contact. `start` is SessionStart's filter of
@@ -458,9 +502,10 @@ export function ensureSnapshot(sid: string, root: string, start: ((rel: string) 
   const made = io(() => withStateWrite(dir, () => {
     const dirty = Object.fromEntries(Object.entries(texts).map(([rel, text]) => [rel, text === null ? null : blob(dir, text)]));
     const snap = { root, head: rev.head, start: start !== null, dirty, ...(tips === undefined ? {} : { tips }), at };
-    // The root's directory is still there when only its snapshot file was removed: write the file back.
+    // The root's directory is still there when only its snapshot file was removed or damaged: write
+    // the file back in one step, because another hook can read it meanwhile.
     if (found === "missing") {
-      writeFileSync(`${dir}/${H(root)}/snapshot.json`, JSON.stringify(snap));
+      writeAtomic(`${dir}/${H(root)}/snapshot.json`, JSON.stringify(snap));
       return snap;
     }
     return publish(sid, snap);
@@ -503,7 +548,7 @@ export function beforeText(sid: string, snap: Snapshot, rel: string): string | n
 // individual reader, so optimization cannot change the independent snapshot baseline.
 export function beforeTexts(sid: string, snap: Snapshot, rels: string[]): Record<string, string | null> | Cause {
   const dir = sessionDir(sid);
-  const result: Record<string, string | null> = {}, pending: string[] = [];
+  const result: Record<string, string | null> = {}, pending: string[] = [], damaged: string[] = [];
   const rebased = existsSync(`${dir}/${H(snap.root)}/reviewed-baseline.json`);
   const headDir = `${dir}/${H(snap.root)}/head${rebased && snap.head ? "/" + snap.head : ""}`;
   for (const rel of [...new Set(rels)]) {
@@ -514,33 +559,34 @@ export function beforeTexts(sid: string, snap: Snapshot, rels: string[]): Record
       result[rel] = text;
     } else if (snap.head === null) result[rel] = null;
     else {
-      const cached = readOrNull(`${headDir}/${H(rel)}.json`);
-      if (cached === null) pending.push(rel);
-      else result[rel] = (JSON.parse(cached) as { text: string | null }).text;
+      const file = `${headDir}/${H(rel)}.json`, saved = readOrNull(file);
+      const cached = jsonOrNull<{ text: string | null }>(saved);
+      if (cached !== null) result[rel] = cached.text;
+      else {
+        if (saved !== null) damaged.push(file);
+        pending.push(rel);
+      }
     }
   }
   if (pending.length === 0) return result;
   const texts = catFileBatch(snap.root, pending.map((rel) => `${snap.head}:./${rel}`));
   if (texts === null) return gitFailure();
-  const saved = io(() => {
+  for (const [i, rel] of pending.entries()) result[rel] = texts[i] ?? null;
+  // The copies only save a Git read. Without them the edit is still judged against the same commit.
+  io(() => {
     mkdirSync(headDir, { recursive: true });
-    for (const [i, rel] of pending.entries()) {
-      result[rel] = texts[i] ?? null;
-      writeOnce(`${headDir}/${H(rel)}.json`, JSON.stringify({ text: result[rel] }));
-    }
+    for (const file of damaged) rmSync(file, { force: true });
+    for (const rel of pending) writeOnce(`${headDir}/${H(rel)}.json`, JSON.stringify({ text: result[rel] }));
   });
-  return saved === "state-io" ? saved : result;
+  return result;
 }
 
 // §4.1 step 6: the sourcesHash is verified once per lock. The verdict is cached only next to an
 // existing snapshot: creating <rootHash>/ here would leave it without one.
 export function sourcesOk(sid: string, root: string, lockHash: string, verify: () => boolean): boolean | Cause {
   const dir = `${sessionDir(sid)}/${H(root)}`;
-  const cached = readOrNull(`${dir}/sources.json`);
-  if (cached !== null) {
-    const c = JSON.parse(cached) as { lockHash: string; ok: boolean };
-    if (c.lockHash === lockHash) return c.ok;
-  }
+  const cached = jsonOrNull<{ lockHash: string; ok: boolean }>(readOrNull(`${dir}/sources.json`));
+  if (cached?.lockHash === lockHash) return cached.ok;
   const ok = verify();
   if (!existsSync(dir)) return ok;
   const saved = io(() => writeAtomic(`${dir}/sources.json`, JSON.stringify({ lockHash, ok })));
@@ -576,8 +622,8 @@ export function drainPostInvocation(sid: string): { halt: string | null; warning
     const entries: PendingPostInvocation[] = [];
     for (const file of files) {
       const path = `${dir}/${file}`;
-      const raw = readOrNull(path);
-      if (raw !== null) entries.push(JSON.parse(raw) as PendingPostInvocation);
+      const entry = jsonOrNull<PendingPostInvocation>(readOrNull(path));
+      if (entry !== null) entries.push(entry);
       rmSync(path, { force: true });
     }
     if (readdirSync(dir).length === 0) rmSync(dir, { recursive: true, force: true });

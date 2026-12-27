@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { approvalDeadline, pendingContract, proposeContract } from "./approval.ts";
 import { disabledNotice, enabled, enforcedHere, explicitlyDisabled } from "./consent.ts";
@@ -33,7 +33,7 @@ import type { Recorded } from "./report.ts";
 import { sarifFailure, sarifReport } from "./sarif.ts";
 import { validate } from "./schema.ts";
 import * as state from "./state.ts";
-import { eventFiles, sha256 } from "./state.ts";
+import { eventFiles, readEvent, sha256, snapshotRoots } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
 import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
 import { accepted, changed, changes, contextFile, type FileState, overlaid, type Overlay, owned, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
@@ -66,10 +66,8 @@ export function records(root: string, since = 0): Recorded[] {
   return state.projectSessions(root).flatMap(({ session, folder }) => {
     if (!existsSync(join(folder, "events"))) return [];
     let roots: string[] | undefined;
-    const legacyRoots = () => roots ??= readdirSync(folder).filter((d) => existsSync(join(folder, d, "snapshot.json")))
-      .map((d) => (JSON.parse(readFileSync(join(folder, d, "snapshot.json"), "utf8")) as Snapshot).root);
-    return eventFiles(folder, since).map((file) => {
-      const event = JSON.parse(readFileSync(file, "utf8")) as CallEvent;
+    const legacyRoots = () => roots ??= snapshotRoots(folder);
+    return eventFiles(folder, since).map(readEvent).filter((event) => event !== null).map((event) => {
       event.root ??= legacyRoots().filter((r) => event.path?.startsWith(r + "/")).sort((a, b) => b.length - a.length)[0]
         ?? (legacyRoots().length === 1 ? legacyRoots()[0]! : null);
       return { session: WINDOWS ? session.replaceAll("~", ":") : session, event };
@@ -87,8 +85,8 @@ export function findings(root: string): Finding[] {
   return state.projectSessions(root).flatMap(({ session, folder }) => {
     if (!existsSync(join(folder, "events"))) return [];
     return eventFiles(folder).flatMap((file) => {
-      const event = JSON.parse(readFileSync(file, "utf8")) as CallEvent;
-      return event.root === root && (event.form !== null || event.violations.length > 0)
+      const event = readEvent(file);
+      return event?.root === root && (event.form !== null || event.violations.length > 0)
         ? [{ id: sha256(`${session}\0${basename(file)}`).slice(0, 24), session: WINDOWS ? session.replaceAll("~", ":") : session, folder, event }] : [];
     });
   }).sort((a, b) => b.event.at - a.event.at || a.id.localeCompare(b.id));

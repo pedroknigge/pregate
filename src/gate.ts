@@ -45,15 +45,15 @@ async function promotionLine(cwd: string): Promise<string | null> {
   if (root === null) return null;
   const marker = join(state.stateDir(), "promotion-nudge", state.H(slash(root)));
   if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < NUDGE_EVERY_MS) return null;
-  mkdirSync(dirname(marker), { recursive: true });
-  writeFileSync(marker, "");
   try {
+    mkdirSync(dirname(marker), { recursive: true });
+    writeFileSync(marker, "");
     const [{ promotionText }, { readyToPromote }] = await Promise.all([import("./report.ts"), import("./report-command.ts")]);
     const ready = readyToPromote(root);
     return ready.rules.length === 0 ? null : promotionText(ready);
   } catch {
-    // fail-closed: an unreadable event history omits this optional line only. The briefing and every
-    // check are unchanged, and pregate report names the failure.
+    // fail-closed: an unreadable event history, or a state folder that takes no writes, omits this
+    // optional line only. The briefing and every check are unchanged.
     return null;
   }
 }

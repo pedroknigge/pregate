@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { GitChanges } from "./shell.ts";
 
 // The files a git command that moves history or the worktree would change, found with read-only
@@ -24,7 +24,8 @@ export function pregateGitHook(cwd: string): boolean {
 }
 
 function hookMentionsPregate(root: string, rel: string): boolean {
-  try { return readFileSync(join(root, rel.trim()), "utf8").includes("pregate"); }
+  // Git answers an absolute path for a linked worktree and for an absolute core.hooksPath.
+  try { return readFileSync(resolve(root, rel), "utf8").includes("pregate"); }
   catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "EISDIR" || code === "ENOTDIR") return false;
@@ -40,6 +41,7 @@ export function gitChanges(cwd: string, args: string[]): GitChanges | null {
     const sub = args[0]!, rest = args.slice(1);
     const change = sub === "reset" ? reset(repo, rest)
       : sub === "checkout" ? checkout(repo, rest)
+      : sub === "restore" ? restore(repo, rest)
       : sub === "switch" ? switchTo(repo, rest)
       : sub === "stash" ? stash(repo, rest)
       : sub === "clean" ? clean(repo, rest)
@@ -138,8 +140,8 @@ function reset(repo: Repo, rest: string[]): Change | null {
 }
 
 // `checkout <rev>`, `checkout -b new <start>`, `checkout --detach <rev>`: the files that differ
-// between HEAD and the target, plus local changes that -f discards. A single operand that is no
-// revision is a path checked out from the index. A plain checkout of an existing branch is an
+// between HEAD and the target, plus local changes that -f discards. Paths are checked out from the
+// revision before them, or from the index. A plain checkout of an existing branch is an
 // arrival (see plainBranch).
 function checkout(repo: Repo, rest: string[]): Change | null {
   const parsed = options(rest, ["-b", "-B", "--orphan"]);
@@ -147,13 +149,31 @@ function checkout(repo: Repo, rest: string[]): Change | null {
   if (plain !== undefined) return plain;
   const { flags, operands, paths } = parsed;
   const creates = flags.some((f) => ["-b", "-B"].includes(f));
-  if (paths !== null || operands.length > 1) return null;
+  if (has(flags, "-p", "--patch")) return null;
   const target = operands[0];
+  const from = target === undefined ? null : repo.commit(target);
+  if (paths !== null || operands.length > 1 || (from === null && target !== undefined && target !== "-" && !creates)) {
+    // A checkout writes the files that the revision has. It deletes none.
+    const specs = [...(from === null ? operands : operands.slice(1)), ...paths ?? []];
+    return { worktree: repo.names(["diff", "--name-only", "--no-renames", "--diff-filter=a", ...(from === null ? [] : [from]), "--", ...specs], repo.cwd), index: [] };
+  }
   if (flags.includes("--orphan")) return NONE;
   if (target === undefined) return creates || flags.includes("--detach") ? NONE : null;
-  const commit = repo.commit(target === "-" ? "@{-1}" : target);
-  if (commit === null) return creates ? null : { worktree: [join(repo.cwd, target)], index: [] };
+  const commit = target === "-" ? repo.commit("@{-1}") : from;
+  if (commit === null) return null;
   return moved(repo, commit, has(flags, "-f", "--force", "--discard-changes"));
+}
+
+// `restore [--source <rev>] <paths>` rewrites or deletes the tracked files that differ. With
+// `--staged` alone it only changes what is staged.
+function restore(repo: Repo, rest: string[]): Change | null {
+  const { flags, values, operands, paths } = options(rest, ["-s", "--source"]);
+  if (has(flags, "-p", "--patch")) return null;
+  if (has(flags, "-S", "--staged") && !has(flags, "-W", "--worktree")) return NONE;
+  const source = values.get("--source") ?? values.get("-s");
+  const from = source === undefined ? null : repo.commit(source);
+  if (source !== undefined && from === null) return null;
+  return { worktree: repo.names(["diff", "--name-only", "--no-renames", ...(from === null ? [] : [from]), "--", ...operands, ...paths ?? []], repo.cwd), index: [] };
 }
 
 // `switch <branch>`, `switch --detach <rev>`, `switch -c new <start>`, `switch --orphan new`.

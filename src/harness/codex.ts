@@ -2,7 +2,7 @@ import { posix, win32 } from "node:path";
 import { pathKey, slash } from "../paths.ts";
 import { compareVersions } from "../product.ts";
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, Hunk, ProposedChange, Rejected, Session } from "../types.ts";
-import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
+import { absolute, absoluteLocation, deliver, isObject, keys, namedFiles, type Payload, parse, type WireDecision } from "./wire.ts";
 
 // The Codex CLI adapter (MULTI-HARNESS MH-05, MH-08, MH-14). Codex blocks only on exit 2 with a
 // non-empty stderr, and every other failure of the hook runs the tool: decode refuses what it cannot
@@ -108,8 +108,8 @@ function tool(p: Payload, session: Session, cwd: string, env: HookEnv): HookEven
   // The agent can resend the patch. Until then, the files it names locate the call.
   const r = refuse("pre", p, env);
   const paths = /^[a-z]:|^\/\//i.test(slash(cwd)) ? win32 : posix;
-  const files = [...input.command.matchAll(HEADER)].map((m) => slash(paths.dirname(paths.resolve(cwd, m[1]!.trim()))));
-  return { ...r, cause: "cannot-reconstruct", dirs: [...r.dirs, ...files] };
+  const files = [...input.command.matchAll(HEADER)].map((m) => slash(paths.resolve(cwd, m[1]!.trim())));
+  return { ...r, cause: "cannot-reconstruct", dirs: [...r.dirs, ...files.map((file) => paths.dirname(file))], files };
 }
 
 type Op = Pick<ProposedChange, "path" | "edit" | "from">;

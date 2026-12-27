@@ -14,7 +14,7 @@ import * as state from "../src/state.ts";
 import * as workspace from "../src/workspace.ts";
 import * as gitHost from "../src/git.ts";
 import * as contractDiagnostic from "../src/contract-diagnostic.ts";
-import type { Decision, Edit, HookEvent, ProposedChange, Rejected, Session } from "../src/types.ts";
+import type { Decision, Edit, HarnessId, HookEvent, ProposedChange, Rejected, Session } from "../src/types.ts";
 import { engineAt } from "./compiled-engine.ts";
 import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
 import { canonical } from "../src/disk.ts";
@@ -341,6 +341,43 @@ test("doctor inspection reads fixed global, configured and project settings whil
   expect(command("pregate approve").verdict).toBe("none");
   expect(command(`cat '${global}'`, process.env.HOME!).verdict).toBe("none");
   for (const file of [global, project, linked]) expect(readFileSync(file, "utf8")).toBe("{}\n");
+});
+
+test("a command that reads, names or leaves out the contract folder runs, and one that can change it does not", () => {
+  const root = repo(), s = session();
+  put(join(root, "empty.sh"), "");
+  const cause = (text: string) => onPreCommand({ session: s, callId: text, tool: "Bash", cwd: root, command: text }).cause;
+  expect([
+    // text a command prints or stores as a message
+    'echo "--- .pregate/preset.json"; cat .pregate/preset.json', 'ls .pregate && echo "=== .pregate ==="', '[ -d .pregate ] || echo "missing .pregate"',
+    "cat .pregate/preset.json | head -5; echo 'end of .pregate'", "printf '%s\\n' .pregate/engine >> .gitignore", "test -d .git && echo yes",
+    'gh issue create --title x --body "see .pregate/preset.json"', 'gh pr comment 1 --body "see .pregate/preset.json"', 'gh release create v1 --notes "changes .pregate"',
+    'git tag -a v1 -m "changes .pregate/preset.json"', 'git stash push -m "before .pregate" -- src', 'git merge --no-commit -m "keep .pregate" HEAD',
+    // readers
+    "sort .pregate/preset.json", "cut -d: -f1 .pregate/preset.json", "less .pregate/preset.json", "bat -p .pregate/preset.json", "file .pregate/preset.json",
+    "basename .pregate/preset.json", "xxd .pregate/preset.json | head", "od -c .pregate/preset.json", "git grep -n engine -- .pregate", "git check-ignore .pregate",
+    "awk 'NR>=1 && NR<=20' .pregate/preset.json", "awk '/sources/{f=1} f{print $1}' .pregate/preset.json",
+    "sed -n '/sources/,/]/p' .pregate/preset.json", "sed 's/a/b/g' .pregate/preset.json", "sed -E -n 's/a+/b/p; 3q' .pregate/preset.json",
+    "jq . < .pregate/preset.json", "wc -l < .pregate/preset.json", "cp .pregate/preset.json /tmp/copy.json",
+    // names a command leaves out
+    "find . -name '*.tmp' -not -path './.pregate/*' -delete", "find . -path ./.pregate -prune -o -name '*.ts' -exec touch {} +",
+    "tar czf /tmp/x.tgz --exclude=.pregate .", "rsync -a --exclude .pregate ./ /tmp/copy/", "eslint --fix . --ignore-pattern '.pregate/**'",
+    "prettier --write . '!.pregate'", "git add -A -- . ':!.pregate'", "git stash push -- ':(exclude).pregate'",
+    // an empty script holds no command
+    "sh empty.sh",
+  ].filter((text) => cause(text) !== null)).toEqual([]);
+  expect([
+    "echo .pregate/preset.json | xargs rm", "echo 'rm -rf .pregate' | sh", "{ echo rm -rf .pregate; } | sh", "for i in 1; do ls; echo .pregate; done | xargs rm -rf",
+    "(echo .pregate) | xargs rm -rf", "rm -rf $(echo .pregate)", "printf -v D .pregate; rm -rf $D", "echo x > .pregate/preset.json", "echo .pregate > >(xargs rm -rf)",
+    "sort -o .pregate/preset.json empty.sh", "sort --output=.pregate/preset.json empty.sh", "file -C -m .pregate/x", "less -o .pregate/x empty.sh", "bat --pager='rm -rf .pregate' empty.sh",
+    "xxd -r empty.sh .pregate/preset.json", "xxd empty.sh .pregate/preset.json", "git grep -O engine -- .pregate", "git grep --open-files-in-pager='rm -rf .pregate' engine",
+    "awk '{print > \".pregate/preset.json\"}' empty.sh", "awk 'BEGIN{system(\"rm -rf .pregate\")}'", "awk -i inplace '{print}' .pregate/preset.json",
+    "sed -i 's/a/b/' .pregate/preset.json", "sed -n 'w .pregate/preset.json' empty.sh", "sed 's/a/b/w .pregate/x' empty.sh", "sed '1e rm -rf .pregate' empty.sh", "sed -n -i '1p' .pregate/preset.json",
+    "cp empty.sh .pregate/preset.json", "cp -l .pregate/preset.json x.json", "cp -t .pregate empty.sh", "cp -r .pregate ../other", "mv .pregate/preset.json /tmp/x.json",
+    "find .pregate -delete", "find . -path './.pregate/*' -delete", "find . -name '*.x' -exec rm .pregate/preset.json ';'",
+    "rsync -a --delete-excluded --exclude .pregate empty/ ./", "git stash push -- .pregate", "git tag -F .pregate/x v1", "gh issue create --body-file .git/config",
+    "rm -rf '!.pregate' .pregate", "test -f x > .pregate/preset.json", "sh < empty.sh > .pregate/preset.json",
+  ].filter((text) => cause(text) !== "protected-path")).toEqual([]);
 });
 
 test("configuration symlinks cannot expose private state or rule sources and non-files remain denied", () => {
@@ -1695,6 +1732,39 @@ describe("rejected envelopes", () => {
     expect(rejected(refusal([area]))).toMatchObject(noted);
     expect(rejected(refusal([area], session("codex")))).toMatchObject({ verdict: "none", cause: null, full: "" });
   });
+  test("a refused edit that names a protected file by another spelling does not write it", () => {
+    const root = repo(), env = { grokEvent: null, projectDir: null, remote: false };
+    const preset = ".pregate/preset.json";
+    const claudePre = (path: string, more: object = {}) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "Write", tool_use_id: "t1", tool_input: { file_path: path, content: "{}", ...more } });
+    const patchOf = (path: string) => `*** Begin Patch \n*** Update File: ${path}\n@@\n-a\n+b\n*** End Patch`;
+    const calls: [HarnessId, (path: string) => object][] = [
+      ["claude-code", claudePre],
+      ["cursor", (path) => ({ session_id: "s1", cwd: root, workspace_roots: [root], cursor_version: "1", hook_event_name: "preToolUse", tool_name: "Write", tool_use_id: "t1", tool_input: { file_path: path, content: "{}" } })],
+      ["cursor", (path) => ({ session_id: "s1", cwd: root, workspace_roots: [root], cursor_version: "1", hook_event_name: "preToolUse", tool_name: "MCP:write", tool_use_id: "t1", tool_input: { path } })],
+      ["grok", (path) => ({ sessionId: "s1", cwd: root, hookEventName: "pre_tool_use", toolName: "write", toolUseId: "t1", toolInputTruncated: false, toolInput: { file_path: path, content: "{}" } })],
+      ["agy", (path) => ({ conversationId: "s1", workspacePaths: [root], cwd: root, stepIdx: 1, toolCall: { name: "write_file", args: { Path: path, Content: "{}" } } })],
+      ["opencode", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "write", tool_use_id: "t1", tool_input: { filePath: path, content: "{}" } })],
+      ["opencode", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "patch", tool_use_id: "t1", tool_input: { patchText: patchOf(path) } })],
+      ["codex", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "apply_patch", tool_use_id: "t1", tool_input: { command: patchOf(path) } })],
+    ];
+    const answer = (harness: HarnessId, payload: object) => {
+      const refused = HARNESSES[harness].decode("pre", JSON.stringify(payload), env) as Rejected;
+      expect({ harness, refused: Object.hasOwn(refused, "cause") }).toEqual({ harness, refused: true });
+      return rejected({ ...refused, dirs: [root, ...refused.dirs] });
+    };
+    for (const [harness, call] of calls) {
+      for (const path of [`${root}//${preset}`, `${root}/src/../${preset}`, `${root}/src/domain/../../.pregate//pregate.lock.json`]) {
+        expect({ harness, path, ...answer(harness, call(path)) }).toMatchObject({ harness, path, verdict: "deny", cause: "protected-path" });
+      }
+      for (const path of [`${root}//src/domain/a.ts`, `${root}/.pregate//requests/a.json`]) {
+        expect({ harness, path, ...answer(harness, call(path)) }).toMatchObject({ harness, path, verdict: "none" });
+      }
+    }
+    expect(answer("claude-code", claudePre(preset))).toMatchObject({ verdict: "deny", cause: "protected-path" });
+    expect(answer("claude-code", claudePre(join(root, preset), { mode: "x" }))).toMatchObject({ verdict: "deny", cause: "protected-path" });
+    // Reading is fine, whatever its shape.
+    expect(answer("claude-code", { ...claudePre(join(root, preset)), tool_name: "FutureRead" })).toMatchObject({ verdict: "none" });
+  });
   test("missing directories deny; a rejected Stop respects human-cause reentry", () => {
     expect(rejected(refusal([], null)).verdict).toBe("none");
     expect(rejected({ ...refusal([], null), kind: "stop", reentry: true }).verdict).toBe("none");
@@ -1984,6 +2054,10 @@ test("SessionStart raises a promotion once a day when advisor rules stayed clean
   expect(nudged).toContain("`pregate promote --preview`");
   expect((await sessionStart(start)).full).not.toContain("Promotion ready");
   expect(onSessionStart(start).full).not.toContain("Promotion ready");
+  // The optional line must not cost the briefing when its marker cannot be written.
+  rmSync(join(state.stateDir(), "promotion-nudge"), { recursive: true });
+  put(join(state.stateDir(), "promotion-nudge"), "");
+  expect((await sessionStart(start)).full).toContain("PREGATE is active:");
 });
 
 test("agy queues Pre warnings and halt notices for PostInvocation, clears stale entries on Stop, and protects Antigravity configs", async () => {

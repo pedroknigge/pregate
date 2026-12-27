@@ -5,7 +5,7 @@ import { canonical, findRoot, writeAtomic } from "./disk.ts";
 import { blockedCalls, unsaid } from "./report.ts";
 import { equal } from "./schema.ts";
 import { grammarOf } from "./languages.ts";
-import { eventFiles, markDisputed, projectSessions, sha256 } from "./state.ts";
+import { eventFiles, markDisputed, projectSessions, readEvent, sha256 } from "./state.ts";
 import type { CallEvent, Files, Fixture, RuleLanguage } from "./types.ts";
 import { pathKey } from "./paths.ts";
 
@@ -22,7 +22,10 @@ function rulesTold(event: CallEvent): string[] {
 function toldCalls(root: string): Told[] {
   return projectSessions(root).flatMap(({ session, folder }) => {
     if (!existsSync(join(folder, "events"))) return [];
-    const recorded = eventFiles(folder).map((file) => ({ file, session, event: JSON.parse(readFileSync(file, "utf8")) as CallEvent }));
+    const recorded = eventFiles(folder).flatMap((file) => {
+      const event = readEvent(file);
+      return event === null ? [] : [{ file, session, event }];
+    });
     const blocked = blockedCalls(recorded);
     return recorded.flatMap(({ file, event }) => {
       const rules = event.root === root && event.kind === "pre-edit" && !unsaid(blocked, { session, event }) ? rulesTold(event) : [];

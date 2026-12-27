@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, unlinkSync } from "node:fs";
+import { readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { approve, humanApprovalInstructions, PENDING_MS } from "./approval.ts";
 import { dataHome } from "./consent.ts";
 import { visible } from "./contract.ts";
-import { canonical, findRoot, writeAtomic } from "./disk.ts";
+import { canonical, findRoot } from "./disk.ts";
+import { storeDraft } from "./proposal.ts";
 import { equal } from "./schema.ts";
 import { sessionDir, sha256 } from "./state.ts";
 import { lockPrune } from "./state-lease.ts";
@@ -97,9 +98,7 @@ function draftRecovery(root: string): Result {
 }
 
 function saveDraft(plan: StoragePlan): Result {
-  const text = JSON.stringify(plan), id = sha256(text), file = draftFile(id);
-  mkdirSync(join(dataHome(), "storage-drafts"), { recursive: true });
-  writeAtomic(file, text);
+  const id = storeDraft("storage-drafts", JSON.stringify(plan));
   return { code: 0, text: storagePreview(plan, id) };
 }
 

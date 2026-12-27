@@ -40,6 +40,8 @@ function Fail([string]$why) {
         exit 0
     }
     [Console]::Error.WriteLine($line.Substring(0, [Math]::Min(256, $line.Length)))
+    # Only a write can be denied here. Exit 2 on each Stop would never let the session end.
+    if ($argv.Count -ge 2 -and @('stop', 'session-start', 'post-invocation') -contains $argv[1]) { exit 0 }
     exit 2
 }
 # An error this script does not expect must not end a hook with exit 1, which a harness reads as allow.

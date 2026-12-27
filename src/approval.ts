@@ -6,7 +6,7 @@ import { approvalText } from "./contract.ts";
 import { dataHome, enable } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
 import { recordApproval, type ApprovalVia } from "./loosening.ts";
-import { H, sha256 } from "./state.ts";
+import { H, jsonOrNull, sha256 } from "./state.ts";
 import { homeDir, WINDOWS } from "./platform.ts";
 import type { Session } from "./types.ts";
 
@@ -214,8 +214,8 @@ export function pendingContract(root: string, lockText: string, writes: { path: 
 export function finishContract(root: string): void {
   const file = join(dataHome(), "pending", `${H(root)}.json`);
   if (!existsSync(file)) return;
-  const pending = JSON.parse(readFileSync(file, "utf8")) as { root: string; lockText: string; at: number; writes: { path: string; hash: string | null }[] };
-  if (pending.root !== root || Date.now() - pending.at > APPROVAL_MS) { rmSync(file); return; }
+  const pending = jsonOrNull<{ root: string; lockText: string; at: number; writes: { path: string; hash: string | null }[] }>(readFileSync(file, "utf8"));
+  if (pending === null || pending.root !== root || Date.now() - pending.at > APPROVAL_MS) { rmSync(file); return; }
   const done = pending.writes.every((w) => w.hash === null ? !existsSync(w.path) : existsSync(w.path) && sha256(readFileSync(w.path, "utf8")) === w.hash);
   if (!done) return;
   writeAtomic(join(root, ".pregate/pregate.lock.json"), pending.lockText);

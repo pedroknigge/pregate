@@ -88,7 +88,7 @@ export type HookEvent =
   | { kind: "stop"; session: Session; cwd: string; reentry: boolean };
 // A call the adapter cannot turn into a HookEvent. `kind` and `reentry` pick the channel of the
 // refusal; `dirs` are the envelope's directories, which tell whether the call reaches a root (MH-06).
-export interface Rejected { cause: Cause; kind: HookEvent["kind"]; reentry: boolean; session: Session | null; dirs: string[] }
+export interface Rejected { cause: Cause; kind: HookEvent["kind"]; reentry: boolean; session: Session | null; dirs: string[]; files?: string[] }   // files: what a refused edit names
 export type Edit =
   | { form: "full"; content: string }
   | { form: "append"; text: string }
