@@ -19,6 +19,7 @@ CI fails a pull request that sets a new version while a newer dependency has no 
 - `package.json`, the installers, and the changelog name the same version.
 - `PREGATE_HYGIENE_FULL=1 bun test test/repo-hygiene.e2e.test.ts` passes on the release commit; CI runs it on every push to main.
 - `bun scripts/docs-reference.ts --check` matches the generated references.
+- `gh workflow run release.yml --ref main` passes. On a branch it is a rehearsal: it builds each engine on its own system, installs and checks those archives, and publishes nothing.
 - [Candidate verification](../features/release-verification.md) has a record for this commit.
 
 ## Advisor and enforce in each harness

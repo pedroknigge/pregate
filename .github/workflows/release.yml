@@ -7,9 +7,12 @@
 # SHA256SUMS with keyless cosign (GitHub OIDC) and records a build-provenance attestation.
 # Post-publication checks also verify the GitHub download path, including those bundles.
 name: Release
+# Started by hand on a branch, it is a rehearsal: it builds each engine on its own system and checks
+# those archives, and publishes nothing. CI checks archives that Linux built for the other systems.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -23,6 +26,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - name: The tag is package.json's version
+        if: github.ref_type == 'tag'
         run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
       # A complete CI run of this repository on exactly this Git tree is the same evidence as testing
       # it again, and covers more systems. Without one, every test runs here.
@@ -153,6 +157,7 @@ jobs:
       contents: read
   publish:
     needs: [test, build, native]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

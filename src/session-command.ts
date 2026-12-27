@@ -5,7 +5,7 @@ import { approve, humanApprovalInstructions, PENDING_MS } from "./approval.ts";
 import { dataHome, enabled } from "./consent.ts";
 import { pathLabel, sourceDiff, visible } from "./contract.ts";
 import { diagnosticNotice, evaluationProgress, form, grammars, inputOf, locate, lockOf, recordedChecks, settle, turnOf, verify } from "./contract-diagnostic.ts";
-import { type CheckResult, IMPORTERS, keptReviews, RESOLUTION } from "./check-cache.ts";
+import { type CheckResult, IMPORTERS, keptReviews, OWNED_FILES, PROJECT_FILES, RESOLUTION } from "./check-cache.ts";
 import { blocking, CONTROL, decide } from "./decide.ts";
 import { dependencyReviews, dependencyRules, needsDependencyReview } from "./dependencies.ts";
 import { openDependencyCache } from "./dependency-cache.ts";
@@ -372,21 +372,23 @@ async function stopRoot(sid: string, root: string, scope: StopScope): Promise<Ro
   const commits = usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(root) : undefined;
   let listed: readonly string[] | undefined;
   const list = () => listed ??= workspacePaths(root, undefined, undefined, folders);
-  const kept = keptReviews(root, state.sha256(JSON.stringify([checkEvaluator(), loaded.hash, "stop"])), read, before);
-  const cycles = usesPrimitive(loaded.lock, "import-cycles");
+  // Only a result that used the file list walks the project, now and when it is asked for again.
+  const texts: Record<string, string> = Object.create(null);
+  const source = (rel: string): string | null => rel === PROJECT_FILES ? texts[rel] ??= JSON.stringify(list())
+    : rel === OWNED_FILES ? texts[rel] ??= JSON.stringify(owned(root, [...list()], accepted(sid), folders)) : read(rel);
+  const kept = keptReviews(root, state.sha256(JSON.stringify([checkEvaluator(), loaded.hash, "stop"])), source, before, changedFiles);
   const reviews: { rel: string; violations: Violation[]; form: Form | null }[] = files.filter((f) => f.rel !== PRESET && f.rel !== LOCK).map((f) => {
-    const [{ violations, form }] = kept.results(f.rel, [f, diffPaths, commits?.(f.rel), cycles ? list() : null], (now, was) => {
-      const found = review(loaded.lock, "stop", f, now, was, { changed: diffPaths, commits, list });
+    const [{ violations, form }] = kept.results(f.rel, [f, diffPaths, commits?.(f.rel)], (now, was) => {
+      const found = review(loaded.lock, "stop", f, now, was, { changed: diffPaths, commits, list: () => { now(PROJECT_FILES); return list(); } });
       return [{ violations: found.violations, form: found.form, astHash: null }];
     }) as [CheckResult];
     return { rel: f.rel, violations, form };
   });
   if (needsDependencyReview(loaded.lock, "stop", changedFiles)) {
     checkpoint("dependency-review");
-    const inventory = owned(root, [...list()], accepted(sid), folders);
     // Everything this review reads is an input of its result, so an unchanged tree needs no resolver.
-    const found = kept.results(IMPORTERS, [inventory, [...changedFiles]], (now, was) => importReviewProgress(dependencyRules(loaded.lock, "stop").map(rule => rule.id), () =>
-      dependencyReviews(inventory, { lock: loaded.lock, phase: "stop", changed: changedFiles, read: now, before: was, now: clock, cache: openDependencyCache(root), ...evaluationProgress(),
+    const found = kept.results(IMPORTERS, [[...changedFiles]], (now, was) => importReviewProgress(dependencyRules(loaded.lock, "stop").map(rule => rule.id), () =>
+      dependencyReviews(() => JSON.parse(now(OWNED_FILES)!) as string[], { lock: loaded.lock, phase: "stop", changed: changedFiles, read: now, before: was, now: clock, cache: openDependencyCache(root), ...evaluationProgress(),
         fact: (rel, texts, make) => kept.fact(RESOLUTION + rel, texts, make), identity: rel => relative(root, canonical(join(root, rel))) })));
     for (const { rel, violations, form } of found) reviews.push({ rel: rel!, violations, form });
   }

@@ -144,7 +144,7 @@ export function workspacePaths(root: string, keep: (rel: string) => boolean = co
   const paths: string[] = [];
   let hasBuild = false;
   const walk = (rel: string): void => {
-    for (const entry of folders.entries(rel)) {
+    for (const entry of readable(root, rel, folders)) {
       if (entry.name === "target" && entry.isDirectory() && existsSync(join(root, rel, "Cargo.toml"))) continue;
       if (SKIP.has(entry.name)) {
         hasBuild ||= entry.name === "build" && entry.isDirectory();
@@ -158,6 +158,15 @@ export function workspacePaths(root: string, keep: (rel: string) => boolean = co
   walk("");
   const tracked = hasBuild ? trackedWorkspacePaths(root).filter(rel => rel.split("/").includes("build") && keep(rel) && workspaceRegularFile(root, rel)) : [];
   return [...new Set([...paths, ...tracked])].sort();
+}
+
+// A data folder of another user, such as a container volume, holds no source when Git ignores it.
+function readable(root: string, rel: string, folders: Folders): Dirent[] {
+  try { return folders.entries(rel); }
+  catch (e) {
+    if (rel !== "" && ["EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? "") && git(root, ["check-ignore", "-q", "--", rel]) !== null) return [];
+    throw e;
+  }
 }
 
 // Candidates: changed since the snapshot's HEAD, untracked, and dirty at session start. Their

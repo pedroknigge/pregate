@@ -89,6 +89,7 @@ function install(engines: Record<string, string | null>): Install {
   return { data, launcher, engine };
 }
 
+const PROJECT_LAUNCHER = readFileSync(join(import.meta.dir, "../assets/project-launcher.sh"), "utf8");
 const recorded = (i: Install, v: string, what: "stdin" | "args" | "path" | "tiers"): string => readFileSync(`${i.engine(v)}.${what}`, "utf8");
 
 // ── Captured payloads and environments ─────────────────────────────────────────────────
@@ -309,6 +310,22 @@ test("only the launcher's own engine gets the compiler tier settings, and this B
     const env = { ...process.env, [names[0]!]: values[0], [names[1]!]: values[1] };
     const bun = Bun.spawnSync([process.execPath, "-e", "0"], { env, stderr: "pipe" });
     expect(bun.exitCode, bun.stderr.toString()).toBe(0);
+  }
+});
+
+test("the engine does not get the variables that change every Bun program", () => {
+  const names = ["BUN_OPTIONS", "BUN_INSPECT", "BUN_INSPECT_CONNECT_TO"], env = Object.fromEntries(names.map((name) => [name, "--inspect"]));
+  const root = join(TMP, "bun-variables"), seen = join(root, "seen");
+  const body = `printf '%s' "ran:${names.map((name) => `\${${name}-}`).join("")}" >"${seen}"; exit 0`;
+  const i = install({ [VERSION]: body }), own = join(root, ".pregate/bin/pregate"), engine = join(root, ".pregate/engine", VERSION);
+  mkdirSync(join(root, ".pregate/bin"), { recursive: true }); mkdirSync(engine, { recursive: true });
+  writeFileSync(own, PROJECT_LAUNCHER, { mode: 0o755 });
+  writeFileSync(join(engine, "pregate"), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  writeFileSync(join(root, ".pregate/pregate.lock.json"), JSON.stringify({ engine: VERSION }));
+  for (const sh of SHELLS) for (const launcher of [i.launcher, own]) for (const args of [["--version"], ["hook", "session-start", "--harness", "claude-code"]]) {
+    rmSync(seen, { force: true });
+    run([sh, launcher, ...args], payload("session-start.json"), env, root);
+    expect(readFileSync(seen, "utf8"), `${launcher} ${args[0]}`).toBe("ran:");
   }
 });
 
@@ -821,7 +838,6 @@ test("approval deadline extends the launcher without treating SIGUSR2 as engine 
 
 // ── The cost of a "no", and what must stay protected (#193) ────────────────────────────
 
-const PROJECT_LAUNCHER = readFileSync(join(import.meta.dir, "../assets/project-launcher.sh"), "utf8");
 const gitIn = (dir: string, ...args: string[]): void => {
   const p = Bun.spawnSync(["git", "-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { stderr: "pipe" });
   if (p.exitCode !== 0) throw new Error(p.stderr.toString());

@@ -5,6 +5,8 @@
 
 path=$PATH
 PATH=/usr/bin:/bin
+# These are for the Bun programs of the person who sets them. PREGATE is one too: it would stop on them.
+unset BUN_OPTIONS BUN_INSPECT BUN_INSPECT_CONNECT_TO
 self=$0
 [ -L "$self" ] && self=$(readlink "$self")
 root=${self%/.pregate/bin/*}

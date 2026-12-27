@@ -157,13 +157,15 @@ function digestOf<R>(cache: ResultCache<R>, create: boolean): (body: string | Ui
 
 export function checkpointKey(folder: string, create: boolean): Buffer {
   const file = join(folder, "checkpoint.key");
-  if (create && !existsSync(file)) createCheckpointKey(file);
+  // A run that stopped between the two steps of an older release left an empty key.
+  if (create && statSync(file, { throwIfNoEntry: false })?.size !== 32) createCheckpointKey(file);
   return closingAfter(openSync(file, "r"), readCheckpointKey);
 }
 
 function createCheckpointKey(file: string): void {
-  try { closingAfter(openSync(file, "wx", 0o600), fd => writeFileSync(fd, crypto.getRandomValues(new Uint8Array(32)))); }
-  catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  try { writeFileSync(temporary, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600, flag: "wx" }); renameSync(temporary, file); }
+  finally { rmSync(temporary, { force: true }); }
 }
 
 function readCheckpointKey(fd: number): Buffer {

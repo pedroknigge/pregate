@@ -1,5 +1,7 @@
 $env:PSModulePath = $PSHOME + '\Modules;' + $env:PSModulePath
 $ErrorActionPreference = 'Stop'
+# These are for the Bun programs of the person who sets them. PREGATE is one too: it would stop on them.
+$env:BUN_OPTIONS = $env:BUN_INSPECT = $env:BUN_INSPECT_CONNECT_TO = $null
 # Project launcher: resolves the lock's engine in <DATA>/<version>/ and never falls back to the
 # global PATH launcher. Mirrors project-launcher.sh: a hook call that cannot reach the pinned
 # engine fails closed (one stderr line, exit 2); any other call prints the reason and exits 1.

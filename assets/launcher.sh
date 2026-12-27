@@ -9,6 +9,8 @@ version=@ENGINE_VERSION@
 # caller's, since it runs git, which may live in /opt/homebrew/bin.
 path=$PATH
 PATH=/usr/bin:/bin
+# These are for the Bun programs of the person who sets them. PREGATE is one too: it would stop on them.
+unset BUN_OPTIONS BUN_INSPECT BUN_INSPECT_CONNECT_TO
 # The engines sit next to the launcher, in <DATA>/<v>/pregate, and not where the environment of the
 # moment says (MH-18). The CLI on the PATH, ~/.local/bin/pregate, is a symlink to the launcher.
 self=$0

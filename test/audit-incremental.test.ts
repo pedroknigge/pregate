@@ -257,6 +257,16 @@ test("configuration, absent imports, inventory and policy changes cannot reuse s
   expect(observations(policy)).toEqual(observations(await coldAudit()));
 });
 
+test("a nested Git repository is not judged by the outer contract", async () => {
+  put("src/domain/sub/x.ts", "export function many(a: number, b: number, c: number) { return a + b + c; }\n");
+  const own = await report("--fresh");
+  expect(own.data.findings.some((f: { path: string }) => f.path === "src/domain/sub/x.ts")).toBe(true);
+  gitIn(join(root, "src/domain/sub"), "init", "-q");
+  const nested = await report("--fresh");
+  expect(nested.data.findings.some((f: { path: string }) => f.path === "src/domain/sub/x.ts")).toBe(false);
+  expect(nested.data.excluded).toContainEqual({ path: "src/domain/sub/x.ts", reason: "Nested project has its own contract." });
+});
+
 test("corrupt cache is disposable and byte changes invalidate even with unchanged file size", async () => {
   await report("--incremental");
   const file = join(process.env.XDG_STATE_HOME!, "pregate/audits", sha256(canonical(root)) + ".json");

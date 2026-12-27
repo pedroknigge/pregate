@@ -1109,8 +1109,83 @@ describe("a Stop keeps what it judged", () => {
       put(stored, text);
       expect(await stop()).toEqual({ found, parsed: true });
     }
-    rmSync(join(dirname(stored), "checkpoint.key"));
+    const key = join(dirname(stored), "checkpoint.key");
+    rmSync(key);
     expect(await stop()).toEqual({ found, parsed: true });
+    put(key, "");   // an interrupted write must not turn the store off for good
+    expect(await stop()).toEqual({ found, parsed: true });
+    expect(await stop()).toEqual({ found, parsed: false });
+  });
+
+  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)("an ignored folder of another user does not stop the review", async () => {
+    const { root, stop } = await turns();
+    put(join(root, ".gitignore"), "pgdata/\n"); put(join(root, "pgdata/x"), "1");
+    chmodSync(join(root, "pgdata"), 0);
+    try {
+      put(join(root, "src/domain/barrel.ts"), BROKEN);   // an export change walks the project
+      expect((await stop()).found).toEqual(expect.arrayContaining([SET, "architecture/CA-DEP-001 src/domain/use.ts"]));
+      expect((await check(root, { kind: "tree" })).code).toBe(1);
+    } finally { chmodSync(join(root, "pgdata"), 0o755); }
+  });
+});
+
+describe("import cycles and kept results", () => {
+  function cyclic(): string {
+    const root = repo(), value = JSON.parse(readFileSync(join(root, PRESET), "utf8"));
+    value.methodologies = [...value.methodologies, "architecture/structure"];
+    const compiled = compile(JSON.stringify(value), sourcesOf(root), VERSIONS);
+    if ("errors" in compiled) throw new Error(compiled.errors.join("\n"));
+    put(join(root, PRESET), JSON.stringify(value)); put(join(root, LOCK), compiled.text);
+    return root;
+  }
+  const link = (root: string, from: string, ...to: string[]) =>
+    put(join(root, `src/domain/${from}.ts`), to.map((name, i) => `import { v as v${i} } from "${name}";\n`).join("") + `export const v = () => [${to.map((_, i) => `v${i}`).join(", ")}];\n`);
+  // The text report joins the findings of a rule: SARIF names each file.
+  const cycles = async (root: string): Promise<string[]> => {
+    const results: { ruleId: string; locations: { physicalLocation: { artifactLocation: { uri: string } } }[] }[] = JSON.parse((await check(root, { kind: "tree" }, "sarif")).text).runs[0].results;
+    return [...new Set(results.filter((r) => r.ruleId.endsWith("ARCH-CYCLE-001")).map((r) => r.locations[0]!.physicalLocation.artifactLocation.uri.split("/").at(-1)!))].sort();
+  };
+  const whole = async (root: string) => {
+    const warm = await cycles(root);
+    expect(await cycles(root)).toEqual(warm);   // and once more, from the kept one
+    rmSync(join(state.stateDir(), "checks"), { recursive: true, force: true });
+    expect(await cycles(root)).toEqual(warm);
+    return warm;
+  };
+
+  test("a whole-tree check sees a cycle go and come back through a file it did not change", async () => {
+    const root = cyclic();
+    link(root, "m1", "./m2"); link(root, "m2", "./m3"); link(root, "m3", "./m4"); link(root, "m4", "./m1");
+    expect(await whole(root)).toEqual(["m1.ts", "m2.ts", "m3.ts", "m4.ts"]);
+    link(root, "m4");
+    expect(await whole(root)).toEqual([]);
+    link(root, "m4", "./m1");
+    expect(await whole(root)).toEqual(["m1.ts", "m2.ts", "m3.ts", "m4.ts"]);
+  });
+
+  test("an alias remap that closes a cycle is found by the next whole-tree check", async () => {
+    const root = cyclic(), config = (target: string) => put(join(root, "tsconfig.json"), JSON.stringify({ compilerOptions: { paths: { "@x": [`src/domain/${target}.ts`] } } }));
+    link(root, "m1", "./m2", "./m3"); link(root, "m2", "@x"); link(root, "m3", "./m2"); link(root, "d1");
+    config("d1");
+    expect(await whole(root)).toEqual([]);
+    config("m3");
+    expect(await whole(root)).toEqual(["m2.ts", "m3.ts"]);
+  });
+
+  test.skipIf(process.platform === "win32")("the end of a turn judges a cycle again when the file list changes", async () => {
+    const root = cyclic(), s = session();
+    git(root, "add", "."); git(root, "commit", "-qm", "cycle rules");
+    onSessionStart({ kind: "session-start", session: s, cwd: root });
+    link(root, "x1", "./y1");
+    put(join(root, "tools/y.ts"), 'import { v as v0 } from "./x1";\nexport const v = () => [v0];\n');
+    symlinkSync("../../tools/y.ts", join(root, "src/domain/y1.ts"));
+    const stop = async () => {
+      await onStop({ kind: "stop", session: s, cwd: root, reentry: false });
+      return state.history(state.key(s), "-", "stop").at(-1)!.violations.filter((v) => v.rule.endsWith("ARCH-CYCLE-001")).map((v) => v.path).sort();
+    };
+    await stop();
+    rmSync(join(root, "src/domain/y1.ts")); link(root, "y1", "./x1");
+    expect(await stop()).toEqual(["src/domain/x1.ts", "src/domain/y1.ts"]);
   });
 });
 

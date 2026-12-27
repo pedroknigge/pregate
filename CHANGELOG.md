@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fewer commands are denied.** An `echo` or an issue text that names `.pregate`, readers such as `sort`, `awk` and `git grep`, and commands that leave the folder out (`find -not -path`, `tar --exclude`) now run.
 - **A damaged local file no longer stops each hook.** An empty or cut event, snapshot, cache or review is read as absent. A state folder without hard links, a file that cannot be read and a temporary folder that fails no longer stop an edit, a session start or a Stop.
 - **A file has one layer.** When two layers tie, a new compile and a hook that read the lock could choose different ones.
+- **A variable for your own Bun programs does not turn Pregate off.** The launchers remove `BUN_OPTIONS`, `BUN_INSPECT` and `BUN_INSPECT_CONNECT_TO` before they start the engine. An engine file that you start directly still reads them, and it can stop with an error.
+- **An ignored folder that you cannot read, such as a database volume, does not stop a check.**
 - **A new import cycle is reported at its own import**, also when the edit moves older lines.
 
 ### Changed

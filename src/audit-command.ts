@@ -182,14 +182,13 @@ async function scan(root: string, lock: NonNullable<ReturnType<typeof contractSt
 // lists thousands of files per folder, and re-walking every ancestor for each file dominates IO.
 function ownerFor(root: string, rel: string, folders: Folders, owners: Map<string, string | null>): string | null {
   const stack: string[] = [];
-  const holds = (dir: string, name: string): boolean => !folders.absent(`${dir.slice(root.length + 1)}/${name}`) && existsSync(join(dir, name));
   let dir = dirname(join(root, rel)), owner: string | null | undefined;
   while (owner === undefined) {
     if (owners.has(dir)) { owner = owners.get(dir)!; break; }
     stack.push(dir);
     if (dir === root) { owner = root; break; }
-    if (holds(dir, ".pregate/preset.json")) { owner = slash(dir); break; }
-    if (holds(dir, ".git")) { owner = null; break; }
+    if (!folders.absent(`${dir.slice(root.length + 1)}/${PRESET}`) && existsSync(join(dir, PRESET))) { owner = slash(dir); break; }
+    if (existsSync(join(dir, ".git"))) { owner = null; break; }
     const parent = dirname(dir);
     if (parent === dir) { owner = null; break; }
     dir = parent;

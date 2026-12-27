@@ -12,7 +12,7 @@ import { acceptedByEnvironment, loosening, looseningText } from "./loosening.ts"
 import { canonical, escapedRoot, findRoot, readTree, samePlace } from "./disk.ts";
 import { analyze, placement, readsText } from "./evaluate.ts";
 import { cachedAnalysis, checkpointResults, COLLECT_BYTES, saveAuditCache, sourceReader } from "./audit-cache.ts";
-import { openCheckCache, rememberReview } from "./check-cache.ts";
+import { type CheckResult, openCheckCache, rememberReview, treeReviews } from "./check-cache.ts";
 import { causeFix } from "./fix.ts";
 import { ruleEnforcements } from "./enforcement.ts";
 import { adoptedFitness, fitnessViolations, projectFitness } from "./fitness-command.ts";
@@ -25,7 +25,7 @@ import { absolutePath, inScope, matches, pathKey, protects, relativePath as rela
 import { isDependencyPinFile } from "./package-version.ts";
 import { WINDOWS } from "./platform.ts";
 import { checkpoint, importReviewProgress } from "./progress.ts";
-import { adrTouch, usesPrimitive } from "./proxy-checks.ts";
+import { adrTouch, measuresCycles, usesPrimitive } from "./proxy-checks.ts";
 import { commitCounts, worktreePaths } from "./proxy-diff.ts";
 import { comparedLock, comparesBefore, introduced } from "./ratchet.ts";
 import { apply, normalize, window } from "./reconstruct.ts";
@@ -264,10 +264,11 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const commits = usesPrimitive(loaded.lock, "churn-ratchet") ? commitCounts(root) : undefined;
   let listed: readonly string[] | undefined;
   const list = () => listed ??= workspacePaths(root, undefined, undefined, folders);
-  // Whole-tree results depend on the texts each analysis read, except for the rules that read history or the file list.
+  // Whole-tree results depend on the texts each analysis read, except for the rules that read history.
   const tree = m.kind === "tree" ? sourceReader(root, folders, { file: Infinity, cache: READ_CACHE_BYTES }) : null;
-  const cache = tree !== null && !["adr-touch", "churn-ratchet", "import-cycles"].some((primitive) => usesPrimitive(loaded.lock, primitive))
-    ? openCheckCache(root, sha256(JSON.stringify([checkEvaluator(), loaded.hash, phase]))) : null;
+  const lasting = tree !== null && !["adr-touch", "churn-ratchet"].some((primitive) => usesPrimitive(loaded.lock, primitive));
+  const cyclic = lasting && measuresCycles(loaded.lock), identity = lasting ? sha256(JSON.stringify([checkEvaluator(), loaded.hash, phase])) : "";
+  const cache = lasting && !cyclic ? openCheckCache(root, identity) : null;
   const items = files.filter((f) => m.kind === "stdin" || (f.rel !== PRESET && f.rel !== LOCK));
   const reviews: (Review & { rel: string })[] = [];
   const changedFiles = new Set(files.map((f) => f.rel));
@@ -275,8 +276,11 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const importsOf = memoizedImports(!needsDependencies);
   const source = tree?.read ?? boundedRead(disk), graph: Host["graph"] = tree === null ? undefined : new Map();
   let parsedBytes = 0;
-  for (const f of items) {
-    const inputs: Record<string, string | null> = Object.create(null);
+  const whole = cyclic && !items.some((f) => (f as TreeFile).unread === true)
+    ? treeReviews(root, identity, [list(), items.map((f) => [f.rel, tree!.hashOf(f.rel)])], tree!.hashOf) : null;
+  if (whole?.found) reviews.push(...whole.found as (CheckResult & { rel: string })[]);
+  for (const f of whole?.found ? [] : items) {
+    const inputs: Record<string, string | null> = whole?.inputs ?? Object.create(null);
     let hash: string | null = null, read = source;
     const unread = (f as TreeFile).unread === true;
     if (tree !== null && !unread) {
@@ -300,6 +304,7 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
     f.after = null;
   }
   if (cache !== null && tree!.stable()) saveAuditCache(cache);
+  if (whole?.found === null && tree!.stable()) whole.save(reviews);
   const paths = m.kind === "staged" ? changed(root, ["ls-files", "-z", "--", "."]) ?? [] : [];
   if (needsDependencies) {
     checkpoint("dependency-review");
