@@ -298,7 +298,9 @@ function patternProblem(rule: LockRule): string | null {
     const patterns = rule.impl.kind === "pattern" ? rule.impl.patterns[language] ?? [] : patternsOf(rule.impl);
     for (const grammar of language === "typescript" ? ["typescript", "tsx"] as const : [language]) for (const config of patterns) {
       try { compilePattern(config, grammar); }
-      catch (e) { return (e as Error).message; }
+      catch (e) { // fail-closed: a pattern that does not compile is reported, never taken as checked
+        return (e as Error).message;
+      }
     }
   }
   return null;
