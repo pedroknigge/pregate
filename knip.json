@@ -5,6 +5,7 @@
     "src/types.ts",
     "src/embedded.ts",
     "src/library-assets.ts",
+    "src/fixture-replay.ts",
     "src/project-updates.ts",
     "scripts/*.ts",
     "test/**/*.test.ts",

@@ -389,8 +389,6 @@ function importSource(context: Context, options: Options): Preset | { errors: st
     const pin = librarySources().find((s) => s.ns === options.arg);
     if (!pin) return { errors: ["No bundled pack " + options.arg + ". Use pack list --library."] };
     if (options.cmd === "add" && existing) return { errors: ["Namespace " + pin.ns + " already exists; use pack update."] };
-    const errors = testPack(librarySource(pin.ns, true)!, clock);
-    if (errors.length) return { errors };
     preset.sources = [...preset.sources.filter((s) => s.ns !== pin.ns), pin];
     return preset;
   }
