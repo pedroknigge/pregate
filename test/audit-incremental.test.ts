@@ -414,3 +414,93 @@ test("evaluation identity changes with executable source, schema and parser byte
     expect(evaluationFingerprint(fixture)).not.toBe(before);
   }
 });
+
+// Worktrees of the fixture project. Each one is a new root with no saved result of its own.
+function gitIn(cwd: string, ...args: string[]): void {
+  const run = Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
+  if (run.exitCode !== 0) throw new Error(run.stderr.toString());
+}
+function repository(): void { for (const args of [["init", "-q"], ["add", "."], ["commit", "-qm", "base"]]) gitIn(root, ...args); }
+function worktree(name: string): string { gitIn(root, "worktree", "add", "-q", "--detach", `${area}/${name}`); return `${area}/${name}`; }
+async function auditOf(dir: string, ...flags: string[]) { const result = await audit(["--repo", dir, "--json", ...flags]); return { code: result.code, data: JSON.parse(result.text) }; }
+
+test("a new worktree reuses the results of its repository and evaluates only what differs", async () => {
+  repository();
+  const first = await report(), files = first.data.filesScanned, tree = worktree("one");
+  expect(first.data.incremental).toMatchObject({ reusedFiles: 0, reusedFromWorktrees: 0 });
+  const second = await auditOf(tree);
+  expect(second.data.incremental).toMatchObject({ reusedFiles: files, reusedFromWorktrees: files, evaluatedFiles: 0 });
+  expect(observations(second)).toEqual(observations(first));
+  // From here on it has its own file, also when the other one is gone.
+  rmSync(cacheFile());
+  expect((await auditOf(tree)).data.incremental).toMatchObject({ reusedFiles: files, reusedFromWorktrees: 0, evaluatedFiles: 0 });
+  // A changed dependency takes its unchanged importer with it, here and not in the other worktree.
+  const other = worktree("two");
+  writeFileSync(join(other, "src/infra/provider/index.ts"), "export const value = 3;\nexport function wide(a: number, b: number, c: number) { return a + b + c; }\n");
+  const changed = await auditOf(other);
+  expect(changed.data.incremental).toMatchObject({ reusedFromWorktrees: files - 2, evaluatedFiles: 2 });
+  expect(observations(changed)).toEqual(observations(await auditOf(other, "--fresh")));
+  expect(changed.data.findings.some((f: { path: string }) => f.path === "src/infra/provider/index.ts")).toBe(true);
+  expect(observations(await report())).toEqual(observations(first));
+});
+
+test("--fresh, another contract, another repository and a damaged file reuse nothing of a worktree", async () => {
+  repository();
+  const files = (await report()).data.filesScanned, reused = async (dir: string, ...flags: string[]) => (await auditOf(dir, ...flags)).data.incremental.reusedFiles;
+  expect(await reused(worktree("fresh"), "--fresh")).toBe(0);
+  rmSync(join(process.env.XDG_STATE_HOME!, "pregate/audits", sha256(canonical(`${area}/fresh`)) + ".json"));
+  // A clone is another repository. It has the same files and the same contract.
+  gitIn(area, "clone", "-q", root, `${area}/clone`);
+  expect(await reused(`${area}/clone`)).toBe(0);
+  const tree = worktree("contract"), preset = JSON.parse(readFileSync(join(tree, PRESET), "utf8"));
+  preset.overrides["CC-FN-002"] = { params: { max: 3 } };
+  writeFileSync(join(tree, PRESET), JSON.stringify(preset));
+  const looser = await auditOf(tree);
+  expect(looser.data.incremental.reusedFiles).toBe(0);
+  expect(looser.data.findings.some((f: { rule: string }) => f.rule === "CC-FN-002")).toBe(false);
+  rmSync(join(process.env.XDG_STATE_HOME!, "pregate/audits", sha256(canonical(tree)) + ".json"));
+  const saved = readFileSync(cacheFile(), "utf8");
+  writeFileSync(cacheFile(), saved.replace('"findings":[]', '"findings":[ ]'));
+  expect(await reused(worktree("damaged"))).toBe(0);
+  writeFileSync(cacheFile(), saved);
+  // The results of a removed worktree stay valid: they are bound to contents, not to a place.
+  expect(await reused(worktree("whole"))).toBe(files);
+  rmSync(cacheFile()); gitIn(root, "worktree", "remove", "--force", `${area}/whole`);
+  expect(await reused(worktree("after"))).toBe(files);
+});
+
+test("agents that audit and check their worktrees at the same time get the results of a cold run", async () => {
+  for (let i = 0; i < 40; i++) put(`src/domain/many${i}.ts`, `import { value } from "./value";\nexport function many${i}(a: number, b: number, c: number) { return a + b + c + value; }\n`);
+  repository();
+  const trees = [root, ...["a", "b", "c", "d"].map(worktree)];
+  trees.forEach((tree, i) => writeFileSync(join(tree, "src/domain/own.ts"), `export function own${i}(a: number, b: number, c: number) { return a + b + c; }\n`));
+  const run = async (tree: string, ...args: string[]) => {
+    const child = Bun.spawn([binary, ...args], { cwd: tree, env: { ...process.env, CI: "1", PREGATE_UNATTENDED_APPROVAL: "1" }, stdout: "pipe", stderr: "pipe" });
+    const [text, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
+    return { code, text };
+  };
+  const auditIn = async (tree: string, ...flags: string[]) => { const r = await run(tree, "audit", "--json", ...flags); return { code: r.code, data: JSON.parse(r.text) }; };
+  const round = () => Promise.all(trees.map((tree) => auditIn(tree)));
+  const cold = [];
+  for (const tree of trees) cold.push(observations(await auditIn(tree, "--fresh")));
+  removeTree(dirname(cacheFile()));
+  for (const results of [await round(), await round()]) {
+    expect(results.map(observations)).toEqual(cold);
+    expect(results.map((r) => r.data.incremental.error)).toEqual(trees.map(() => null));
+  }
+  const checks = () => Promise.all(trees.map((tree) => run(tree, "check", "--all")));
+  const before = await checks();
+  expect(await checks()).toEqual(before);
+  expect(before.every((r) => r.code === 1)).toBe(true);
+});
+
+test("the worktrees of one repository keep a bounded number of files", () => {
+  repository();
+  const hash = sha256("source"), trees = Array.from({ length: 11 }, (_, i) => `${root}/.claude/worktrees/${i}`);
+  const save = (dir: string) => { const cache = openAuditCache(dir, "identity", false); rememberAnalysis(cache, "src/a.ts", hash, {}, { findings: [], errors: [] }); saveAuditCache(cache); return cache; };
+  const alone = save(`${area}/elsewhere`);
+  utimesSync(alone.file, 1, 1);
+  for (const dir of trees) save(dir);
+  expect(readdirSync(dirname(alone.file))).toHaveLength(9);
+  expect(existsSync(alone.file)).toBe(true);
+});

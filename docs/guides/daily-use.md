@@ -304,7 +304,7 @@ The source dependency checkpoint reuses authenticated resolver reads only after
 rehashing the importer and every recorded input, including missing candidates,
 and checking path identity, effective contract and phase. Creating a previously
 missing module, changing an alias/barrel/schema input or retargeting a path can
-invalidate it. A missing, invalid or unavailable checkpoint falls back to fresh
+invalidate it. A new worktree starts from the last checkpoint of its repository. A missing, invalid or unavailable checkpoint falls back to fresh
 resolution. It caches no verdicts: affected unchanged importers are evaluated
 again. The local state owner who controls both the checkpoint and its separate
 authentication key remains trusted. A benchmark on an earlier runtime does not

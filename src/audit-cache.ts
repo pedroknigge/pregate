@@ -1,6 +1,7 @@
 import { isUtf8 } from "node:buffer";
 import { chmodSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
+import { repositoryKey } from "./consent.ts";
 import { absolutePath } from "./paths.ts";
 import { normalize } from "./reconstruct.ts";
 import { sha256, stateDir } from "./state.ts";
@@ -10,10 +11,16 @@ import type { Read } from "./types.ts";
 
 // Disposable, local per-file results of `audit` and `check --all`. A result is reused only while the
 // evaluator, the contract, the file's text and every file its analysis read, absent ones included,
-// are the same. Hooks never read it.
-const VERSION = 2;
+// are the same. Hooks never read it. Each worktree writes its own file. What that file does not hold
+// is looked up in the files of the other worktrees of the repository, under the same conditions: to
+// this store a worktree is the same project after a checkout.
+const VERSION = 3;
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_PROJECTS = 64;
+const MAX_WORKTREES = 8;
+const WORKTREES_READ = 3;
+// One edited file is not worth the read of another worktree's results; a pull or a new branch is.
+const WORKTREE_MISSES = 32;
 const CHECKPOINT_FILES = 32;
 
 // Syntax trees and matcher objects die with their file, but the runtime sees only small wrappers and
@@ -29,7 +36,8 @@ export interface ResultCache<R> {
   root: string; file: string; identity: string; valid: (path: string, result: unknown) => result is R;
   inputs: Input[]; inputAt: Map<string, number>; checked: Map<number, boolean>;
   entries: Map<string, Entry<R>>; available: Map<string, Entry<R>>; bytes: number; dirty: boolean; unsaved: number;
-  stats: { reusedFiles: number; evaluatedFiles: number; invalidatedFiles: number; storedFiles: number; persisted: boolean; error: string | null;
+  worktrees: { files: string[] | null; read: Map<string, Entry<R>>[]; misses: number };
+  stats: { reusedFiles: number; reusedFromWorktrees: number; evaluatedFiles: number; invalidatedFiles: number; storedFiles: number; persisted: boolean; error: string | null;
     maxBytesPerProject: number; maxProjects: number };
 }
 type AuditResult = { findings: AuditFinding[]; errors: AuditError[] };
@@ -47,28 +55,73 @@ export function rememberAnalysis(cache: AuditCache, path: string, hash: string, 
 export function openResults<R>(folder: "audits" | "checks", of: Pick<ResultCache<R>, "root" | "identity" | "valid">, fresh: boolean): ResultCache<R> {
   const cache: ResultCache<R> = { ...of, file: join(stateDir(), folder, sha256(of.root) + ".json"),
     inputs: [], inputAt: new Map(), checked: new Map(), entries: new Map(), available: new Map(), bytes: 0, dirty: false, unsaved: 0,
-    stats: { reusedFiles: 0, evaluatedFiles: 0, invalidatedFiles: 0, storedFiles: 0, persisted: false, error: null, maxBytesPerProject: MAX_BYTES, maxProjects: MAX_PROJECTS } };
+    worktrees: { files: fresh ? [] : null, read: [], misses: 0 },
+    stats: { reusedFiles: 0, reusedFromWorktrees: 0, evaluatedFiles: 0, invalidatedFiles: 0, storedFiles: 0, persisted: false, error: null, maxBytesPerProject: MAX_BYTES, maxProjects: MAX_PROJECTS } };
   if (!fresh) loadSavedEntries(cache);
   return cache;
 }
 
 function loadSavedEntries<R>(cache: ResultCache<R>): void {
   try {
-    if (!existsSync(cache.file)) return;
-    const saved = closingAfter(openSync(cache.file, "r"), readBoundedJson);
-    if (saved === null || saved.version !== VERSION || saved.root !== cache.root || saved.identity !== cache.identity
-      || !validInputs(saved.paths, saved.hashes) || !Array.isArray(saved.entries)) return;
-    const { paths, hashes } = saved as { paths: string[]; hashes: (string | null)[] };
-    if (!saved.entries.every((entry) => validEntry(cache, entry, paths.length))) return;
-    paths.forEach((path, i) => inputId(cache, path, hashes[i]!));
-    for (const entry of saved.entries as SavedEntry<R>[]) {
-      const kept = { ...entry, bytes: entryBytes(entry) };
-      cache.available.set(entry.path, kept); storeEntry(cache, kept);
-    }
-    cache.dirty = false;
+    const own = existsSync(cache.file) ? savedEntries(cache, cache.file, (saved) => saved.root === cache.root) : null;
+    if (own === null) return;
+    cache.available = own;
+    for (const entry of own.values()) storeEntry(cache, entry);
+    cache.dirty = false; cache.worktrees.misses = 1;
   } catch { // fail-closed: an unavailable or invalid cache only disables reuse; the analysis stays valid.
     cache.stats.error = "Cache unavailable or invalid; analysis runs without reuse.";
   }
+}
+
+function savedEntries<R>(cache: ResultCache<R>, file: string, ours: (saved: Record<string, unknown>) => boolean): Map<string, Entry<R>> | null {
+  const saved = closingAfter(openSync(file, "r"), readBoundedJson);
+  if (saved === null || saved.version !== VERSION || saved.identity !== cache.identity || !ours(saved)
+    || !validInputs(saved.paths, saved.hashes) || !Array.isArray(saved.entries)) return null;
+  const { paths, hashes } = saved as { paths: string[]; hashes: (string | null)[] };
+  if (!saved.entries.every((entry) => validEntry(cache, entry, paths.length))) return null;
+  const ids = paths.map((path, i) => inputId(cache, path, hashes[i]!));
+  return new Map((saved.entries as SavedEntry<R>[]).map((entry) => [entry.path, { ...entry, inputs: entry.inputs.map((id) => ids[id]!), bytes: entryBytes(entry) }]));
+}
+
+// The entry of another worktree, or null. Their files are opened one at a time, newest first, and
+// only while this run keeps missing.
+function worktreeEntry<R>(cache: ResultCache<R>, path: string, same: (entry: Entry<R> | undefined) => boolean): Entry<R> | null {
+  const { worktrees } = cache;
+  if (worktrees.misses++ % WORKTREE_MISSES === 0) {
+    const repository = repositoryKey(cache.root);
+    worktrees.files ??= savedBeside(cache.file, headOf(repository, cache.identity)).slice(0, WORKTREES_READ);
+    const next = worktrees.files.shift();
+    const read = next === undefined ? null : unlessGone(() => savedEntries(cache, next, (saved) => saved.repository === repository));
+    if (read !== null) worktrees.read.push(read);
+  }
+  for (const entries of worktrees.read) if (same(entries.get(path))) return entries.get(path)!;
+  return null;
+}
+
+// Another process can replace or remove its file at any time, and a damaged one is nobody's result.
+function unlessGone<T>(read: () => T): T | null {
+  try { return read(); } catch { return null; /* fail-closed: without it the file is analyzed */ }
+}
+
+// The first bytes of a file name its repository, so a search opens only those of the others.
+function headOf(repository: string, identity?: string): string {
+  return `"version":${VERSION},"repository":"${repository}",` + (identity === undefined ? "" : `"identity":${JSON.stringify(identity)},`);
+}
+
+// The saved files next to `file` that hold `head` in their first bytes, newest first.
+export function savedBeside(file: string, head: string): string[] {
+  return newestFirst(dirname(file)).filter((path) => path !== file && unlessGone(() => closingAfter(openSync(path, "r"), firstBytes))?.includes(head) === true);
+}
+
+function firstBytes(fd: number): string {
+  const bytes = Buffer.alloc(1024);
+  return bytes.toString("utf8", 0, readSync(fd, bytes, 0, bytes.length, 0));
+}
+
+function newestFirst(folder: string): string[] {
+  const names = existsSync(folder) ? readdirSync(folder).filter((name) => /^[0-9a-f]{64}\.json$/.test(name)) : [];
+  return names.map((name) => ({ path: join(folder, name), at: statSync(join(folder, name), { throwIfNoEntry: false })?.mtimeMs ?? 0 }))
+    .sort((a, b) => b.at - a.at).map(({ path }) => path);
 }
 
 function closingAfter<T>(fd: number, use: (fd: number) => T): T {
@@ -95,13 +148,15 @@ function readBoundedJson(fd: number): Record<string, unknown> | null {
 
 // `current` gives the hash of a file as this run sees it, null when it is absent.
 export function cachedAnalysis<R>(cache: ResultCache<R>, path: string, hash: string, current: (path: string) => string | null): R | null {
+  const same = (entry: Entry<R> | undefined): boolean => entry !== undefined && entry.hash === hash && entry.inputs.every((id) => sameInput(cache, id, current));
   // Keep the prior checkpoint readable even as new results evict write entries.
-  const entry = cache.available.get(path);
-  if (!entry) return null;
-  if (entry.hash !== hash || !entry.inputs.every((id) => sameInput(cache, id, current))) {
-    cache.stats.invalidatedFiles++; return null;
+  const own = cache.available.get(path), entry = same(own) ? own! : worktreeEntry(cache, path, same);
+  if (entry === null) {
+    if (own !== undefined) cache.stats.invalidatedFiles++;
+    return null;
   }
   cache.stats.reusedFiles++;
+  if (entry !== own) cache.stats.reusedFromWorktrees++;
   storeEntry(cache, entry);
   return entry.result;
 }
@@ -174,7 +229,7 @@ export function saveAuditCache<R>(cache: ResultCache<R>): void {
   const at = new Map<number, number>(), paths: string[] = [], hashes: (string | null)[] = [];
   cache.inputs.forEach((input, id) => { if (input.uses > 0) { at.set(id, paths.push(input.path) - 1); hashes.push(input.hash); } });
   const entries = [...cache.entries.values()].map(({ path, hash, inputs, result }) => ({ path, hash, inputs: inputs.map((id) => at.get(id)!), result }));
-  const body = JSON.stringify({ version: VERSION, root: cache.root, identity: cache.identity, paths, hashes, entries }).slice(1);
+  const body = JSON.stringify({ version: VERSION, repository: repositoryKey(cache.root), identity: cache.identity, root: cache.root, paths, hashes, entries }).slice(1);
   const text = `{"digest":"${sha256(body)}",${body}`;
   if (Buffer.byteLength(text) > MAX_BYTES) { cache.stats.error = "Cache byte budget reached; current analysis results remain valid."; return; }
   writeCheckpoint(cache, text, `${cache.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`);
@@ -184,7 +239,7 @@ function writeCheckpoint<R>(cache: ResultCache<R>, text: string, temporary: stri
   try {
     const folder = dirname(cache.file);
     mkdirSync(folder, { recursive: true });
-    trimProjects(folder, cache.file);
+    trimProjects(cache);
     writeFileSync(temporary, text, { mode: 0o600 }); renameSync(temporary, cache.file); chmodSync(cache.file, 0o600);
     cache.dirty = false; cache.stats.persisted = true;
   } catch { // fail-closed: a failed checkpoint leaves the current analysis valid without persistence.
@@ -199,11 +254,12 @@ function removeTemporary<R>(cache: ResultCache<R>, temporary: string): void {
   }
 }
 
-function trimProjects(folder: string, current: string): void {
-  const files = readdirSync(folder).filter((p) => /^[0-9a-f]{64}\.json$/.test(p)).map((p) => join(folder, p)).filter((p) => p !== current);
-  if (files.length < MAX_PROJECTS) return;
-  files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  for (const file of files.slice(MAX_PROJECTS - 1)) rmSync(file);
+// Short-lived worktrees must not push out the results of other projects. Another process can trim at
+// the same time, so a file that is already gone is not a failure.
+function trimProjects<R>(cache: ResultCache<R>): void {
+  const others = newestFirst(dirname(cache.file)).filter((path) => path !== cache.file);
+  const worktrees = others.length < MAX_WORKTREES ? [] : savedBeside(cache.file, headOf(repositoryKey(cache.root)));
+  for (const file of new Set([...others.slice(MAX_PROJECTS - 1), ...worktrees.slice(MAX_WORKTREES - 1)])) rmSync(file, { force: true });
 }
 
 function safePath(path: string): boolean {

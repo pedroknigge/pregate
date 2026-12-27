@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Worktrees of one repository share the results of `audit` and `check --all`.** The first audit of a new worktree evaluates only the files that are different. In a worktree of cal.com it used 2.6 s of CPU and 132 MB, not 14.4 s and 587 MB. Each result is compared with the files of the worktree before it counts; each worktree keeps its own verdict and contract. [Parallel agents](docs/features/parallel-agents.md)
 - **`NODE-EXISTS-001`** went from `deny` to `warn`. The syntax does not show whether the file is used after the check.
 
 ## [0.0.34] - 2026-12-26

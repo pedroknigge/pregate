@@ -145,6 +145,14 @@ keeps results of its own under the same conditions. `audit --fresh` performs
 a cold audit and refreshes the cache. `--incremental` names the default and is
 still accepted.
 
+The worktrees of one repository share their results. Each worktree writes its own
+file. When that file does not exist, or 32 files have no valid result in it, the run
+also looks in the most recent files of the other worktrees that have the same
+contract and evaluator, three at most. The conditions do not change: the file and
+each input that its analysis read must have the same content in this worktree. Thus
+a new worktree evaluates only the files that are different. A clone is another
+repository and shares nothing.
+
 Every source is read and hashed on each run. At the end, a file or folder whose
 change time is older than the run by more than three seconds and has not moved is
 known to be the same; any other one is read again.
@@ -158,7 +166,8 @@ and import-resolution diagnostics can be reused when all inputs remain equal.
 The protected local state directory's `audits/` contains disposable JSON
 checkpoints with hashes, finding locations/symbols, diagnostics and repair text,
 but no source-file bodies. Persisted project files are capped at 16 MiB each;
-checkpoint writes retain at most 64 recently written project files. Oversized
+checkpoint writes retain at most 64 recently written project files, and at most
+eight of them for the worktrees of one repository. Oversized
 individual entries and external-root dependencies are evaluated without reuse.
 Previously loaded entries remain available while the bounded write set changes,
 so a tree larger than the cache can still reuse its retained subset. These are
@@ -168,7 +177,7 @@ reuse; input validation still applies. Interrupted temporary files are outside
 the retained-project-file count.
 
 JSON `incremental` reports the evaluator identity, reused/evaluated/invalidated
-files, retained entries, checkpoint-write outcome, cache errors and limits. Text
+files, how many of the reused ones came from other worktrees (`reusedFromWorktrees`), retained entries, checkpoint-write outcome, cache errors and limits. Text
 shows work counts. Invalid or unavailable caches fall back to analysis. See
 tests, resume evidence and cold/warm measurements.
 

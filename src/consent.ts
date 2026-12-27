@@ -51,6 +51,18 @@ function commonDir(root: string): string {
   }
 }
 
+// One name for every worktree of a repository. Only for caches: consent must fail when Git does not answer.
+const repositoryKeys = new Map<string, string>();
+export function repositoryKey(root: string): string {
+  let key = repositoryKeys.get(root);
+  if (key === undefined) {
+    let common: string;
+    try { common = commonDir(root); } catch { common = root; /* an unreadable repository shares nothing */ }
+    repositoryKeys.set(root, key = new Bun.CryptoHasher("sha256").update(`repo:${common}`).digest("hex"));
+  }
+  return key;
+}
+
 function gitDirectory(marker: string, root: string): string {
   const path = /^gitdir: (.+)\r?\n?$/.exec(readFileSync(marker, "utf8"))?.[1];
   if (!path) throw new Error("Cannot verify consent: invalid .git pointer.");

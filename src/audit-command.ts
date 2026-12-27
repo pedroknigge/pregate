@@ -293,7 +293,7 @@ function auditText(r: AuditReport, full: boolean) {
 }
 
 function reuseLines({ incremental: i }: AuditReport): string[] {
-  return [`Reused results: ${i.reusedFiles} files; ${i.evaluatedFiles} evaluated; ${i.invalidatedFiles} of the saved ones are no longer valid.`, ...(i.error ? [i.error] : [])];
+  return [`Reused results: ${i.reusedFiles} files${i.reusedFromWorktrees > 0 ? ` (${i.reusedFromWorktrees} from other worktrees of this repository)` : ""}; ${i.evaluatedFiles} evaluated; ${i.invalidatedFiles} of the saved ones are no longer valid.`, ...(i.error ? [i.error] : [])];
 }
 
 function promotableRow(r: AuditReport, id: string): string {
