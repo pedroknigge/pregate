@@ -446,9 +446,10 @@ function relation(key: "inside" | "has" | "precedes" | "follows", raw: unknown, 
   const free = key === "has" && stop !== "neighbor" ? freeVariables([rawInner, r.stopBy]) : null;
   // A loose rule answers for the node alone, so its own relations need no second index.
   const possible = s.loose ? possibleNodes(() => inner) : possibleNodes(() => compileRule(rawInner, looseScope(s), at));
-  if (key === "has") return free === null ? has(inner, field, stop, stops, s, possible) : once(has(inner, field, stop, stops, s, possible), free);
+  const search: Search = { inner, stop, stops, s, possible };
+  if (key === "has") return free === null ? has(search, field) : once(has(search, field), free);
   if (key === "inside") return inside(inner, field, stop, stops);
-  return sibling(inner, key === "precedes", stop, stops, s, possible);
+  return sibling(search, key === "precedes");
 }
 
 // The loose form of a rule is the rule without its metavariables, without `not` and without a list
@@ -458,6 +459,8 @@ function relation(key: "inside" | "has" | "precedes" | "follows", raw: unknown, 
 // each statement before each enclosing block; in a minified bundle of 3 MB that ran for minutes.
 // The pass starts only after the direct search has read as many nodes as the file has: a rule that
 // asks a few times never pays for it. A timed regex keeps the direct search (compilePattern).
+// What a relation looks for (`inner`), where its walk ends, and the nodes that can match.
+interface Search { inner: Test; stop: Stop; stops: Stops; s: Scope; possible: Possible }
 const FEW = 8;   // a list this short is read as it is
 interface Possible { spend(t: SourceTree, nodes: number): void; within(t: SourceTree, n: number, now: Clock): Uint32Array | null; children(t: SourceTree, parent: number, now: Clock): number[] | null }
 
@@ -542,7 +545,7 @@ function inside(inner: Test, field: number | null, stop: Stop, stops: Stops): Te
 }
 
 // precedes (forward) and follows.
-function sibling(inner: Test, forward: boolean, stop: Stop, stops: Stops, s: Scope, possible: Possible): Test {
+function sibling({ inner, stop, stops, s, possible }: Search, forward: boolean): Test {
   return (t, n, env, now) => {
     const parent = t.parent[n]!;
     if (stop === "neighbor") {
@@ -566,7 +569,8 @@ function sibling(inner: Test, forward: boolean, stop: Stop, stops: Stops, s: Sco
   };
 }
 
-function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Scope, possible: Possible): Test {
+function has(search: Search, field: number | null): Test {
+  const { inner, stop, stops } = search;
   const children = (t: SourceTree, n: number, env: Env, now: Clock): Env | null => {
     for (let at = n + 1, end = t.next[n]!; at < end; at = t.next[at]!) {
       const found = inner(t, at, env, now);
@@ -574,16 +578,35 @@ function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Sco
     }
     return null;
   };
-  // The nodes under `n` that can match, by their form or by the word already bound: the shorter list.
-  const candidates = (t: SourceTree, n: number, env: Env, now: Clock): ArrayLike<number> & Iterable<number> | null => {
-    const few = possible.within(t, n, now);
-    const words = few && few.length > FEW ? boundNodes(t, env, inner) : null;
-    if (!words) return few;
-    const from = lowerBound(words, n + 1), to = lowerBound(words, t.next[n]!);
-    return to - from < few!.length ? descendants(t, n, words.slice(from, to)) : few;
-  };
-  const below: Test = (t, n, env, now) => {
-    const few = s.indexed ? candidates(t, n, env, now) : null;
+  if (field !== null) {
+    const below = belowAll(search);
+    return (t, n, env, now) => {
+      const child = t.fieldChild(n, field);
+      if (child < 0) return null;
+      const direct = inner(t, child, env, now);
+      if (direct || stop === "neighbor") return direct;
+      if (stop === "end") return below(t, child, env, now);
+      return stops(t, child, now) ? null : children(t, child, env, now);
+    };
+  }
+  return stop === "neighbor" ? children : stop === "end" ? belowAll(search) : belowUntil(search);
+}
+
+// The nodes under `n` that can match, by their form or by the word already bound: the shorter list.
+// null: the direct search has not cost enough yet.
+function candidates({ inner, s, possible }: Search, t: SourceTree, n: number, env: Env, now: Clock): ArrayLike<number> & Iterable<number> | null {
+  const few = s.indexed ? possible.within(t, n, now) : null;
+  const words = few && few.length > FEW ? boundNodes(t, env, inner) : null;
+  if (!words) return few;
+  const from = lowerBound(words, n + 1), to = lowerBound(words, t.next[n]!);
+  return to - from < few!.length ? descendants(t, n, words.slice(from, to)) : few;
+}
+
+// `has` to the end: every node under this one.
+function belowAll(search: Search): Test {
+  const { inner, possible } = search;
+  return (t, n, env, now) => {
+    const few = candidates(search, t, n, env, now);
     if (few) {
       for (const at of few) {
         const found = inner(t, at, env, now);
@@ -599,44 +622,14 @@ function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Sco
     possible.spend(t, end - n);
     return null;
   };
-  if (field !== null) {
-    return (t, n, env, now) => {
-      const child = t.fieldChild(n, field);
-      if (child < 0) return null;
-      if (stop === "neighbor") return inner(t, child, env, now);
-      if (stop === "end") return inner(t, child, env, now) ?? below(t, child, env, now);
-      const direct = inner(t, child, env, now);
-      return direct || stops(t, child, now) ? direct : children(t, child, env, now);
-    };
-  }
-  if (stop === "neighbor") return children;
-  if (stop === "end") return below;
-  const down: Test = (t, n, env, now) => {
-    const few = s.indexed ? candidates(t, n, env, now) : null;
-    if (few) {
-      let open = 0;   // the nodes before this position are under a node where stopBy holds
-      for (const at of few) {
-        if (at < open) continue;
-        for (let up = t.parent[at]!; up !== n && at >= open; up = t.parent[up]!) if (stops(t, up, now)) open = t.next[up]!;
-        const found = at < open ? null : inner(t, at, env, now);
-        if (found) return found;
-      }
-      return null;
-    }
-    let read = 0;
-    for (let at = n + 1, end = t.next[n]!; at < end;) {
-      read++;
-      const found = inner(t, at, env, now);
-      if (found) return possible.spend(t, read), found;
-      at = stops(t, at, now) ? t.next[at]! : at + 1;
-    }
-    possible.spend(t, read);
-    return null;
-  };
-  const owner = {};
+}
+
+// `has` up to a rule: nothing under a node where that rule holds.
+function belowUntil(search: Search): Test {
+  const { inner, stop, stops, s } = search, direct = directUntil(search), owner = {};
   return (t, n, env, now) => {
     const words = s.indexed ? boundNodes(t, env, inner) : null;
-    if (!words) return down(t, n, env, now);
+    if (!words) return direct(t, n, env, now);
     const key = inner.query!.key, subject = t.textOf(env[key] as number);
     const memo = t.memo(owner, () => new Map<number, Map<string, number>>());
     let saved = memo.get(n);
@@ -654,6 +647,34 @@ function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Sco
     }
     return found;
   };
+}
+
+function directUntil(search: Search): Test {
+  const { inner, stops, possible } = search;
+  return (t, n, env, now) => {
+    const few = candidates(search, t, n, env, now);
+    if (few) return amongReachable(search, few, t, n, env, now);
+    let read = 0;
+    for (let at = n + 1, end = t.next[n]!; at < end;) {
+      read++;
+      const found = inner(t, at, env, now);
+      if (found) return possible.spend(t, read), found;
+      at = stops(t, at, now) ? t.next[at]! : at + 1;
+    }
+    possible.spend(t, read);
+    return null;
+  };
+}
+
+function amongReachable({ inner, stops }: Search, few: Iterable<number>, ...[t, n, env, now]: Parameters<Test>): Env | null {
+  let open = 0;   // the nodes before this position are under a node where stopBy holds
+  for (const at of few) {
+    if (at < open) continue;
+    for (let up = t.parent[at]!; up !== n && at >= open; up = t.parent[up]!) if (stops(t, up, now)) open = t.next[up]!;
+    const found = at < open ? null : inner(t, at, env, now);
+    if (found) return found;
+  }
+  return null;
 }
 
 // ast-grep's next_all/prev_all: the siblings past the parent's first child that ends after this node
