@@ -856,18 +856,19 @@ function exportedName(spec: Node): string {
 // import is the usual way to break a cycle.
 export function cycleImports(p: Parsed): { spec: string; line: number }[] {
   if (["python", "go", "rust"].includes(grammarOf(p.rel)!)) return [];
+  const statements = Map.groupBy(descendants(p.root, ["import_statement", "export_statement"]), lineOf);
   return imports(p).flatMap((edge) => {
-    if (!edge.literal || edge.kind === "type" || edge.kind === "dynamic" || typeOnlyEdge(p, edge)) return [];
+    if (!edge.literal || edge.kind === "type" || edge.kind === "dynamic" || typeOnlyEdge(statements.get(edge.line) ?? [], edge)) return [];
     return [{ spec: edge.spec, line: edge.line }];
   });
 }
 
-function typeOnlyEdge(p: Parsed, edge: Import): boolean {
+function typeOnlyEdge(onLine: Node[], edge: Import): boolean {
   if (edge.kind !== "static" && edge.kind !== "reexport") return false;
-  const kinds = edge.kind === "reexport" ? ["export_statement"] : ["import_statement"];
+  const kind = edge.kind === "reexport" ? "export_statement" : "import_statement";
   // Two statements on one line may name the same module: `import type { A } from "./b"; import { v } from "./b";`.
   // The edge is type-only when every such statement is, not when the first one is.
-  const stmts = descendants(p.root, kinds).filter((n) => { const source = n.childForFieldName("source"); return lineOf(n) === edge.line && source !== null && unquoted(source.text) === edge.spec; });
+  const stmts = onLine.filter((n) => { const source = n.childForFieldName("source"); return n.type === kind && source !== null && unquoted(source.text) === edge.spec; });
   if (stmts.length === 0) return false;
   return stmts.every((stmt) => {
     if (stmt.children.some((c) => c.type === "type")) return true;

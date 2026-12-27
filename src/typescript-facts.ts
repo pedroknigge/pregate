@@ -22,7 +22,7 @@ export function typescriptFactNodes(fact: TypescriptFact, parsed: Parsed): Node[
   // A component template can assign a script binding (bind:value, @click="open = true"), and only the script is parsed.
   if (fact === "prefer-const") return /\.(vue|svelte)$/i.test(parsed.rel) ? [] : preferConst(root);
   if (fact === "type-only-import") return typeOnlyImports(root);
-  if (fact === "boundary-parse") return boundaryParses(root);
+  if (fact === "boundary-parse") return /json/i.test(parsed.text) ? boundaryParses(root) : [];
   if (fact === "parameter-sort") return parameterSorts(root);
   if (fact === "readonly-array") return mutableArrays(root);
   if (fact === "rethrow-cause") return rethrows(root);
@@ -285,32 +285,32 @@ function isValueUse(node: Node): boolean {
   return true;
 }
 
+// The declarations that hold an unparsed JSON value at this point of the walk.
+type Taint = Set<number>;
 function boundaryParses(root: Node): Node[] {
   const hits: Node[] = [];
-  walk(root, new Map(), hits);
+  walk(root, new Set(), hits);
   return hits;
 }
 
-function walk(node: Node, taint: Map<number, boolean>, hits: Node[]): void {
+function walk(node: Node, taint: Taint, hits: Node[]): void {
   if (node.type === "if_statement") {
     const condition = node.childForFieldName("condition");
     if (condition) walk(condition, taint, hits);
-    const thenMap = new Map(taint);
-    const elseMap = new Map(taint);
+    const afterThen: Taint = new Set(taint), afterElse: Taint = new Set(taint);
     const consequence = node.childForFieldName("consequence");
     const alternative = node.childForFieldName("alternative");
-    if (consequence) walk(consequence, thenMap, hits);
-    if (alternative) walk(alternative, elseMap, hits);
-    for (const key of new Set([...taint.keys(), ...thenMap.keys(), ...elseMap.keys()])) {
-      taint.set(key, thenMap.get(key) === true || elseMap.get(key) === true);
-    }
+    if (consequence) walk(consequence, afterThen, hits);
+    if (alternative) walk(alternative, afterElse, hits);
+    taint.clear();
+    for (const branch of [afterThen, afterElse]) for (const decl of branch) taint.add(decl);
     return;
   }
   if (node.type === "variable_declarator") {
     const value = node.childForFieldName("value");
     if (value) walk(value, taint, hits);
     const tainted = exprTaint(value, taint);
-    taint.set(node.id, tainted);
+    mark(taint, node, tainted);
     const type = node.childForFieldName("type");
     if (tainted && type && !isUnknownAnnotation(type)) hits.push(node);
     return;
@@ -321,7 +321,7 @@ function walk(node: Node, taint: Map<number, boolean>, hits: Node[]): void {
     if (right) walk(right, taint, hits);
     if (left?.type === "identifier") {
       const decl = resolveBinding(left);
-      if (decl) taint.set(decl.id, exprTaint(right, taint));
+      if (decl) mark(taint, decl, exprTaint(right, taint));
     }
     return;
   }
@@ -334,14 +334,18 @@ function walk(node: Node, taint: Map<number, boolean>, hits: Node[]): void {
   for (const child of node.namedChildren) walk(child, taint, hits);
 }
 
-function exprTaint(expr: Node | null, taint: Map<number, boolean>): boolean {
+function mark(taint: Taint, decl: Node, tainted: boolean): void {
+  if (tainted) taint.add(decl.id); else taint.delete(decl.id);
+}
+
+function exprTaint(expr: Node | null, taint: Taint): boolean {
   if (!expr) return false;
   if (expr.type === "parenthesized_expression" || expr.type === "await_expression" || expr.type === "non_null_expression" || expr.type === "satisfies_expression" || expr.type === "as_expression") {
     return exprTaint(expr.namedChildren[0] ?? null, taint);
   }
   if (expr.type === "identifier") {
     const decl = resolveBinding(expr);
-    return decl !== null && taint.get(decl.id) === true;
+    return decl !== null && taint.has(decl.id);
   }
   if (expr.type === "member_expression") return exprTaint(expr.childForFieldName("object") ?? null, taint);
   if (isJsonParse(expr) || isJsonCall(expr)) return true;
