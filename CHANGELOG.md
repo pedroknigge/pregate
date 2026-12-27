@@ -7,10 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.34] - 2026-12-26
+
+Patch release that gives a project with older rules of its own a way to update. No catalog rule changed.
+
 ### Fixed
 
 - **A project with rules written for an older engine is no longer locked out.** `pregate enable` refused the old engine pin and asked for `pregate update --project`, and that update refused the old rules. Now `enable` starts protection with the contract as it is. The update lists the fixture problems of the project's own rules in its review and does not refuse them, and it proposes to turn off a rule whose pattern this engine cannot read. A human still approves both.
 - **One unreadable rule no longer stops the others.** A pattern that this engine cannot compile made each hook and `pregate check` exit with an error, so no rule was checked. The hook now skips that rule alone and says so (`rule-unreadable`). `pregate check` still fails, and it lists the findings of the other rules.
+
+### Changed
+
+- **Each release checks advisor and enforce in the five real CLIs.** `scripts/e2e-real.ts --advice-only` runs Claude Code, Codex, OpenCode, Grok and Antigravity in an isolated home and requires that the model itself repeats the finding.
 
 ## [0.0.33] - 2026-12-26
 
