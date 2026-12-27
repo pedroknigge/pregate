@@ -182,11 +182,11 @@ export function samePlace(a: string, b: string): boolean {
   // name and the long name never compare equal as strings. The file index does.
   try {
     const id = (path: string) => {
-      const stat = statSync(path);
-      return stat.ino ? `${stat.dev}:${stat.ino}` : "";
+      const stat = statSync(path, { throwIfNoEntry: false });   // an error for each old record of a deleted worktree costs more than the stat
+      return stat?.ino ? `${stat.dev}:${stat.ino}` : "";
     };
-    const left = id(a), right = id(b);
-    return left !== "" && left === right;
+    const left = id(a);
+    return left !== "" && left === id(b);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     // A path that is not there is a different place. A permission or loop error is not

@@ -442,6 +442,34 @@ test("a session at the event cap reports nothing omitted, and past it keeps the 
   expect(stored.find((e) => e.callId === "oldest")?.omittedEvents).toBe(1);
 });
 
+test("past the cap, the list of event times gives the same window as the event files", () => {
+  const sid = "s-times", at = Date.parse("2026-06-02T12:00:00Z"), dir = sessionDir(sid), list = `${dir}/event-times`;
+  const put = (callId: string, time: number) => record(sid, event({ callId, at: time, path: "src/a.ts" }), null);
+  for (let i = 0; i < EVENT_READ_CAP; i++) put(`c${i}`, at + i);
+  expect(fs.existsSync(list)).toBe(false);
+  put("d0", at - 5);
+  put("d1", at - 6);
+  const day = `${dir}/events/2026-06-02`;
+  expect(readFileSync(list, "utf8").trimEnd().split("\n")).toHaveLength(readdirSync(day).length);
+  // One of the kept events comes back with an older time, and one of the omitted ones with a newer.
+  put("c7", at - 7);
+  put("d0", at + 5000);
+  const fromList = eventWindow(dir);
+  // A line that a crash cut in two names no event.
+  writeFileSync(list, `${readFileSync(list, "utf8")}${"2026-06-02/x.json 17"}`);
+  expect(eventWindow(dir)).toEqual(fromList);
+  // The times come from the list, not from a file that it names.
+  const kept = fromList.files.at(-1)!, text = readFileSync(kept, "utf8");
+  writeFileSync(kept, "{");
+  expect(eventWindow(dir)).toEqual(fromList);
+  writeFileSync(kept, text);
+  fs.rmSync(list);
+  expect(eventWindow(dir)).toEqual(fromList);
+  const calls = history(sid, "-", H("src/a.ts")).map((e) => e.callId);
+  expect(calls).not.toContain("c7");
+  expect(calls.at(-1)).toBe("d0");
+});
+
 test("an unreadable tree is not published when git status fails", () => {
   const mini = `${base}/unreadable`;
   put(`${mini}/src/kept.ts`, "export const kept = 1;\n");
