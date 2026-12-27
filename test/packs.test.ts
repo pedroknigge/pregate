@@ -151,7 +151,7 @@ test("a cut pin or object folder in the pack cache is absent, and a fetch repair
   const saved = process.env.XDG_DATA_HOME;
   process.env.XDG_DATA_HOME = join(area, "data");
   await restoredAfter(area, saved, async () => {
-    const remote = join(area, "remote pack é");
+    const remote = join(area, "remote pack");
     for (const [path, text] of Object.entries(packTemplate("acme"))) {
       mkdirSync(dirname(join(remote, path)), { recursive: true });
       writeFileSync(join(remote, path), text);

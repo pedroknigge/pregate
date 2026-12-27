@@ -66,8 +66,9 @@ export function jsonOrNull<T extends object>(text: string | null): T | null {
   try {
     const value: unknown = JSON.parse(text);
     return typeof value === "object" ? value as T | null : null;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
   }
 }
 
