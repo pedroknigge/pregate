@@ -36,7 +36,7 @@ import { validate } from "./schema.ts";
 import * as state from "./state.ts";
 import { eventFiles, sha256 } from "./state.ts";
 import { astHash, errorIn, type Parsed, parse, sfcScript } from "./ts.ts";
-import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
+import type { Analysis, BaselineRead, CallEvent, Cause, Decision, DisputeMark, Form, Host, Lock, Phase, ProposedChange, Read, Session, Snapshot, Violation } from "./types.ts";
 import { accepted, changed, changes, contextFile, type FileState, type Folders, overlaid, type Overlay, owned, projectFolders, reader, revisionReader, snapshotReader, stdinFile, textOf, tracked, workspacePaths } from "./workspace.ts";
 
 export interface Finding { id: string; session: string; folder: string; event: CallEvent }
@@ -51,7 +51,7 @@ export function unifyRoot(records: Recorded[], root: string): Recorded[] {
   });
 }
 export type CheckMode = { kind: "stdin"; path: string; text: string } | { kind: "staged" } | { kind: "base"; sha: string; ratchet?: boolean; noFitness?: boolean } | { kind: "tree"; noFitness?: boolean };
-export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[] }
+export interface JudgeContext { beforeRead?: BaselineRead; importsOf?: ImportMemo; changed?: readonly string[]; commits?: (rel: string) => number | null; list?: () => readonly string[]; graph?: Host["graph"] }
 export type JudgedFile = Omit<FileState, "before"> & { before: string | null | BaselineRead };
 export interface Review { violations: Violation[]; form: Form | null; astHash: string | null; before?: string | null }
 interface Planned { c: ProposedChange; abs: string; disk: string | null; current: string | null; r: ReturnType<typeof apply> }
@@ -124,12 +124,12 @@ export function judge(lock: Lock, phase: Phase, f: JudgedFile, read: Read, conte
 
 function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context: JudgeContext, parsed: Parsed | null): Review {
   const beforeRead: BaselineRead = context.beforeRead ?? read;
-  const { importsOf, list } = context;
+  const { importsOf, list, graph } = context;
   if (parsed !== null) importsOf?.remember(parsed);
   const line = parsed === null ? null : syntaxLine(parsed, f.base);
   checkpoint("rules");
   const dependencies = new Set<string>(), unread = new Map<string, string>();
-  const after = line === null ? analyze(lock, phase, f.rel, parsed ?? f.after, { unread: (rule, reason) => unread.set(rule, reason), read: (rel) => { dependencies.add(rel); return read(rel); }, now: clock, hash: false, importsOf, list, commits: context.commits, ...evaluationProgress() }) : null;
+  const after = line === null ? analyze(lock, phase, f.rel, parsed ?? f.after, { unread: (rule, reason) => unread.set(rule, reason), read: (rel) => { dependencies.add(rel); return read(rel); }, now: clock, hash: false, importsOf, list, graph, commits: context.commits, ...evaluationProgress() }) : null;
   const deferred = typeof f.before === "function";
   const primed = deferred || f.before !== null ? beforeRead.prime?.([...(deferred ? [f.rel] : []), ...dependencies]) : undefined;
   if (primed !== undefined) return { ...CLEAN, form: form(primed) };
@@ -270,7 +270,7 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const changedFiles = new Set(files.map((f) => f.rel));
   const needsDependencies = m.kind !== "tree" && needsDependencyReview(loaded.lock, phase, changedFiles);
   const importsOf = memoizedImports(!needsDependencies);
-  const source = tree?.read ?? boundedRead(disk);
+  const source = tree?.read ?? boundedRead(disk), graph: Host["graph"] = tree === null ? undefined : new Map();
   let parsedBytes = 0;
   for (const f of items) {
     const inputs: Record<string, string | null> = Object.create(null);
@@ -285,7 +285,7 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
       read = (rel) => { const text = source(rel); inputs[rel] = tree.hashOf(rel); return text; };
     }
     if (!unread) await grammars();
-    const result = review(loaded.lock, phase, f, read, before, { changed: diffPaths, commits, list, importsOf });
+    const result = review(loaded.lock, phase, f, read, before, { changed: diffPaths, commits, list, graph, importsOf });
     reviews.push({ rel: f.rel, ...result });
     if (cache !== null && hash !== null) {
       rememberReview(cache, f.rel, hash, inputs, result);

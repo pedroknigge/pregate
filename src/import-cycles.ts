@@ -5,19 +5,17 @@
 import { inScope, ruleApplies } from "./paths.ts";
 import { loadTsPaths, resolve } from "./resolve.ts";
 import { cycleImports, grammarOf, parse } from "./ts.ts";
-import type { Host, Lock, LockRule } from "./types.ts";
+import type { Host, ImportEdge as Edge, Lock, LockRule } from "./types.ts";
 
 const SCRIPT = new Set(["typescript", "tsx"]);
 
 export function importCycles(lock: Lock, rule: LockRule, rel: string, text: string, host: Host): { size: number; sites: { line: number; key: string }[] } {
-  const selected = new Set<string>();
-  for (const path of host.list?.() ?? []) if (scriptFile(lock, rule, path)) selected.add(path);
+  const selected = new Set(scriptFiles(lock, rule, host.list?.() ?? NONE));
   if (grammarOf(rel) !== null && SCRIPT.has(grammarOf(rel)!)) selected.add(rel);
-  const adj = new Map<string, { to: string; line: number; spec: string }[]>();
+  const adj = new Map<string, Edge[]>();
   for (const path of selected) {
-    const body = path === rel ? text : host.read(path);
-    if (body === null) continue;
-    adj.set(path, edgesOf(path, body, loadTsPaths(host.read, path), host.read, selected));
+    const edges = edgesOf(path, path === rel ? text : null, host);
+    if (edges !== null) adj.set(path, edges.filter((edge) => selected.has(edge.to)));
   }
   const component = componentOf(rel, adj);
   const self = (adj.get(rel) ?? []).some((edge) => edge.to === rel);
@@ -27,18 +25,38 @@ export function importCycles(lock: Lock, rule: LockRule, rel: string, text: stri
   return { size: Math.max(component.length, 1), sites };
 }
 
+// A whole-tree check asks about every file of one list, and its host keeps the graph: the files in it
+// and the imports of each one are found once, not once for each reviewed file.
+const NONE: readonly string[] = [];
+const LISTED = new WeakMap<readonly string[], { lock: Lock; rule: LockRule; files: string[] }>();
+
+function scriptFiles(lock: Lock, rule: LockRule, list: readonly string[]): string[] {
+  const known = LISTED.get(list);
+  if (known?.lock === lock && known.rule === rule) return known.files;
+  const files = list.filter((path) => scriptFile(lock, rule, path));
+  LISTED.set(list, { lock, rule, files });
+  return files;
+}
+
 function scriptFile(lock: Lock, rule: LockRule, path: string): boolean {
   const grammar = grammarOf(path);
   return grammar !== null && SCRIPT.has(grammar) && inScope(lock, path) && ruleApplies(rule, path);
 }
 
-function edgesOf(path: string, text: string, ts: ReturnType<typeof loadTsPaths>, read: Host["read"], selected: Set<string>): { to: string; line: number; spec: string }[] {
-  const parsed = parse(path, text);
+// `text` null: the file as the project holds it. null: it is not there.
+function edgesOf(path: string, text: string | null, { read, graph }: Host): Edge[] | null {
+  const known = graph?.get(path);
+  if (known && (text === null || known.text === text)) return known.edges;
+  const body = text ?? read(path);
+  if (body === null) return null;
+  const ts = loadTsPaths(read, path), parsed = parse(path, body);
   try {
-    return cycleImports(parsed).flatMap((edge) => {
+    const edges = cycleImports(parsed).flatMap((edge) => {
       const to = resolve(path, edge.spec, ts, read);
-      return typeof to === "object" && selected.has(to.rel) ? [{ to: to.rel, line: edge.line, spec: edge.spec }] : [];
+      return typeof to === "object" ? [{ to: to.rel, line: edge.line, spec: edge.spec }] : [];
     });
+    if (!known) graph?.set(path, { text: body, edges });
+    return edges;
   } finally {
     parsed.root.tree.delete();
   }
