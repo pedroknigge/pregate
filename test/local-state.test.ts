@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,8 @@ import { removeTree } from "./remove-tree.ts";
 
 // PREGATE's own files on this machine: a damaged one, a full disk or a stray file must not stop
 // the hooks, and what waits for a human leaves with its approval window.
+// A proposal stamps every library pack, and a run from source reads them one file at a time.
+setDefaultTimeout(60_000);
 const area = canonical(mkdtempSync(join(tmpdir(), "pregate-local-state-")));
 const root = slash(join(area, "repo"));
 mkdirSync(join(root, ".git"), { recursive: true });
