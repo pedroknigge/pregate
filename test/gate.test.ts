@@ -343,6 +343,43 @@ test("doctor inspection reads fixed global, configured and project settings whil
   for (const file of [global, project, linked]) expect(readFileSync(file, "utf8")).toBe("{}\n");
 });
 
+test("a command that reads, names or leaves out the contract folder runs, and one that can change it does not", () => {
+  const root = repo(), s = session();
+  put(join(root, "empty.sh"), "");
+  const cause = (text: string) => onPreCommand({ session: s, callId: text, tool: "Bash", cwd: root, command: text }).cause;
+  expect([
+    // text a command prints or stores as a message
+    'echo "--- .pregate/preset.json"; cat .pregate/preset.json', 'ls .pregate && echo "=== .pregate ==="', '[ -d .pregate ] || echo "missing .pregate"',
+    "cat .pregate/preset.json | head -5; echo 'end of .pregate'", "printf '%s\\n' .pregate/engine >> .gitignore", "test -d .git && echo yes",
+    'gh issue create --title x --body "see .pregate/preset.json"', 'gh pr comment 1 --body "see .pregate/preset.json"', 'gh release create v1 --notes "changes .pregate"',
+    'git tag -a v1 -m "changes .pregate/preset.json"', 'git stash push -m "before .pregate" -- src', 'git merge --no-commit -m "keep .pregate" HEAD',
+    // readers
+    "sort .pregate/preset.json", "cut -d: -f1 .pregate/preset.json", "less .pregate/preset.json", "bat -p .pregate/preset.json", "file .pregate/preset.json",
+    "basename .pregate/preset.json", "xxd .pregate/preset.json | head", "od -c .pregate/preset.json", "git grep -n engine -- .pregate", "git check-ignore .pregate",
+    "awk 'NR>=1 && NR<=20' .pregate/preset.json", "awk '/sources/{f=1} f{print $1}' .pregate/preset.json",
+    "sed -n '/sources/,/]/p' .pregate/preset.json", "sed 's/a/b/g' .pregate/preset.json", "sed -E -n 's/a+/b/p; 3q' .pregate/preset.json",
+    "jq . < .pregate/preset.json", "wc -l < .pregate/preset.json", "cp .pregate/preset.json /tmp/copy.json",
+    // names a command leaves out
+    "find . -name '*.tmp' -not -path './.pregate/*' -delete", "find . -path ./.pregate -prune -o -name '*.ts' -exec touch {} +",
+    "tar czf /tmp/x.tgz --exclude=.pregate .", "rsync -a --exclude .pregate ./ /tmp/copy/", "eslint --fix . --ignore-pattern '.pregate/**'",
+    "prettier --write . '!.pregate'", "git add -A -- . ':!.pregate'", "git stash push -- ':(exclude).pregate'",
+    // an empty script holds no command
+    "sh empty.sh",
+  ].filter((text) => cause(text) !== null)).toEqual([]);
+  expect([
+    "echo .pregate/preset.json | xargs rm", "echo 'rm -rf .pregate' | sh", "{ echo rm -rf .pregate; } | sh", "for i in 1; do ls; echo .pregate; done | xargs rm -rf",
+    "(echo .pregate) | xargs rm -rf", "rm -rf $(echo .pregate)", "printf -v D .pregate; rm -rf $D", "echo x > .pregate/preset.json", "echo .pregate > >(xargs rm -rf)",
+    "sort -o .pregate/preset.json empty.sh", "sort --output=.pregate/preset.json empty.sh", "file -C -m .pregate/x", "less -o .pregate/x empty.sh", "bat --pager='rm -rf .pregate' empty.sh",
+    "xxd -r empty.sh .pregate/preset.json", "xxd empty.sh .pregate/preset.json", "git grep -O engine -- .pregate", "git grep --open-files-in-pager='rm -rf .pregate' engine",
+    "awk '{print > \".pregate/preset.json\"}' empty.sh", "awk 'BEGIN{system(\"rm -rf .pregate\")}'", "awk -i inplace '{print}' .pregate/preset.json",
+    "sed -i 's/a/b/' .pregate/preset.json", "sed -n 'w .pregate/preset.json' empty.sh", "sed 's/a/b/w .pregate/x' empty.sh", "sed '1e rm -rf .pregate' empty.sh", "sed -n -i '1p' .pregate/preset.json",
+    "cp empty.sh .pregate/preset.json", "cp -l .pregate/preset.json x.json", "cp -t .pregate empty.sh", "cp -r .pregate ../other", "mv .pregate/preset.json /tmp/x.json",
+    "find .pregate -delete", "find . -path './.pregate/*' -delete", "find . -name '*.x' -exec rm .pregate/preset.json ';'",
+    "rsync -a --delete-excluded --exclude .pregate empty/ ./", "git stash push -- .pregate", "git tag -F .pregate/x v1", "gh issue create --body-file .git/config",
+    "rm -rf '!.pregate' .pregate", "test -f x > .pregate/preset.json", "sh < empty.sh > .pregate/preset.json",
+  ].filter((text) => cause(text) !== "protected-path")).toEqual([]);
+});
+
 test("configuration symlinks cannot expose private state or rule sources and non-files remain denied", () => {
   const root = repo(), s = session();
   const settings = join(root, ".claude/settings.json");
