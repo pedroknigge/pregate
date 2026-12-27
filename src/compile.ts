@@ -607,5 +607,5 @@ function sortKeys(v: unknown): unknown {
 }
 
 function sha256(text: string): string {
-  return new Bun.CryptoHasher("sha256").update(text).digest("hex");
+  return (require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(text).digest("hex");
 }

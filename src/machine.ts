@@ -21,7 +21,7 @@ import { isObject, type Payload, parse } from "./harness/wire.ts";
 import { HARNESS_NAMES } from "./shell.ts";
 import { FAIL_CLOSED_SINCE } from "./harness/grok.ts";
 import { AGY_PLUGIN, AGY_PROJECT_HOOK, agyPlugin, codexPreOnFailure, codexProjectTrust, cursorStartOwned, cursorStopOwned, drift, exact, gated, hookCommand, type MachineFiles, merge, mergeOpencode, opencodeState, ownedCommand, projectSwitchesOff, registered, sharedPreFailClosed, type Target, unmerge, unmergeOpencode } from "./register.ts";
-import { ENGINE_FILE, homeDir, WINDOWS } from "./platform.ts";
+import { COMPILED, ENGINE_FILE, homeDir, WINDOWS } from "./platform.ts";
 import { powershellCommand, PS_MODULES, psQuote } from "./windows-command.ts";
 import { slash } from "./paths.ts";
 import { stateDir } from "./state.ts";
@@ -63,7 +63,7 @@ const fail = (text: string): Line => ({ level: "fail", text });
 // The running engine into <DATA>/<v>/, then the launcher, the CLI link and every registration of
 // the harnesses found. The engine goes first: the launcher never names an engine that is not there.
 export async function setup(): Promise<Result> {
-  if (!Bun.main.startsWith("/$bunfs/") && !Bun.main.includes("~BUN/")) return { code: 1, text: "Run pregate setup from the compiled binary (bun run build)." };
+  if (!COMPILED) return { code: 1, text: "Run pregate setup from the compiled binary (bun run build)." };
   const p = paths();
   const failed = installEngine(p, process.execPath, VERSIONS.engine);
   if (failed !== null) return { code: 1, text: failed };

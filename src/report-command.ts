@@ -1,10 +1,11 @@
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { canonical, findRoot } from "./disk.ts";
 import { git } from "./git.ts";
 import { heldFromPromotion, PROMOTION_DAYS, promotionReady, reportText, summarize, type SessionBaseline } from "./report.ts";
 import { disputes, records, unifyRoot } from "./recorded.ts";
 import { feedbackLabels } from "./feedback-command.ts";
-import { snapshot } from "./state.ts";
+import { H, sessionDir, snapshot } from "./state.ts";
 import { contractState } from "./status.ts";
 import { staticRulesFor } from "./languages.ts";
 import { inScope } from "./paths.ts";
@@ -64,7 +65,9 @@ function retainedBaseline(root: string, result: SessionBaseline): SessionBaselin
   try {
     const saved = snapshot(result.session, root);
     if (saved === null) return result;
-    if (saved === "missing") return { ...result, reason: "Snapshot file missing from the existing session root." };
+    if (saved === "missing") return existsSync(join(sessionDir(result.session), H(root), "snapshot.json"))
+      ? { ...result, status: "invalid", reason: "Snapshot metadata cannot be read." }
+      : { ...result, reason: "Snapshot file missing from the existing session root." };
     const at = (saved as typeof saved & { at?: unknown }).at;
     if (saved.root !== root || (saved.head !== null && (typeof saved.head !== "string" || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(saved.head))) || typeof saved.start !== "boolean"
       || typeof saved.dirty !== "object" || saved.dirty === null || Array.isArray(saved.dirty)

@@ -4,6 +4,7 @@ import { dataHome } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
 import { librarySources } from "./library.ts";
 import { slash } from "./paths.ts";
+import { COMPILED } from "./platform.ts";
 import { H, jsonOrNull, sha256 } from "./state.ts";
 import { VERSIONS } from "./versions.ts";
 
@@ -26,7 +27,7 @@ interface EngineStamp { version: string; packs: Record<string, string>; source: 
 
 export function engineStamp(): EngineStamp {
   return { version: VERSIONS.engine, packs: Object.fromEntries(librarySources().map((s) => [s.ns, s.version])),
-    source: !Bun.main.startsWith("/$bunfs/") && !Bun.main.includes("~BUN/") };
+    source: !COMPILED };
 }
 
 // How a stamp reads in a review: "0.0.17" or "0.0.17 (run from source)".

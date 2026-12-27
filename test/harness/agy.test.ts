@@ -455,7 +455,7 @@ describe("decode: anything else is rejected as payload-unrecognized", () => {
     expect(decode("stop", again, ENV)).toEqual({ cause: BAD, kind: "stop", reentry: true, session: conversation(4), dirs: [] });
     // The file's own directory: a refused write inside a root is denied even from a workspace without one.
     const write = { ...JSON.parse(args(WRITE, { TargetFile: "/repo/src/a.ts", CodeContent: 1 })), workspacePaths: ["/home/user"] };
-    expect(decode("pre", raw(write), ENV)).toEqual({ cause: BAD, kind: "pre-edit", reentry: false, session: conversation(1), dirs: ["/home/user", "/repo/src"] });
+    expect(decode("pre", raw(write), ENV)).toEqual({ cause: BAD, kind: "pre-edit", reentry: false, session: conversation(1), dirs: ["/home/user", "/repo/src"], files: ["/repo/src/a.ts"] });
     const run = { ...JSON.parse(args(RUN, { Cwd: "/repo", CommandLine: 1 })), conversationId: 1 };
     expect(decode("pre", raw(run), ENV)).toEqual({ cause: BAD, kind: "pre-edit", reentry: false, session: null, dirs: [PROJECT, "/repo"] });
   });

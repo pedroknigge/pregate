@@ -132,7 +132,7 @@ export function indexBlobs(root: string): Map<string, string> | null {
 // staged file is most often the one on disk. Another line ending or a later edit has another hash.
 export function blobText(root: string, sha: string, path: string): string | null {
   let bytes: Uint8Array | null = null;
-  try { bytes = readFileSync(path); } catch { /* Absent, a folder or not readable: Git has the text. */ }
+  try { bytes = readFileSync(path); } catch { /* fail-closed: absent, a folder or not readable, so Git gives the text. */ }
   if (bytes !== null && new Bun.CryptoHasher(sha.length === 64 ? "sha256" : "sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex") === sha) {
     return new TextDecoder().decode(bytes);
   }

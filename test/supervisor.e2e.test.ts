@@ -244,7 +244,8 @@ test.each(["claude-code", "codex", "cursor", "grok", "agy"] as const)("unrecogni
   else if (h === "grok") payload.toolName = tool;
   else payload.tool_name = tool;
   const raw = JSON.stringify(payload);
-  for (const out of [run([binary, "hook", "pre", "--harness", h], raw), supervised(raw, "hook", "pre", "--harness", h)]) {
+  // The installed engine: an engine protects its own data folder, and beside the project that is the project.
+  for (const out of [run([engine, "hook", "pre", "--harness", h], raw), supervised(raw, "hook", "pre", "--harness", h)]) {
     unchecked(h, out);
     expect(out.stdout + out.stderr).not.toContain(secret);
     expect(out.stdout + out.stderr).not.toContain("\u001b");

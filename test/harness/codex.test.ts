@@ -402,7 +402,7 @@ describe("patch: what does not parse is denied as cannot-reconstruct, never read
     const text = `<<'EOF'\n${body(`*** Add File: ${PROJECT}/src/a.ts`, "+a", "  *** Update File: ../other/b.ts ", "@@", "-b")}\nEOF`;
     expect(sent(text)).toEqual({
       cause: "cannot-reconstruct", kind: "pre-edit", reentry: false, session: session(2, "201"),
-      dirs: [PROJECT, `${PROJECT}/src`, "/home/user/other"],
+      dirs: [PROJECT, `${PROJECT}/src`, "/home/user/other"], files: [`${PROJECT}/src/a.ts`, "/home/user/other/b.ts"],
     });
   });
 });

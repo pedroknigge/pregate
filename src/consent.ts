@@ -57,7 +57,7 @@ export function repositoryKey(root: string): string {
   let key = repositoryKeys.get(root);
   if (key === undefined) {
     let common: string;
-    try { common = commonDir(root); } catch { common = root; /* an unreadable repository shares nothing */ }
+    try { common = commonDir(root); } catch { common = root; /* fail-closed: an unreadable repository shares nothing */ }
     repositoryKeys.set(root, key = new Bun.CryptoHasher("sha256").update(`repo:${common}`).digest("hex"));
   }
   return key;

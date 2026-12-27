@@ -169,7 +169,6 @@ test("a command that reads the contract folder through a program-running option 
     "git grep --open-files-in-pager=vim uncertainty -- .pregate/preset.json",
     "git grep --open=rm -e uncertainty -- .pregate/preset.json",
     "git grep -nOrm -e . -- .pregate/preset.json",
-    "git grep -n uncertainty -- .pregate/preset.json",
     "git diff --outp=.pregate/preset.json",
     "git log --ext -1 -- .pregate/preset.json",
     "git diff --output=.pregate/preset.json",

@@ -45,7 +45,7 @@ async function compileEngine(target: Target, outfile: string, testApproval: bool
   const aot = target === hostTarget();
   const built = await Bun.build({
     entrypoints: [join(ROOT, "src/entry.ts")], minify: true, bytecode: !aot,
-    define: { PREGATE_TEST_BUILD: String(testApproval) },
+    define: { PREGATE_TEST_BUILD: String(testApproval), PREGATE_COMPILED: "true" },
     compile: { target: `bun-${target}`, outfile, autoloadBunfig: false, autoloadDotenv: false, trim: true, ...(aot ? { aot, functionSource: false } : {}) },
     plugins: [{ name: "embed", setup(build) {
       build.onLoad({ filter: /[\\/]src[\\/](?:embedded|library-assets|fixture-replay)\.ts$/ }, ({ path }) => ({ loader: "ts", contents: inlineMacros(readFileSync(path, "utf8")) }));
