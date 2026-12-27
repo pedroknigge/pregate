@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { Lang, parse as oracleParse, type SgRoot } from "@ast-grep/napi";
 import { setUpGrammars } from "../src/assets.ts";
 import { clock } from "../src/gate.ts";
-import { compilePattern, findAll } from "../src/match.ts";
-import { grammarOf, type Parsed, parse } from "../src/ts.ts";
+import { type Compiled, compilePattern, findAll } from "../src/match.ts";
+import { grammarOf, languageOf, type Parsed, parse } from "../src/ts.ts";
 import type { Check, Clock, Grammar, PatternConfig } from "../src/types.ts";
 import { slash } from "../src/paths.ts";
 
@@ -16,10 +16,19 @@ type Row = [name: string, config: Config, source: string, expected: string[]];
 
 // Every match as "start-end kind" plus its metavariables, so both engines print the same shape. The
 // differential also prints where each bound node starts: a binding to an equal text elsewhere differs.
+const compiledRules = { typescript: new WeakMap<Config, Compiled>(), tsx: new WeakMap<Config, Compiled>(), python: new WeakMap<Config, Compiled>(), go: new WeakMap<Config, Compiled>(), rust: new WeakMap<Config, Compiled>() };
+function compiledOnce(c: Config, g: Grammar): Compiled {
+  const known = compiledRules[g].get(c);
+  if (known) return known;
+  const compiled = compilePattern({ id: "t", ...c }, g);
+  compiledRules[g].set(c, compiled);
+  return compiled;
+}
+
 function ours(c: Config, source: string | Parsed, g: Grammar): string[] {
   const at = typeof source === "string" ? () => "" : (n: { startIndex: number }) => `@${n.startIndex}`;
   const p = typeof source === "string" ? parse(g === "tsx" ? "a.tsx" : "a.ts", source) : source;
-  const found = findAll(p, compilePattern({ id: "t", ...c }, g), clock);
+  const found = findAll(p, compiledOnce(c, g), clock);
   if (!Array.isArray(found)) throw new Error(`${found.cause} at line ${found.line}`);
   return found.map((m) => {
     const bound = Object.entries(m.env).filter(([, v]) => !Array.isArray(v) || v.length);   // napi shows no empty list
@@ -101,7 +110,7 @@ test("pattern trees do not materialize native nodes for a rejected kind", () => 
   expect(oracle(config, source, "typescript")).toEqual([]);
 });
 
-test("pattern trees allocate field caches only for field queries and retain native verdicts", () => {
+test("field queries read the columns of the tree without a cache and retain native verdicts", () => {
   const source = Array.from({ length: 200 }, (_, i) => `const item${i} = holder${i}.value;`).join("\n");
   const field: Config = { rule: { kind: "member_expression", has: { field: "property", pattern: "$PROPERTY" } } };
   const absent: Config = { rule: { kind: "member_expression", has: { field: "name", kind: "identifier" } } };
@@ -125,9 +134,7 @@ test("pattern trees allocate field caches only for field queries and retain nati
       ].join(" ")));
     }
   }, () => { globalThis.Map = NativeMap; });
-  expect(counts[0]).toBe(0);
-  expect(counts[1]).toBeGreaterThan(0);
-  expect(counts.slice(2)).toEqual([0, 0, 0]);
+  expect(counts).toEqual([0, 0, 0, 0, 0]);
   for (const [i, config] of configs.entries()) expect(results[i]).toEqual(oracle(config, source, "typescript"));
 });
 
@@ -189,7 +196,7 @@ test("a bounded has asks one node once and still stops at each function and loop
 });
 
 test("utility kind candidates resolve forward references without changing captures or recursive relations", () => {
-  const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } }";
+  const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } } // ab";
   const parsed = parse("x.ts", source);
   const configs: Config[] = [
     { utils: { alias: { matches: "target" }, target: { pattern: "f($A)" } }, rule: { matches: "alias" } },
@@ -391,11 +398,26 @@ describe("a regex that may have given up never reads as no match", () => {
   });
 
   test("past LONG a repeated group's match counts and its no match gives up; other regexes answer", () => {
-    const long = quoted("ab".repeat(40_000));
+    const long = `${quoted("ab".repeat(40_000))} // c"`;   // the file holds the word that the string lacks
     expect(search({ kind: "string", regex: '^"(?:ab)*"$' }, long)).toHaveLength(1);
     expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, long)).toEqual({ cause: "regex-limit", line: 1 });
     expect(search({ kind: "string", regex: '^"[ab]*c"$' }, long)).toEqual([]);
-    expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, quoted("ab".repeat(30_000)))).toEqual([]);
+    expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, `${quoted("ab".repeat(30_000))} // c"`)).toEqual([]);
+  });
+
+  test("a file without a word that every match needs is answered before the regex can give up", () => {
+    const token = { kind: "string", regex: "AKIA[0-9A-Z]{16}|-----BEGIN (?:[A-Z]+ )*KEY-----" };
+    expect(search(token, quoted("ab".repeat(40_000)))).toEqual([]);
+    expect(search(token, `${quoted("ab".repeat(40_000))} // AKIA`)).toEqual({ cause: "regex-limit", line: 1 });
+    expect(search({ kind: "identifier", not: token }, "ab;")).toHaveLength(1);   // a denied regex needs no word
+  });
+
+  test("the required words come from outside every optional part, count and class", () => {
+    const requires = (regex: string) => compilePattern({ id: "words", rule: { regex } }, "typescript").requires;
+    expect(requires("^foo(?:bar|baz)?x+qux{2}$")).toEqual([["foo"], ["qu"]]);
+    expect(requires("[ab]{10,20}(?<name>one|two)")).toEqual([["one", "two"]]);
+    expect(requires("a\\.b|(?:c|d)ef")).toEqual([["a.b", "ef"]]);
+    for (const regex of ["(?i)abc", "(?:abc)?", "abc|d", "[abc]]", "abc|", "x"]) expect(requires(regex)).toBeUndefined();
   });
 
   test("the injected clock is read only around a repeated group's no match", () => {
@@ -499,6 +521,17 @@ test("bound queries retain an unrelated branch's regex-limit form", () => {
   });
 });
 
+// ast-grep does not know the kind aliases (@fn, @call); it gets the kinds that an alias stands for.
+function withoutAliases<T>(value: T, g: Grammar): T {
+  if (Array.isArray(value)) return value.map((item) => withoutAliases(item, g)) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const { kind, ...rest } = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutAliases(v, g)])) as Record<string, unknown>;
+  if (kind === undefined) return rest as T;
+  if (typeof kind !== "string" || !kind.startsWith("@")) return { kind, ...rest } as T;
+  const any = compilePattern({ id: "alias", rule: { kind } }, g).kinds!.map((id) => ({ kind: languageOf(g).nodeTypeForId(id) }));
+  return { ...rest, all: [{ any }, ...(rest.all as unknown[] | undefined ?? [])] } as T;
+}
+
 // ARCHITECTURE §8: every pattern of the catalog, pilot packs (0.3.0/MVP) and Solana
 // against every fixture file, in its grammar: same accept/reject, same nodes, same metavariables.
 test("differential against @ast-grep/napi over catalog, TypeScript, React and Solana", () => {
@@ -510,6 +543,7 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
     const list: PatternConfig[] = impl.kind === "pattern" ? impl.patterns.typescript ?? [] : impl.count?.pattern ? [impl.count.pattern] : [];
     return list.map((c) => ({ where: `${f}#${c.id}`, config: { rule: c.rule, utils: c.utils, constraints: c.constraints } }));
   });
+  const plain = { typescript: new Map(configs.map(({ config }) => [config, withoutAliases(config, "typescript")])), tsx: new Map(configs.map(({ config }) => [config, withoutAliases(config, "tsx")])) };
   const files = sources.filter((f) => f.includes("/fixtures/") && ["typescript", "tsx"].includes(grammarOf(f.replace(/\.fixture$/, "")) ?? ""));
   expect(configs.length).toBeGreaterThan(40);
   expect(files.length).toBeGreaterThan(350);
@@ -517,7 +551,7 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
   let compared = 0;
   const accepted = (["typescript", "tsx"] as const).map((g) => configs.filter(({ where, config }) => {
     const mine = attempt(() => compilePattern({ id: "t", ...config }, g));
-    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(config as never));
+    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(withoutAliases(config, g) as never));
     if (mine !== theirs) differences.push(`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`);
     return mine && theirs;
   }));
@@ -527,7 +561,7 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
     const source = readFileSync(file, "utf8");
     const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source)];
     for (const { where, config } of accepted[g === "tsx" ? 1 : 0]!) {
-      const [a, b] = [ours(config, mineRoot, g), oracle(config, theirRoot, g)];
+      const [a, b] = [ours(config, mineRoot, g), oracle(plain[g as "typescript" | "tsx"].get(config)!, theirRoot, g)];
       compared++;
       if (JSON.stringify(a) !== JSON.stringify(b)) differences.push(`${where} on ${file}:\n  ours ${a.join("; ")}\n  ast-grep ${b.join("; ")}`);
     }

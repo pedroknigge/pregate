@@ -1,14 +1,12 @@
 /// <reference path="../vendor/web-tree-sitter/web-tree-sitter.d.ts" />
 // The core tree-sitter boundary: parse, syntax errors in a window, and the facts the
 // metric and import primitives measure. The shell supplies an initialized parser and grammar loader.
-import type { Node, Parser, Tree, TreeCursor } from "web-tree-sitter";
+import type { Language, Node as RuntimeNode, Parser, Tree, TreeCursor } from "web-tree-sitter";
 import type { CodeImport, Grammar, ScopeKind } from "./types.ts";
 import { commentKinds, grammarOf } from "./languages.ts";
 import { RUST_FUNCTIONS, rustFunctions, rustImports, rustNestings, rustSymbol } from "./rust-facts.ts";
 import { isGuardClause, languageClasses, languageFunctions, languageImports, languageNestings, languageSymbol, OTHER_CLASSES, OTHER_FUNCTIONS } from "./language-facts.ts";
 export { grammarOf } from "./languages.ts";
-
-export type { Node };
 
 // The vendored d.ts declares the ambient module "web-tree-sitter". Initialization and runtime
 // loading belong to assets.ts; no core module imports the vendored executable.
@@ -18,13 +16,26 @@ let wts: ParserRuntime | null = null;
 
 export interface Parsed { rel: string; text: string; root: Node }
 
-let grammarBytes: ((g: Grammar) => Uint8Array) | null = null;
-const parsers = new Map<Grammar, Parser>();
-const treeGrammars = new WeakMap<Tree, Grammar>();
+// The runtime functions one walk over a tree needs, as its WASM module exports them. The cursor of the
+// runtime copies its state in and out of WASM memory around each call; a loop that owns the only
+// cursor leaves the state where it is, and a node then costs a fraction of the time.
+type Call = (tree: number) => number;
+export interface TreeCalls {
+  _ts_tree_root_node_wasm: Call; _ts_node_descendant_count_wasm: Call; _ts_tree_cursor_new_wasm: Call; _ts_tree_cursor_delete_wasm: Call;
+  _ts_tree_cursor_goto_first_child_wasm: Call; _ts_tree_cursor_goto_next_sibling_wasm: Call; _ts_tree_cursor_goto_parent_wasm: Call;
+  _ts_tree_cursor_current_node_type_id_wasm: Call; _ts_tree_cursor_current_field_id_wasm: Call;
+  _ts_tree_cursor_start_index_wasm: Call; _ts_tree_cursor_end_index_wasm: Call;
+}
 
-export function setGrammars(runtime: ParserRuntime, load: (g: Grammar) => Uint8Array): void {
+let grammarBytes: ((g: Grammar) => Uint8Array) | null = null;
+let calls: TreeCalls | null = null;
+const parsers = new Map<Grammar, Parser>();
+
+// `exports` are those of the module that `runtime` runs on; without them the last ones stay.
+export function setGrammars(runtime: ParserRuntime, load: (g: Grammar) => Uint8Array, exports: TreeCalls | null = calls): void {
   wts = runtime;
   grammarBytes = load;
+  calls = exports;
   parsers.clear();
   grammarInfos.clear();
 }
@@ -67,68 +78,34 @@ export function parse(rel: string, text: string): Parsed {
   const source = sfcScript(rel, text);
   const tree = parserFor(g).parse(source);
   if (!tree) throw new Error(`${rel}: parse returned no tree`);
-  treeGrammars.set(tree, g);
-  return { rel, text: source, root: tree.rootNode };
+  return { rel, text: source, root: new Node(new SourceTree(tree, g, source), 0) };
 }
 
-// One plain-record pass over a parsed tree. Pattern matching and TypeScript facts read these records
-// instead of crossing the WASM boundary for every field, child and parent lookup.
-export interface Rec {
-  src: string; kind: number; named: boolean;
-  start: number; end: number; order: number; parent: Rec | null; children: Rec[]; field: number;
-}
-const EMPTY_CHILDREN: Rec[] = [];
-const recNativeNodes = new WeakMap<Rec, Node>();
-const recRootNodes = new WeakMap<Rec, Node>();
-const recKindIndexes = new WeakMap<Rec, Rec[][]>();
-export function recKindIndex(root: Rec): Rec[][] {
-  return recKindIndexes.get(root)!;
-}
-interface GrammarInfo { types: (string | undefined)[]; named: Uint8Array; fields: Map<string, number | null>; kinds: Map<string, number | null>; fieldParents: Set<number> | null }
+const ERROR_KIND = 65535;
+interface GrammarInfo { language: Language; types: (string | undefined)[]; named: Uint8Array; fields: Map<string, number>; kinds: Map<string, number[]>; extras: Set<number> }
 const grammarInfos = new Map<Grammar, GrammarInfo>();
-const recTrees = new WeakMap<Parsed, Rec>();
-const REC_FIELD_PARENTS = [
-  "for_statement", "for_in_statement", "if_statement", "required_parameter", "optional_parameter", "pair_pattern",
-  "object_assignment_pattern", "assignment_pattern", "generic_type", "property_signature", "arrow_function",
-  "function_declaration", "generator_function_declaration", "function_expression", "generator_function",
-  "method_definition", "pair", "variable_declarator", "class_declaration", "abstract_class_declaration", "class",
-  "public_field_definition", "internal_module", "module", "interface_declaration", "type_alias_declaration",
-  "enum_declaration", "import_statement", "export_statement", "import_require_clause", "import_specifier",
-  "call_expression", "member_expression", "subscript_expression", "assignment_expression", "binary_expression",
-  "unary_expression", "await_expression", "parenthesized_expression", "ternary_expression", "type_annotation",
-  "type_arguments", "catch_clause", "try_statement", "object_pattern", "array_pattern", "rest_pattern",
-  "statement_block", "computed_property_name", "expression_statement", "return_statement", "new_expression",
-];
 
 function grammarInfo(g: Grammar): GrammarInfo {
   let info = grammarInfos.get(g);
   if (!info) {
-    const lang = parserFor(g).language;
-    if (!lang) throw new Error("parserFor returned no language");
-    const named = new Uint8Array(lang.types.length);
-    for (let id = 0; id < named.length; id++) named[id] = lang.nodeTypeIsNamed(id) ? 1 : 0;
-    const fieldParents = g === "typescript" || g === "tsx"
-      ? new Set(REC_FIELD_PARENTS.flatMap((name) => { const id = lang.idForNodeType(name, true); return id === null || id <= 0 ? [] : [id]; }))
-      : null;
-    info = { types: lang.types, named, fields: new Map(), kinds: new Map(), fieldParents };
+    const language = parserFor(g).language;
+    if (!language) throw new Error("parserFor returned no language");
+    const { types, fields } = language, named = new Uint8Array(types.length), kinds = new Map<string, number[]>();
+    for (let id = 0; id < types.length; id++) {
+      named[id] = language.nodeTypeIsNamed(id) ? 1 : 0;
+      const ids = kinds.get(types[id]!);
+      if (ids) ids.push(id); else kinds.set(types[id]!, [id]);
+    }
+    kinds.set("ERROR", [ERROR_KIND]);
+    info = { language, types, named, kinds, fields: new Map(fields.flatMap((name, id) => name && id ? [[name, id] as const] : [])),
+      extras: new Set(["comment", "html_comment", "line_comment", "block_comment", "line_continuation"].flatMap((name) => kinds.get(name) ?? [])) };
     grammarInfos.set(g, info);
   }
   return info;
 }
 
-function fieldIdOf(g: Grammar, name: string): number | null {
-  const info = grammarInfo(g);
-  if (!info.fields.has(name)) info.fields.set(name, parserFor(g).language!.fieldIdForName(name));
-  return info.fields.get(name)!;
-}
-
-function kindIdOf(g: Grammar, name: string): number | null {
-  const info = grammarInfo(g);
-  if (!info.kinds.has(name)) {
-    const id = parserFor(g).language!.idForNodeType(name, true);
-    info.kinds.set(name, id !== null && id > 0 ? id : null);
-  }
-  return info.kinds.get(name)!;
+export function languageOf(g: Grammar): Language {
+  return grammarInfo(g).language;
 }
 
 function lineStartsOf(text: string): number[] {
@@ -146,99 +123,257 @@ function rowAt(starts: number[], index: number): number {
   return lo;
 }
 
-export function recTree(p: Parsed): Rec {
-  const cached = recTrees.get(p);
-  if (cached) return cached;
-  const g = grammarOf(p.rel);
-  if (!g) throw new Error(`${p.rel}: no grammar for this extension`);
-  const info = grammarInfo(g), cursor = p.root.walk(), index: Rec[][] = [];
-  try {
-    let order = 0;
-    const make = (parent: Rec | null): Rec => {
-      const kind = cursor.nodeTypeId, named = info.named[kind] === 1;
-      const start = cursor.startIndex, end = cursor.endIndex;
-      const field = named && parent !== null && info.fieldParents?.has(parent.kind) ? cursor.currentFieldId : 0;
-      const r: Rec = { src: p.text, kind, named, start, end, order: order++, parent, children: EMPTY_CHILDREN, field };
-      (index[kind] ??= []).push(r);
-      if (parent) {
-        if (parent.children === EMPTY_CHILDREN) parent.children = [r]; else parent.children.push(r);
+const NO_NODES = new Uint32Array(0);
+
+// A parsed file as columns of numbers. A node is its position in the pre-order of the tree, so its
+// parent comes before it and its descendants are the positions up to next[node]. One walk copies the
+// tree out of WASM memory: 19 bytes for each node, and no later question about a node crosses the
+// boundary. The walk waits until something asks: most files of most rule sets need only the parser.
+export class SourceTree {
+  size = 0;
+  kind = new Uint16Array(0);
+  field = new Uint8Array(0);
+  start = NO_NODES;
+  end = NO_NODES;
+  next = NO_NODES;
+  parent = new Int32Array(0);
+  readonly info: GrammarInfo;
+  private sorted: { nodes: Uint32Array; from: Uint32Array } | null = null;
+  private lines: number[] | null = null;
+  private readonly memos = new Map<object, unknown>();
+
+  constructor(private runtime: Tree | null, readonly grammar: Grammar, readonly text: string) {
+    this.info = grammarInfo(grammar);
+  }
+
+  // The tree in WASM memory. A walked tree answers without it.
+  get native(): Tree {
+    if (!this.runtime) throw new Error("the syntax tree was deleted");
+    return this.runtime;
+  }
+
+  get alive(): boolean {
+    return this.runtime !== null;
+  }
+
+  delete(): void {
+    this.runtime?.delete();
+    this.runtime = null;
+  }
+
+  walked(): this {
+    if (this.size === 0) this.walk();
+    return this;
+  }
+
+  private walk(): void {
+    if (!calls) throw new Error("ts.setGrammars got no tree calls");
+    const { _ts_tree_cursor_goto_first_child_wasm: child, _ts_tree_cursor_goto_next_sibling_wasm: sibling, _ts_tree_cursor_goto_parent_wasm: up,
+      _ts_tree_cursor_current_node_type_id_wasm: kindOf, _ts_tree_cursor_current_field_id_wasm: fieldOf,
+      _ts_tree_cursor_start_index_wasm: startOf, _ts_tree_cursor_end_index_wasm: endOf } = calls;
+    const tree = (this.native as unknown as { 0: number })[0];
+    calls._ts_tree_root_node_wasm(tree);
+    const size = calls._ts_node_descendant_count_wasm(tree);
+    const kind = new Uint16Array(size), field = new Uint8Array(size), parent = new Int32Array(size);
+    const start = new Uint32Array(size), end = new Uint32Array(size), next = new Uint32Array(size);
+    calls._ts_tree_root_node_wasm(tree);
+    calls._ts_tree_cursor_new_wasm(tree);
+    let count = 0, at = -1;
+    do {
+      kind[count] = kindOf(tree);
+      field[count] = fieldOf(tree);
+      start[count] = startOf(tree);
+      end[count] = endOf(tree);
+      parent[count] = at;
+      at = count++;
+      if (child(tree) === 1) continue;
+      while (at >= 0) {
+        next[at] = count;
+        at = parent[at]!;
+        if (at < 0 || sibling(tree) === 1) break;
+        up(tree);
       }
-      return r;
-    };
-    const root = make(null);
-    recRootNodes.set(root, p.root);
-    recKindIndexes.set(root, index);
-    let at = root;
-    for (;;) {
-      if (cursor.gotoFirstChild()) { at = make(at); continue; }
-      while (!cursor.gotoNextSibling()) {
-        if (!cursor.gotoParent()) { recTrees.set(p, root); return root; }
-        at = at.parent!;
-      }
-      at = make(at.parent!);
+    } while (at >= 0);
+    calls._ts_tree_cursor_delete_wasm(tree);
+    if (count !== size) throw new Error(`the walk read ${count} of ${size} nodes`);
+    Object.assign(this, { size, kind, field, start, end, next, parent });
+  }
+
+  // The line starts, for the row of an index.
+  get starts(): number[] {
+    return this.lines ??= lineStartsOf(this.text);
+  }
+
+  row(index: number): number {
+    return rowAt(this.starts, index);
+  }
+
+  type(node: number): string {
+    return this.info.types[this.kind[node]!] ?? "ERROR";
+  }
+
+  isNamed(node: number): boolean {
+    return this.info.named[this.kind[node]!] === 1;
+  }
+
+  textOf(node: number): string {
+    return this.text.slice(this.start[node], this.end[node]);
+  }
+
+  // Every node of one kind, in pre-order.
+  ofKind(kind: number): Uint32Array {
+    if (!this.sorted) {
+      // A counting sort of the nodes by kind; ERROR takes the slot after the last kind.
+      const last = this.info.types.length, from = new Uint32Array(last + 2), nodes = new Uint32Array(this.size), column = this.kind;
+      for (let at = 0; at < column.length; at++) from[Math.min(column[at]!, last) + 1]!++;
+      for (let slot = 1; slot < from.length; slot++) from[slot]! += from[slot - 1]!;
+      const free = from.slice();
+      for (let at = 0; at < column.length; at++) nodes[free[Math.min(column[at]!, last)]!++] = at;
+      this.sorted = { nodes, from };
     }
-  } finally {
-    cursor.delete();
+    const { nodes, from } = this.sorted, slot = Math.min(kind, from.length - 2);
+    return from[slot] === from[slot + 1] ? NO_NODES : nodes.subarray(from[slot], from[slot + 1]);
+  }
+
+  // Every node of these kinds from `root` down, in pre-order.
+  ofKinds(kinds: readonly number[], root = 0): number[] {
+    const out: number[] = [], stop = this.next[root]!;
+    let sources = 0;
+    for (const kind of kinds) {
+      const list = this.ofKind(kind), before = out.length;
+      for (let i = root === 0 ? 0 : lowerBound(list, root); i < list.length && list[i]! < stop; i++) out.push(list[i]!);
+      if (out.length > before) sources++;
+    }
+    return sources > 1 ? out.sort((a, b) => a - b) : out;
+  }
+
+  // The nodes with one of these type names from `root` down. named: without the tokens of the same
+  // name, such as the `class` keyword.
+  ofTypes(names: readonly string[], named: boolean, root = 0): number[] {
+    const { info } = this;
+    const kinds = new Set(names.flatMap((name) => info.kinds.get(name) ?? []));
+    return this.ofKinds(named ? [...kinds].filter((kind) => info.named[kind] === 1) : [...kinds], root);
+  }
+
+  fieldChild(node: number, field: number): number {
+    const { next, field: fields } = this;
+    for (let at = node + 1, stop = next[node]!; at < stop; at = next[at]!) if (fields[at] === field) return at;
+    return -1;
+  }
+
+  children(node: number): number[] {
+    const out: number[] = [], { next } = this;
+    for (let at = node + 1, stop = next[node]!; at < stop; at = next[at]!) out.push(at);
+    return out;
+  }
+
+  // A node the parser accepted without a place in the grammar: a comment, or skipped text.
+  isExtra(node: number): boolean {
+    const kind = this.kind[node]!;
+    return kind === ERROR_KIND ? this.runtimeNode(node).isExtra : this.info.extras.has(kind);
+  }
+
+  runtimeNode(node: number): RuntimeNode {
+    const parent = this.parent[node] ?? -1;
+    if (parent < 0) return this.native.rootNode;
+    let index = 0;
+    for (let at = parent + 1; at < node; at = this.next[at]!) index++;
+    return this.runtimeNode(parent).child(index)!;
+  }
+
+  // What one owner (a rule, a measure) remembers about this tree. It goes away with the tree.
+  memo<T>(owner: object, make: () => T): T {
+    let found = this.memos.get(owner) as T | undefined;
+    if (found === undefined) this.memos.set(owner, found = make());
+    return found;
   }
 }
 
-export function recNative(r: Rec): Node {
-  const cached = recNativeNodes.get(r);
-  if (cached) return cached;
-  const n = r.parent ? recNative(r.parent).child(r.parent.children.indexOf(r))! : recRootNodes.get(r)!;
-  recNativeNodes.set(r, n);
-  return n;
+function lowerBound(sorted: ArrayLike<number>, x: number): number {
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid]! < x) lo = mid + 1; else hi = mid;
+  }
+  return lo;
 }
 
-export function forgetRecTree(p: Parsed): Rec | null {
-  const root = recTrees.get(p) ?? null;
-  recTrees.delete(p);
-  recScans.delete(p);
-  recCodePrefixes.delete(p);
-  if (root) recKindIndexes.delete(root);
-  return root;
-}
+// One node of a SourceTree, with the names and the answers of the runtime's own Node.
+export class Node {
+  private kids: Node[] | null = null;
+  private namedKids: Node[] | null = null;
 
-function recType(r: Rec, info: GrammarInfo): string {
-  return info.types[r.kind] ?? "ERROR";
-}
+  constructor(readonly tree: SourceTree, readonly id: number) {}
 
-function recText(r: Rec): string {
-  return r.src.slice(r.start, r.end);
-}
+  get type(): string { return this.tree.walked().type(this.id); }
+  get isNamed(): boolean { const { tree, id } = this; return tree.walked().isNamed(id) || tree.kind[id] === ERROR_KIND; }
+  get hasError(): boolean { return this.tree.runtimeNode(this.id).hasError; }
+  get startIndex(): number { return this.tree.walked().start[this.id]!; }
+  get endIndex(): number { return this.tree.walked().end[this.id]!; }
+  get startPosition(): { row: number; column: number } { return this.position(this.startIndex); }
+  get endPosition(): { row: number; column: number } { return this.position(this.endIndex); }
+  get text(): string { return this.tree.walked().textOf(this.id); }
+  get parent(): Node | null { return this.at(this.tree.walked().parent[this.id]!); }
+  get children(): Node[] { return this.kids ??= this.tree.walked().children(this.id).map((id) => new Node(this.tree, id)); }
+  get namedChildren(): Node[] { return this.namedKids ??= this.children.filter((child) => child.isNamed); }
 
-function recLine(r: Rec, starts: number[]): number {
-  return rowAt(starts, r.start) + 1;
-}
+  get nextNamedSibling(): Node | null {
+    const { tree, id } = this, parent = tree.walked().parent[id]!;
+    for (let at = tree.next[id]!; parent >= 0 && at < tree.next[parent]!; at = tree.next[at]!) {
+      const sibling = new Node(tree, at);
+      if (sibling.isNamed) return sibling;
+    }
+    return null;
+  }
 
-function recField(r: Rec, name: string, g: Grammar): Rec | null {
-  const id = fieldIdOf(g, name);
-  if (id === null) return null;
-  for (const child of r.children) if (child.field === id) return child;
-  return null;
-}
+  childForFieldName(name: string): Node | null {
+    const { tree, id } = this, field = tree.info.fields.get(name);
+    return field === undefined ? null : this.at(tree.walked().fieldChild(id, field));
+  }
 
-function recWalk(root: Rec, visit: (r: Rec) => void): void {
-  const stack: Rec[] = [root];
-  while (stack.length) {
-    const r = stack.pop()!;
-    visit(r);
-    const kids = r.children;
-    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]!);
+  childrenForFieldName(name: string): Node[] {
+    const { tree, id } = this, field = tree.info.fields.get(name);
+    return field === undefined ? [] : tree.walked().children(id).filter((at) => tree.field[at] === field).map((at) => new Node(tree, at));
+  }
+
+  // Tokens of the same name count too ("class", "import").
+  descendantsOfType(types: string | string[]): Node[] {
+    const { tree, id } = this;
+    // The runtime leaves out a node that ends at the first character of the file.
+    return tree.walked().ofTypes(typeof types === "string" ? [types] : types, false, id).filter((at) => tree.end[at]! > 0).map((at) => new Node(tree, at));
+  }
+
+  walk(): TreeCursor { return this.tree.runtimeNode(this.id).walk(); }
+  toString(): string { return this.tree.runtimeNode(this.id).toString(); }
+
+  private at(id: number): Node | null { return id < 0 ? null : new Node(this.tree, id); }
+
+  private position(index: number): { row: number; column: number } {
+    const row = this.tree.row(index);
+    return { row, column: index - this.tree.starts[row]! };
   }
 }
 
-function recMembers(r: Rec, info: GrammarInfo): Rec[] {
-  return r.children.filter((c) => c.named && recType(c, info) !== "comment");
+function fieldOf(t: SourceTree, node: number, name: string): number {
+  const id = t.info.fields.get(name);
+  return id === undefined || node < 0 ? -1 : t.fieldChild(node, id);
 }
 
-function recNamedChildren(r: Rec): Rec[] {
-  return r.children.filter((c) => c.named);
+function firstField(t: SourceTree, node: number, ...names: string[]): number {
+  for (const name of names) {
+    const found = fieldOf(t, node, name);
+    if (found >= 0) return found;
+  }
+  return -1;
 }
 
-// descendantsOfType matches anonymous tokens of the same name too ("class", "import").
+function memberIds(t: SourceTree, node: number): number[] {
+  return t.children(node).filter((at) => t.isNamed(at) && t.type(at) !== "comment");
+}
+
+// The nodes of these type names, without the tokens of the same name.
 function descendants(n: Node, kinds: string[]): Node[] {
-  return n.descendantsOfType(kinds).filter((d) => d.isNamed);
+  return n.tree.walked().ofTypes(kinds, true, n.id).map((id) => new Node(n.tree, id));
 }
 
 function members(n: Node): Node[] {
@@ -256,16 +391,16 @@ function lineOf(n: Node): number {
 // spot in an ERROR that starts many lines above), clamped to the window. 1-based.
 export function errorIn(p: Parsed, window: [number, number] | null): number | null {
   const [from, to] = window ?? [0, p.text.length];
-  const visit = (n: Node): number | null => {
+  const visit = (n: RuntimeNode): number | null => {
     if (!n.hasError || n.startIndex > to || n.endIndex < from) return null;
     for (const c of n.children) {
       const line = visit(c);
       if (line !== null) return line;
     }
     if (!n.isError && !n.isMissing) return null;
-    return n.startIndex >= from ? lineOf(n) : p.text.slice(0, from).split("\n").length;
+    return n.startIndex >= from ? n.startPosition.row + 1 : p.text.slice(0, from).split("\n").length;
   };
-  return visit(p.root);
+  return visit(p.root.tree.runtimeNode(p.root.id));
 }
 
 const FUNCTION_KINDS = [
@@ -279,34 +414,35 @@ const CONTROL_KINDS = ["if_statement", "for_statement", "for_in_statement", "whi
 export function nestings(p: Parsed): { symbol: string; line: number; measured: number; own: null }[] {
   if (grammarOf(p.rel) === "rust") return rustNestings(p);
   if (["python", "go"].includes(grammarOf(p.rel)!)) return languageNestings(p);
-  return recNestings(p);
+  return scriptNestings(p);
 }
 
-const REC_EXIT_KINDS = new Set(["return_statement", "continue_statement", "break_statement", "throw_statement", "raise_statement", "return_expression", "continue_expression", "break_expression"]);
-const REC_COMMENT_KINDS = new Set(["comment", "line_comment", "block_comment"]);
-const REC_LOOP_KINDS = new Set(["for_statement", "for_in_statement", "while_statement", "do_statement", "for_expression", "while_expression", "loop_expression"]);
-const REC_BRANCH_KINDS = new Set(["if_statement", "if_expression", "switch_statement", "try_statement", "with_statement", "match_statement", "match_expression", "select_statement", "expression_switch_statement", "type_switch_statement"]);
-const REC_FUNCTION_BOUNDARY = new Set([...OTHER_FUNCTIONS, ...FUNCTION_KINDS, "function_item", "function_signature_item", "closure_expression"]);
+const EXIT_KINDS = new Set(["return_statement", "continue_statement", "break_statement", "throw_statement", "raise_statement", "return_expression", "continue_expression", "break_expression"]);
+const COMMENT_KINDS = new Set(["comment", "line_comment", "block_comment"]);
+const LOOP_KINDS = new Set(["for_statement", "for_in_statement", "while_statement", "do_statement", "for_expression", "while_expression", "loop_expression"]);
+const BRANCH_KINDS = new Set(["if_statement", "if_expression", "switch_statement", "try_statement", "with_statement", "match_statement", "match_expression", "select_statement", "expression_switch_statement", "type_switch_statement"]);
+const FUNCTION_BOUNDARY = new Set([...OTHER_FUNCTIONS, ...FUNCTION_KINDS, "function_item", "function_signature_item", "closure_expression"]);
 
-function recOnlyExit(node: Rec | null, info: GrammarInfo): boolean {
-  if (!node) return false;
-  if (REC_EXIT_KINDS.has(recType(node, info))) return true;
-  const named = node.children.filter((c) => c.named && !REC_COMMENT_KINDS.has(recType(c, info)));
-  return named.length === 1 && recOnlyExit(named[0] ?? null, info);
+// The functions below take a tree and the position of a node in it; -1 stands for no node.
+function onlyExit(t: SourceTree, node: number): boolean {
+  if (node < 0) return false;
+  if (EXIT_KINDS.has(t.type(node))) return true;
+  const named = t.children(node).filter((c) => t.isNamed(c) && !COMMENT_KINDS.has(t.type(c)));
+  return named.length === 1 && onlyExit(t, named[0]!);
 }
 
-function recGuard(node: Rec | null, info: GrammarInfo, g: Grammar): boolean {
-  if (!node) return false;
-  const type = recType(node, info);
+function isGuard(t: SourceTree, node: number): boolean {
+  const type = t.type(node);
   if (type !== "if_statement" && type !== "if_expression") return false;
-  if (recField(node, "alternative", g)) return false;
-  if (!recOnlyExit(recField(node, "consequence", g) ?? recField(node, "body", g), info)) return false;
-  if (exitsAhead(node, info)) return true;
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    const pt = recType(parent, info);
-    if (REC_FUNCTION_BOUNDARY.has(pt)) return true;
-    if (REC_LOOP_KINDS.has(pt)) return true;
-    if (REC_BRANCH_KINDS.has(pt)) return false;
+  if (fieldOf(t, node, "alternative") >= 0) return false;
+  const consequence = fieldOf(t, node, "consequence");
+  if (!onlyExit(t, consequence >= 0 ? consequence : fieldOf(t, node, "body"))) return false;
+  if (exitsAhead(t, node)) return true;
+  for (let parent = t.parent[node]!; parent >= 0; parent = t.parent[parent]!) {
+    const kind = t.type(parent);
+    if (FUNCTION_BOUNDARY.has(kind)) return true;
+    if (LOOP_KINDS.has(kind)) return true;
+    if (BRANCH_KINDS.has(kind)) return false;
   }
   return true;
 }
@@ -314,156 +450,125 @@ function recGuard(node: Rec | null, info: GrammarInfo, g: Grammar): boolean {
 const EXIT_BLOCKS = new Set(["statement_block", "switch_case", "switch_default"]);
 // Inside another branch, an exit is a guard when more code of its block or case follows it.
 // As the last step of the branch it is the innermost level of the nesting.
-function exitsAhead(node: Rec, info: GrammarInfo): boolean {
-  const block = node.parent;
-  if (block === null || !EXIT_BLOCKS.has(recType(block, info))) return false;
-  return block.children.findLast((c) => c.named && recType(c, info) !== "comment") !== node;
+function exitsAhead(t: SourceTree, node: number): boolean {
+  const block = t.parent[node]!;
+  if (block < 0 || !EXIT_BLOCKS.has(t.type(block))) return false;
+  for (let at = t.next[node]!; at < t.next[block]!; at = t.next[at]!) if (t.isNamed(at) && t.type(at) !== "comment") return true;
+  return false;
 }
 
 // `else if`: the head of the chain already reports the depth that every branch shares.
-function continuesChain(node: Rec, info: GrammarInfo): boolean {
-  return recType(node, info) === "if_statement" && node.parent !== null && recType(node.parent, info) === "else_clause";
+function continuesChain(t: SourceTree, node: number): boolean {
+  const parent = t.parent[node]!;
+  return t.type(node) === "if_statement" && parent >= 0 && t.type(parent) === "else_clause";
 }
 
-function recNestings(p: Parsed): { symbol: string; line: number; measured: number; own: null }[] {
-  const { g, info, starts, controls } = recScan(p);
+function scriptNestings(p: Parsed): { symbol: string; line: number; measured: number; own: null }[] {
+  const { t, controls } = scanOf(p);
   const out: { symbol: string; line: number; measured: number; own: null }[] = [];
   for (const node of controls) {
-    if (recGuard(node, info, g) || continuesChain(node, info)) continue;
+    if (isGuard(t, node) || continuesChain(t, node)) continue;
     let depth = 1, child = node;
-    for (let parent = node.parent; parent !== null && !FUNCTION_KINDS.includes(recType(parent, info)); parent = parent.parent) {
-      const ct = recType(child, info), pt = recType(parent, info);
-      const chain = ct === "if_statement" || (ct === "else_clause" && child.children.some((n) => n.named && recType(n, info) === "if_statement"));
-      if (CONTROL_KINDS.includes(pt) && !(chain && pt === "if_statement" && recField(parent, "alternative", g) === child) && !recGuard(parent, info, g)) depth++;
+    for (let parent = t.parent[node]!; parent >= 0 && !FUNCTION_KINDS.includes(t.type(parent)); parent = t.parent[parent]!) {
+      const inner = t.type(child), outer = t.type(parent);
+      const chain = inner === "if_statement" || (inner === "else_clause" && t.children(child).some((c) => t.type(c) === "if_statement"));
+      if (CONTROL_KINDS.includes(outer) && !(chain && outer === "if_statement" && fieldOf(t, parent, "alternative") === child) && !isGuard(t, parent)) depth++;
       child = parent;
     }
-    out.push({ symbol: recSymbolOf(node, info, g), line: recLine(node, starts), measured: depth, own: null });
+    out.push({ symbol: symbolAt(t, node), line: t.row(t.start[node]!) + 1, measured: depth, own: null });
   }
   return out;
 }
 
-const recCodePrefixes = new WeakMap<Parsed, number[]>();
-interface RecScan {
-  g: Grammar; info: GrammarInfo; root: Rec; starts: number[]; comments: Rec[]; statements: number[];
-  functions: Rec[]; controls: Rec[]; importNodes: Rec[]; calls: boolean;
-}
-const recScans = new WeakMap<Parsed, RecScan>();
+interface Scan { t: SourceTree; statements: number[]; functions: number[]; controls: number[]; importNodes: number[] }
 
-function recNodesOfKinds(root: Rec, g: Grammar, names: readonly string[]): Rec[] {
-  const index = recKindIndex(root), out: Rec[] = [];
-  for (const name of names) {
-    const id = kindIdOf(g, name);
-    const list = id === null ? undefined : index[id];
-    if (list) for (const r of list) out.push(r);
-  }
-  return out.length <= 1 ? out : out.sort((a, b) => a.order - b.order);
-}
-
-function recScan(p: Parsed): RecScan {
-  const cached = recScans.get(p);
-  if (cached) return cached;
-  const g = grammarOf(p.rel)!, info = grammarInfo(g), root = recTree(p);
-  const calls = /\brequire\b|\bimport\s*(?:\(|`|\/\*|\/\/)/.test(p.text);
-  const forHeaders = new Set<Rec>();
-  for (const node of recNodesOfKinds(root, g, ["for_statement"])) {
-    const body = recField(node, "body", g);
-    for (const c of node.children) if (c.named && c !== body) forHeaders.add(c);
-  }
-  const statements = recNodesOfKinds(root, g, STATEMENT_KINDS).filter((r) => !forHeaders.has(r)).map((r) => r.start);
-  const importKinds = calls ? ["import_statement", "export_statement", "call_expression"] : ["import_statement", "export_statement"];
-  const scan: RecScan = {
-    g, info, root, starts: lineStartsOf(p.text), comments: recNodesOfKinds(root, g, ["comment"]),
-    statements, functions: recNodesOfKinds(root, g, FUNCTION_KINDS), controls: recNodesOfKinds(root, g, CONTROL_KINDS),
-    importNodes: recNodesOfKinds(root, g, importKinds), calls,
-  };
-  recScans.set(p, scan);
-  return scan;
-}
-
-function recCodeLinePrefix(p: Parsed, scan: RecScan): number[] {
-  const cached = recCodePrefixes.get(p);
-  if (cached) return cached;
-  let stripped = "", at = 0;
-  for (const r of scan.comments) {
-    stripped += p.text.slice(at, r.start) + p.text.slice(r.start, r.end).replace(/[^\n]/g, " ");
-    at = r.end;
-  }
-  stripped += p.text.slice(at);
-  const prefix = [0];
-  let total = 0;
-  for (const row of stripped.split("\n")) prefix.push(total += /\S/.test(row) ? 1 : 0);
-  recCodePrefixes.set(p, prefix);
-  return prefix;
-}
-
-function recWidth(n: Rec | null, info: GrammarInfo, g: Grammar): number {
-  if (!n) return 0;
-  switch (recType(n, info)) {
-    case "required_parameter": case "optional_parameter": {
-      const pattern = recField(n, "pattern", g) ?? recField(n, "name", g);
-      const type = recField(n, "type", g);
-      if (pattern && recType(pattern, info) === "this") return 0;
-      return Math.max(namedType(type, info) ? 1 : recWidth(pattern, info, g), recWidth(type, info, g));
+// What the measures of a TypeScript or JavaScript file share. One object per tree.
+const SCAN = {}, CODE_LINES = {}, SYMBOLS = {};
+function scanOf(p: Parsed): Scan {
+  const t = p.root.tree.walked();
+  return t.memo(SCAN, () => {
+    const calls = /\brequire\b|\bimport\s*(?:\(|`|\/\*|\/\/)/.test(p.text);
+    const forHeaders = new Set<number>();
+    for (const node of t.ofTypes(["for_statement"], true)) {
+      const body = fieldOf(t, node, "body");
+      for (const c of t.children(node)) if (t.isNamed(c) && c !== body) forHeaders.add(c);
     }
-    case "type_annotation": return recWidth(recMembers(n, info)[0] ?? null, info, g);
-    case "property_signature": return Math.max(1, recWidth(recField(n, "type", g), info, g));
-    case "pair_pattern": return recWidth(recField(n, "value", g), info, g);
-    case "object_assignment_pattern": case "assignment_pattern": return recWidth(recField(n, "left", g), info, g);
-    case "parenthesized_type": return recWidth(recMembers(n, info)[0] ?? null, info, g);
-    case "union_type": return Math.max(1, ...recMembers(n, info).map((m) => recWidth(m, info, g)));
+    return {
+      t, statements: t.ofTypes(STATEMENT_KINDS, true).filter((node) => !forHeaders.has(node)).map((node) => t.start[node]!),
+      functions: t.ofTypes(FUNCTION_KINDS, true), controls: t.ofTypes(CONTROL_KINDS, true),
+      importNodes: t.ofTypes(calls ? ["import_statement", "export_statement", "call_expression"] : ["import_statement", "export_statement"], true),
+    };
+  });
+}
+
+function widthOf(t: SourceTree, node: number): number {
+  if (node < 0) return 0;
+  switch (t.type(node)) {
+    case "required_parameter": case "optional_parameter": {
+      const pattern = firstField(t, node, "pattern", "name");
+      const type = fieldOf(t, node, "type");
+      if (pattern >= 0 && t.type(pattern) === "this") return 0;
+      return Math.max(namedType(t, type) ? 1 : widthOf(t, pattern), widthOf(t, type));
+    }
+    case "type_annotation": return widthOf(t, memberIds(t, node)[0] ?? -1);
+    case "property_signature": return Math.max(1, widthOf(t, fieldOf(t, node, "type")));
+    case "pair_pattern": return widthOf(t, fieldOf(t, node, "value"));
+    case "object_assignment_pattern": case "assignment_pattern": return widthOf(t, fieldOf(t, node, "left"));
+    case "parenthesized_type": return widthOf(t, memberIds(t, node)[0] ?? -1);
+    case "union_type": return Math.max(1, ...memberIds(t, node).map((m) => widthOf(t, m)));
     case "intersection_type": case "object_pattern": case "array_pattern": case "object_type": case "tuple_type":
-      return recMembers(n, info).reduce((sum, m) => sum + recWidth(m, info, g), 0);
+      return memberIds(t, node).reduce((sum, m) => sum + widthOf(t, m), 0);
     case "generic_type": {
-      const args = recField(n, "type_arguments", g);
-      return Math.max(1, ...(args ? recMembers(args, info).filter((a) => recType(a, info) === "object_type").map((a) => recWidth(a, info, g)) : []));
+      const args = fieldOf(t, node, "type_arguments");
+      return Math.max(1, ...(args >= 0 ? memberIds(t, args).filter((a) => t.type(a) === "object_type").map((a) => widthOf(t, a)) : []));
     }
     default: return 1;
   }
 }
 
 // named: an object of named fields is one input, and a placeholder (`_`, `__`) is none.
-function recNamedWidth(param: Rec, info: GrammarInfo, g: Grammar): number {
-  const pattern = recField(param, "pattern", g) ?? recField(param, "left", g) ?? recField(param, "name", g) ?? param;
-  if (/^_+$/.test(recText(pattern))) return 0;
-  const type = recField(param, "type", g);
-  const shape = type && (recType(type, info) === "type_annotation" ? recMembers(type, info)[0] ?? null : type);
-  if (recType(pattern, info) === "object_pattern" || (shape && ["object_type", "intersection_type", "union_type", "generic_type"].includes(recType(shape, info)))) return 1;
-  return recWidth(param, info, g);
+function namedWidth(t: SourceTree, param: number): number {
+  const found = firstField(t, param, "pattern", "left", "name"), pattern = found >= 0 ? found : param;
+  if (/^_+$/.test(t.textOf(pattern))) return 0;
+  const type = fieldOf(t, param, "type");
+  const shape = type >= 0 && t.type(type) === "type_annotation" ? memberIds(t, type)[0] ?? -1 : type;
+  if (t.type(pattern) === "object_pattern" || (shape >= 0 && ["object_type", "intersection_type", "union_type", "generic_type"].includes(t.type(shape)))) return 1;
+  return widthOf(t, param);
 }
 
 // `{ title, body }: MailProps` is one argument: the inputs already have a named type.
-function namedType(annotation: Rec | null, info: GrammarInfo): boolean {
-  const type = annotation && recMembers(annotation, info)[0];
-  return !!type && ["type_identifier", "nested_type_identifier", "generic_type"].includes(recType(type, info));
+function namedType(t: SourceTree, annotation: number): boolean {
+  const type = annotation < 0 ? undefined : memberIds(t, annotation)[0];
+  return type !== undefined && ["type_identifier", "nested_type_identifier", "generic_type"].includes(t.type(type));
 }
 
-function recParamCount(fn: Rec, info: GrammarInfo, g: Grammar, markupStarts: number[], named = false): number {
-  if (recType(fn, info) === "arrow_function" && recField(fn, "parameter", g)) return 1;
-  const list = recField(fn, "parameters", g);
-  const params = list ? recMembers(list, info) : [];
+function paramCount(t: SourceTree, fn: number, markupStarts: number[], named = false): number {
+  if (t.type(fn) === "arrow_function" && fieldOf(t, fn, "parameter") >= 0) return 1;
+  const list = fieldOf(t, fn, "parameters");
+  const params = list >= 0 ? memberIds(t, list) : [];
   // React calls a component with one props object, so destructuring it is not a choice of arity.
-  const props = params.length === 1 ? recField(params[0]!, "pattern", g) : null;
-  if (props && recType(props, info) === "object_pattern" && (markupStarts[firstAtOrAfter(markupStarts, fn.start)] ?? fn.end) < fn.end) return 1;
-  return params.reduce((sum, param) => sum + (named ? recNamedWidth(param, info, g) : recWidth(param, info, g)), 0);
+  const props = params.length === 1 ? fieldOf(t, params[0]!, "pattern") : -1, end = t.end[fn]!;
+  if (props >= 0 && t.type(props) === "object_pattern" && (markupStarts[lowerBound(markupStarts, t.start[fn]!)] ?? end) < end) return 1;
+  return params.reduce((sum, param) => sum + (named ? namedWidth(t, param) : widthOf(t, param)), 0);
 }
 
 // The parameters belong to a contract that the function cannot change: the called function, the
 // declared type of the variable or of the returned value, or the class that a method overrides.
-function fixedSignature(fn: Rec, info: GrammarInfo, g: Grammar): boolean {
-  let child = fn, parent = fn.parent;
-  if (parent && recType(fn, info) === "method_definition" && recType(parent, info) === "class_body") {
-    const own = fn.children.some((c) => ["private_property_identifier", "static"].includes(recType(c, info)) || (recType(c, info) === "accessibility_modifier" && recText(c) === "private"));
-    return !own && parent.parent !== null && parent.parent.children.some((c) => recType(c, info) === "class_heritage");
+function fixedSignature(t: SourceTree, fn: number): boolean {
+  let child = fn, parent = t.parent[fn]!;
+  if (parent >= 0 && t.type(fn) === "method_definition" && t.type(parent) === "class_body") {
+    const own = t.children(fn).some((c) => ["private_property_identifier", "static"].includes(t.type(c)) || (t.type(c) === "accessibility_modifier" && t.textOf(c) === "private"));
+    return !own && t.parent[parent]! >= 0 && t.children(t.parent[parent]!).some((c) => t.type(c) === "class_heritage");
   }
-  while (parent && TRANSPARENT_KINDS.has(recType(parent, info))) { child = parent; parent = parent.parent; }
-  if (!parent) return false;
-  const type = recType(parent, info);
+  while (parent >= 0 && TRANSPARENT_KINDS.has(t.type(parent))) { child = parent; parent = t.parent[parent]!; }
+  if (parent < 0) return false;
+  const type = t.type(parent);
   if (type === "arguments" || type === "jsx_expression" || type === "satisfies_expression" || type === "as_expression") return true;
-  if (type === "variable_declarator" || type === "public_field_definition") return recField(parent, "type", g) !== null;
-  if (type === "return_statement" || (type === "arrow_function" && recField(parent, "body", g) === child)) {
-    let owner: Rec | null = parent;
-    while (owner && !FUNCTION_KINDS.includes(recType(owner, info))) owner = owner.parent;
-    return owner !== null && (recField(owner, "return_type", g) !== null || fixedSignature(owner, info, g));
+  if (type === "variable_declarator" || type === "public_field_definition") return fieldOf(t, parent, "type") >= 0;
+  if (type === "return_statement" || (type === "arrow_function" && fieldOf(t, parent, "body") === child)) {
+    let owner = parent;
+    while (owner >= 0 && !FUNCTION_KINDS.includes(t.type(owner))) owner = t.parent[owner]!;
+    return owner >= 0 && (fieldOf(t, owner, "return_type") >= 0 || fixedSignature(t, owner));
   }
   return false;
 }
@@ -475,11 +580,11 @@ const TEST_CALL = /^(?:(?:Deno|QUnit|tap|t)\.test|(?:describe|it|test|specify)(?
 // These names also belong to production code (after() of a web framework, a context() helper), so the path decides.
 const TEST_FILE_CALL = /^(?:context|suite|bench|before|after)(?:\.(?:only|skip|todo|concurrent|sequential|each))*\s*(?:$|[(`<])/;
 const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|specs?|e2e|cypress|bench|benchmarks?)\/|(?:^|[./_-])(?:test|spec|cy|e2e|bench)\.[cm]?[jt]sx?$/;
-function testCallback(fn: Rec, info: GrammarInfo, g: Grammar, testFile: boolean): boolean {
-  const call = fn.parent && recType(fn.parent, info) === "arguments" ? fn.parent.parent : null;
-  const callee = call && recField(call, "function", g);
-  if (!callee) return false;
-  const name = callee.src.slice(callee.start, Math.min(callee.end, callee.start + 80));
+function testCallback(t: SourceTree, fn: number, testFile: boolean): boolean {
+  const parent = t.parent[fn]!, call = parent >= 0 && t.type(parent) === "arguments" ? t.parent[parent]! : -1;
+  const callee = fieldOf(t, call, "function");
+  if (callee < 0) return false;
+  const start = t.start[callee]!, name = t.text.slice(start, Math.min(t.end[callee]!, start + 80));
   return TEST_CALL.test(name) || (testFile && TEST_FILE_CALL.test(name));
 }
 
@@ -490,51 +595,50 @@ const DATA_KINDS = new Set([...TABLE_KINDS, "pair", "property_identifier", "comp
 
 // Rows inside a data table or inside markup, which are declarations and not steps of the function.
 // The first and last row stay, and so do the statements inside markup (an event handler).
-function declarativeRows(scan: RecScan, markup: Rec[]): Uint8Array {
-  const { g, info, starts, root } = scan;
-  const rows = new Uint8Array(starts.length);
-  const tables = new Set<Rec>();
+function declarativeRows(t: SourceTree, markup: number[]): Uint8Array {
+  const rows = new Uint8Array(t.starts.length);
+  const tables = new Set<number>();
   // Inner tables come after outer ones, so going backwards each node is read once.
-  for (const table of recNodesOfKinds(root, g, TABLE_KINDS).reverse()) if (onlyData(table, info, tables)) tables.add(table);
-  const blocks = markup.length ? recNodesOfKinds(root, g, ["statement_block"]) : [];
+  for (const table of t.ofTypes(TABLE_KINDS, true).reverse()) if (onlyData(t, table, tables)) tables.add(table);
+  const blocks = markup.length ? t.ofTypes(["statement_block"], true) : [];
   const open: { end: number; declared: boolean }[] = [];
-  for (const node of [...tables, ...markup, ...blocks].sort((a, b) => a.order - b.order)) {
-    while (open.length && open.at(-1)!.end <= node.start) open.pop();
-    const declared = recType(node, info) !== "statement_block";
+  for (const node of [...tables, ...markup, ...blocks].sort((a, b) => a - b)) {
+    while (open.length && open.at(-1)!.end <= t.start[node]!) open.pop();
+    const declared = t.type(node) !== "statement_block";
     if (declared === (open.at(-1)?.declared ?? false)) continue;
-    open.push({ end: node.end, declared });
-    const first = rowAt(starts, node.start), last = rowAt(starts, node.end);
+    open.push({ end: t.end[node]!, declared });
+    const first = t.row(t.start[node]!), last = t.row(t.end[node]!);
     if (declared) rows.fill(1, first + 1, Math.max(first + 1, last));
     else rows.fill(0, first, last + 1);
   }
   return rows;
 }
 
-function onlyData(table: Rec, info: GrammarInfo, tables: Set<Rec>): boolean {
-  const stack = [...table.children];
+function onlyData(t: SourceTree, table: number, tables: Set<number>): boolean {
+  const stack = t.children(table);
   while (stack.length) {
     const node = stack.pop()!;
-    const type = recType(node, info);
-    if (!node.named || tables.has(node)) continue;
+    const type = t.type(node);
+    if (!t.isNamed(node) || tables.has(node)) continue;
     if (TABLE_KINDS.includes(type) || !DATA_KINDS.has(type)) return false;
-    if (type !== "as_expression") for (const child of node.children) stack.push(child);
+    if (type !== "as_expression") for (const child of t.children(node)) stack.push(child);
   }
   return true;
 }
 
-function recFunctions(p: Parsed): FunctionFact[] {
-  const scan = recScan(p), { g, info, starts, statements, functions } = scan;
-  const codeBefore = recCodeLinePrefix(p, scan), testFile = TEST_PATH.test(p.rel);
-  const markup = recNodesOfKinds(scan.root, g, MARKUP_KINDS), markupStarts = markup.map((node) => node.start);
-  const declared = declarativeRows(scan, markup), declaredBefore = [0];
+function scriptFunctions(p: Parsed): FunctionFact[] {
+  const { t, statements, functions } = scanOf(p);
+  const codeBefore = codeLinePrefix(p), testFile = TEST_PATH.test(p.rel);
+  const markup = t.ofTypes(MARKUP_KINDS, true), markupStarts = markup.map((node) => t.start[node]!);
+  const declared = declarativeRows(t, markup), declaredBefore = [0];
   for (let row = 0; row < declared.length; row++) declaredBefore.push(declaredBefore[row]! + (declared[row] ? (codeBefore[row + 1] ?? 0) - (codeBefore[row] ?? 0) : 0));
   return functions.map((fn) => {
-    const startRow = rowAt(starts, fn.start), endRow = rowAt(starts, fn.end);
+    const startRow = t.row(t.start[fn]!), endRow = t.row(t.end[fn]!);
     const code = (codeBefore[endRow + 1] ?? 0) - (codeBefore[startRow] ?? 0) - (declaredBefore[endRow + 1] ?? 0) + (declaredBefore[startRow] ?? 0);
-    const body = recField(fn, "body", g);
-    const count = body ? firstAtOrAfter(statements, body.end) - firstAtOrAfter(statements, body.start) : 0;
-    const params = recParamCount(fn, info, g, markupStarts), named = recParamCount(fn, info, g, markupStarts, true);
-    return { symbol: recSymbolOf(fn, info, g), line: startRow + 1, lines: Math.max(code, count), params, ...(named === params ? {} : { named }), ...(fixedSignature(fn, info, g) ? { callback: true } : {}), ...(testCallback(fn, info, g, testFile) ? { test: true } : {}) };
+    const body = fieldOf(t, fn, "body");
+    const count = body >= 0 ? lowerBound(statements, t.end[body]!) - lowerBound(statements, t.start[body]!) : 0;
+    const params = paramCount(t, fn, markupStarts), named = paramCount(t, fn, markupStarts, true);
+    return { symbol: symbolAt(t, fn), line: startRow + 1, lines: Math.max(code, count), params, ...(named === params ? {} : { named }), ...(fixedSignature(t, fn) ? { callback: true } : {}), ...(testCallback(t, fn, testFile) ? { test: true } : {}) };
   });
 }
 // The "statement" supertype of the grammar, without blocks and empty statements.
@@ -560,32 +664,25 @@ export function functions(p: Parsed): FunctionFact[] {
   const g = grammarOf(p.rel)!;
   if (g === "rust") return rustFunctions(p, codeLinePrefix(p));
   if (g === "python" || g === "go") return languageFunctions(p, codeLinePrefix(p));
-  return recFunctions(p);
-}
-
-function firstAtOrAfter(sorted: number[], x: number): number {
-  let [lo, hi] = [0, sorted.length];
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if ((sorted[mid] ?? x) < x) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
+  return scriptFunctions(p);
 }
 
 // codeBefore[r] = number of rows before row r with code once comments are blanked out.
 function codeLinePrefix(p: Parsed): number[] {
-  let stripped = "";
-  let at = 0;
-  for (const c of descendants(p.root, commentKinds(p.rel))) {
-    stripped += p.text.slice(at, c.startIndex) + p.text.slice(c.startIndex, c.endIndex).replace(/[^\n]/g, " ");
-    at = c.endIndex;
-  }
-  stripped += p.text.slice(at);
-  const prefix = [0];
-  let total = 0;
-  for (const row of stripped.split("\n")) prefix.push(total += /\S/.test(row) ? 1 : 0);
-  return prefix;
+  const t = p.root.tree.walked();
+  return t.memo(CODE_LINES, () => {
+    let stripped = "";
+    let at = 0;
+    for (const c of t.ofTypes(commentKinds(p.rel), true)) {
+      stripped += p.text.slice(at, t.start[c]) + t.textOf(c).replace(/[^\n]/g, " ");
+      at = t.end[c]!;
+    }
+    stripped += p.text.slice(at);
+    const prefix = [0];
+    let total = 0;
+    for (const row of stripped.split("\n")) prefix.push(total += /\S/.test(row) ? 1 : 0);
+    return prefix;
+  });
 }
 
 const CLASS_KINDS = ["class_declaration", "abstract_class_declaration", "class"];
@@ -617,16 +714,6 @@ type Import = CodeImport;
 // One hash per symbol the node itself declares. The name and parameters sit outside the body, so a
 // rename does not change it. An anonymous callback inherits its parent's symbol and is not a second body.
 export function symbolBodies(p: Parsed): Record<string, string> {
-  // Hash a copy. Walking cursors on the live tree drops nodes a later query still holds.
-  const tree = p.root.tree.copy();
-  try {
-    return bodiesOf({ ...p, root: tree.rootNode });
-  } finally {
-    tree.delete();
-  }
-}
-
-function bodiesOf(p: Parsed): Record<string, string> {
   const kinds = grammarOf(p.rel) === "rust" ? RUST_FUNCTIONS : ["python", "go"].includes(grammarOf(p.rel)!) ? [...OTHER_FUNCTIONS, ...OTHER_CLASSES] : [...FUNCTION_KINDS, ...CLASS_KINDS];
   const found = new Map<string, string>();
   for (const n of descendants(p.root, kinds)) {
@@ -655,51 +742,44 @@ function declaresSymbol(n: Node): boolean {
 export function imports(p: Parsed): Import[] {
   if (grammarOf(p.rel) === "rust") return rustImports(p);
   if (["python", "go"].includes(grammarOf(p.rel)!)) return languageImports(p);
-  return recImports(p);
+  return scriptImports(p);
 }
 
-function recImports(p: Parsed): Import[] {
-  const { info, g, starts, importNodes } = recScan(p);
-  const out: Import[] = [];
-  for (const n of importNodes) {
-    const found = recType(n, info) === "call_expression" ? callImportRec(n, info, g, starts) : statementImportRec(n, info, g, starts);
-    if (found) out.push(found);
-  }
-  return out;
+function scriptImports(p: Parsed): Import[] {
+  const { t, importNodes } = scanOf(p);
+  return importNodes.flatMap((n) => (t.type(n) === "call_expression" ? callImport(t, n) : statementImport(t, n)) ?? []);
 }
 
-function recIsRequire(fn: Rec | null, info: GrammarInfo, g: Grammar): boolean {
-  if (!fn) return false;
-  const type = recType(fn, info);
-  if (type === "identifier") return recText(fn) === "require";
+function isRequire(t: SourceTree, fn: number): boolean {
+  if (fn < 0) return false;
+  const type = t.type(fn);
+  if (type === "identifier") return t.textOf(fn) === "require";
   if (type !== "member_expression") return false;
-  const object = recField(fn, "object", g), property = recField(fn, "property", g);
-  return object !== null && property !== null && recText(object) === "module" && recText(property) === "require";
+  const object = fieldOf(t, fn, "object"), property = fieldOf(t, fn, "property");
+  return object >= 0 && property >= 0 && t.textOf(object) === "module" && t.textOf(property) === "require";
 }
 
-function callImportRec(n: Rec, info: GrammarInfo, g: Grammar, starts: number[]): Import | null {
-  const text = recText(n);
-  if (!text.includes("import") && !text.includes("require")) return null;
-  const fn = recField(n, "function", g);
-  const kind = fn && recType(fn, info) === "import" ? "dynamic" : recIsRequire(fn, info, g) ? "require" : null;
-  const args = recField(n, "arguments", g);
-  const arg = args && recType(args, info) === "arguments" ? recMembers(args, info)[0] ?? null : args;
-  return kind ? { ...specOfRec(arg, info), line: recLine(n, starts), kind } : null;
+function callImport(t: SourceTree, n: number): Import | null {
+  const fn = fieldOf(t, n, "function");
+  const kind = fn >= 0 && t.type(fn) === "import" ? "dynamic" : isRequire(t, fn) ? "require" : null;
+  if (!kind) return null;
+  const args = fieldOf(t, n, "arguments");
+  const arg = args >= 0 && t.type(args) === "arguments" ? memberIds(t, args)[0] ?? -1 : args;
+  return { ...specOf(t, arg), line: t.row(t.start[n]!) + 1, kind };
 }
 
-function specOfRec(arg: Rec | null, info: GrammarInfo): { spec: string; literal: boolean } {
-  const type = arg ? recType(arg, info) : null;
-  const literal = type === "string" || (type === "template_string" && !recNamedChildren(arg!).some((c) => recType(c, info) === "template_substitution"));
-  return literal && arg ? { spec: unquoted(recText(arg)), literal } : { spec: arg ? recText(arg) : "", literal: false };
+function specOf(t: SourceTree, arg: number): { spec: string; literal: boolean } {
+  if (arg < 0) return { spec: "", literal: false };
+  const type = t.type(arg), literal = type === "string" || (type === "template_string" && !t.children(arg).some((c) => t.type(c) === "template_substitution"));
+  return { spec: literal ? unquoted(t.textOf(arg)) : t.textOf(arg), literal };
 }
 
-function statementImportRec(n: Rec, info: GrammarInfo, g: Grammar, starts: number[]): Import | null {
-  const clause = recNamedChildren(n).find((c) => recType(c, info) === "import_require_clause");
-  const source = recField(clause ?? n, "source", g);
-  if (!source) return null;
-  const type = recType(n, info);
-  const kind = type === "export_statement" ? "reexport" : clause ? "require" : n.children.some((c) => recType(c, info) === "type") ? "type" : "static";
-  return { spec: unquoted(recText(source)), line: recLine(n, starts), kind, literal: true };
+function statementImport(t: SourceTree, n: number): Import | null {
+  const children = t.children(n), clause = children.find((c) => t.type(c) === "import_require_clause");
+  const source = fieldOf(t, clause ?? n, "source");
+  if (source < 0) return null;
+  const kind = t.type(n) === "export_statement" ? "reexport" : clause !== undefined ? "require" : children.some((c) => t.type(c) === "type") ? "type" : "static";
+  return { spec: unquoted(t.textOf(source)), line: t.row(t.start[n]!) + 1, kind, literal: true };
 }
 
 // The module a quoted specifier names. "\u0066s" and "\x66s" are the module fs to Node and Bun, so
@@ -721,15 +801,7 @@ function unquoted(quoted: string): string {
 export function fileMeasure(p: Parsed): number {
   if (["python", "go", "rust"].includes(grammarOf(p.rel)!)) return 0;
   const code = codeLinePrefix(p).at(-1) ?? 0;
-  return Math.max(code, statementCount(p));
-}
-
-function statementCount(p: Parsed): number {
-  const forHeaderIds = new Set(descendants(p.root, ["for_statement"]).flatMap((f) => {
-    const bodyId = f.childForFieldName("body")?.id;
-    return f.namedChildren.filter((c) => c.id !== bodyId).map((c) => c.id);
-  }));
-  return descendants(p.root, STATEMENT_KINDS).filter((s) => !forHeaderIds.has(s.id)).length;
+  return Math.max(code, scanOf(p).statements.length);
 }
 
 // Distinct public names. Overloads share a name. `export *` is one name per source module.
@@ -811,88 +883,55 @@ const NAMED_SCOPES = new Set([
   "interface_declaration", "type_alias_declaration", "enum_declaration",
 ]);
 
-const recSymbols = new WeakMap<Rec, string>();
-
-function recScopeName(r: Rec, info: GrammarInfo, g: Grammar): string | null {
-  const type = recType(r, info);
+function scopeNameAt(t: SourceTree, node: number): string | null {
+  const type = t.type(node);
   if (!NAMED_SCOPES.has(type)) return null;
-  const name = recField(r, type === "pair" ? "key" : "name", g);
-  if (!name) return null;
-  return type !== "variable_declarator" || recType(name, info) === "identifier" ? recText(name) : null;
+  const name = fieldOf(t, node, type === "pair" ? "key" : "name");
+  if (name < 0) return null;
+  return type !== "variable_declarator" || t.type(name) === "identifier" ? t.textOf(name) : null;
 }
 
-function recSymbolChain(r: Rec, info: GrammarInfo, g: Grammar): string {
-  const hit = recSymbols.get(r);
+function symbolChain(t: SourceTree, node: number, known: Map<number, string>): string {
+  const hit = known.get(node);
   if (hit !== undefined) return hit;
-  const parent = r.parent ? recSymbolChain(r.parent, info, g) : "";
-  const own = recScopeName(r, info, g);
+  const parent = t.parent[node]! >= 0 ? symbolChain(t, t.parent[node]!, known) : "";
+  const own = scopeNameAt(t, node);
   const chain = own === null ? parent : parent === "" ? own : `${parent}.${own}`;
-  recSymbols.set(r, chain);
+  known.set(node, chain);
   return chain;
 }
 
-function recSymbolOf(r: Rec, info: GrammarInfo, g: Grammar): string {
-  return recSymbolChain(r, info, g) || "<module>";
+function symbolAt(t: SourceTree, node: number): string {
+  return symbolChain(t, node, t.memo(SYMBOLS, () => new Map<number, string>())) || "<module>";
 }
 
-const treeSymbols = new WeakMap<Tree, Map<number, string>>();
-
-function scopeName(at: Node): string | null {
-  if (!NAMED_SCOPES.has(at.type)) return null;
-  const name = at.childForFieldName(at.type === "pair" ? "key" : "name");
-  return name && (at.type !== "variable_declarator" || name.type === "identifier") ? name.text : null;
-}
-
-function symbolChain(n: Node, cache: Map<number, string>): string {
-  const hit = cache.get(n.id);
-  if (hit !== undefined) return hit;
-  const parent = n.parent ? symbolChain(n.parent, cache) : "";
-  const own = scopeName(n);
-  const chain = own === null ? parent : parent === "" ? own : `${parent}.${own}`;
-  cache.set(n.id, chain);
-  return chain;
+function scopeName(n: Node): string | null {
+  return scopeNameAt(n.tree.walked(), n.id);
 }
 
 // The chain of named declarations that contain n ("Invoice.calculateTotals"); anonymous callbacks
 // belong to the nearest named one, and code outside any is "<module>".
 export function symbolOf(n: Node): string {
-  const grammar = treeGrammars.get(n.tree);
+  const { grammar } = n.tree;
   if (grammar === "rust") return rustSymbol(n);
   if (grammar === "python" || grammar === "go") return languageSymbol(n);
-  let cache = treeSymbols.get(n.tree);
-  if (!cache) {
-    cache = new Map();
-    treeSymbols.set(n.tree, cache);
-  }
-  return symbolChain(n, cache) || "<module>";
+  return symbolAt(n.tree.walked(), n.id);
 }
 
-// Only named declaration scopes can add TypeScript symbols. Ask the parser for
-// those nodes instead of crossing the WASM boundary for every token's field.
+// Every symbol of a file. In TypeScript only a named declaration scope can add one; elsewhere each
+// node in a `name` or `key` field does.
 export function symbols(p: Parsed): string[] {
-  const g = grammarOf(p.rel)!;
-  const out = new Set(["<module>"]);
-  if (!["python", "go", "rust"].includes(g)) {
-    const info = grammarInfo(g), root = recTree(p);
-    recWalk(root, (n) => { if (n.named && NAMED_SCOPES.has(recType(n, info))) out.add(recSymbolOf(n, info, g)); });
+  const t = p.root.tree.walked(), out = new Set(["<module>"]);
+  if (!["python", "go", "rust"].includes(t.grammar)) {
+    for (const node of t.ofTypes([...NAMED_SCOPES], true)) out.add(symbolAt(t, node));
     return [...out].sort();
   }
-  addFieldSymbols(p.root.walk(), out);
+  const { fields } = t.info, name = fields.get("name"), key = fields.get("key");
+  for (let node = 0; node < t.size; node++) {
+    const field = t.field[node]!;
+    if (field !== 0 && (field === name || field === key)) out.add(symbolOf(new Node(t, node)));
+  }
   return [...out].sort();
-}
-
-function addFieldSymbols(cursor: TreeCursor, out: Set<string>): void {
-  try {
-    for (;;) {
-      if (cursor.gotoFirstChild()) { addFieldSymbol(cursor, out); continue; }
-      while (!cursor.gotoNextSibling()) if (!cursor.gotoParent()) return;
-      addFieldSymbol(cursor, out);
-    }
-  } finally { cursor.delete(); }
-}
-
-function addFieldSymbol(cursor: TreeCursor, out: Set<string>): void {
-  if (cursor.currentFieldName === "name" || cursor.currentFieldName === "key") out.add(symbolOf(cursor.currentNode));
 }
 
 const rootHashes = new Map<string, string>();
@@ -900,7 +939,7 @@ const rootHashes = new Map<string, string>();
 // Pre-order over the tree without comments: whitespace is not in the tree and every other character
 // of the text lives in a leaf, so the hash changes exactly when the code (not its layout) changes.
 export function astHash(p: Parsed): string {
-  const g = !p.root?.parent ? grammarOf(p.rel) : null;
+  const g = !p.root || p.root.id === 0 ? grammarOf(p.rel) : null;
   const key = g ? `${g}\0${p.text}` : null;
   if (key && rootHashes.has(key)) return rootHashes.get(key)!;
   const own = p.root ? null : parse(p.rel, p.text);
@@ -910,35 +949,34 @@ export function astHash(p: Parsed): string {
 }
 
 function hashedTree(source: Parsed, own: Parsed | null): string {
+  const { tree, id } = (own ?? source).root;
   try {
-    return treeHash((own ?? source).root.walk(), source.text);
+    return treeHash(tree.walked(), id);
   } finally {
     own?.root.tree.delete();
   }
 }
 
-function treeHash(cursor: TreeCursor, text: string): string {
-  try {
-    let tree = "";
-    for (;;) {
-      const type = cursor.nodeType;
-      if (!["comment", "line_comment", "block_comment"].includes(type)) {
-        if (cursor.gotoFirstChild()) {
-          tree += `(${type}\0`;
-          continue;
-        }
-        tree += `${type}\0${text.slice(cursor.startIndex, cursor.endIndex)}\0`;
-      }
-      while (!cursor.gotoNextSibling()) {
-        if (!cursor.gotoParent()) return (require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(tree).digest("hex");
-        tree += ")";
-      }
+function treeHash(t: SourceTree, root: number): string {
+  const { next, parent } = t;
+  let out = "";
+  for (let at = root, stop = next[root]!; at < stop;) {
+    const type = t.type(at), comment = COMMENT_KINDS.has(type);
+    if (!comment && next[at]! > at + 1) {
+      out += `(${type}\0`;
+      at++;
+      continue;
     }
-  } finally {
-    // An explicit delete frees the WASM memory now. The finalizer runs late or never in a short
-    // process, and the one of web-tree-sitter 0.27.0 freed the wrong cursor.
-    cursor.delete();
+    if (!comment) out += `${type}\0${t.textOf(at)}\0`;
+    const after = next[at]!;
+    // The last child closes its parent, and every parent that ends with it.
+    while (at !== root && next[parent[at]!] === after) {
+      out += ")";
+      at = parent[at]!;
+    }
+    at = after;
   }
+  return (require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(out).digest("hex");
 }
 
 const ALL_FUNCTIONS = [...FUNCTION_KINDS, ...OTHER_FUNCTIONS, ...RUST_FUNCTIONS];
