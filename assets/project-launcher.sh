@@ -242,26 +242,21 @@ fail_closed() {
   [ -n "$active" ] || exit 0
   if uncertainty_open "$root"; then
     [ "$hook_event" = pre ] && [ "$hook_harness" = cursor ] && printf '%s\n' '{"permission":"allow"}'
-    printf '%s\n' "PREGATE NOTE engine-failure: ${2:-the project engine did not answer}. This call was not checked. Not blocked." >&2
+    printf '%s\n' "PREGATE NOTE engine-failure: $1. This call was not checked. Not blocked." >&2
     exit 0
   fi
-  hint=${2:-"Run pregate prepare in this project, then pregate doctor."}
-  case ${1:-pre} in
-  stop)
-    printf '{"decision":"block","reason":"PREGATE could not verify this turn: %s; report it to the user"}\n' "$hint"
-    exit 2 ;;
-  session-start)
-    printf '{"systemMessage":"PREGATE could not prepare this session: %s. %s"}\n' "$hint" "$hint"
+  why="PREGATE could not evaluate: $1; report it to the user"
+  # Only a write can be denied here. Exit 2 on each Stop would never let the session end.
+  case $hook_event in
+  stop|session-start|post-invocation)
+    printf '%.256s\n' "$why" >&2
     exit 0 ;;
-  post-invocation)
-    exit 0 ;;
-  *) why="PREGATE could not evaluate: $hint; report it to the user"
-    if [ "$hook_harness" = agy ]; then
-      text=$(printf '%s' "$why" | tr '\n\r' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g')
-      printf '{"decision":"deny","reason":"%s"}\n' "$text"
-      exit 0
-    fi ;;
   esac
+  if [ "$hook_harness" = agy ]; then
+    text=$(printf '%s' "$why" | tr '\n\r' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g')
+    printf '{"decision":"deny","reason":"%s"}\n' "$text"
+    exit 0
+  fi
   printf '%.256s\n' "$why" >&2
   exit 2
 }
@@ -317,8 +312,8 @@ if [ "$hook_event" = pre ]; then
     rm -f "$pre_in"
   fi
 fi
-[ -n "$version" ] || fail_closed pre "the lock names no valid engine version"
-installed || fail_closed pre "engine $version is not installed; run pregate prepare"
+[ -n "$version" ] || fail_closed "the lock names no valid engine version"
+installed || fail_closed "engine $version is not installed; run pregate prepare"
 PATH=$path
 if [ -x "$local_engine" ] && [ -s "$local_engine" ]; then
   PREGATE_PROJECT_ENGINE=$local_engine exec "$local_engine" --supervise "$data" "$version" "$@"

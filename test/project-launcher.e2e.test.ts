@@ -149,10 +149,10 @@ function prePayload(project: string, home: string, file: string, content: string
   })}\n`;
 }
 
-function hookPre(i: Isolated, project: string, payload: string): Out {
+function hookPre(i: Isolated, project: string, payload: string, event = "pre"): Out {
   const launcher = join(project, ".pregate/bin", WINDOWS ? "pregate.cmd" : "pregate");
   const env = { ...i.env, CLAUDE_PROJECT_DIR: project, PREGATE_TESTING: "1" };
-  const r = Bun.spawnSync([launcher, "hook", "pre", "--harness", "claude-code"], {
+  const r = Bun.spawnSync([launcher, "hook", event, "--harness", "claude-code"], {
     cwd: project, env, stdin: Buffer.from(payload), stdout: "pipe", stderr: "pipe", timeout: 120_000,
   });
   return { code: r.exitCode, stdout: r.stdout.toString(), stderr: r.stderr.toString() };
@@ -243,6 +243,12 @@ describe("project launcher", () => {
     expect(missing.code).toBe(2);
     expect(`${missing.stdout}\n${missing.stderr}`).toMatch(/prepare|not installed/i);
     expect(readFileSync(target, "utf8")).toBe(before);
+    // Each write is already denied. A Stop that exits 2 every time would never let the session end.
+    for (const event of ["stop", "session-start", "post-invocation"]) {
+      const out = hookPre(i, repo, JSON.stringify({ stop_hook_active: true, cwd: repo }), event);
+      expect(out.code, `${event}: ${out.stderr}`).toBe(0);
+      expect(out.stderr).toContain("not installed");
+    }
     corrupted();
     const corrupt = hookPre(i, repo, payload);
     expect(corrupt.code).toBe(2);
