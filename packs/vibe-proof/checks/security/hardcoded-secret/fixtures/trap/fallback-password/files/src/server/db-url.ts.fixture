@@ -1,0 +1,4 @@
+export const url = `postgres://app:${process.env.DB_PASSWORD||"hunter2"}@db.internal/app`;
+export const spaced = `postgres://app:${process.env.DB_PASSWORD ?? "hunter2"}@db.internal/app`;
+export const branch = (dev: boolean, password: string) => `postgres://app:${dev ? "hunter2" : password}@db.internal/app`;
+export const encoded = `postgres://app:${encodeURIComponent(process.env.DB_PASSWORD || "hunter2")}@db.internal/app`;

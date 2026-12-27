@@ -1,0 +1,1 @@
+export const now = (at: Date): number => at.getTime();

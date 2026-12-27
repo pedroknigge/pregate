@@ -43,7 +43,7 @@
       },
       "why": "A plain Error crosses the boundary as an untyped internal failure. The client cannot tell NOT_FOUND from a bug.",
       "fixHint": "Throw new TRPCError({ code: 'NOT_FOUND' }) (or the code the caller should handle) instead of new Error.",
-      "avoid": "This rule sees a throw only in a tRPC context: the file imports a module whose specifier contains trpc, or the throw is inside a query, mutation or subscription call on a receiver whose text contains procedure. A throw in an Express handler is not matched. The import alone is not enough in a file with \"use client\", or one that imports react or a tRPC client, because its errors stay in the browser. Test files are not read. AggregateError and other built-ins are still untyped throws.",
+      "avoid": "This rule sees a throw only in a tRPC context: the file imports a module whose specifier contains trpc, or the throw is inside a query, mutation or subscription call on a receiver whose text contains procedure. A throw in an Express handler is not matched. The import alone is not enough in a file with \"use client\", or one that imports react or a tRPC client, because its errors stay in the browser. An import that only a server can use keeps the file in this rule: cache from react, server-only, or a value of @trpc/server. Test files are not read. AggregateError and other built-ins are still untyped throws.",
       "examples": {
         "pass": "pass/trpc-error",
         "fail": "fail/plain-error"

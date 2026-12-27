@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "paths": [
+      "@layers:core"
+    ],
+    "packages": [
+      "fs",
+      "pg",
+      "@prisma/client"
+    ]
+  },
+  "context": {
+    "layers": {
+      "domain": {
+        "paths": [
+          "src/domain/**"
+        ],
+        "mayImport": [],
+        "kind": "core"
+      },
+      "infra": {
+        "paths": [
+          "src/infra/**",
+          "packages/infra/**"
+        ],
+        "mayImport": [
+          "domain"
+        ],
+        "kind": "adapter"
+      }
+    }
+  },
+  "target": "src/domain/order.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      },
+      {
+        "line": 2
+      },
+      {
+        "line": 3
+      },
+      {
+        "line": 4
+      },
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "package-imports-map",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "package.json maps the #name to a banned package, for all conditions or for one. The text of the import does not show it."
+  }
+}

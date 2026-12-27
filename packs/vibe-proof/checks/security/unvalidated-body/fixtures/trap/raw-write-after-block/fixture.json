@@ -1,0 +1,30 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app/api/orders/route.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      },
+      {
+        "line": 17
+      },
+      {
+        "line": 25
+      },
+      {
+        "line": 33
+      }
+    ]
+  },
+  "trap": {
+    "family": "raw-write-after-block",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "The block that parses the body is not the function: a use after the try, in its catch or in the outer function is still raw. A comparison beside the body does not make the body a comparison."
+  }
+}

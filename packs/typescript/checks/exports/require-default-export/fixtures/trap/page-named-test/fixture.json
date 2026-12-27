@@ -16,6 +16,6 @@
     "family": "page-named-test",
     "origin": "forge",
     "discovered": "2026-12-27",
-    "note": "A route with the name test is still a page. Only test files and test directories are not."
+    "note": "A route with the name test is still a page. Only test files are not."
   }
 }

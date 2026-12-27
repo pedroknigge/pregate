@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/server/trpc.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 7
+      }
+    ]
+  },
+  "trap": {
+    "family": "react-server-cache",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "cache from react runs only on the server. The import of react does not make this a browser file."
+  }
+}

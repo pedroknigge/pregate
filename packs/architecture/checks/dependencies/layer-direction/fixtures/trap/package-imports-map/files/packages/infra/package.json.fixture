@@ -1,0 +1,1 @@
+{ "name": "@acme/infra", "exports": "./src/index.ts" }

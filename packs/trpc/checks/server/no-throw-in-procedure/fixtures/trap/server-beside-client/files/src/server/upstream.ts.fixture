@@ -1,0 +1,9 @@
+import { createTRPCClient } from "@trpc/client";
+import { initTRPC } from "@trpc/server";
+
+export const upstream = createTRPCClient({ links: [] });
+const t = initTRPC.create();
+export const online = t.middleware(({ next }) => {
+  if (!navigator.onLine) throw new Error("upstream is down");
+  return next();
+});

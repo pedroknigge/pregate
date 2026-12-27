@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "vibe-proof/security/hardcoded-secret",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "area": "security",
   "cardinality": "singleton",
   "dimension": "security.hardcoded-secret",
