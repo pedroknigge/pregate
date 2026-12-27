@@ -1984,6 +1984,10 @@ test("SessionStart raises a promotion once a day when advisor rules stayed clean
   expect(nudged).toContain("`pregate promote --preview`");
   expect((await sessionStart(start)).full).not.toContain("Promotion ready");
   expect(onSessionStart(start).full).not.toContain("Promotion ready");
+  // The optional line must not cost the briefing when its marker cannot be written.
+  rmSync(join(state.stateDir(), "promotion-nudge"), { recursive: true });
+  put(join(state.stateDir(), "promotion-nudge"), "");
+  expect((await sessionStart(start)).full).toContain("PREGATE is active:");
 });
 
 test("agy queues Pre warnings and halt notices for PostInvocation, clears stale entries on Stop, and protects Antigravity configs", async () => {
