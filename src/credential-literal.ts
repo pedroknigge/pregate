@@ -11,6 +11,7 @@ const KEY_BLOCK = new RegExp(String.raw`(?:-----)?BEGIN ${KEY_LABEL}(?:[^]*?----
 const CREDENTIAL_URL = /:\/\/[^/\s:]+:[^/\s@]+@/;
 // The same shape in a template whose substitutions became U+0001: a password that is only a substitution
 // (`postgres://${user}:${password}@${host}`) is read from somewhere else, so the text holds no secret.
+// A substitution whose value can be a literal (`${env.PASSWORD || "hunter2"}`) became U+0002, and is one.
 const TEMPLATE_URL = /:\/\/[^/\s:]+:(?!\u0001+@)[^/\s@]+@/;
 const REDACTED = "[redacted]";
 
@@ -28,7 +29,7 @@ export function credentialLiterals(p: Parsed): Node[] {
   return p.root.descendantsOfType(["string", "template_string", "comment"]).filter(node => {
     if (!node.isNamed) return false;
     if (TOKEN.test(node.text)) return true;
-    if (!CREDENTIAL_URL.test(node.text) || (node.type === "template_string" && !TEMPLATE_URL.test(literalText(node)))) return false;
+    if (node.type === "template_string" ? !TEMPLATE_URL.test(literalText(node)) : !CREDENTIAL_URL.test(node.text)) return false;
     return !TEST_FILE.test(p.rel) || !placeholder(node);
   });
 }
@@ -36,9 +37,39 @@ export function credentialLiterals(p: Parsed): Node[] {
 function literalText(node: Node): string {
   let text = node.text;
   for (const child of node.namedChildren.filter((item) => item.type === "template_substitution").reverse()) {
-    text = `${text.slice(0, child.startIndex - node.startIndex)}\u0001${text.slice(child.endIndex - node.startIndex)}`;
+    const mark = child.namedChildren.some(holdsLiteral) ? "\u0002" : "\u0001";
+    text = `${text.slice(0, child.startIndex - node.startIndex)}${mark}${text.slice(child.endIndex - node.startIndex)}`;
   }
   return text;
+}
+
+// Whether the value of an expression can come from a literal in the source: the literal itself, a fallback or a
+// branch. A string that only names the value, as in `env["DB_PASSWORD"]` or `getEnv("DB_PASSWORD")`, is not it.
+function holdsLiteral(node: Node): boolean {
+  const parts = (...fields: string[]): boolean => fields.some((field) => {
+    const part = node.childForFieldName(field);
+    return part !== null && holdsLiteral(part);
+  });
+  switch (node.type) {
+    case "string": return node.namedChildren.length > 0;
+    case "template_string": return node.namedChildren.some((part) => part.type === "template_substitution" ? part.namedChildren.some(holdsLiteral) : true);
+    case "ternary_expression": return parts("consequence", "alternative");
+    case "binary_expression": return FALLBACK.has(node.childForFieldName("operator")?.type ?? "") && parts("left", "right");
+    case "member_expression": return parts("object");
+    case "call_expression": return parts("function") || argumentsHoldLiteral(node);
+    case "parenthesized_expression": case "as_expression": case "satisfies_expression": case "non_null_expression":
+      return node.namedChildren.slice(0, 1).some(holdsLiteral);
+    default: return false;
+  }
+}
+const FALLBACK: ReadonlySet<string> = new Set(["||", "??", "&&", "+"]);
+const ENCODERS = /^(?:encodeURIComponent|encodeURI|String)$/;
+
+// An encoder gives back its argument. In any other call a plain string is a name, but a fallback is a value.
+function argumentsHoldLiteral(call: Node): boolean {
+  const encoder = ENCODERS.test(call.childForFieldName("function")?.text ?? "");
+  return (call.childForFieldName("arguments")?.namedChildren ?? [])
+    .some((argument) => (encoder || /^(?:\|\||\?\?)$/.test(argument.childForFieldName("operator")?.type ?? "")) && holdsLiteral(argument));
 }
 
 function placeholder(node: Node): boolean {
