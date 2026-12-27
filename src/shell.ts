@@ -94,6 +94,7 @@ export interface GitChanges { worktree: string[]; index: string[] }
 // that applies only with a root, kept while the rest of the command is read. `origin`: the call's
 // cwd, where a command whose cwd is unknown most likely runs. `bound`: the variables the command
 // line binds POSIX-style, shared by its nested scripts. `alone`: the command line is one command.
+// `prints`: what the command prints reaches no other command.
 type Ctx = GuardContext & { machineOnly: boolean; harness: HarnessId; held: Cause | null; origin: string; guideInspection: boolean; configurationInspection: boolean;
   vars: Map<string, string>; pendingProtected: Set<string>; bound: Set<string>; ciSet: boolean; direct: boolean; alone: boolean; prints: boolean };
 
@@ -297,7 +298,7 @@ const INTERPRETERS = new Map<string, RegExp>([
 // or a directory outside the session. A non-literal `cd` still makes the directory unknown.
 export function guard(command: string, cwd: string, context: GuardContext & { machineOnly: boolean; harness: HarnessId }): Cause | null {
   const ctx: Ctx = { ...context, held: null, origin: cwd, guideInspection: isolatedGuideInspection(command), configurationInspection: isolatedConfigurationInspection(command),
-    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true, alone: true, prints: !BLOCK_OUTPUT.test(command) };
+    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true, alone: true, prints: !LINE_OUTPUT.test(command) };
   const cause = script(command, cwd, ctx) ?? (command.includes("\\") ? script(command.replace(/\\(?=[\w.-])/g, "/"), cwd, ctx) : null);
   if (cause !== null) return cause;
   return ctx.held !== null && ctx.touched() ? ctx.held : null;
@@ -950,7 +951,9 @@ function script(src: string, cwd: string | null, ctx: Ctx, block = false): Cause
   let pipedIn = false, called = false, calling = false, subshell = 0, forged = false;
   const calls = lex(src);
   subCtx.alone &&= calls.filter((c) => c.words.length + c.redirs.length > 0).length === 1;
-  for (const command of calls) {
+  const handed = ctx.direct && ctx.prints && calls.some((c) => PRINTERS.has(c.words[0]?.text ?? "")) ? handing(calls) : () => true;
+  for (const [at, command] of calls.entries()) {
+    subCtx.prints = PRINTERS.has(command.words[0]?.text ?? "") && !handed(at);
     bindNames(command, subCtx.bound);
     const { words } = command;
     // A brace group or a subshell is another command the human did not type as `pregate approve`.
@@ -1088,7 +1091,7 @@ function simple(cmd: Command, cwd: string | null, ctx: Ctx, pipedIn: boolean): C
   const contractInput = head !== undefined && head.literal && (precheck || basename(slash(head.text)).replace(/\.exe$/i, "") === "pregate")
     ? readContractInput(words.slice(words.indexOf(head) + 1), cwd) : null;
   const guideInputs = ctx.guideInspection && head !== undefined ? guideInputPaths(words.slice(words.indexOf(head) + 1)) : [];
-  const descriptions = [...commandDescriptions(words), ...printedWords(cmd, words, ctx), ...excludedWords(words)];
+  const descriptions = [...commandDescriptions(words), ...printedWords(cmd, words, ctx), ...excludedWords(words, cwd, ctx)];
   const inspectedPython = head !== undefined && /^python[\d.]*$/.test(basename(slash(head.text)))
     && head.literal && pythonInspection(words.slice(words.indexOf(head) + 1));
   const paths = [...words, ...redirs.filter((r) => !DATA_REDIRS.has(r.op)).map((r) => r.target)];
@@ -1109,8 +1112,7 @@ function simple(cmd: Command, cwd: string | null, ctx: Ctx, pipedIn: boolean): C
   const fromFile = input?.op === "<" && input.target.literal ? resolve(cwd, input.target.text) : null;
   const unread = input?.op === "<" && !input.target.literal ? UNKNOWN : UNREAD;
   const stdin = input === undefined ? (pipedIn ? UNKNOWN : null) : input.stdin ?? (fromFile === null ? unread : { ...UNREAD, file: fromFile });
-  const outputs = redirs.filter((r) => WRITE_REDIRS.has(r.op) && !(r.op === ">&" && /^(\d+-?|-)$/.test(r.target.text)));
-  return run(words, cwd, ctx, stdin) ?? writes(outputs.map((r) => r.target), cwd, ctx);
+  return run(words, cwd, ctx, stdin) ?? writes(writtenFiles(redirs), cwd, ctx);
 }
 
 const GIT_READS: ReadonlySet<string> = new Set(["status", "log", "diff", "show", "ls-files", "blame", "rev-parse", "cat-file", "ls-tree", "check-ignore"]);
@@ -1134,10 +1136,11 @@ function policyReadKind(words: Word[]): "admitted" | "inspect" | "inventory" | n
 
 // Readers beyond READERS, each with the options that write a file or run a program.
 const PLAIN_READERS: ReadonlySet<string> = new Set(["cat", "ls", "nl", "diff", "cmp", "test", "[", "readlink", "realpath", "basename", "dirname",
-  "cut", "comm", "paste", "fold", "column", "tac", "rev", "od", "hexdump", "strings", "cksum", "sha1sum", "b2sum", "more"]);
+  "cut", "comm", "paste", "fold", "column", "tac", "rev", "od", "hexdump", "strings", "cksum", "sha1sum", "b2sum"]);
 // Readers with an option that writes a file or runs a program: any word that can hold it is refused.
+const LESS_WRITES = /^(?:-[^-]*[oOkK]|--(?:LOG|log|lesskey)|\+)/;
 const OPTION_READERS = new Map<string, RegExp>([
-  ["sort", /^-(?:[^-]*o|-o|-co)/], ["file", /^-(?:[^-]*C|-com)/], ["less", /^(?:-[^-]*[oOkK]|--(?:LOG|log|lesskey)|\+)/], ["bat", /^(?:--pager|cache$)/], ["tree", /^-(?:[^-]*o|-output)/],
+  ["sort", /^-(?:[^-]*o|-o|-co)/], ["file", /^-(?:[^-]*C|-com)/], ["less", LESS_WRITES], ["more", LESS_WRITES], ["bat", /^(?:--pager|cache$)/], ["tree", /^-(?:[^-]*[oR]|-output)/],
 ]);
 const FIND_ACTION = /^-(exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)$/;
 // sed statements that print, delete, quit or substitute. `w`, `e` and `r` stay out, also as flags of `s`.
@@ -1153,8 +1156,8 @@ function onlyReads(words: Word[]): boolean {
   if (head === "find") return !args.some((a) => FIND_ACTION.test(a));
   const refused = OPTION_READERS.get(head);
   if (refused !== undefined) return !args.some((a) => refused.test(a));
-  // The second operand of xxd is a file it writes.
-  if (head === "xxd") return args.filter((a) => !a.startsWith("-")).length === 1;
+  // The second operand of xxd is a file it writes; `-` is the first one when it reads stdin.
+  if (head === "xxd") return args.filter((a) => a === "-" || !a.startsWith("-")).length === 1;
   if (head === "sed") {
     const at = args.findIndex((a) => !/^-[nEr]+$/.test(a));
     return SED_READ.test(args[at] ?? "") && !args.slice(at + 1).some((a) => a.startsWith("-"));
@@ -1182,27 +1185,251 @@ function copiedFiles(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
   return operands.slice(0, -1).filter((w) => /\.json$/.test(w.text) && readsContract(w, "cp", cwd, ctx));
 }
 
-// What `echo` and `printf` print is text, unless a pipe, a block or a substitution hands it on.
+// What `echo` and `printf` print is text, unless a pipe, a block, a file or a substitution hands it on.
 function printedWords(cmd: Command, words: Word[], ctx: Ctx): Word[] {
   const [head, ...args] = words;
-  if (!ctx.direct || !ctx.prints || head?.literal !== true || !["echo", "printf"].includes(head.text) || cmd.op.startsWith("|")) return [];
+  if (!ctx.direct || !ctx.prints || head?.literal !== true || !PRINTERS.has(head.text) || pipes(cmd)) return [];
   return head.text === "printf" && args[0]?.text.startsWith("-v") ? [] : args.filter((w) => w.subs.length === 0);
 }
-// The output of a loop, a condition or a group that goes to a pipe, and of a process substitution.
-const BLOCK_OUTPUT = /(?:\b(?:done|fi|esac)|[)}])[^\n;&|]*\||>\(/;
+const PRINTERS: ReadonlySet<string> = new Set(["echo", "printf"]);
+// The output of the whole line goes to a process substitution or a coprocess.
+const LINE_OUTPUT = />\(|\bcoproc\b/;
+const DEVICE = /^\/dev\/(?:null|stdout|stderr|tty)$/;
+// Files that no program runs. Text in another file can be a script, or what a tool loads.
+const NOTE_FILE = /(?:^|\/)\.[\w-]*ignore$|(?<!CMakeLists)\.(?:md|txt|log|csv)$/i;
+const PASSIVE: ReadonlySet<string> = new Set([...SURE, "cd", "mkdir", "exit"]);
+const PASSIVE_GIT = /^(?:add|commit|push|status|log|show|diff)$/;
+
+const pipes = (c: Command): boolean => c.op === "|" || c.op === "|&";
+
+function writtenFiles(redirs: Redir[]): Word[] {
+  return redirs.filter((r) => WRITE_REDIRS.has(r.op) && !(r.op === ">&" && /^(\d+-?|-)$/.test(r.target.text))).map((r) => r.target);
+}
+
+// The end of a loop, a condition or a group: its pipe and its redirections take the output of all of it.
+function closes(c: Command): boolean {
+  return c.words.length === 0 || /^(?:done|fi|esac)$/.test(c.words[0]!.text);
+}
+
+// Whether the text that a command of this line prints can reach another command: through the pipe
+// after a block, a function, or a file that a command of the line can use.
+function handing(calls: Command[]): (at: number) => boolean {
+  const defines = calls.some((c, k) => c.words[0]?.text === "function" || (c.op === "(" && c.words.length === 1 && calls[k + 1]?.op === ")" && calls[k + 1]!.words.length === 0));
+  if (defines || calls.some((c) => closes(c) && pipes(c))) return () => true;
+  const shared = calls.filter((c) => closes(c) || c.words[0]!.text === "exec").flatMap((c) => writtenFiles(c.redirs));
+  const active = calls.flatMap((_, k) => (passive(calls, k) ? [] : [k]));
+  const again = calls.some((c) => c.op === "&" || c.words[0]?.text === "done");   // a command before this one can run after it
+  return (at) => [...writtenFiles(calls[at]!.redirs), ...shared].filter((file) => !DEVICE.test(file.text))
+    .some((file) => active.some((k) => (again || k > at) && (!file.literal || !NOTE_FILE.test(file.text) || namesFile(calls[k]!, posix.basename(file.text)))));
+}
+
+// Only prints, reads or stages: no command gets the text of a file from it.
+function passive(calls: Command[], at: number): boolean {
+  const { words, redirs } = calls[at]!, name = words[0]?.text ?? "";
+  if (pipes(calls[at]!) && !(at + 1 < calls.length && passive(calls, at + 1))) return false;
+  if (closes(calls[at]!)) return !redirs.some((r) => r.op === "<");
+  const nested = words.flatMap((w) => w.subs).map(lex);
+  if (!nested.every((inner) => inner.every((_, k) => passive(inner, k)))) return false;
+  if (writtenFiles(redirs).some((file) => !DEVICE.test(file.text)) && (!PRINTERS.has(name) || nested.length > 0)) return false;
+  return PASSIVE.has(name) || (name === "git" && PASSIVE_GIT.test(words[1]?.text ?? "")) || onlyReads(words);
+}
+
+function namesFile(c: Command, name: string): boolean {
+  return [...c.words, ...c.redirs.map((r) => r.target)].some((w) => !w.literal || w.text.includes(name));
+}
 
 // The names a command is told to leave alone: it does not open them.
-function excludedWords(words: Word[]): Word[] {
+function excludedWords(words: Word[], cwd: string | null, ctx: Ctx): Word[] {
   const [head, ...args] = words;
-  if (head?.literal !== true || args.some((w) => w.text === "--delete-excluded")) return [];
-  const before = (i: number, name: RegExp) => name.test(args[i - 1]?.text ?? "");
-  return args.filter((w, i) => w.literal && (head.text === "find"
-    ? before(i, FIND_NAME) && (/^(?:!|-not)$/.test(args[i - 2]?.text ?? "") || args[i + 1]?.text === "-prune")
-    : head.text === "git" ? /^:(?:[!^]|\(exclude\))/.test(w.text)
-    : /^--(?:exclude|ignore)(?:-dir|-pattern)?=/.test(w.text) || before(i, /^--(?:exclude|ignore)(?:-dir|-pattern)?$/)
-      || (FIXERS.has(basename(slash(head.text))) && w.text.startsWith("!"))));
+  if (head?.literal !== true) return [];
+  if (head.text === "find") return args.filter((w, i) => w.literal && FIND_NAME.test(args[i - 1]?.text ?? "") && leftOut(args, i, cwd, ctx));
+  if (head.text === "git") return args.filter((w) => w.literal && /^:(?:[!^]|\(exclude\))/.test(w.text));
+  const [name, own] = tool(words);
+  const option = EXCLUDES.get(name), end = own.findIndex((w) => w.text === "--");
+  if (own.some((w) => w.text === "--delete-excluded")) return [];
+  return own.slice(0, end < 0 ? own.length : end).filter((w, i) => {
+    const [, attached, value] = /^(--[\w-]+)=(.*)$/s.exec(w.text) ?? [];
+    const given = option !== undefined && (attached !== undefined ? option.test(attached)
+      : option.test(own[i - 1]?.text ?? "") && (name !== "rsync" || !own[i - 2]?.text.startsWith("-") || RSYNC_PLAIN.test(own[i - 2]!.text)));
+    const fixer = FIXERS.has(name) && w.text.startsWith("!");
+    return w.literal && (given || fixer) && !PART_OF_CONTRACT.test(w.text) && (creates(name, own) || !ANCHORED.test(value ?? w.text));
+  });
 }
 const FIND_NAME = /^-i?(?:path|wholename|name)$/;
+const CONTRACT_PATTERN = /\.pregate|(?:^|[/*])\.p[a-z]*[*?[]/i;
+// Per program, the option whose value is a name to leave out. Another program can read the same
+// letters as a flag of its own (`tee --ignore` is short for --ignore-interrupts).
+const EXCLUDE = /^--exclude$/, IGNORE = /^--ignore(?:-dir)?$/;
+const EXCLUDES = new Map<string, RegExp>([
+  ...["tar", "gtar", "bsdtar", "rsync", "vitest", "mypy", "flake8", "yapf", "autopep8", "fd", "semgrep", "du", "diff"].map((name): [string, RegExp] => [name, EXCLUDE]),
+  ...["ag", "nodemon", "markdownlint", "pylint"].map((name): [string, RegExp] => [name, IGNORE]),
+  ...["grep", "egrep", "fgrep"].map((name): [string, RegExp] => [name, /^--exclude(?:-dir)?$/]),
+  ...["ruff", "black"].map((name): [string, RegExp] => [name, /^--(?:extend-|force-)?exclude$/]),
+  ...["eslint", "stylelint"].map((name): [string, RegExp] => [name, /^--ignore-pattern$/]), ["pytest", /^--ignore(?:-glob)?$/],
+]);
+// rsync options that take no value: after another one, `--exclude` can be that value.
+const RSYNC_PLAIN = /^(?:-[^-efBTM]+|--[\w-]+=.*|--(?:delete(?:-\w+)?|archive|verbose|recursive|progress|stats|dry-run|compress|update|checksum|human-readable|no-[\w-]+))$/;
+// Leaving out one file of the contract does not protect the others.
+const PART_OF_CONTRACT = /\.pregate\/+(?![*/]+$)./;
+// rsync and tar match names inside the copy, where `./.pregate` and an absolute path name nothing.
+// A new archive changes no project file.
+const ANCHORED = /^(?:\.\/|\/.*\/[^/*])/;
+const creates = (name: string, args: Word[]): boolean => name !== "rsync" && (!ARCHIVES.has(name)
+  || args.some((w, i) => (i === 0 ? /^-?[A-Za-z]*c[A-Za-z]*$/ : /^(?:-[A-Za-z]*c[A-Za-z]*|--create)$/).test(w.text)));
+
+// The program behind variables, wrappers and package runners, with its own arguments.
+function tool(words: Word[]): [name: string, args: Word[]] {
+  let rest = words;
+  for (;;) {
+    const at = rest.findIndex((w) => !ASSIGNMENT.test(w.text));
+    const [head, ...args] = at < 0 ? [] : rest.slice(at);
+    if (head?.literal !== true) return ["", []];
+    const name = basename(slash(head.text)).toLowerCase().replace(/\.(?:exe|cmd|bat)$/, "").replace(/(?<=.)@.*$/, "");
+    const sub = args[0]?.text ?? "";
+    if (RUNNERS.has(`${name} ${sub}`)) rest = getopt(args.slice(1), WRAPPERS.get("npx")!, true).operands;
+    else if (WRAPPERS.has(name) && name !== "xargs") rest = getopt(args, WRAPPERS.get(name)!, true).operands.slice(name === "timeout" ? 1 : 0);
+    else if ((/^python[\d.]*$/.test(name) && sub === "-m") || (["uv", "poetry", "pipenv", "pdm"].includes(name) && sub === "run")) rest = args.slice(1);
+    else if (["yarn", "pnpm", "bun"].includes(name) && (EXCLUDES.has(sub) || FIXERS.has(sub))) rest = args;
+    else return [name, args];
+  }
+}
+
+// ── find ──────────────────────────────────────────────────────────────────────────
+
+// What the expression answers for one entry; null: it depends on something the text does not say.
+type Answer = boolean | null;
+const both = (a: Answer, b: Answer): Answer => (a === false || b === false ? false : a === null || b === null ? null : true);
+const not = (a: Answer): Answer => (a === null ? null : !a);
+// `inside`: any file or folder below a protected folder, whatever its name.
+interface Entry { path: string; kind: "folder" | "file" | "inside" }
+const ANY_NAME = "\u0001".repeat(40);
+const FIND_TRUE = /^-(?:print0?|ls|true|d|depth|x|xdev|mount|follow|noleaf|daystart|quit|nowarn|warn|maxdepth|mindepth|fprint0?|fls|fprintf)$/;
+const FIND_FLAG = /^-(?:empty|false|readable|writable|executable|nouser|nogroup)$/;
+const FIND_VALUE = /^-(?:maxdepth|mindepth|fprint0?|fls|size|perm|user|group|uid|gid|links|inum|samefile|fstype|flags|regextype|i?regex|i?lname|xtype|[amc](?:min|time)|[ac]?newer|newer[aBcm][aBcmt])$/;
+
+// The pattern at `at` names a protected path, and no action of the expression can run on that path
+// or on what it holds. Each search root spells the path in its own way, so each one is asked.
+function leftOut(args: Word[], at: number, cwd: string | null, ctx: Ctx): boolean {
+  const from = args.findIndex((w) => !/^-(?:[HLPEXdsx]+|O\d)$/.test(w.text));
+  const start = args.findIndex((w, i) => i >= from && /^[-(!]/.test(w.text));
+  const roots = args.slice(from, start), pattern = args[at]!.text;
+  const bare = pattern.replace(/^\*+\/?/, "").replace(/[*/]+$/, "");
+  if (bare === "" || /[*?[\\]/.test(bare)) return false;
+  const floating = pattern.startsWith("*") || /^-i?name$/.test(args[at - 1]!.text);
+  const last = (name: string, none: number): number => Number(args.findLast((_, i) => args[i - 1]?.text === name)?.text ?? none);
+  const max = last("-maxdepth", Infinity), min = last("-mindepth", 0);
+  const depth = args.some((w, i) => /^-(?:depth|delete)$/.test(w.text) || w.text === "-d" || (i < from && w.text.includes("d")));
+  return (roots.length === 0 ? [{ text: ".", literal: true, subs: [] }] : roots).every((root) => {
+    const prefix = root.text.replace(/\/+$/, "");
+    const below = floating ? bare : belowRoot(bare, root, cwd);
+    if (below === null) return true;
+    const path = `${prefix}/${below}`, level = below.split("/").length;
+    const held = (p: string): boolean => protectedOrParent(resolve(cwd ?? ctx.origin, p)!, ctx) !== false;
+    if (!held(path) || held(posix.dirname(path))) return false;   // a part of a protected folder: the rest is not left out
+    const walk = (entry: Entry): Walk => new Walk(args.slice(start), entry).run();
+    const visited = (k: number): boolean => !(k > max) && !(k < min);
+    // `rm -rf` of a folder above takes this one too.
+    const above = below.split("/").map((_, k, names) => (k === 0 ? root.text : `${prefix}/${names.slice(0, k).join("/")}`));
+    if (above.some((folder, k) => visited(k) && walk({ path: folder, kind: "folder" }).acted)) return false;
+    const folder = held(`${path}/x`);
+    const own = visited(level) ? walk({ path, kind: folder ? "folder" : "file" }) : null;
+    if (own?.acted === true) return false;
+    return !folder || level + 1 > max || (own?.pruned === true && !depth && level >= min) || !walk({ path: `${path}/${ANY_NAME}`, kind: "inside" }).acted;
+  });
+}
+
+// The path below a search root, as `find` prints it after the root; null: the root does not hold it.
+// A root that is not known holds it under a name the pattern cannot match.
+function belowRoot(bare: string, root: Word, cwd: string | null): string | null {
+  const base = root.literal ? resolve(cwd, root.text)?.replace(/\/+$/, "") : undefined, path = resolve(cwd, bare);
+  if (base === undefined || path === null) return bare;
+  return path.startsWith(`${base}/`) ? path.slice(base.length + 1) : null;
+}
+
+// Reads a find expression for one entry. `live`: whether find evaluates that part for the entry.
+class Walk {
+  acted = false;
+  pruned = false;
+  private at = 0;
+  constructor(private readonly words: Word[], private readonly entry: Entry) {}
+  run(): this {
+    this.list(true);
+    if (this.at < this.words.length) this.acted = true;   // not an expression this reads
+    return this;
+  }
+  private take(...names: string[]): boolean {
+    const found = names.includes(this.words[this.at]?.text ?? "");
+    if (found) this.at++;
+    return found;
+  }
+  private list(live: Answer): Answer {
+    let answer = this.either(live);
+    while (this.take(",")) answer = this.either(live);
+    return answer;
+  }
+  private either(live: Answer): Answer {
+    let answer = this.all(live);
+    while (this.take("-o", "-or")) answer = not(both(not(answer), not(this.all(both(live, not(answer))))));
+    return answer;
+  }
+  private all(live: Answer): Answer {
+    let answer = this.one(live);
+    while (this.at < this.words.length && ![")", ",", "-o", "-or"].includes(this.words[this.at]!.text)) {
+      this.take("-a", "-and");
+      answer = both(answer, this.one(both(live, answer)));
+    }
+    return answer;
+  }
+  private one(live: Answer): Answer {
+    if (this.take("!", "-not")) return not(this.one(live));
+    if (!this.take("(")) return this.test(live);
+    const answer = this.list(live);
+    if (!this.take(")")) this.acted = true;
+    return answer;
+  }
+  private test(live: Answer): Answer {
+    const word = this.words[this.at++], name = word?.literal === true ? word.text : "";
+    if (/^-(?:exec|ok)(?:dir)?$/.test(name)) return this.exec(live);
+    if (name === "-delete") { if (live !== false && this.entry.kind !== "folder") this.acted = true; return true; }   // a folder that holds files stays
+    if (name === "-prune") { if (live === true) this.pruned = true; return true; }
+    if (name === "-type") return this.type(this.words[this.at++]?.text ?? "");
+    if (FIND_NAME.test(name)) return this.named(name, this.words[this.at++]);
+    if (name === "-depth" && /^[-+]?\d+$/.test(this.words[this.at]?.text ?? "")) { this.at++; return null; }
+    if (FIND_VALUE.test(name)) this.at++;
+    if (name === "-fprintf") this.at += 2;
+    if (FIND_TRUE.test(name)) return true;
+    if (!FIND_FLAG.test(name) && !FIND_VALUE.test(name)) this.acted = true;   // an unknown test can take any number of words
+    return null;
+  }
+  private type(letters: string): Answer {
+    if (this.entry.kind === "inside") return null;
+    return letters.includes(this.entry.kind === "folder" ? "d" : "f");
+  }
+  private named(name: string, pattern: Word | undefined): Answer {
+    if (pattern?.literal !== true || /[[\\]/.test(pattern.text)) return null;
+    const source = pattern.text.replace(/[.+^${}()|\]]/g, "\\$&").replace(/\*+/g, ".*").replaceAll("?", ".");
+    const path = this.entry.path;
+    const found = new RegExp(`^${source}$`, name.startsWith("-i") ? "is" : "s").test(/name$/.test(name) && !/whole/.test(name) ? posix.basename(path) : path);
+    return found || this.entry.kind !== "inside" ? found : null;
+  }
+  private exec(live: Answer): Answer {
+    const end = this.words.findIndex((w, i) => i >= this.at && (w.text === ";" || (w.text === "+" && this.words[i - 1]!.text === "{}")));
+    const inner = this.words.slice(this.at, end < 0 ? this.words.length : end), many = this.words[end]?.text === "+";
+    this.at = end < 0 ? this.words.length : end + 1;
+    // `+` gives the command more than one file: the second one of xxd is its output.
+    const reads = onlyReads(inner.flatMap((w) => (many && w.text === "{}" ? [w, w] : [w])));
+    if (live !== false && !reads && !(this.entry.kind === "folder" && leavesFolder(inner, this.entry.path))) this.acted = true;
+    return many ? true : null;
+  }
+}
+
+// These refuse this folder, or change only its date. No system lets `rm` or `mv` take `.`.
+function leavesFolder([head, ...args]: Word[], path: string): boolean {
+  const name = head?.text ?? "";
+  if (name === "sed" || name === "touch") return true;
+  if (/^(?:rm|mv)$/.test(name) && /(?:^|\/)\.{1,2}\/?$/.test(path)) return true;
+  return name === "rm" && !args.some((w) => /^-(?:-[rd]|[^-]*[rRd])/.test(w.text));
+}
 
 // A word of a command that only reads, when it names the contract folder or the installed skill:
 // `.pregate*`, `HEAD:.pregate/preset.json`, `--glob=!.pregate/**`, `~/.agents/skills/pregate/SKILL.md`.
@@ -2082,6 +2309,8 @@ function movesHistory(sub: string, rest: Word[], dash: number): boolean {
 }
 
 function find(args: Word[], cwd: string | null, ctx: Ctx): Cause | null {
+  // A pattern such as `*.pregate*` is no path of its own.
+  if (args.some((w) => FIND_ACTION.test(w.text)) && args.some((w, i) => FIND_NAME.test(args[i - 1]?.text ?? "") && CONTRACT_PATTERN.test(w.text) && !leftOut(args, i, cwd, ctx))) return "protected-path";
   const execs = args.flatMap((w, i) => (/^-(exec|ok)(dir)?$/.test(w.text) ? [i] : []));
   return first(execs, (i) => {
     const end = args.findIndex((w, k) => k > i && (w.text === ";" || w.text === "+"));

@@ -389,6 +389,63 @@ test("a command that reads, names or leaves out the contract folder runs, and on
   ].filter((text) => cause(text) !== "protected-path")).toEqual([]);
 });
 
+test("a command that only seems to read, print or leave out the contract folder is denied", () => {
+  const root = repo(), s = session();
+  put(join(root, "empty.sh"), "");
+  const cause = (text: string) => onPreCommand({ session: s, callId: text, tool: "Bash", cwd: root, command: text }).cause;
+  expect([
+    // the folder, or the files in it, are not left out
+    "find . -name .pregate -prune -exec rm -rf {} +", "find . -type d -name '.pregate' -prune -exec rm -rf {} \\;",
+    "find . -path ./.pregate -prune -exec mv {} /tmp/x \\;", "find . -path '*/.pregate' -prune -execdir rm -rf {} \\;",
+    "find . -path ./.claude/settings.json -prune -exec rm {} +", "find . -not -path './.pregate/*' -o -delete",
+    "find . -path ./.pregate -prune -o -name '*.ts' -delete", "find . -depth -path ./.pregate -prune -o -exec rm {} +",
+    "find . -type f -path ./.pregate -prune -o -exec rm {} +", "find . -mindepth 2 -path ./.pregate -prune -o -exec rm {} +",
+    "find . -type f -not -name .pregate -delete", "find . -not -path ./.pregate -type f -delete", "find . -type f ! -name .pregate -exec rm {} +",
+    "find . -mindepth 1 -not -name .pregate -delete", "find . -type f -not -path ./.pregate/preset.json -delete", "find . -not -path './.pregate/*' -exec rm -rf {} +",
+    "find . ! \\( -path './.pregate/*' -name '*.json' \\) -delete", "find \"$PWD\" -type f -not -path './.pregate/*' -delete",
+    "find src/.. -type f -not -path './.pregate/*' -delete", "find . -type f -name '*.pregate*' -delete", "find . -name '.preg*' -exec rm -rf {} +",
+    "find . -not -path './.pregate/*' -fnew x -delete",
+    // a reader that writes its second operand, a log or a listing
+    "xxd -r -p - .pregate/preset.json", "xxd - .pregate/preset.json < empty.sh", "xxd -r - .pregate/preset.json", "tree -R -L 1 -H . .pregate",
+    "cat empty.sh | more -o .pregate/x",
+    // the option means something else, or leaves out another name
+    "echo x | tee --ignore .pregate/preset.json", "rmdir --ignore .pregate/requests", "node w.js --ignore .pregate/preset.json",
+    "shred --exclude .pregate/preset.json", "rsync -a src/ -e --exclude .pregate", "rsync -a --delete -- src/ --exclude .pregate",
+    "rsync -a --delete --exclude ./.pregate src/ ./", "rsync -a --delete --exclude .pregate/preset.json src/ ./", "tar xf x.tar --exclude ./.pregate",
+    "prettier --write . '!.pregate/preset.json'",
+    // the output of a block, a function or a file reaches a command
+    "for f in 1; do echo .pregate; done 2>&1 | xargs rm -rf", "if true; then echo .pregate; fi 2>&1 | xargs rm -rf",
+    "case x in x) echo .pregate/preset.json;; esac 2>&1 | xargs rm", "for f in x; do echo .pregate; done <<< ';' | xargs rm -rf",
+    "for f in x; do echo .pregate; done \\\n| xargs rm -rf", "for f in x; do echo .pregate; done |& xargs rm -rf", "f() if true; then echo .pregate; fi; rm -rf $(f)",
+    "echo 'rm -rf .pregate' > t.sh && sh t.sh", "echo 'rm -rf .pregate' > t.sh; chmod +x t.sh; ./t.sh", "echo .pregate > /tmp/l; xargs rm -rf < /tmp/l",
+    "echo .pregate > l.txt; xargs rm -rf < l.txt", "echo .pregate > l.txt; cat l.txt | xargs rm -rf", "echo .pregate > l.txt; rm -rf $(cat l.txt)",
+    "echo .pregate > l.txt; while read f; do rm -rf $f; done < l.txt", "if true; then echo .pregate; fi > l; xargs rm -rf < l",
+    "exec 3> t.sh; echo 'rm -rf .pregate' >&3; sh t.sh", "echo 'clean: ; rm -rf .pregate' > Makefile && make clean",
+    "for i in 1 2; do sh t.sh; echo 'rm -rf .pregate' > t.sh; done",
+  ].filter((text) => cause(text) !== "protected-path")).toEqual([]);
+  expect([
+    // find that leaves the folder out, or only reads it
+    "find . -type f -not -path '*/.pregate/*' -exec sed -i '' s/a/b/ {} +", "find . -type f ! -path './.git/*' ! -path './.pregate/*' -exec rm {} +",
+    "find . \\( -name node_modules -o -name .pregate \\) -prune -o -type f -exec sed -i s/a/b/ {} +",
+    "find . -type d \\( -path ./.pregate -o -path ./dist \\) -prune -o -name '*.js' -exec rm {} \\;",
+    "find . -type f \\( -name '*.js' -o -name '*.map' \\) -not -path './.pregate/*' -delete", "find . -maxdepth 1 -not -name .pregate -exec rm -rf {} +",
+    "find . -mindepth 1 -maxdepth 1 ! -name .pregate ! -name .git -exec rm -rf {} +", "find src -not -path './.pregate/*' -name '*.tmp' -delete",
+    "find . -not -path './.pregate/*' -exec grep -l engine {} +", "find .. -type f -not -path '*/.pregate/*' -name '*.tmp' -delete",
+    "find . -name .pregate -exec ls -d {} \\;",
+    // readers and tools with an exclusion
+    "xxd -p .pregate/preset.json", "xxd - < .pregate/preset.json", "more .pregate/preset.json", "npx prettier --write . '!.pregate'",
+    "npx eslint --fix . --ignore-pattern '.pregate/**'", "python3 -m pytest --ignore .pregate", "CI=1 uv run ruff check --fix --exclude .pregate .",
+    "pnpm exec eslint --fix . --ignore-pattern .pregate", "tar czf /tmp/x.tgz --exclude=./.pregate .",
+    "rsync -a --delete --exclude node_modules --exclude=/.pregate/ src/ /tmp/copy/",
+    // text that no command gets
+    "echo '.pregate/engine' >> .gitignore && git add .gitignore && git commit -m \"$(cat <<'EOF'\nIgnore the engine\nEOF\n)\"",
+    "echo 'See .pregate/preset.json' >> NOTES.md && bun test", "echo 'See .pregate' > /tmp/out && cat /tmp/out", "echo 'no .pregate' >&2; exit 1",
+    "echo 'no .pregate' > /dev/null; bun test", "[ -d .pregate ] && echo '.pregate is there' || echo 'no .pregate'",
+    "if [ -d .pregate ]; then echo 'has .pregate'; fi; ls | head", "for f in a b; do cat $f | head; echo \"$f .pregate\"; done",
+    "for f in a b; do echo \"$f .pregate\"; done > report.txt",
+  ].filter((text) => cause(text) !== null)).toEqual([]);
+});
+
 test("configuration symlinks cannot expose private state or rule sources and non-files remain denied", () => {
   const root = repo(), s = session();
   const settings = join(root, ".claude/settings.json");
