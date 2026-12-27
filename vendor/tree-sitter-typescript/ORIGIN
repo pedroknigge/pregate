@@ -46,7 +46,7 @@ patch: valid TypeScript that 0.23.2 parses as ERROR (O18), each change and where
     budget, handles quoted text/comments within generics/parameters, and does not claim full
     TypeScript equivalence or support for every intervening-trivia form.
   - literal NUL in strings, templates, regexes, comments and JSX text: own. The external scanner
-    uses lexer->eof(lexer) instead of testing lookahead == 0; lexer.patch changes 26 generated
+    uses lexer->eof(lexer) instead of testing lookahead == 0; lexer.patch changes 27 generated
     negative character-class guards per dialect from lookahead != 0 to !eof. The pinned grammars
     do not explicitly exclude NUL in these classes. Raw input, token text and spans are preserved.
     See docs/research/typescript-nul-parser.md for reproduction and remaining syntax limits.
@@ -56,19 +56,34 @@ patch: valid TypeScript that 0.23.2 parses as ERROR (O18), each change and where
     have valid, malformed and import-location controls; the 112 upstream corpus tests pass.
   - contextual identifiers `using` and `abstract`: own. Both join the reserved-identifier
     alternatives so typed method parameters (including multiline signatures) and optional
-    object properties keep identifier/property_identifier nodes. Existing `using` assignment
-    and abstract class/member productions are unchanged; missing-type controls still error.
+    object properties keep identifier/property_identifier nodes. Existing abstract class/member
+    productions are unchanged; missing-type controls still error.
   - import type queries with type arguments (`import("m").Type<Args>`, `import("m").Ns.Type<Args>`,
     `import("m").Type<import("n").Other<Args>>`, `typeof import("m")`, `typeof import("m").Ns.Type<Args>`):
     own. The type-position import member accepts optional type arguments. A self-conflict keeps
     the member and its arguments until the closing `>` decides. The same forms parse in .ts, .d.ts
     and .tsx. Malformed type arguments still error.
-  Not fixed: a generic tagged template after
+  - `using x = f()` and `await using x = f()`: own. A lexical_declaration of kind `using`, also with a type and in
+    `for (using x of y)`. 0.23.2 read them as an assignment to `x`, and `using(x)` was an error.
+  - `export ... from "m" with {...}`: own (0.23.2 has the attribute on imports only).
+  - `import defer * as ns from "m"`: own. `defer` stays an identifier in the other import forms.
+  - `\u` and `\x` without their digits in a template (String.raw`C:\users`): own; they are an escape_sequence. The
+    compiler accepts them in a tagged template only. Escapes in a template literal type: own.
+  - `static` and `override` before `accessor`, and a member named `accessor`: own.
+  - `static [key: string]: T` in a class, and `abstract override` fields: own.
+  - a tuple member named by a keyword such as `symbol` or `string`: own.
+  - `import("m").Type` under an index (`["key"]`), under `keyof`, in the `extends` of an interface and in a template
+    literal type: own. `keyof import("m").A & B` is now the intersection of `keyof ...` and `B`.
+  Verification of these changes: all 112 upstream corpus tests pass. The trees of cal.com (5079 files) do not
+  change; trpc changes only where a file has a `using` declaration. The 11968 TypeScript files of vscode (src/) and
+  the 3498 of angular (packages/) parse without an error; 3 of them failed before.
+  Not fixed: `import.defer("m")`, `static declare`, `f<T>?.()`, `import type A = B.C`, a mapped type without a
+  value type, and names such as `never` or `infer` after `<`. A generic tagged template after
   await or a prefix unary operator (-, !, typeof, void) parses as a call of that operator, as f<T>()
   already did in 0.23.2.
 files:
-7d0519a5a45455eb7809932d57aec2e18eae34fb0e6597ec047f39f298c931fc  tree-sitter-typescript.wasm
-8fbcf7dbfae209694391d1e9050497e76beeff3cb023f39b7ade438155e63226  tree-sitter-tsx.wasm
-af7144d7659b69dddcddca8882d8042d40824cf020c2f495e6bc8a5be1fe9f1e  grammar.patch
-6798140118e47b47719ca2b0cb49c4e8e29d4f5d5466f21674a11198d9702970  lexer.patch
+6fe179daa3b1c644739945087d22942641d0f4904eaa18e1124ddf2d2b419a64  tree-sitter-typescript.wasm
+baf4e5aeccb55470b1e5d59f5eae21a09672d2a1cba4782e1cf85830e8a6f6f7  tree-sitter-tsx.wasm
+97eef7989f021f9e285039efde3bbdfc5324105260ad3d85d06ff3359acb432d  grammar.patch
+5d1b523d541d1d43fca262d292f22fd485d0e039a7cd36e42fd3643d8409643e  lexer.patch
 49bf33cf78ef5897e4e161ce1517df7de1ae5042a65b6bcfd44401e0fc606559  LICENSE

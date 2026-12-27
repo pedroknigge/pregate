@@ -10,15 +10,16 @@
      ]),
  
      supertypes: ($, previous) => previous.concat([
-@@ -52,7 +55,6 @@
+@@ -52,7 +55,7 @@
        [$.nested_type_identifier, $.generic_type, $.primary_type, $.lookup_type, $.index_type_query, $.type],
        [$.as_expression, $.satisfies_expression, $.primary_type],
        [$._type_query_member_expression, $.member_expression],
 -      [$.member_expression, $._type_query_member_expression_in_type_annotation],
++      [$._type_query_member_expression_in_type_annotation, $._type_query_call_expression_in_type_annotation, $.index_type_query, $.type],
        [$._type_query_member_expression, $.primary_expression],
        [$._type_query_subscript_expression, $.subscript_expression],
        [$._type_query_subscript_expression, $.primary_expression],
-@@ -63,14 +65,19 @@
+@@ -63,14 +66,19 @@
        [$.decorator_call_expression, $.decorator],
        [$.literal_type, $.pattern],
        [$.predefined_type, $.pattern],
@@ -40,7 +41,7 @@
        [$.call_expression, $.instantiation_expression, $.binary_expression],
        [$.call_expression, $.instantiation_expression, $.binary_expression, $.unary_expression],
        [$.call_expression, $.instantiation_expression, $.binary_expression, $.update_expression],
-@@ -88,6 +95,7 @@
+@@ -88,6 +96,7 @@
        [$.primary_expression, $._parameter_name],
        [$.primary_expression, $._parameter_name, $.primary_type],
        [$.primary_expression, $.literal_type],
@@ -48,7 +49,27 @@
        [$.primary_expression, $.literal_type, $.rest_pattern],
        [$.primary_expression, $.predefined_type, $.rest_pattern],
        [$.primary_expression, $.primary_type],
-@@ -176,6 +184,11 @@
+@@ -98,6 +107,7 @@
+       [$.pattern, $.primary_type],
+ 
+       [$.optional_tuple_parameter, $.primary_type],
++      [$.optional_tuple_parameter, $.predefined_type],
+       [$.rest_pattern, $.primary_type, $.primary_expression],
+ 
+       [$.object, $.object_type],
+@@ -139,9 +149,9 @@
+         )),
+         choice(
+           seq(optional('static'), optional($.override_modifier), optional('readonly')),
+-          seq(optional('abstract'), optional('readonly')),
++          seq(optional('abstract'), optional($.override_modifier), optional('readonly')),
+           seq(optional('readonly'), optional('abstract')),
+-          optional('accessor'),
++          seq(choice(optional('static'), 'abstract'), optional($.override_modifier), 'accessor'),
+         ),
+         field('name', $._property_name),
+         optional(choice('?', '!')),
+@@ -176,6 +186,11 @@
            field('type_arguments', optional($.type_arguments)),
            field('arguments', $.arguments),
          )),
@@ -60,7 +81,15 @@
          prec('template_call', seq(
            field('function', choice($.primary_expression, $.new_expression)),
            field('arguments', $.template_string),
-@@ -257,6 +270,20 @@
+@@ -196,7 +211,6 @@
+       )),
+ 
+       assignment_expression: $ => prec.right('assign', seq(
+-        optional('using'),
+         field('left', choice($.parenthesized_expression, $._lhs_expression)),
+         '=',
+         field('right', $.expression),
+@@ -257,6 +271,20 @@
          ),
        ),
  
@@ -81,7 +110,41 @@
        // This rule is only referenced by expression when the dialect is 'tsx'
        jsx_opening_element: $ => prec.dynamic(-1, seq(
          $._jsx_start_opening_element,
-@@ -322,8 +349,10 @@
+@@ -274,7 +302,7 @@
+         previous,
+       ),
+ 
+-      _import_identifier: $ => choice($.identifier, alias('type', $.identifier)),
++      _import_identifier: $ => choice($.identifier, alias('type', $.identifier), alias('defer', $.identifier)),
+ 
+       import_specifier: $ => seq(
+         optional(choice('type', 'typeof')),
+@@ -305,15 +333,22 @@
+         ),
+       ),
+ 
++      _from_clause: $ => seq(
++        'from', field('source', $.string), optional($.import_attribute),
++      ),
++
++      _namespace_clause: $ => $.namespace_import,
++
+       import_statement: $ => seq(
+         'import',
+         optional(choice('type', 'typeof')),
+         choice(
+           seq($.import_clause, $._from_clause),
++          // `import defer * as ns from "m"`: only a namespace can be deferred.
++          seq('defer', alias($._namespace_clause, $.import_clause), $._from_clause),
+           $.import_require_clause,
+-          field('source', $.string),
++          seq(field('source', $.string), optional($.import_attribute)),
+         ),
+-        optional($.import_attribute),
+         $._semicolon,
+       ),
+ 
+@@ -322,8 +357,10 @@
          seq(
            'export',
            'type',
@@ -94,7 +157,73 @@
            $._semicolon,
          ),
          seq('export', '=', $.expression, $._semicolon),
-@@ -702,6 +731,8 @@
+@@ -334,6 +371,39 @@
+         $.expression, '!',
+       )),
+ 
++      lexical_declaration: ($, previous) => choice(
++        previous,
++        seq(
++          optional('await'),
++          field('kind', 'using'),
++          commaSep1(alias($._using_declarator, $.variable_declarator)),
++          $._semicolon,
++        ),
++      ),
++
++      // A `using` declaration binds names only, never a pattern.
++      _using_declarator: $ => seq(
++        field('name', $.identifier),
++        field('type', optional($.type_annotation)),
++        $._initializer,
++      ),
++
++      for_in_statement: ($, previous) => choice(
++        previous,
++        seq(
++          'for',
++          optional('await'),
++          '(',
++          optional('await'),
++          field('kind', 'using'),
++          field('left', $.identifier),
++          field('operator', 'of'),
++          field('right', $.expression),
++          ')',
++          field('body', $.statement),
++        ),
++      ),
++
+       variable_declarator: $ => choice(
+         seq(
+           field('name', choice($.identifier, $._destructuring_pattern)),
+@@ -506,7 +576,7 @@
+       ),
+ 
+       import_require_clause: $ => seq(
+-        $.identifier,
++        choice($.identifier, alias('defer', $.identifier)),
+         '=',
+         'require',
+         '(',
+@@ -586,7 +656,7 @@
+ 
+       import_alias: $ => seq(
+         'import',
+-        $.identifier,
++        choice($.identifier, alias('defer', $.identifier)),
+         '=',
+         choice($.identifier, $.nested_identifier),
+         $._semicolon,
+@@ -612,6 +682,7 @@
+           $._type_identifier,
+           $.nested_type_identifier,
+           $.generic_type,
++          alias($._type_query_member_expression_in_type_annotation, $.member_expression),
+         ))),
+       ),
+ 
+@@ -702,6 +773,8 @@
            $.private_property_identifier,
            alias($.identifier, $.property_identifier),
          )),
@@ -103,7 +232,66 @@
        ),
        _type_query_call_expression_in_type_annotation: $ => seq(
          field('function', choice(
-@@ -926,10 +957,10 @@
+@@ -731,12 +804,12 @@
+       ),
+ 
+       tuple_parameter: $ => seq(
+-        field('name', choice($.identifier, $.rest_pattern)),
++        field('name', choice($.identifier, alias($._reserved_identifier, $.identifier), $.rest_pattern)),
+         field('type', $.type_annotation),
+       ),
+ 
+       optional_tuple_parameter: $ => seq(
+-        field('name', $.identifier),
++        field('name', choice($.identifier, alias($._reserved_identifier, $.identifier))),
+         '?',
+         field('type', $.type_annotation),
+       ),
+@@ -784,12 +857,28 @@
+         'const',
+       ),
+ 
+-      template_type: $ => seq('${', choice($.primary_type, $.infer_type), '}'),
++      template_type: $ => seq('${', choice($.primary_type, $.infer_type, alias($._type_query_member_expression_in_type_annotation, $.member_expression)), '}'),
+ 
++      template_string: $ => seq(
++        '`',
++        repeat(choice(
++          alias($._template_chars, $.string_fragment),
++          $.escape_sequence,
++          alias($._raw_escape, $.escape_sequence),
++          $.template_substitution,
++        )),
++        '`',
++      ),
++
++      // A tagged template can hold `\u` or `\x` without their digits (String.raw`C:\users`). A complete
++      // escape is longer, so it stays one escape_sequence.
++      _raw_escape: _ => token.immediate(/\\[ux]/),
++
+       template_literal_type: $ => seq(
+         '`',
+         repeat(choice(
+           alias($._template_chars, $.string_fragment),
++          $.escape_sequence,
+           $.template_type,
+         )),
+         '`',
+@@ -899,11 +988,11 @@
+ 
+       index_type_query: $ => seq(
+         'keyof',
+-        $.primary_type,
++        choice($.primary_type, alias($._type_query_member_expression_in_type_annotation, $.member_expression)),
+       ),
+ 
+       lookup_type: $ => seq(
+-        $.primary_type,
++        choice($.primary_type, alias($._type_query_member_expression_in_type_annotation, $.member_expression)),
+         '[',
+         $.type,
+         ']',
+@@ -926,10 +1015,10 @@
          $.undefined,
        ),
  
@@ -116,7 +304,7 @@
  
        existential_type: _ => '*',
  
-@@ -952,7 +983,7 @@
+@@ -952,7 +1041,7 @@
        ),
  
        type_arguments: $ => seq(
@@ -125,7 +313,7 @@
          commaSep1($.type),
          optional(','),
          '>',
-@@ -1004,6 +1035,7 @@
+@@ -1004,6 +1093,7 @@
  
        type_parameter: $ => seq(
          optional('const'),
@@ -133,7 +321,15 @@
          field('name', $._type_identifier),
          field('constraint', optional($.constraint)),
          field('value', optional($.default_type)),
-@@ -1055,7 +1087,11 @@
+@@ -1028,6 +1118,7 @@
+       ),
+ 
+       index_signature: $ => seq(
++        optional('static'),
+         optional(
+           seq(
+             field('sign', optional(choice('-', '+'))),
+@@ -1055,7 +1146,11 @@
          )),
        ),
  
@@ -146,16 +342,17 @@
        tuple_type: $ => seq(
          '[', commaSep($._tuple_type_member), optional(','), ']',
        ),
-@@ -1074,6 +1110,8 @@
+@@ -1074,6 +1169,9 @@
        _type_identifier: $ => alias($.identifier, $.type_identifier),
  
        _reserved_identifier: (_, previous) => choice(
 +        'using',
++        'accessor',
 +        'abstract',
          'declare',
          'namespace',
          'type',
-@@ -1088,6 +1126,7 @@
+@@ -1088,6 +1186,7 @@
          'boolean',
          'string',
          'symbol',
