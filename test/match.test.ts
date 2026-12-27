@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Lang, parse as oracleParse, type SgRoot } from "@ast-grep/napi";
 import { setUpGrammars } from "../src/assets.ts";
@@ -517,11 +517,18 @@ test("bound queries retain an unrelated branch's regex-limit form", () => {
 
 // ARCHITECTURE §8: every pattern of the catalog, pilot packs (0.3.0/MVP) and Solana
 // against every fixture file, in its grammar: same accept/reject, same nodes, same metavariables.
-test("differential against @ast-grep/napi over catalog, TypeScript, React and Solana", () => {
-  const walk = (dir: string): string[] =>
-    readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [slash(join(dir, n))]));
-  const sources = [...walk("catalog/checks"), ...walk("packs/typescript/checks"), ...walk("packs/react/checks"), ...walk("packs/nextjs/checks"), ...walk("packs/solana/checks")];
-  const configs = sources.filter((f) => /\/(check|rule)\.json$/.test(f)).flatMap((f) => {
+// Each pattern of these sources against each TypeScript fixture of each of them, one source of fixtures per
+// test: 66,000 comparisons do not fit in the time limit of one test on a loaded computer.
+const COMPARED = ["catalog/checks", "packs/typescript/checks", "packs/react/checks", "packs/nextjs/checks", "packs/solana/checks"];
+function comparedFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? comparedFiles(join(dir, e.name)) : [slash(join(dir, e.name))]));
+}
+interface Comparison { files: string[][]; configs: { where: string; config: Config; plain: Config }[] }
+let made: Comparison | undefined;
+function comparison(): Comparison {
+  if (made !== undefined) return made;
+  const sources = COMPARED.map(comparedFiles);
+  const configs = sources.flat().filter((f) => /\/(check|rule)\.json$/.test(f)).flatMap((f) => {
     const impl = JSON.parse(readFileSync(f, "utf8")).impl;
     const list: PatternConfig[] = impl.kind === "pattern" ? impl.patterns.typescript ?? [] : impl.count?.pattern ? [impl.count.pattern] : [];
     return list.map((c) => {
@@ -529,30 +536,42 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
       return { where: `${f}#${c.id}`, config, plain: spelledOut(config) };
     });
   });
-  const files = sources.filter((f) => f.includes("/fixtures/") && ["typescript", "tsx"].includes(grammarOf(f.replace(/\.fixture$/, "")) ?? ""));
+  const files = sources.map((source) => source.filter((f) => f.includes("/fixtures/") && ["typescript", "tsx"].includes(grammarOf(f.replace(/\.fixture$/, "")) ?? "")));
+  return made = { files, configs };
+}
+const oracleGrammar = (g: Grammar): Lang => (g === "tsx" ? Lang.Tsx : Lang.TypeScript);
+
+test("ast-grep and this engine accept the same patterns of the catalog, TypeScript, React and Solana", () => {
+  const { files, configs } = comparison();
   expect(configs.length).toBeGreaterThan(40);
-  expect(files.length).toBeGreaterThan(350);
-  const differences: string[] = [];
-  let compared = 0;
-  const accepted = (["typescript", "tsx"] as const).map((g) => configs.filter(({ where, config, plain }) => {
-    const mine = attempt(() => compilePattern({ id: "t", ...config }, g));
-    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(plain as never));
-    if (mine !== theirs) differences.push(`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`);
-    return mine && theirs;
+  expect(files.flat().length).toBeGreaterThan(350);
+  expect(configs.length * files.flat().length).toBeGreaterThan(15_000);
+  const differences = (["typescript", "tsx"] as const).flatMap((g) => configs.flatMap(({ where, config, plain }) => {
+    const mine = attempt(() => compiled(config, g));
+    const theirs = attempt(() => oracleParse(oracleGrammar(g), "").root().findAll(plain as never));
+    return mine === theirs ? [] : [`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`];
   }));
-  for (const file of files) {
+  expect(differences).toEqual([]);
+});
+
+test.each(COMPARED)("differential against @ast-grep/napi over the fixtures of %s", (dir) => {
+  const { files, configs } = comparison();
+  const differences: string[] = [];
+  const accepted = new Map<Grammar, typeof configs>();
+  for (const file of files[COMPARED.indexOf(dir)]!) {
     const rel = file.replace(/\.fixture$/, "");
     const g = grammarOf(rel)!;
+    // The test above fails when only one of the two accepts a pattern.
+    if (!accepted.has(g)) accepted.set(g, configs.filter(({ config }) => attempt(() => compiled(config, g))));
     const source = readFileSync(file, "utf8");
-    const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source)];
-    for (const { where, config, plain } of accepted[g === "tsx" ? 1 : 0]!) {
+    const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(oracleGrammar(g), source)];
+    for (const { where, config, plain } of accepted.get(g)!) {
       const [a, b] = [ours(config, mineRoot, g), oracle(plain, theirRoot, g)];
-      compared++;
       if (JSON.stringify(a) !== JSON.stringify(b)) differences.push(`${where} on ${file}:\n  ours ${a.join("; ")}\n  ast-grep ${b.join("; ")}`);
     }
   }
+  expect(accepted.size).toBeGreaterThan(0);
   expect(differences).toEqual([]);
-  expect(compared).toBeGreaterThan(15_000);
 }, 120_000);
 
 test("dcouplr source patterns agree with ast-grep on their fixtures", () => {
