@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/status.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "inside-a-condition",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "One loose comparison in a chain is one finding, and the null check beside it does not cover it."
+  }
+}

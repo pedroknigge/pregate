@@ -20,7 +20,7 @@ export function redactCredentialText(text: string): string {
   return text.replace(KEY_BLOCK, REDACTED).replace(new RegExp(TOKEN.source, "g"), REDACTED).replace(new RegExp(CREDENTIAL_URL.source, "g"), "://[redacted]@");
 }
 const PLACEHOLDER_URL = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/\s:]+:(?:secret|password|changeme)@[^/\s@]+(?:\/[^\s]*)?$/;
-const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)__(?:tests|mocks)__\//i;
 
 // Tokens and keys remain findings even beside a placeholder URL. The exception
 // is one static URL literal in a test file, never comments or interpolated text.

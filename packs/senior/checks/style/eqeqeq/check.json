@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "senior/style/eqeqeq",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "style",
   "cardinality": "singleton",
   "dimension": "style.eqeqeq",
@@ -15,9 +15,25 @@
           "id": "loose-eq",
           "rule": {
             "kind": "binary_expression",
-            "regex": "[^=!]==[^=]|[^!]!=[^=]",
             "not": {
-              "regex": "==\\s*null\\b|!=\\s*null\\b|null\\s*==|null\\s*!=|==\\s*undefined\\b|!=\\s*undefined\\b|undefined\\s*==|undefined\\s*!="
+              "any": [
+                {
+                  "has": {
+                    "field": "left",
+                    "regex": "^(null|undefined)$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "right",
+                    "regex": "^(null|undefined)$"
+                  }
+                }
+              ]
+            },
+            "has": {
+              "field": "operator",
+              "regex": "^(==|!=)$"
             }
           }
         }

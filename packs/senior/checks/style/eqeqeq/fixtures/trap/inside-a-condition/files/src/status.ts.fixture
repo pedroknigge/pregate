@@ -1,0 +1,3 @@
+export function unpaid(status: string, total: number | null): boolean {
+  return total == null && status != "paid" && status.length > 0;
+}
