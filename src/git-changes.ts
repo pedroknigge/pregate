@@ -93,7 +93,7 @@ class Repo {
   }
   // `HEAD~1`, `HEAD~1^{tree}`, `HEAD~1:` and `HEAD~1:folder` name a tree.
   tree(rev: string): string | null {
-    const found = this.object(`${rev}^{tree}`) ?? this.object(rev);
+    const found = this.object(`${rev}^{tree}`) ?? (rev.includes(":") ? this.object(rev) : null);
     return found === null ? null : this.object(`${found}^{tree}`);
   }
   // What checkout, restore and reset read files from: a commit, `-` for the previous one, `A...B`

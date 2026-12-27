@@ -1219,19 +1219,33 @@ function handing(calls: Command[]): (at: number) => boolean {
   const defines = calls.some((c, k) => c.words[0]?.text === "function" || (c.op === "(" && c.words.length === 1 && calls[k + 1]?.op === ")" && calls[k + 1]!.words.length === 0));
   if (defines || calls.some((c) => closes(c) && pipes(c))) return () => true;
   const shared = calls.filter((c) => closes(c) || c.words[0]!.text === "exec").flatMap((c) => writtenFiles(c.redirs));
-  const active = calls.flatMap((_, k) => (passive(calls, k) ? [] : [k]));
+  const active = activeCalls(calls);
   const again = calls.some((c) => c.op === "&" || c.words[0]?.text === "done");   // a command before this one can run after it
-  return (at) => [...writtenFiles(calls[at]!.redirs), ...shared].filter((file) => !DEVICE.test(file.text))
-    .some((file) => active.some((k) => (again || k > at) && (!file.literal || !NOTE_FILE.test(file.text) || namesFile(calls[k]!, posix.basename(file.text)))));
+  // The last command that can use each file.
+  const users = new Map<string, number>();
+  const user = (file: Word): number => {
+    const text = file.literal ? file.text : "";
+    if (!users.has(text)) users.set(text, active.findLast((k) => !NOTE_FILE.test(text) || namesFile(calls[k]!, posix.basename(text))) ?? -1);
+    return users.get(text)!;
+  };
+  return (at) => [...writtenFiles(calls[at]!.redirs), ...shared].some((file) => !DEVICE.test(file.text) && user(file) > (again ? -1 : at));
+}
+
+// The commands that can get the text of a file, or hand it to the next one of a pipeline.
+function activeCalls(calls: Command[]): number[] {
+  const found: number[] = [];
+  for (let k = calls.length - 1; k >= 0; k--) {
+    if ((pipes(calls[k]!) && (k + 1 === calls.length || found.at(-1) === k + 1)) || !passive(calls[k]!)) found.push(k);
+  }
+  return found.reverse();
 }
 
 // Only prints, reads or stages: no command gets the text of a file from it.
-function passive(calls: Command[], at: number): boolean {
-  const { words, redirs } = calls[at]!, name = words[0]?.text ?? "";
-  if (pipes(calls[at]!) && !(at + 1 < calls.length && passive(calls, at + 1))) return false;
-  if (closes(calls[at]!)) return !redirs.some((r) => r.op === "<");
+function passive(call: Command): boolean {
+  const { words, redirs } = call, name = words[0]?.text ?? "";
+  if (closes(call)) return !redirs.some((r) => r.op === "<");
   const nested = words.flatMap((w) => w.subs).map(lex);
-  if (!nested.every((inner) => inner.every((_, k) => passive(inner, k)))) return false;
+  if (nested.some((inner) => activeCalls(inner).length > 0)) return false;
   if (writtenFiles(redirs).some((file) => !DEVICE.test(file.text)) && (!PRINTERS.has(name) || nested.length > 0)) return false;
   return PASSIVE.has(name) || (name === "git" && PASSIVE_GIT.test(words[1]?.text ?? "")) || onlyReads(words);
 }
