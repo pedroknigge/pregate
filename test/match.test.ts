@@ -258,6 +258,17 @@ test.each([["to the end", ITSELF("has", "end", "call_expression")], ["up to a fu
   expect(found.length).toBeGreaterThan(0);
 });
 
+test("two utilities that ask each other without end do not stop a rule that never asks them there", () => {
+  const config: Config = { utils: { outer: { kind: "parenthesized_expression", has: { matches: "inner" } }, inner: { any: [{ regex: "^evil$" }, { kind: "call_expression", inside: { matches: "outer" } }] } },
+    rule: { kind: "return_statement", has: { stopBy: "end", matches: "outer" } } };
+  const deep = (n: number, core: string): string => n === 0 ? core : `return () => { ${deep(n - 1, core)} };`;
+  const source = `(f());\nfunction a() { ${deep(30, "return 1;")} }\nfunction b() { ${deep(3, "return (evil);")} }`;
+  expect(ours(config, source, "typescript")).toHaveLength(4);
+  const follows: Config = { utils: { first: { kind: "expression_statement", precedes: { stopBy: "end", matches: "second" } }, second: { any: [{ regex: "^evil;$" }, { kind: "expression_statement", follows: { stopBy: "end", matches: "first" } }] } },
+    rule: { kind: "return_statement", follows: { stopBy: "end", kind: "expression_statement", regex: "^evil;$", not: { matches: "second", regex: "^good" } } } };
+  expect(ours(follows, `function a() { evil; ${"g(); return 1; ".repeat(20)} }`, "typescript")).toHaveLength(20);
+});
+
 test("a relation up to a rule asks each enclosing node once, also in a long chain of operators", () => {
   const n = 100, parsed = parse("x.ts", `const x = ${Array.from({ length: n }, (_, i) => `t("k${i}", 1)`).join(" + ")};`);
   const rule = compilePattern({ id: "chain", rule: { kind: "binary_expression", has: { stopBy: { regex: "^=>" }, kind: "call_expression", not: { regex: "^t" } } } }, "typescript");

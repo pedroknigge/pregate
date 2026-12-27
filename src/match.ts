@@ -468,38 +468,52 @@ function looseUtil(id: string, s: Scope): Test {
   return test;
 }
 
+// A list asks nodes that the direct search may never reach, and there a pair of utilities can ask each
+// other without end. The outermost list then gives up, and the direct search answers as before.
+let listing = 0;
+function listed<T>(seen: { off: boolean }, make: () => T): T | null {
+  listing++;
+  try { return make(); }
+  catch (e) {
+    if (listing > 1 || !(e instanceof RangeError)) throw e;
+    seen.off = true;
+    return null;
+  } finally { listing--; }
+}
+
 function possibleNodes(compiled: () => Test): Possible {
   let loose: Test | null = null;
   const owner = {};
-  const state = (t: SourceTree) => t.memo(owner, () => ({ spent: 0, all: null as Uint32Array | null, asked: t.size, children: new Map<number, number[] | null>() }));
+  const state = (t: SourceTree) => t.memo(owner, () => ({ spent: 0, off: false, all: null as Uint32Array | null, asked: t.size, children: new Map<number, number[] | null>() }));
   const holds = (t: SourceTree, n: number, now: Clock) => (loose ??= compiled())(t, n, EMPTY_ENV, now) !== null;
+  // From the last node to the first: a utility that contains itself asks here again about a node under
+  // the one that the pass is at, and those have their answer.
+  const pass = (t: SourceTree, seen: ReturnType<typeof state>, now: Clock): Uint32Array => {
+    const found = new Uint32Array(t.size);
+    let from = t.size;
+    seen.all = found.subarray(from);
+    for (let at = t.size - 1; at >= 0; at--) {
+      if (holds(t, at, now)) { found[--from] = at; seen.all = found.subarray(from); }
+      seen.asked = at;
+    }
+    return seen.all = seen.all.slice();
+  };
   return {
     spend(t, nodes) { state(t).spent += nodes; },
     within(t, n, now) {
       const seen = state(t);
-      if (seen.all === null) {
-        if (seen.spent <= t.size) return null;
-        // From the last node to the first: a utility that contains itself asks here again about a node
-        // under the one that the pass is at, and those have their answer.
-        const found = new Uint32Array(t.size);
-        let from = t.size;
-        seen.all = found.subarray(from);
-        for (let at = t.size - 1; at >= 0; at--) {
-          if (holds(t, at, now)) { found[--from] = at; seen.all = found.subarray(from); }
-          seen.asked = at;
-        }
-        seen.all = seen.all.slice();
-      }
-      if (n + 1 < seen.asked) return null;
+      if (seen.off || (seen.all === null && (seen.spent <= t.size || listed(seen, () => pass(t, seen, now)) === null))) return null;
+      if (seen.all === null || n + 1 < seen.asked) return null;
       return seen.all.subarray(lowerBound(seen.all, n + 1), lowerBound(seen.all, t.next[n]!));
     },
     children(t, parent, now) {
       const seen = state(t);
-      if (seen.spent <= t.size) return null;
+      if (seen.off || seen.spent <= t.size) return null;
       let found = seen.children.get(parent);
       if (found === undefined) {
         seen.children.set(parent, null);   // the same question, asked while this list is made, uses the direct search
-        seen.children.set(parent, found = t.children(parent).filter((child) => holds(t, child, now)));
+        found = listed(seen, () => t.children(parent).filter((child) => holds(t, child, now)));
+        seen.children.set(parent, found);
       }
       return found;
     },
