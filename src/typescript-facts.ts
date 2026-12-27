@@ -288,61 +288,75 @@ function isValueUse(node: Node): boolean {
 // The declarations that hold an unparsed JSON value at this point of the walk.
 type Taint = Set<number>;
 function boundaryParses(root: Node): Node[] {
-  const hits: Node[] = [], taint: Taint = new Set();
+  const walk = new BoundaryWalk(root);
+  walk.within(root);
+  return walk.hits;
+}
+
+class BoundaryWalk {
+  readonly hits: Node[] = [];
+  private readonly taint: Taint = new Set();
   // Only these nodes make, move or use a value, and the walk goes from one to the next in source order.
-  const steps = root.descendantsOfType(["if_statement", "variable_declarator", "assignment_expression", "as_expression"]);
-  const { next } = root.tree;
-  let step = 0, changed = new Map<number, boolean>();   // what the current branch changed, with the value before it
-  const mark = (decl: number, tainted: boolean): void => {
-    if (!changed.has(decl)) changed.set(decl, taint.has(decl));
-    if (tainted) taint.add(decl); else taint.delete(decl);
-  };
-  const walk = (part: Node | null): void => {
-    const end = part ? next[part.id]! : 0;
-    while (step < steps.length && steps[step]!.id < end) {
-      const node = steps[step++]!;
-      if (node.id < part!.id) continue;   // in a part that has no value: the target of an assignment
-      visit(node);
-      while (step < steps.length && steps[step]!.id < next[node.id]!) step++;
+  private readonly steps: Node[];
+  private step = 0;
+  private changed = new Map<number, boolean>();   // what the current branch changed, with the value before it
+
+  constructor(root: Node) {
+    this.steps = root.descendantsOfType(["if_statement", "variable_declarator", "assignment_expression", "as_expression"]);
+  }
+
+  within(part: Node | null): void {
+    if (!part) return;
+    const { next } = part.tree, { steps } = this;
+    while (this.step < steps.length && steps[this.step]!.id < next[part.id]!) {
+      const node = steps[this.step++]!;
+      if (node.id < part.id) continue;   // in a part that has no value: the target of an assignment
+      this.visit(node);
+      while (this.step < steps.length && steps[this.step]!.id < next[node.id]!) this.step++;
     }
-  };
+  }
+
+  private mark(decl: number, tainted: boolean): void {
+    if (!this.changed.has(decl)) this.changed.set(decl, this.taint.has(decl));
+    if (tainted) this.taint.add(decl); else this.taint.delete(decl);
+  }
+
   // The state at the end of the branch, for what it changed. The other branch starts from the same state.
-  const branch = (part: Node | null): Map<number, boolean> => {
-    const outer = changed;
-    changed = new Map();
-    walk(part);
-    const after = new Map([...changed.keys()].map((decl) => [decl, taint.has(decl)]));
-    for (const [decl, before] of changed) if (before) taint.add(decl); else taint.delete(decl);
-    changed = outer;
+  private branch(part: Node | null): Map<number, boolean> {
+    const outer = this.changed;
+    const changed = this.changed = new Map<number, boolean>();
+    this.within(part);
+    const after = new Map([...changed.keys()].map((decl) => [decl, this.taint.has(decl)]));
+    for (const [decl, before] of changed) this.mark(decl, before);
+    this.changed = outer;
     return after;
-  };
-  const visit = (node: Node): void => {
+  }
+
+  private visit(node: Node): void {
     if (node.type === "if_statement") {
-      walk(node.childForFieldName("condition"));
-      const branches = [branch(node.childForFieldName("consequence")), branch(node.childForFieldName("alternative"))];
+      this.within(node.childForFieldName("condition"));
+      const branches = [this.branch(node.childForFieldName("consequence")), this.branch(node.childForFieldName("alternative"))];
       for (const decl of new Set(branches.flatMap((after) => [...after.keys()]))) {
-        const before = taint.has(decl);
-        mark(decl, branches.some((after) => after.get(decl) ?? before));
+        const before = this.taint.has(decl);
+        this.mark(decl, branches.some((after) => after.get(decl) ?? before));
       }
     } else if (node.type === "variable_declarator") {
       const value = node.childForFieldName("value"), type = node.childForFieldName("type");
-      walk(value);
-      const tainted = exprTaint(value, taint);
-      mark(node.id, tainted);
-      if (tainted && type && !isUnknownAnnotation(type)) hits.push(node);
+      this.within(value);
+      const tainted = exprTaint(value, this.taint);
+      this.mark(node.id, tainted);
+      if (tainted && type && !isUnknownAnnotation(type)) this.hits.push(node);
     } else if (node.type === "assignment_expression") {
       const right = node.childForFieldName("right"), left = node.childForFieldName("left");
-      walk(right);
+      this.within(right);
       const decl = left?.type === "identifier" ? resolveBinding(left) : null;
-      if (decl) mark(decl.id, exprTaint(right, taint));
+      if (decl) this.mark(decl.id, exprTaint(right, this.taint));
     } else {
       const inner = node.namedChildren[0] ?? null;
-      walk(inner);
-      if (exprTaint(inner, taint) && !isUnknownOnly(node)) hits.push(node);
+      this.within(inner);
+      if (exprTaint(inner, this.taint) && !isUnknownOnly(node)) this.hits.push(node);
     }
-  };
-  walk(root);
-  return hits;
+  }
 }
 
 function exprTaint(expr: Node | null, taint: Taint): boolean {

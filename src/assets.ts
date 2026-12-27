@@ -35,7 +35,7 @@ export function grammarWasm(g: Grammar): Uint8Array {
 }
 
 // The parser runtime starts once per process and leaves its WASM exports on this object.
-const parserModule: { wasmBinary?: Uint8Array } = {};
+const parserModule: { wasmBinary?: Uint8Array } & Partial<TreeCalls> = {};
 
 // Runtime loading and initialization are shell effects. Core receives the initialized collaborator;
 // grammar reads and compilation stay lazy so a file pays only for its own language.
@@ -43,5 +43,5 @@ export async function setUpGrammars(): Promise<void> {
   const runtime = require("../vendor/web-tree-sitter/web-tree-sitter.js") as typeof import("web-tree-sitter");
   parserModule.wasmBinary ??= parserWasm();
   await runtime.Parser.init(parserModule);
-  setGrammars(runtime, grammarWasm, parserModule as unknown as TreeCalls);
+  setGrammars(runtime, grammarWasm, parserModule as TreeCalls);
 }
