@@ -114,7 +114,7 @@ pregate/
 ├─ package.json                 version (= ENGINE); build/test/typecheck/bench scripts; "dependencies": {} ;
 │                               exact devDependencies: typescript (typecheck), @types/bun, @ast-grep/napi (oracle)
 ├─ bun.lock                     devDependency integrity
-├─ .bun-version                 1.4.4
+├─ .bun-version                 1.5.0
 ├─ tsconfig.json                strict, noUncheckedIndexedAccess, noEmit
 ├─ bunfig.toml                  [test] root = "test": `bun test` does not enter the pilot's `*.test.ts` fixtures
 ├─ LICENSE                    **[Δ wave 3] pending (user decision, SPEC P19)**: without it `build.ts` warns and the tar is emitted without it (O28)
@@ -124,7 +124,7 @@ pregate/
 ├─ .github/workflows/ci.yml     typecheck · bun test · build 2 targets · e2e · dogfooding;
 │                               `scripts/ci-plan.ts` picks a complete, partial or reused run;
 │                               separate job: bench (does not break the suite on noise)
-├─ .gitignore                   node_modules · dist · `*.bun-build` (bun 1.4.4 leaves a ~63 MB copy per `--compile`)
+├─ .gitignore                   node_modules · dist · `*.bun-build` (bun leaves a ~63 MB copy per `--compile`)
 ├─ .claude/settings.json        dogfooding: hooks written by `pregate install` **[Δ wave 3] pending (requires the user's sign-off)**
 ├─ .pregate/                     dogfooding: preset.json (pinned in W0), pregate.lock.json (wave 3); bin/pregate and git-hooks/pre-commit pending
 ├─ vendor/

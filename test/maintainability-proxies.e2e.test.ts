@@ -60,13 +60,13 @@ function project(name: string) {
   return { root, put, run, git, hook, edit };
 }
 
-function denies(out: { code: number; stdout: string; text: string }, rule: string): void {
+function denies(out: { code: number | null; stdout: string; text: string }, rule: string): void {
   expect(out.code, out.text).toBe(2);
   expect(JSON.parse(out.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
   expect(out.text).toContain(rule);
 }
 
-function allows(out: { code: number; stdout: string; text: string }, absent: string): void {
+function allows(out: { code: number | null; stdout: string; text: string }, absent: string): void {
   expect(out.code, out.text).toBe(0);
   expect(out.stdout).not.toContain('"permissionDecision":"deny"');
   expect(out.text).not.toContain(absent);

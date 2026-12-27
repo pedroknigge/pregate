@@ -77,7 +77,7 @@ test("the node pack fixtures pass through the CLI", () => {
 test("an enabled project warns on a stale exact pin and stays quiet for a patched pin or a range", () => {
   const p = project("gate");
   const captured: string[] = [];
-  const show = <T extends { code: number; text: string }>(label: string, out: T): T => {
+  const show = <T extends { code: number | null; text: string }>(label: string, out: T): T => {
     captured.push(`$ ${label}\nexit ${out.code}\n${out.text.trim()}\n`);
     return out;
   };

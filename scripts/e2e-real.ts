@@ -749,7 +749,7 @@ function adaptationReview(w: World, repo: string, preset: string) {
 }
 
 function adaptationCanaries(w: World, repo: string, proposal: ReturnType<typeof adaptationReview>["proposal"], content: string) {
-  const canaries: {path:string;exit:number;stdout:string;stderr:string}[]=[];
+  const canaries: {path:string;exit:number|null;stdout:string;stderr:string}[]=[];
   if (!("presetText" in proposal)) return {activeCoreRules:0,canaries};
   const verification=repo+"-verification";
   cpSync(repo,verification,{recursive:true});

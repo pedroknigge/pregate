@@ -29,7 +29,7 @@ function files(directory: string): string[] {
 const paths = files(root);
 for (const path of paths) writeFileSync(path, readFileSync(path, "utf8").replaceAll("\r\n", "\n").replaceAll("\n", "\r\n"));
 const fingerprint = () => createHash("sha256").update(paths.map((path) => createHash("sha256").update(readFileSync(path)).digest("hex")).join("\n")).digest("hex");
-function staleOutputRejected(path: string, original: string, run: () => { exitCode: number }): void {
+function staleOutputRejected(path: string, original: string, run: () => { exitCode: number | null }): void {
   try { expect(run().exitCode).toBe(1); }
   finally { writeFileSync(path, original); }
 }

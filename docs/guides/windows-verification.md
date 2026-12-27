@@ -25,7 +25,7 @@ for this tag. They use the `v0.0.34` assets, not a zip rebuilt from the checkout
 - 64-bit Windows 10 or Windows 11 (x64). `install.ps1` stops on 32-bit Windows and on ARM64.
 - Windows PowerShell 5.1 or newer. PowerShell 7 can run the Git and Bun commands below.
 - [Git for Windows](https://git-scm.com/).
-- [Bun](https://bun.sh) **1.4.4**, the version in `.bun-version`. `bun --version` must print `1.4.4`. `bun upgrade` installs the latest Bun, not this pin. Install the pinned version with `powershell -c "& ([scriptblock]::Create((irm https://bun.sh/install.ps1))) -Version 1.4.4"`. Bun 1.4.2 can segfault while leaving `bun test --isolate` after the tests have passed ([oven-sh/bun#43056](https://github.com/oven-sh/bun/issues/43056)); that crash is fixed in 1.4.3 and later, and the Windows suite runs with `--isolate`.
+- [Bun](https://bun.sh) **1.5.0**, the version in `.bun-version`. `bun --version` must print `1.5.0`. `bun upgrade` installs the latest Bun, not this pin. Install the pinned version with `powershell -c "& ([scriptblock]::Create((irm https://bun.sh/install.ps1))) -Version 1.5.0"`. Bun 1.4.2 can segfault while leaving `bun test --isolate` after the tests have passed ([oven-sh/bun#43056](https://github.com/oven-sh/bun/issues/43056)); that crash is fixed in 1.4.3 and later, and the Windows suite runs with `--isolate`.
 - [GitHub CLI](https://cli.github.com/) (`gh`). The release is public, so a private-repository grant is not required. `gh auth login` is only needed if `gh` itself asks for it.
 
 ## Checkout the tag
@@ -50,7 +50,7 @@ bun --version
 `git rev-parse HEAD` must equal `git rev-parse 'v0.0.34^{commit}'`.
 `git rev-parse v0.0.34` prints the tag object, not that commit, so do not compare
 HEAD to that other hash. `git status --porcelain` must print nothing.
-`bun --version` must print `1.4.4`.
+`bun --version` must print `1.5.0`.
 
 Stay in this checkout for the verifier. Later manual install checks use a
 separate throwaway directory so this tree stays clean. The verifier refuses a

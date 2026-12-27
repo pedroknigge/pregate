@@ -86,7 +86,7 @@ function bash(h: Covered, cwd: string, command: string): string {
   });
 }
 
-function denied(h: Covered, out: { code: number; stdout: string; stderr: string }, cause: string) {
+function denied(h: Covered, out: { code: number | null; stdout: string; stderr: string }, cause: string) {
   const text = out.stdout + out.stderr;
   expect(text, text).toContain(cause);
   expect(text).not.toContain("Not blocked.");
@@ -103,7 +103,7 @@ function denied(h: Covered, out: { code: number; stdout: string; stderr: string 
 }
 
 // The call goes through, and one line names what was not checked.
-function noted(h: Covered, out: { code: number; stdout: string; stderr: string }, cause: string) {
+function noted(h: Covered, out: { code: number | null; stdout: string; stderr: string }, cause: string) {
   const text = out.stdout + out.stderr;
   expect(out.code, text).toBe(0);
   // Cursor's native reply to a payload it cannot decode is the bare allow: it has no channel for the note there.
@@ -118,7 +118,7 @@ function noted(h: Covered, out: { code: number; stdout: string; stderr: string }
   expect(text).not.toContain("future_write");
 }
 
-function allowed(h: Covered, out: { code: number; stdout: string; stderr: string }) {
+function allowed(h: Covered, out: { code: number | null; stdout: string; stderr: string }) {
   expect(out.code).toBe(0);
   expect(out.stderr).toBe("");
   expect(out.stdout + out.stderr).not.toContain("DENY");
