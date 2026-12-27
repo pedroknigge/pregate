@@ -28,6 +28,16 @@ function ours(c: Config, source: string | Parsed, g: Grammar): string[] {
   });
 }
 
+// ast-grep has no @fn. It gets the kinds that @fn names, so it compares these rules too.
+const FUNCTION_KINDS = ["function_declaration", "generator_function_declaration", "function_expression", "generator_function", "arrow_function", "method_definition"];
+function withKinds<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withKinds) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const { kind, ...rest } = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, withKinds(inner)]));
+  if (kind !== "@fn") return (kind === undefined ? rest : { kind, ...rest }) as T;
+  return { ...rest, all: [{ any: FUNCTION_KINDS.map((name) => ({ kind: name })) }, ...((rest.all as unknown[]) ?? [])] } as T;
+}
+
 function oracle(c: Config, source: string | SgRoot, g: Grammar): string[] {
   const text = JSON.stringify(c);
   const names = (re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[1]!))].filter((n) => !n.startsWith("_"));
@@ -517,7 +527,7 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
   let compared = 0;
   const accepted = (["typescript", "tsx"] as const).map((g) => configs.filter(({ where, config }) => {
     const mine = attempt(() => compilePattern({ id: "t", ...config }, g));
-    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(config as never));
+    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(withKinds(config) as never));
     if (mine !== theirs) differences.push(`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`);
     return mine && theirs;
   }));
@@ -527,7 +537,7 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
     const source = readFileSync(file, "utf8");
     const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source)];
     for (const { where, config } of accepted[g === "tsx" ? 1 : 0]!) {
-      const [a, b] = [ours(config, mineRoot, g), oracle(config, theirRoot, g)];
+      const [a, b] = [ours(config, mineRoot, g), oracle(withKinds(config), theirRoot, g)];
       compared++;
       if (JSON.stringify(a) !== JSON.stringify(b)) differences.push(`${where} on ${file}:\n  ours ${a.join("; ")}\n  ast-grep ${b.join("; ")}`);
     }
