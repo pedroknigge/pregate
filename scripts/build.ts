@@ -2,8 +2,12 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
+import { setUpGrammars } from "../src/assets.ts";
+import { listChecks } from "../src/compile.ts";
 import * as disk from "../src/disk.ts";
-import { librarySources } from "../src/library.ts";
+import { testCheck } from "../src/fixtures.ts";
+import { clock } from "../src/gate.ts";
+import { librarySource, librarySources } from "../src/library.ts";
 import { PS_MODULES } from "../src/windows-command.ts";
 
 // The release (MULTI-HARNESS MH-32): the catalog must pass `rules test`, then one binary per target,
@@ -159,7 +163,7 @@ function pruneOtherDistReleases(version: string): void {
   }
 }
 
-function checkSources(): void {
+async function checkSources(): Promise<void> {
   run([process.execPath, "scripts/core-invariants.ts", "--check"]);
   run([process.execPath, "scripts/readiness-packs.ts", "--check"]);
   run([process.execPath, "scripts/dcouplr-delivery-rules.ts", "--check"]);
@@ -167,7 +171,20 @@ function checkSources(): void {
   run([process.execPath, "scripts/invariant-coverage.ts", "--check"]);
   run([process.execPath, "scripts/docs-reference.ts", "--check"]);
   run([process.execPath, "src/main.ts", "rules", "test", "catalog"]);
-  for (const source of librarySources()) run([process.execPath, "src/main.ts", "rules", "test", "--library", source.ns]);
+  await testPacks();
+}
+
+// The same as `rules test --library` for each pack, in this process: a process for each pack read
+// the 17,000 files of all the packs again.
+async function testPacks(): Promise<void> {
+  await setUpGrammars();
+  for (const { ns } of librarySources()) {
+    const files = librarySource(ns, true)!, listed = listChecks(files);
+    if ("errors" in listed) throw new Error(`${ns}: ${listed.errors.join("\n")}`);
+    const tested = listed.ids.map((id) => testCheck(files, id, clock));
+    console.log(tested.flatMap((t) => t.lines).join("\n"));
+    if (!tested.every((t) => t.ok)) throw new Error(`a fixture of the pack ${ns} fails`);
+  }
 }
 
 // The installers, and the checksums of them and of the archive of each target. A missing archive stops here.
@@ -192,7 +209,7 @@ if (import.meta.main && process.argv[2] === "--engine") {
   assertReleaseVersions();
   mkdirSync(DIST, { recursive: true });
   pruneOtherDistReleases(pkg.version);
-  if (mode !== "--archives") checkSources();
+  if (mode !== "--archives") await checkSources();
   if (mode !== "--finish") targets.forEach(release);
   if (mode !== "--archives") finish(targets);
 }
