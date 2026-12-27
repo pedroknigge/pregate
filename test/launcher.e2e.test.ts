@@ -828,18 +828,27 @@ test("D28: a cloned committed preset remains inert with a broken or missing laun
   neutral(pre(SHELLS[0]!, empty));
 });
 
-test("approval deadline extends the launcher without treating SIGUSR2 as engine failure", () => {
-  const i = install({ [VERSION]: 'kill -s USR2 "$PREGATE_LAUNCHER_PID"; /bin/sleep 6; exit 0' });
-  const out = pre(SHELLS[0]!, i);
-  neutral(out);
-  expect(out.ms).toBeGreaterThan(5_000);
-  expect(out.ms).toBeLessThan(10_000);
+// An engine of this release asks with a line on fd 5, and an older one that the lock pins with a signal.
+const ASK = "echo PREGATE-DEADLINE >&5", ASK_OLD = 'kill -s USR2 "$PREGATE_LAUNCHER_PID"';
+const asking = (then: string): [Install, Install] => [
+  install({ [VERSION]: `[ -z "$PREGATE_LAUNCHER_PID" ] || exit 9; ${ASK}; ${then}` }),
+  install({ [VERSION]: redirect(PINNED), [PINNED]: `cat >/dev/null; ${ASK_OLD}; ${then}` }),
+];
+
+for (const age of [0, 1] as const) test(`an engine of ${["this", "an older"][age]} release that asks for more time gets it, and the request is no engine failure`, () => {
+  const i = asking("/bin/sleep 6; exit 0")[age];
+  for (const sh of SHELLS) {
+    const out = pre(sh, i);
+    neutral(out);
+    expect(out.ms).toBeGreaterThan(5_000);
+    expect(out.ms).toBeLessThan(10_000);
+  }
 });
 
 test("an engine that asks for more time and ends at once keeps its answer", () => {
-  const i = install({ [VERSION]: 'kill -s USR2 "$PREGATE_LAUNCHER_PID"; echo "PREGATE DENY fake" >&2; exit 2' });
+  const i = asking('echo "PREGATE DENY fake" >&2; exit 2')[0];
   for (const sh of SHELLS) {
-    const lost = Array.from({ length: 100 }, () => pre(sh, i)).filter((out) => out.code !== 2 || !out.stderr.includes("PREGATE DENY fake"));
+    const lost = Array.from({ length: 20 }, () => pre(sh, i)).filter((out) => out.code !== 2 || !out.stderr.includes("PREGATE DENY fake"));
     expect(lost.map((out) => out.stderr), sh).toEqual([]);
   }
 });

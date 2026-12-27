@@ -7,6 +7,7 @@ import { dataHome, enable } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
 import { recordApproval, type ApprovalVia } from "./loosening.ts";
 import { H, jsonOrNull, sha256 } from "./state.ts";
+import { moreTime } from "./progress.ts";
 import { homeDir, WINDOWS } from "./platform.ts";
 import type { Session } from "./types.ts";
 
@@ -87,6 +88,8 @@ export function approvalDeadline(): void {
     writeAtomic(process.env.PREGATE_APPROVAL_DEADLINE, "");
     return;
   }
+  if (moreTime()) return;
+  // A launcher of an older release takes a signal.
   const pid = process.env.PREGATE_LAUNCHER_PID;
   if (pid !== undefined && Number(pid) === process.ppid) process.kill(process.ppid, "SIGUSR2");
 }

@@ -36,6 +36,14 @@ export function checkpoint(stage: Stage): void {
   writeSync(FD, PREFIX + stage + "\n");
 }
 
+// Asks the launcher for more time than one edit gets. It reads the line when the first deadline ends.
+// A launcher that sets its PID reads no line.
+export function moreTime(): boolean {
+  if (process.env.PREGATE_PROGRESS !== "1" || FD !== 5 || process.env.PREGATE_LAUNCHER_PID !== undefined) return false;
+  writeSync(FD, "PREGATE-DEADLINE\n");
+  return true;
+}
+
 // Stop judges roots one by one. The ordinal names the fan-out, and each root restarts the
 // stage sequence, so its first checkpoint is never dropped as a repeat of the previous root.
 export function stopRootProgress(index: number, total: number, root: string): void {
