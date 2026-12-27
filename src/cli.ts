@@ -12,7 +12,6 @@ import { applyRequest, listChecks } from "./compile.ts";
 import { canonical, findRoot, readStdin, readTree, STDIN_TIMEOUT, writeAtomic } from "./disk.ts";
 import { disable, disableProject, enable } from "./consent.ts";
 import { testCheck, testFixture } from "./fixtures.ts";
-import { readFixture } from "./fixture-replay.ts";
 import { check, clock, grammars, launcher, LOCK, lockOf, PRESET, readText, sourceDirs, sourcesOf, VERSIONS } from "./gate.ts";
 import { tsconfigNotice } from "./resolve.ts";
 import { sarifFailure } from "./sarif.ts";
@@ -312,7 +311,7 @@ function rulesTest(args: string[]): Result {
   if (root !== null) {
     const preset = JSON.parse(readFileSync(join(root, PRESET), "utf8")) as import("./types.ts").Preset;
     for (const source of preset.sources.filter((s) => s.kind === "git" || s.kind === "library")) {
-      const files = sourcesOf(root, true)(source);
+      const files = source.kind === "library" ? librarySource(source.ns, true) : sourcesOf(root, true)(source);
       const listed = files === null ? { errors: [`${source.ns}: pinned cache missing or corrupt`] } : listChecks(files);
       tested.push("errors" in listed ? { ok: false, lines: listed.errors } : { ok: true, lines: listed.ids.flatMap((id) => testCheck(files!, id, clock).lines) });
     }
@@ -323,6 +322,7 @@ function rulesTest(args: string[]): Result {
 
 function fixtureReplay(file: string): Result {
   try {
+    const { readFixture } = require("./fixture-replay.ts") as typeof import("./fixture-replay.ts");
     const tested = testFixture(readFixture(file), clock);
     return { code: tested.ok ? 0 : 1, text: tested.lines.join("\n") };
   } catch (e) { return { code: 1, text: `Cannot replay fixture: ${(e as Error).message}` }; }

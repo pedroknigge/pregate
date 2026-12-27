@@ -9,8 +9,8 @@ let versions: LibrarySource[] | undefined;
 function flat(fixtures: boolean): Files {
   const cached = fixtures ? full : data;
   if (cached) return cached;
-  const assets = require("./library-assets.ts") as typeof import("./library-assets.ts");
-  const files = fixtures ? assets.libraryFixtures() : assets.libraryPolicy();
+  const files = fixtures ? (require("./fixture-replay.ts") as typeof import("./fixture-replay.ts")).libraryFixtures()
+    : (require("./library-assets.ts") as typeof import("./library-assets.ts")).libraryPolicy();
   if (fixtures) full = files; else data = files;
   return files;
 }

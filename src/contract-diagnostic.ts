@@ -250,12 +250,13 @@ function otherEngine(text: string | null): boolean {
   return typeof lock === "object" && lock !== null && (lock.engine !== VERSIONS.engine || lock.core !== VERSIONS.core);
 }
 
-// What compile reads for each source of the preset at `root`, from the working tree.
+// What compile reads for each source of the preset at `root`, from the working tree. A bundled pack
+// comes without its fixtures: validateContract does not run them.
 export function sourcesOf(root: string, withFixtures = false): (s: Preset["sources"][number]) => Files | null {
   return (s) => {
     if (s.kind === "builtin") return BUILTIN;
     if (s.kind === "git") return cachedPack(s);
-    if (s.kind === "library") return librarySource(s.ns, withFixtures);
+    if (s.kind === "library") return librarySource(s.ns);
     const dir = resolve(root, s.path);
     return existsSync(dir) ? readTree(dir, withFixtures) : null;
   };
