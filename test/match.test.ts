@@ -14,12 +14,30 @@ beforeAll(setUpGrammars);
 type Config = Omit<PatternConfig, "id">;
 type Row = [name: string, config: Config, source: string, expected: string[]];
 
+// One value per config object and grammar: the differential asks for each pattern on hundreds of files.
+function once<T>(make: (c: Config, g: Grammar) => T): (c: Config, g: Grammar) => T {
+  const kept = new Map<Grammar, WeakMap<Config, T>>();
+  return (c, g) => {
+    let of = kept.get(g);
+    if (of === undefined) kept.set(g, of = new WeakMap());
+    let value = of.get(c);
+    if (value === undefined) of.set(c, value = make(c, g));
+    return value;
+  };
+}
+const compiled = once((c, g) => compilePattern({ id: "t", ...c }, g));
+const metavariables = once((c) => {
+  const text = JSON.stringify(c);
+  const names = (re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[1]!))].filter((n) => !n.startsWith("_"));
+  return [names(/(?<!\$)\$\$?([A-Z_][A-Z0-9_]*)/g), names(/\$\$\$([A-Z_][A-Z0-9_]*)/g)] as const;
+});
+
 // Every match as "start-end kind" plus its metavariables, so both engines print the same shape. The
 // differential also prints where each bound node starts: a binding to an equal text elsewhere differs.
 function ours(c: Config, source: string | Parsed, g: Grammar): string[] {
   const at = typeof source === "string" ? () => "" : (n: { startIndex: number }) => `@${n.startIndex}`;
   const p = typeof source === "string" ? parse(g === "tsx" ? "a.tsx" : "a.ts", source) : source;
-  const found = findAll(p, compilePattern({ id: "t", ...c }, g), clock);
+  const found = findAll(p, compiled(c, g), clock);
   if (!Array.isArray(found)) throw new Error(`${found.cause} at line ${found.line}`);
   return found.map((m) => {
     const bound = Object.entries(m.env).filter(([, v]) => !Array.isArray(v) || v.length);   // napi shows no empty list
@@ -29,9 +47,7 @@ function ours(c: Config, source: string | Parsed, g: Grammar): string[] {
 }
 
 function oracle(c: Config, source: string | SgRoot, g: Grammar): string[] {
-  const text = JSON.stringify(c);
-  const names = (re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[1]!))].filter((n) => !n.startsWith("_"));
-  const [single, multi] = [names(/(?<!\$)\$\$?([A-Z_][A-Z0-9_]*)/g), names(/\$\$\$([A-Z_][A-Z0-9_]*)/g)];
+  const [single, multi] = metavariables(c, g);
   const root = typeof source === "string" ? oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source) : source;
   const at = typeof source === "string" ? () => "" : (n: { range(): { start: { index: number } } }) => `@${n.range().start.index}`;
   return root.root().findAll({ rule: c.rule, utils: c.utils, constraints: c.constraints } as never).map((m) => {
@@ -508,16 +524,19 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
   const configs = sources.filter((f) => /\/(check|rule)\.json$/.test(f)).flatMap((f) => {
     const impl = JSON.parse(readFileSync(f, "utf8")).impl;
     const list: PatternConfig[] = impl.kind === "pattern" ? impl.patterns.typescript ?? [] : impl.count?.pattern ? [impl.count.pattern] : [];
-    return list.map((c) => ({ where: `${f}#${c.id}`, config: { rule: c.rule, utils: c.utils, constraints: c.constraints } }));
+    return list.map((c) => {
+      const config = { rule: c.rule, utils: c.utils, constraints: c.constraints };
+      return { where: `${f}#${c.id}`, config, plain: spelledOut(config) };
+    });
   });
   const files = sources.filter((f) => f.includes("/fixtures/") && ["typescript", "tsx"].includes(grammarOf(f.replace(/\.fixture$/, "")) ?? ""));
   expect(configs.length).toBeGreaterThan(40);
   expect(files.length).toBeGreaterThan(350);
   const differences: string[] = [];
   let compared = 0;
-  const accepted = (["typescript", "tsx"] as const).map((g) => configs.filter(({ where, config }) => {
+  const accepted = (["typescript", "tsx"] as const).map((g) => configs.filter(({ where, config, plain }) => {
     const mine = attempt(() => compilePattern({ id: "t", ...config }, g));
-    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(spelledOut(config) as never));
+    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(plain as never));
     if (mine !== theirs) differences.push(`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`);
     return mine && theirs;
   }));
@@ -526,8 +545,8 @@ test("differential against @ast-grep/napi over catalog, TypeScript, React and So
     const g = grammarOf(rel)!;
     const source = readFileSync(file, "utf8");
     const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source)];
-    for (const { where, config } of accepted[g === "tsx" ? 1 : 0]!) {
-      const [a, b] = [ours(config, mineRoot, g), oracle(spelledOut(config), theirRoot, g)];
+    for (const { where, config, plain } of accepted[g === "tsx" ? 1 : 0]!) {
+      const [a, b] = [ours(config, mineRoot, g), oracle(plain, theirRoot, g)];
       compared++;
       if (JSON.stringify(a) !== JSON.stringify(b)) differences.push(`${where} on ${file}:\n  ours ${a.join("; ")}\n  ast-grep ${b.join("; ")}`);
     }
