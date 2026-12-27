@@ -73,7 +73,7 @@ function ruleRequirements(raw: unknown, source: RequirementSource, active: Set<s
   if (typeof r.kind === "string" && KEYWORD_KINDS[r.kind]) out.groups.push([KEYWORD_KINDS[r.kind]!]);
   // Every named leaf of a pattern matches a node with the same text (matchNode).
   if (typeof r.pattern === "string") out.groups.push(...(source.leaves.get(r.pattern) ?? []).map((leaf) => [leaf]));
-  if (typeof r.regex === "string") { const groups = regexRequirement(r.regex); if (groups) out.groups.push(...groups); }
+  if (typeof r.regex === "string") out.groups.push(...regexRequirement(r.regex));
   for (const key of ["has", "inside", "precedes", "follows"]) if (r[key] !== undefined) mergeRequirement(out, ruleRequirements(r[key], source, active));
   if (Array.isArray(r.all)) for (const child of r.all) mergeRequirement(out, ruleRequirements(child, source, active));
   if (Array.isArray(r.any)) {
@@ -103,11 +103,38 @@ function mergeRequirement(into: Requirement, from: Requirement): void {
 
 // The literal text that every match of a regex holds. One group for each literal run outside an
 // optional part; alternatives give one group with a run of each, or nothing when one has no run.
-function regexRequirement(src: string): string[][] | null {
-  if (/^\(\?s*i/.test(src)) return null;   // a letter in any case
-  const branches = splitAlternatives(src.replace(/^\(\?s\)/, "")).map(literalRuns);
-  if (branches.some((groups) => groups.length === 0)) return null;
-  return branches.length === 1 ? branches[0]! : [branches.flatMap(rarest)];
+// translate() takes only the syntax that these tokens know.
+const REGEX_TOKEN = /\w+(?![?*+{])|\\(?:x..|u....|[^])|\[\^?\]?(?:\\[^]|[^\]\\])*\]|\{[^}]*\}|[^]/g;
+const LITERAL = /^(?:\w+|[^\\^$.|?*+()[\]{}\ud800-\udfff]|\\[^0-9A-Za-z])$/;
+const OPTIONAL = /^[?*{]/;
+function regexRequirement(src: string): string[][] {
+  if (/^\(\?s*i/.test(src)) return [];   // a letter in any case
+  const tokens: string[] = src.replace(/^\(\?s+\)/, "").match(REGEX_TOKEN) ?? [];
+  let at = 0;
+  const alternatives = (): string[][] => {
+    const branches: string[][][] = [[]];
+    let run = "";
+    const close = (): void => { if (run.length >= 2) branches.at(-1)!.push([run]); run = ""; };
+    for (; at < tokens.length && tokens[at] !== ")"; at++) {
+      const token = tokens[at]!;
+      if (token === "(") {
+        close();
+        const flags = tokens[at + 1] === "?" && tokens[at + 2] !== "<" && tokens[at + 2] !== ":";
+        if (tokens[at + 1] === "?") at = tokens[at + 2] === "<" ? tokens.indexOf(">", at) : at + 2;
+        at++;
+        const inner = alternatives();
+        if (!flags && !OPTIONAL.test(tokens[at + 1] ?? "")) branches.at(-1)!.push(...inner);
+      } else if (token === "|") { close(); branches.push([]); }
+      else if (!LITERAL.test(token) || OPTIONAL.test(tokens[at + 1] ?? "")) close();
+      else {
+        run += token[0] === "\\" ? token[1] : token;
+        if (tokens[at + 1] === "+") close();
+      }
+    }
+    close();
+    return branches.length === 1 ? branches[0]! : branches.every((groups) => groups.length > 0) ? [branches.flatMap(rarest)] : [];
+  };
+  return alternatives();
 }
 
 // The group with the longest words is the one a file is least likely to hold by chance. Of two equal
@@ -115,49 +142,6 @@ function regexRequirement(src: string): string[][] | null {
 function rarest(groups: string[][]): string[] {
   const shortest = (group: string[]) => Math.min(...group.map((word) => word.length));
   return groups.reduce((best, group) => shortest(group) >= shortest(best) ? group : best);
-}
-
-// The end of the regex token at `i`: an escape, a class, a whole group, a count, or one character.
-function tokenEnd(src: string, i: number): number {
-  if (src[i] === "\\") return i + (src[i + 1] === "x" ? 4 : src[i + 1] === "u" ? 6 : 2);
-  if (src[i] === "[") {
-    let at = i + (src[i + 1] === "^" ? 2 : 1);
-    if (src[at] === "]") at++;   // a leading ] is literal in Rust
-    while (at < src.length && src[at] !== "]") at += src[at] === "\\" ? 2 : 1;
-    return at + 1;
-  }
-  if (src[i] === "{") return src.indexOf("}", i) + 1;   // translate() takes only a closed count
-  if (src[i] !== "(") return i + 1;
-  let at = i + 1;
-  while (at < src.length && src[at] !== ")") at = tokenEnd(src, at);
-  return at + 1;
-}
-
-function splitAlternatives(src: string): string[] {
-  const parts: string[] = [];
-  let from = 0;
-  for (let i = 0; i < src.length; i = tokenEnd(src, i)) if (src[i] === "|") { parts.push(src.slice(from, i)); from = i + 1; }
-  return [...parts, src.slice(from)];
-}
-
-function literalRuns(src: string): string[][] {
-  const groups: string[][] = [];
-  let run = "";
-  const close = (): void => { if (run.length >= 2) groups.push([run]); run = ""; };
-  for (let i = 0; i < src.length;) {
-    const end = tokenEnd(src, i), token = src.slice(i, end), next = src[end] ?? "";
-    const optional = next === "?" || next === "*" || next === "{";
-    const literal = /^(?:[^\\^$.|?*+()[\]{}\ud800-\udfff]|\\[^0-9A-Za-z])$/.test(token);
-    if (literal && !optional) run += token.at(-1);
-    if (!literal || optional || next === "+") close();
-    if (token[0] === "(" && !optional) {
-      const inner = token.slice(1, -1).replace(/^\?(?::|<\w+>)/, "");
-      if (inner[0] !== "?") groups.push(...regexRequirement(inner) ?? []);   // `(?i:` changes the letters
-    }
-    i = end;
-  }
-  close();
-  return groups;
 }
 
 // A regex that gave up anywhere (even under a `not`) voids the whole search: the form names its line.
