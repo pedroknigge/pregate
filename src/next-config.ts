@@ -3,8 +3,7 @@
 // next.config.mjs, then next.config.ts. A later file is not read. .mts, .cjs, and .cts are not
 // in that list. Only a literal `cacheComponents: true` on the exported config object counts.
 // Nested `experimental.cacheComponents`, comments, and computed values do not.
-import type { Node } from "web-tree-sitter";
-import { parse } from "./ts.ts";
+import { type Node, parse } from "./ts.ts";
 import type { Read } from "./types.ts";
 
 const CONFIG_FILES = ["next.config.js", "next.config.mjs", "next.config.ts"];

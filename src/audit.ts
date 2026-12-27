@@ -1,6 +1,5 @@
-import { memoizedImports } from "./dependencies.ts";
+import { type ImportMemo, memoizedImports } from "./dependencies.ts";
 import { analyze, isImportRule } from "./evaluate.ts";
-import { forgetPatternTree } from "./match.ts";
 import { enforcementOf } from "./enforcement.ts";
 import { ruleFix } from "./fix.ts";
 import { grammarOf } from "./languages.ts";
@@ -26,10 +25,11 @@ export function auditRules(lock: Lock) {
   return { lock: { ...lock, rules }, skipped };
 }
 
-export function auditFile(lock: Lock, rel: string, text: string, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
+// importsOf: one memo for a whole audit, so a barrel that a hundred files import is parsed once.
+export function auditFile(lock: Lock, rel: string, text: string, host: Host, importsOf = memoizedImports(true)): { findings: AuditFinding[]; errors: AuditError[] } {
   if (grammarOf(rel) === null) return auditUnparsed(lock, rel, text, host);
   const parsed = parse(rel, text);
-  return auditParsed(lock, rel, parsed, host);
+  return auditParsed(lock, rel, parsed, host, importsOf);
 }
 
 function auditUnparsed(lock: Lock, rel: string, text: string, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
@@ -49,16 +49,26 @@ function unreadIn(rel: string, errors: AuditError[]): NonNullable<Host["unread"]
   return () => { if (!errors.some((e) => e.cause === "rule-unreadable")) errors.push({ path: rel, cause: "rule-unreadable", line: null }); };
 }
 
-function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host): { findings: AuditFinding[]; errors: AuditError[] } {
+// The other rules, then the import rules. The same two locks serve every file, so what the evaluator
+// remembers about a lock is made once.
+const RULE_HALVES = new WeakMap<Lock, Lock[]>();
+function ruleHalves(lock: Lock): Lock[] {
+  let halves = RULE_HALVES.get(lock);
+  if (!halves) {
+    halves = [false, true].map((imports) => ({ ...lock, rules: lock.rules.filter((r) => isImportRule(r) === imports) })).filter((half) => half.rules.length > 0);
+    RULE_HALVES.set(lock, halves);
+  }
+  return halves;
+}
+
+function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host, importsOf: ImportMemo): { findings: AuditFinding[]; errors: AuditError[] } {
   try {
     const line = errorIn(parsed, null);
     if (line !== null) return { findings: [], errors: [{ path: rel, cause: "syntax", line }] };
-    const findings: AuditFinding[] = [], errors: AuditError[] = [], importsOf = memoizedImports();
+    const findings: AuditFinding[] = [], errors: AuditError[] = [];
     importsOf.remember(parsed);
     // Keep independently established metric/pattern findings even if import resolution fails.
-    for (const imports of [false, true]) {
-      const selected = { ...lock, rules: lock.rules.filter((r) => isImportRule(r) === imports) };
-      if (selected.rules.length === 0) continue;
+    for (const selected of ruleHalves(lock)) {
       const result = analyze(selected, "ci", rel, parsed, { ...host, hash: false, importsOf, unread: unreadIn(rel, errors) });
       if ("cause" in result) errors.push({ ...result, path: rel });
       else for (const v of canonical(result.violations)) {
@@ -67,7 +77,7 @@ function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host): { fin
       }
     }
     return { findings, errors };
-  } finally { forgetPatternTree(parsed); parsed.root.tree.delete(); }
+  } finally { parsed.root.tree.delete(); }
 }
 
 export function auditSummaryCollector() {

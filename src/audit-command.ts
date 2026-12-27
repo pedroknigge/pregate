@@ -2,6 +2,7 @@ import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync } fr
 import { dirname, join, resolve } from "node:path";
 import { auditFile, auditRules, auditSummaryCollector, type AuditError, type AuditFinding } from "./audit.ts";
 import { LANGUAGE_COVERAGE } from "./capabilities.ts";
+import { type ImportMemo, memoizedImports } from "./dependencies.ts";
 import { enforcementOf } from "./enforcement.ts";
 import { visible } from "./contract.ts";
 import { canonical, findRoot } from "./disk.ts";
@@ -38,7 +39,7 @@ type AuditReport = Awaited<ReturnType<typeof scan>> & { root: string; elapsedMs:
 interface AuditedFile { rel: string; hash: string | null }
 interface AuditRun {
   lock: ReturnType<typeof auditRules>["lock"]; reader: ReturnType<typeof sourceReader>; cache: AuditCache | null;
-  uncovered: string[]; fileCoverage: { path: string; language: string; rules: string[] }[]; hashes: { path: string; hash: string }[];
+  uncovered: string[]; fileCoverage: { path: string; language: string; rules: string[] }[]; hashes: { path: string; hash: string }[]; importsOf: ImportMemo;
 }
 interface AuditOptions { repo?: string; json: boolean; jsonl: boolean; sarif: boolean; full: boolean; plan: boolean; incremental: boolean; fresh: boolean; strict: boolean }
 
@@ -181,7 +182,7 @@ async function scan(root: string, lock: NonNullable<ReturnType<typeof contractSt
   const findings: AuditFinding[] = [], errors: AuditError[] = [], unsupported: string[] = [];
   const uncovered: string[] = [], fileCoverage: { path: string; language: string; rules: string[] }[] = [];
   const excluded: { path: string; reason: string }[] = [], hashes: { path: string; hash: string }[] = [];
-  const summary = auditSummaryCollector(), run: AuditRun = { lock: selected.lock, reader, cache, uncovered, fileCoverage, hashes };
+  const summary = auditSummaryCollector(), run: AuditRun = { lock: selected.lock, reader, cache, importsOf: memoizedImports(true), uncovered, fileCoverage, hashes };
   const pins = usesPrimitive(selected.lock, "dependency-pin"), owners = new Map<string, string | null>();
   let evaluated = 0;
   for (const rel of inventory) {
@@ -196,7 +197,7 @@ async function scan(root: string, lock: NonNullable<ReturnType<typeof contractSt
     summary.add(result.findings, result.errors); errors.push(...result.errors);
     if (emit === null) findings.push(...result.findings);
     else emit({ schemaVersion: 1, type: "file", path: rel, hash: file.hash, ...result });
-    if (++evaluated % 8 === 0) Bun.gc(true);
+    if (++evaluated % 64 === 0) Bun.gc(true);
   }
   Bun.gc(true);
   const changedDuringAudit = reader.changed()
@@ -268,20 +269,20 @@ async function auditedFile(file: AuditedFile, run: AuditRun): Promise<{ findings
     const text = run.reader.take(file.rel);
     if (text === null) return { findings: [], errors: [{ path: file.rel, cause: "state-io", line: null }] };
     file.hash = sha256(text); run.hashes.push({ path: file.rel, hash: file.hash });
-    return analyzeSource(run.lock, { rel: file.rel, text, hash: file.hash }, run.reader.read, run.reader.take, run.cache);
+    return analyzeSource(run, { rel: file.rel, text, hash: file.hash });
   } catch (e) {
     if (typeof (e as NodeJS.ErrnoException).code !== "string") throw e;
     return { findings: [], errors: [{ path: file.rel, cause: (e as NodeJS.ErrnoException).code === "PREGATE_AUDIT_INPUT_LIMIT" ? "audit-input-limit" : "state-io", line: null }] };
   }
 }
 
-async function analyzeSource(lock: NonNullable<ReturnType<typeof contractState>["lock"]>, file: AuditSource, source: Read, validate: Read, cache: AuditCache | null) {
-  const reused = cache === null ? null : cachedAnalysis(cache, file.rel, file.hash, validate);
+async function analyzeSource({ lock, cache, reader, importsOf }: AuditRun, file: AuditSource) {
+  const reused = cache === null ? null : cachedAnalysis(cache, file.rel, file.hash, reader.take);
   if (reused !== null) return reused;
   await grammars();
   const inputs: Record<string, string | null> = Object.create(null);
-  const read: Read = (path) => { const value = source(path); inputs[path] = value === null ? null : sha256(value); return value; };
-  const result = auditFile(lock, file.rel, file.text, { read, now: () => performance.now(), hash: false });
+  const read: Read = cache === null ? reader.read : (path) => { const value = reader.read(path); inputs[path] = value === null ? null : sha256(value); return value; };
+  const result = auditFile(lock, file.rel, file.text, { read, now: () => performance.now(), hash: false }, importsOf);
   if (cache !== null) {
     rememberAnalysis(cache, file.rel, file.hash, inputs, result);
     if (cache.stats.evaluatedFiles % 32 === 0) saveAuditCache(cache);

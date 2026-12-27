@@ -1,16 +1,19 @@
 import { beforeAll, expect, test } from "bun:test";
 import { setUpGrammars } from "../src/assets.ts";
 import { readTree } from "../src/disk.ts";
-import { grammarOf, parse, symbolOf, symbols, type Parsed } from "../src/ts.ts";
+import { grammarOf, Node, parse, symbolOf, symbols, type Parsed } from "../src/ts.ts";
 
 beforeAll(setUpGrammars);
 
-// Independent retained evaluator semantics: the old per-token field traversal.
+// Independent retained evaluator semantics: the old per-token field traversal, on the cursor of the
+// parser runtime. A node is named by its place in that traversal, which starts below the root.
 function fieldSymbols(p: Parsed): string[] {
   const out = new Set(["<module>"]), cursor = p.root.walk();
+  let place = 0;
   const visit = () => {
-    const field = cursor.currentFieldName;
-    if (field === "name" || field === "key") out.add(symbolOf(cursor.currentNode));
+    const field = cursor.currentFieldName, node = new Node(p.root.tree, ++place);
+    if (node.type !== cursor.nodeType || node.startIndex !== cursor.startIndex) throw new Error(`node ${place} is out of order`);
+    if (field === "name" || field === "key") out.add(symbolOf(node));
   };
   return walkFields(cursor, visit, out);
 }

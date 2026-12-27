@@ -22,7 +22,7 @@ export function typescriptFactNodes(fact: TypescriptFact, parsed: Parsed): Node[
   // A component template can assign a script binding (bind:value, @click="open = true"), and only the script is parsed.
   if (fact === "prefer-const") return /\.(vue|svelte)$/i.test(parsed.rel) ? [] : preferConst(root);
   if (fact === "type-only-import") return typeOnlyImports(root);
-  if (fact === "boundary-parse") return boundaryParses(root);
+  if (fact === "boundary-parse") return /json/i.test(parsed.text) ? boundaryParses(root) : [];
   if (fact === "parameter-sort") return parameterSorts(root);
   if (fact === "readonly-array") return mutableArrays(root);
   if (fact === "rethrow-cause") return rethrows(root);
@@ -187,7 +187,7 @@ function resolutionProblem(options: Record<string, unknown>): { key: string; abs
 function preferConst(root: Node): Node[] {
   const hits: Node[] = [];
   const lets = [...root.descendantsOfType("lexical_declaration"), ...root.descendantsOfType("for_in_statement")]
-    .filter((node) => node.children.some((child) => child.type === "let") && !ambient(node));
+    .filter((node) => node.children.some((child) => child.type === "let") && !ambient(node, root));
   const written = reassignedBindings(root, letNames(lets));
   const constant = (declarator: Node): boolean => declarator.childForFieldName("value") !== null && !written.has(declarator.id);
   for (const decl of lets) {
@@ -266,8 +266,13 @@ function typeOnlyImports(root: Node): Node[] {
 }
 
 function onlyTypes(root: Node, decl: Node, name: string): boolean {
-  const uses = root.descendantsOfType(["identifier", "type_identifier"]).filter((node) => node.text === name && !contains(decl, node) && same(resolveBinding(node), decl));
+  const uses = identifiersNamed(root, name).filter((node) => !contains(decl, node) && same(resolveBinding(node), decl));
   return uses.length > 0 && uses.every((node) => !isValueUse(node));
+}
+
+const IDENTIFIERS = {};
+function identifiersNamed(root: Node, name: string): Node[] {
+  return root.tree.memo(IDENTIFIERS, () => Map.groupBy(root.descendantsOfType(["identifier", "type_identifier"]), (node) => node.text)).get(name) ?? [];
 }
 
 function isValueUse(node: Node): boolean {
@@ -280,63 +285,74 @@ function isValueUse(node: Node): boolean {
   return true;
 }
 
+// The declarations that hold an unparsed JSON value at this point of the walk.
+type Taint = Set<number>;
 function boundaryParses(root: Node): Node[] {
-  const hits: Node[] = [];
-  walk(root, new Map(), hits);
+  const hits: Node[] = [], taint: Taint = new Set();
+  // Only these nodes make, move or use a value, and the walk goes from one to the next in source order.
+  const steps = root.descendantsOfType(["if_statement", "variable_declarator", "assignment_expression", "as_expression"]);
+  const { next } = root.tree;
+  let step = 0, changed = new Map<number, boolean>();   // what the current branch changed, with the value before it
+  const mark = (decl: number, tainted: boolean): void => {
+    if (!changed.has(decl)) changed.set(decl, taint.has(decl));
+    if (tainted) taint.add(decl); else taint.delete(decl);
+  };
+  const walk = (part: Node | null): void => {
+    const end = part ? next[part.id]! : 0;
+    while (step < steps.length && steps[step]!.id < end) {
+      const node = steps[step++]!;
+      if (node.id < part!.id) continue;   // in a part that has no value: the target of an assignment
+      visit(node);
+      while (step < steps.length && steps[step]!.id < next[node.id]!) step++;
+    }
+  };
+  // The state at the end of the branch, for what it changed. The other branch starts from the same state.
+  const branch = (part: Node | null): Map<number, boolean> => {
+    const outer = changed;
+    changed = new Map();
+    walk(part);
+    const after = new Map([...changed.keys()].map((decl) => [decl, taint.has(decl)]));
+    for (const [decl, before] of changed) if (before) taint.add(decl); else taint.delete(decl);
+    changed = outer;
+    return after;
+  };
+  const visit = (node: Node): void => {
+    if (node.type === "if_statement") {
+      walk(node.childForFieldName("condition"));
+      const branches = [branch(node.childForFieldName("consequence")), branch(node.childForFieldName("alternative"))];
+      for (const decl of new Set(branches.flatMap((after) => [...after.keys()]))) {
+        const before = taint.has(decl);
+        mark(decl, branches.some((after) => after.get(decl) ?? before));
+      }
+    } else if (node.type === "variable_declarator") {
+      const value = node.childForFieldName("value"), type = node.childForFieldName("type");
+      walk(value);
+      const tainted = exprTaint(value, taint);
+      mark(node.id, tainted);
+      if (tainted && type && !isUnknownAnnotation(type)) hits.push(node);
+    } else if (node.type === "assignment_expression") {
+      const right = node.childForFieldName("right"), left = node.childForFieldName("left");
+      walk(right);
+      const decl = left?.type === "identifier" ? resolveBinding(left) : null;
+      if (decl) mark(decl.id, exprTaint(right, taint));
+    } else {
+      const inner = node.namedChildren[0] ?? null;
+      walk(inner);
+      if (exprTaint(inner, taint) && !isUnknownOnly(node)) hits.push(node);
+    }
+  };
+  walk(root);
   return hits;
 }
 
-function walk(node: Node, taint: Map<number, boolean>, hits: Node[]): void {
-  if (node.type === "if_statement") {
-    const condition = node.childForFieldName("condition");
-    if (condition) walk(condition, taint, hits);
-    const thenMap = new Map(taint);
-    const elseMap = new Map(taint);
-    const consequence = node.childForFieldName("consequence");
-    const alternative = node.childForFieldName("alternative");
-    if (consequence) walk(consequence, thenMap, hits);
-    if (alternative) walk(alternative, elseMap, hits);
-    for (const key of new Set([...taint.keys(), ...thenMap.keys(), ...elseMap.keys()])) {
-      taint.set(key, thenMap.get(key) === true || elseMap.get(key) === true);
-    }
-    return;
-  }
-  if (node.type === "variable_declarator") {
-    const value = node.childForFieldName("value");
-    if (value) walk(value, taint, hits);
-    const tainted = exprTaint(value, taint);
-    taint.set(node.id, tainted);
-    const type = node.childForFieldName("type");
-    if (tainted && type && !isUnknownAnnotation(type)) hits.push(node);
-    return;
-  }
-  if (node.type === "assignment_expression") {
-    const right = node.childForFieldName("right");
-    const left = node.childForFieldName("left");
-    if (right) walk(right, taint, hits);
-    if (left?.type === "identifier") {
-      const decl = resolveBinding(left);
-      if (decl) taint.set(decl.id, exprTaint(right, taint));
-    }
-    return;
-  }
-  if (node.type === "as_expression") {
-    const inner = node.namedChildren[0] ?? null;
-    if (inner) walk(inner, taint, hits);
-    if (exprTaint(inner, taint) && !isUnknownOnly(node)) hits.push(node);
-    return;
-  }
-  for (const child of node.namedChildren) walk(child, taint, hits);
-}
-
-function exprTaint(expr: Node | null, taint: Map<number, boolean>): boolean {
+function exprTaint(expr: Node | null, taint: Taint): boolean {
   if (!expr) return false;
   if (expr.type === "parenthesized_expression" || expr.type === "await_expression" || expr.type === "non_null_expression" || expr.type === "satisfies_expression" || expr.type === "as_expression") {
     return exprTaint(expr.namedChildren[0] ?? null, taint);
   }
   if (expr.type === "identifier") {
     const decl = resolveBinding(expr);
-    return decl !== null && taint.get(decl.id) === true;
+    return decl !== null && taint.has(decl.id);
   }
   if (expr.type === "member_expression") return exprTaint(expr.childForFieldName("object") ?? null, taint);
   if (isJsonParse(expr) || isJsonCall(expr)) return true;
@@ -468,7 +484,7 @@ function throwsCaughtAgain(node: Node): boolean {
   if (thrown?.type !== "identifier") return false;
   const clause = ancestors(node).find((item) => item.type === "catch_clause" && item.childForFieldName("parameter")?.text === thrown.text);
   const body = clause?.childForFieldName("body");
-  if (!body || body.namedChildren.filter((child) => child.type !== "comment").every((child) => child.equals(node))) return false;
+  if (!body || body.namedChildren.filter((child) => child.type !== "comment").every((child) => same(child, node))) return false;
   return !body.descendantsOfType("assignment_expression").some((write) => write.childForFieldName("left")?.text === thrown.text);
 }
 
@@ -517,8 +533,10 @@ function isBoolean(typeNode: Node | null): boolean {
   return inner?.type === "predefined_type" && inner.text === "boolean";
 }
 
-function ambient(node: Node): boolean {
-  return inside(node, "ambient_declaration") || ancestors(node).some((item) => item.children.some((child) => child.type === "declare"));
+const DECLARED = {};
+function ambient(node: Node, root: Node): boolean {
+  const declared = root.tree.memo(DECLARED, () => new Set(root.descendantsOfType("declare").map((word) => word.parent!.id)));
+  return ancestors(node).some((item) => item.type === "ambient_declaration" || declared.has(item.id));
 }
 
 function inside(node: Node, type: string): boolean {
@@ -567,66 +585,80 @@ function declaredHere(scope: Node, use: Node): Node | null {
     if (header) return header;
   }
   if (scope.type === "statement_block" || scope.type === "program" || scope.type === "switch_body") {
-    // A block binding covers its whole block: a function above `let x`, or in its own initial value, still writes that x.
-    const statements = scope.type === "switch_body" ? scope.namedChildren.flatMap((clause) => clause.namedChildren) : scope.namedChildren;
-    for (const stmt of statements) {
-      const decl = statementBinding(stmt, name);
-      if (decl) return decl;
-    }
+    return blockBindings(scope).get(name) ?? null;
   }
   return null;
+}
+
+// A block binding covers its whole block: a function above `let x`, or in its own initial value, still writes that x.
+// The first declaration of a name holds. One pass per block, because every use in it asks.
+const BLOCKS = {};
+function blockBindings(scope: Node): Map<string, Node> {
+  const blocks = scope.tree.memo(BLOCKS, () => new Map<number, Map<string, Node>>());
+  let bindings = blocks.get(scope.id);
+  if (!bindings) {
+    bindings = new Map();
+    const statements = scope.type === "switch_body" ? scope.namedChildren.flatMap((clause) => clause.namedChildren) : scope.namedChildren;
+    for (const [name, decl] of statements.flatMap(statementBindings)) if (!bindings.has(name)) bindings.set(name, decl);
+    blocks.set(scope.id, bindings);
+  }
+  return bindings;
 }
 
 function loopBinding(scope: Node, name: string): Node | null {
   if (scope.type === "for_statement") {
     const init = scope.namedChildren.find((child) => child.type === "lexical_declaration");
-    return init ? declaratorNamed(init, name) : null;
+    return (init && declarators(init).find(([bound]) => bound === name)?.[1]) ?? null;
   }
   const left = declaresLoopBinding(scope) ? scope.childForFieldName("left") : null;
   return binds(left, name) ? left : null;
 }
 
-function statementBinding(stmt: Node, name: string): Node | null {
-  if (stmt.type === "lexical_declaration") return declaratorNamed(stmt, name);
-  if (stmt.type === "import_statement") return importBinding(stmt, name);
+type Binding = [name: string, decl: Node];
+function statementBindings(stmt: Node): Binding[] {
+  if (stmt.type === "lexical_declaration") return declarators(stmt);
+  if (stmt.type === "import_statement") return importBindings(stmt);
   if (stmt.type === "export_statement") {
     const inner = stmt.namedChildren.find((child) => child.type === "lexical_declaration");
-    return inner ? declaratorNamed(inner, name) : null;
+    return inner ? declarators(inner) : [];
   }
   if (stmt.type === "function_declaration" || stmt.type === "class_declaration") {
     const id = stmt.childForFieldName("name");
-    return id?.text === name ? id : null;
+    return id ? [[id.text, id]] : [];
   }
-  return null;
+  return [];
 }
 
-function declaratorNamed(decl: Node, name: string): Node | null {
-  for (const declarator of decl.namedChildren) {
-    if (declarator.type === "variable_declarator" && binds(declarator.childForFieldName("name"), name)) return declarator;
-  }
-  return null;
+function declarators(decl: Node): Binding[] {
+  return decl.namedChildren.filter((child) => child.type === "variable_declarator")
+    .flatMap((declarator) => boundNames(declarator.childForFieldName("name")).map((name): Binding => [name, declarator]));
 }
 
-function importBinding(stmt: Node, name: string): Node | null {
-  for (const spec of stmt.descendantsOfType("import_specifier")) {
+function importBindings(stmt: Node): Binding[] {
+  const found = stmt.descendantsOfType("import_specifier").flatMap((spec): Binding[] => {
     const local = spec.childForFieldName("alias") ?? spec.childForFieldName("name");
-    if (local?.text === name) return spec;
-  }
+    return local ? [[local.text, spec]] : [];
+  });
   const clause = stmt.namedChildren.find((child) => child.type === "import_clause");
-  const def = clause?.namedChildren.find((child) => child.type === "identifier");
-  if (def?.text === name) return def;
   const space = stmt.descendantsOfType("namespace_import")[0];
-  const id = space?.namedChildren.find((child) => child.type === "identifier");
-  return id?.text === name ? id ?? null : null;
+  for (const from of [clause, space]) {
+    const id = from?.namedChildren.find((child) => child.type === "identifier");
+    if (id) found.push([id.text, id]);
+  }
+  return found;
 }
 
 function binds(pattern: Node | null, name: string): boolean {
-  if (!pattern) return false;
-  if (pattern.type === "identifier" || pattern.type === "shorthand_property_identifier_pattern") return pattern.text === name;
-  if (pattern.type === "rest_pattern" || pattern.type === "assignment_pattern" || pattern.type === "object_assignment_pattern") return binds(pattern.namedChildren[0] ?? null, name);
-  if (pattern.type === "pair_pattern") return binds(pattern.namedChildren[pattern.namedChildren.length - 1] ?? null, name);
-  if (pattern.type === "object_pattern" || pattern.type === "array_pattern") return pattern.namedChildren.some((child) => binds(child, name));
-  return false;
+  return boundNames(pattern).includes(name);
+}
+
+function boundNames(pattern: Node | null): string[] {
+  if (!pattern) return [];
+  if (pattern.type === "identifier" || pattern.type === "shorthand_property_identifier_pattern") return [pattern.text];
+  if (pattern.type === "rest_pattern" || pattern.type === "assignment_pattern" || pattern.type === "object_assignment_pattern") return boundNames(pattern.namedChildren[0] ?? null);
+  if (pattern.type === "pair_pattern") return boundNames(pattern.namedChildren[pattern.namedChildren.length - 1] ?? null);
+  if (pattern.type === "object_pattern" || pattern.type === "array_pattern") return pattern.namedChildren.flatMap(boundNames);
+  return [];
 }
 
 function contains(node: Node, use: Node): boolean {

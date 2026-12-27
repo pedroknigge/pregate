@@ -79,7 +79,7 @@ export function analyze(lock: Lock, phase: Phase, rel: string, state: string | P
         } else if (p) for (const node of typescriptFactNodes(impl.fact, p)) report(r, node.startPosition.row + 1, symbolOf(node));
       } else if (impl.primitive === "diff") {
         if (impl.count === "import-cycles") {
-          const cycles = text === null || grammarOf(rel) === null ? { size: 0, sites: [] } : importCycles(lock, r, rel, text, host);
+          const cycles = p ? importCycles(lock, r, p, host) : { size: 0, sites: [] };
           counts[r.id] = cycles.size;
           markerSites[r.id] = cycles.sites;
         } else {

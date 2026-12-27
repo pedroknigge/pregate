@@ -11,7 +11,6 @@ import { scriptControlCause } from "./control.ts";
 import { acceptedByEnvironment, loosening, looseningText } from "./loosening.ts";
 import { canonical, escapedRoot, findRoot, readTree, samePlace } from "./disk.ts";
 import { analyze, placement, readsText } from "./evaluate.ts";
-import { forgetPatternTree } from "./match.ts";
 import { cachedReview, openCheckCache, rememberReview, saveCheckCache, type CheckCache } from "./check-cache.ts";
 import { causeFix } from "./fix.ts";
 import { ruleEnforcements } from "./enforcement.ts";
@@ -116,7 +115,7 @@ export function judge(lock: Lock, phase: Phase, f: JudgedFile, read: Read, conte
   checkpoint("parse");
   const parsed = f.after === null || grammarOf(f.rel) === null ? null : parse(f.rel, f.after);
   try { return judgeTrees(lock, phase, f, read, context, parsed); }
-  finally { if (parsed) { forgetPatternTree(parsed); parsed.root.tree.delete(); } }
+  finally { parsed?.root.tree.delete(); }
 }
 
 function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context: JudgeContext, parsed: Parsed | null): Review {
@@ -151,7 +150,7 @@ function judgeTrees(lock: Lock, phase: Phase, f: JudgedFile, read: Read, context
     const violations = [...introduced(lock, f.rel, base, after), ...adr];
     return { violations, form: unreadForm(unread), astHash: parsed !== null && violations.length > 0 ? astHash(parsed) : null, before: beforeText };
   } finally {
-    if (baseline !== null && typeof baseline !== "string") { forgetPatternTree(baseline); baseline.root.tree.delete(); }
+    if (baseline !== null && typeof baseline !== "string") baseline.root.tree.delete();
   }
 }
 
@@ -172,7 +171,7 @@ function syntaxLine(after: Parsed, base: string | null): number | null {
   if (anywhere === null) return null;
   const before = parse(after.rel, normalize(base));
   try { return errorIn(before, null) === null ? anywhere : null; }
-  finally { forgetPatternTree(before); before.root.tree.delete(); }
+  finally { before.root.tree.delete(); }
 }
 
 // ── check: pre-check, pre-commit and CI (§4.5) ────────────────────────────────────
@@ -264,7 +263,9 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
   const items = judged.filter((f) => m.kind === "stdin" || (f.rel !== PRESET && f.rel !== LOCK));
   const reviews: (Review & { rel: string })[] = new Array(items.length);
   const pending: { index: number; file: FileState; hash: string }[] = [];
-  const importsOf = memoizedImports();
+  const changedFiles = new Set(files.map((f) => f.rel));
+  const needsDependencies = m.kind !== "tree" && needsDependencyReview(loaded.lock, phase, changedFiles);
+  const importsOf = memoizedImports(!needsDependencies);
   const readCache = new Map<string, string | null>();
   let cachedBytes = 0;
   const cachedDisk: Read = (rel) => {
@@ -304,14 +305,12 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
       reviews[item.index] = { rel: f.rel, ...review(loaded.lock, phase, f, cachedDisk, before, { changed: diffPaths, commits, list, importsOf }) };
       f.after = null;
     }
-    // WASM tree-sitter wrappers and the pattern tree are short-lived per file; explicit periodic
-    // collection bounds peak RSS in bulk checks without waiting for the young-generation limit.
+    // The columns of a tree are short-lived per file; explicit periodic collection bounds peak RSS
+    // in bulk checks without waiting for the young-generation limit.
     reviewed++;
-    if (grammarOf(f.rel) !== null && ++parsedCount % 8 === 0) Bun.gc(true);
+    if (grammarOf(f.rel) !== null && ++parsedCount % 64 === 0) Bun.gc(true);
   }
   if (cache) saveCheckCache(cache);
-  const changedFiles = new Set(files.map((f) => f.rel));
-  const needsDependencies = m.kind !== "tree" && needsDependencyReview(loaded.lock, phase, changedFiles);
   const paths = m.kind === "staged" ? changed(root, ["ls-files", "-z", "--", "."]) ?? [] : [];
   if (needsDependencies) {
     checkpoint("dependency-review");

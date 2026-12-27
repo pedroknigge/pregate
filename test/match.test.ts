@@ -117,7 +117,7 @@ test("pattern trees do not materialize native nodes for a rejected kind", () => 
   expect(oracle(config, source, "typescript")).toEqual([]);
 });
 
-test("pattern trees allocate field caches only for field queries and retain native verdicts", () => {
+test("field queries read the columns of the tree without a cache and retain native verdicts", () => {
   const source = Array.from({ length: 200 }, (_, i) => `const item${i} = holder${i}.value;`).join("\n");
   const field: Config = { rule: { kind: "member_expression", has: { field: "property", pattern: "$PROPERTY" } } };
   const absent: Config = { rule: { kind: "member_expression", has: { field: "name", kind: "identifier" } } };
@@ -141,9 +141,7 @@ test("pattern trees allocate field caches only for field queries and retain nati
       ].join(" ")));
     }
   }, () => { globalThis.Map = NativeMap; });
-  expect(counts[0]).toBe(0);
-  expect(counts[1]).toBeGreaterThan(0);
-  expect(counts.slice(2)).toEqual([0, 0, 0]);
+  expect(counts).toEqual([0, 0, 0, 0, 0]);
   for (const [i, config] of configs.entries()) expect(results[i]).toEqual(oracle(config, source, "typescript"));
 });
 
@@ -205,7 +203,7 @@ test("a bounded has asks one node once and still stops at each function and loop
 });
 
 test("utility kind candidates resolve forward references without changing captures or recursive relations", () => {
-  const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } }";
+  const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } } // ab";
   const parsed = parse("x.ts", source);
   const configs: Config[] = [
     { utils: { alias: { matches: "target" }, target: { pattern: "f($A)" } }, rule: { matches: "alias" } },
@@ -411,11 +409,26 @@ describe("a regex that may have given up never reads as no match", () => {
   });
 
   test("past LONG a repeated group's match counts and its no match gives up; other regexes answer", () => {
-    const long = quoted("ab".repeat(40_000));
+    const long = `${quoted("ab".repeat(40_000))} // c"`;   // the file holds the word that the string lacks
     expect(search({ kind: "string", regex: '^"(?:ab)*"$' }, long)).toHaveLength(1);
     expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, long)).toEqual({ cause: "regex-limit", line: 1 });
     expect(search({ kind: "string", regex: '^"[ab]*c"$' }, long)).toEqual([]);
-    expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, quoted("ab".repeat(30_000)))).toEqual([]);
+    expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, `${quoted("ab".repeat(30_000))} // c"`)).toEqual([]);
+  });
+
+  test("a file without a word that every match needs is answered before the regex can give up", () => {
+    const token = { kind: "string", regex: "AKIA[0-9A-Z]{16}|-----BEGIN (?:[A-Z]+ )*KEY-----" };
+    expect(search(token, quoted("ab".repeat(40_000)))).toEqual([]);
+    expect(search(token, `${quoted("ab".repeat(40_000))} // AKIA`)).toEqual({ cause: "regex-limit", line: 1 });
+    expect(search({ kind: "identifier", not: token }, "ab;")).toHaveLength(1);   // a denied regex needs no word
+  });
+
+  test("the required words come from outside every optional part, count and class", () => {
+    const requires = (regex: string) => compilePattern({ id: "words", rule: { regex } }, "typescript").requires;
+    expect(requires("^foo(?:bar|baz)?x+qux{2}$")).toEqual([["foo"], ["qu"]]);
+    expect(requires("[ab]{10,20}(?<name>one|two)")).toEqual([["one", "two"]]);
+    expect(requires("a\\.b|(?:c|d)ef")).toEqual([["a.b", "ef"]]);
+    for (const regex of ["(?i)abc", "(?:abc)?", "abc|d", "[abc]]", "abc|", "x"]) expect(requires(regex)).toBeUndefined();
   });
 
   test("the injected clock is read only around a repeated group's no match", () => {

@@ -1,21 +1,21 @@
 // The pattern engine: the closed subset of ast-grep rules (ARCHITECTURE §6.1) over tree-sitter kinds
 // and fields. Every operator reproduces @ast-grep/napi 0.45.3 (smart strictness, first match wins, no
 // backtracking); test/match.test.ts checks it differentially, so any divergence here is a bug.
-import type { Language } from "web-tree-sitter";
-import { forgetRecTree, grammarOf, identifierScopeOf, type Node, type Parsed, parse, recKindIndex, recNative, type Rec, recTree } from "./ts.ts";
+import { grammarOf, identifierScopeOf, languageOf, Node, type Parsed, parse, type SourceTree } from "./ts.ts";
 import type { Clock, Form, Grammar, PatternConfig, ScopeKind } from "./types.ts";
 import { grammarPath } from "./languages.ts";
 
 export interface Compiled { grammar: Grammar; rule: Test; constraints: [string, Test][]; kinds?: number[]; requires?: string[][] }
 interface Match { node: Node; env: Record<string, Node | Node[]> }   // "$A" → node, "$$$A" → nodes
 
-type Env = Readonly<Record<string, Rec | readonly Rec[]>>;
-type Test = ((n: Rec, env: Env, now: Clock) => Env | null) & { query?: { key: string; only: boolean }; kinds?: number[] };
+// A node is its position in the tree `t` (ts.ts SourceTree); -1 stands for no node.
+type Env = Readonly<Record<string, number | readonly number[]>>;
+type Test = ((t: SourceTree, n: number, env: Env, now: Clock) => Env | null) & { query?: { key: string; only: boolean }; kinds?: number[] };
 type Stop = "neighbor" | "end" | Test;
-type Stops = (n: Rec, now: Clock) => boolean;   // whether stopBy, as a rule, holds at n
+type Stops = (t: SourceTree, n: number, now: Clock) => boolean;   // whether stopBy, as a rule, holds at n
 type MetaVar = { name: string | null; multi: boolean; named: boolean };   // name null: $_, $$$
 type PNode = { var: MetaVar } | { leaf: string; named: boolean; kind: number } | { kind: number; children: PNode[] };
-interface Scope { grammar: Grammar; utils: Map<string, Test>; rawUtils: Record<string, unknown>; refs: string[]; vars: Set<string>; indexed: boolean }
+interface Scope { grammar: Grammar; utils: Map<string, Test>; rawUtils: Record<string, unknown>; refs: string[]; vars: Set<string>; indexed: boolean; leaves: Map<string, string[]> }
 
 const RULE_KEYS = ["pattern", "kind", "regex", "nthChild", "all", "any", "not", "matches", "scope", "inside", "has", "precedes", "follows"];
 const CONFIG_KEYS = new Set(["id", "rule", "constraints", "utils", "files", "ignores", "since", "until", "when"]);
@@ -32,9 +32,8 @@ const SAME_ESCAPE = /^(?:[^0-9A-Za-z]|[dDwWsSbBnrtfv]|x[0-9A-Fa-f]{2}|u[0-9A-Fa-
 const SLOW_MS = 50;
 const LONG = 65_536;
 const MAX_GROUPS = 16;
-const languages = new Map<Grammar, Language>();
-interface TextIndex { sizes: Map<number, Rec[]>; words: Map<number, Map<string, Rec[]>> }
-const textIndexes = new WeakMap<Rec, TextIndex>();
+interface TextIndex { sizes: Map<number, number[]>; words: Map<number, Map<string, number[]>> }
+const TEXT_INDEX = {};
 
 export function compilePattern(c: PatternConfig, g: Grammar): Compiled {
   const unknown = Object.keys(c).filter((k) => !CONFIG_KEYS.has(k) && !k.startsWith("x-"));
@@ -46,7 +45,7 @@ export function compilePattern(c: PatternConfig, g: Grammar): Compiled {
     }
   }
   const utils = record(c.utils ?? {}, `${c.id}.utils`);
-  const s: Scope = { grammar: g, utils: new Map(), rawUtils: utils, refs: [], vars: new Set(), indexed: false };
+  const s: Scope = { grammar: g, utils: new Map(), rawUtils: utils, refs: [], vars: new Set(), indexed: false, leaves: new Map() };
   for (const [id, rule] of Object.entries(utils)) s.utils.set(id, compileRule(rule, s, `${c.id}.utils.${id}`));
   const rule = compileRule(c.rule, s, `${c.id}.rule`);
   const constraints = Object.entries(record(c.constraints ?? {}, `${c.id}.constraints`)).sort(([a], [b]) => (a < b ? -1 : 1))
@@ -55,7 +54,7 @@ export function compilePattern(c: PatternConfig, g: Grammar): Compiled {
   for (const [name] of constraints) if (!s.vars.has(name)) throw new Error(`${c.id}: constraint on undefined metavariable ${name}`);
   cycles(utils, c.id);
   s.indexed = !timedRegex([c.rule, c.constraints, utils]);
-  const requires = ruleRequirements(c.rule, utils, new Set()).groups;
+  const requires = ruleRequirements(c.rule, { utils, leaves: s.leaves }, new Set()).groups;
   // A timed regex can reject the whole search before another test rejects its kind.
   // Keep its original traversal, including failed alternatives and constraints.
   return { grammar: g, rule, constraints, ...(s.indexed && rule.kinds ? { kinds: rule.kinds } : {}), ...(requires.length ? { requires } : {}) };
@@ -66,30 +65,33 @@ export function compilePattern(c: PatternConfig, g: Grammar): Compiled {
 // anything complex returns no requirement, so the matcher keeps its original traversal.
 const KEYWORD_KINDS: Record<string, string> = { catch_clause: "catch", import: "import" };
 interface Requirement { groups: string[][]; cyclic: boolean }
-function ruleRequirements(raw: unknown, utils: Record<string, unknown>, active: Set<string>): Requirement {
+interface RequirementSource { utils: Record<string, unknown>; leaves: ReadonlyMap<string, string[]> }
+function ruleRequirements(raw: unknown, source: RequirementSource, active: Set<string>): Requirement {
   const out: Requirement = { groups: [], cyclic: false };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   const r = raw as Record<string, unknown>;
   if (typeof r.kind === "string" && KEYWORD_KINDS[r.kind]) out.groups.push([KEYWORD_KINDS[r.kind]!]);
-  if (typeof r.regex === "string") { const groups = regexRequirement(r.regex); if (groups) out.groups.push(...groups); }
-  for (const key of ["has", "inside", "precedes", "follows"]) if (r[key] !== undefined) mergeRequirement(out, ruleRequirements(r[key], utils, active));
-  if (Array.isArray(r.all)) for (const child of r.all) mergeRequirement(out, ruleRequirements(child, utils, active));
+  // Every named leaf of a pattern matches a node with the same text (matchNode).
+  if (typeof r.pattern === "string") out.groups.push(...(source.leaves.get(r.pattern) ?? []).map((leaf) => [leaf]));
+  if (typeof r.regex === "string") out.groups.push(...regexRequirement(r.regex));
+  for (const key of ["has", "inside", "precedes", "follows"]) if (r[key] !== undefined) mergeRequirement(out, ruleRequirements(r[key], source, active));
+  if (Array.isArray(r.all)) for (const child of r.all) mergeRequirement(out, ruleRequirements(child, source, active));
   if (Array.isArray(r.any)) {
-    const branches = r.any.map((child) => ruleRequirements(child, utils, active));
+    const branches = r.any.map((child) => ruleRequirements(child, source, active));
     if (branches.length && branches.every((b) => b.groups.length > 0 || b.cyclic)) {
       const sets = branches.map((b) => new Set(b.groups.map((g) => JSON.stringify(g))));
       const common = [...sets[0]!].filter((key) => sets.every((set) => set.has(key)));
       for (const key of common) out.groups.push(JSON.parse(key) as string[]);
       const base = branches.filter((b) => b.groups.length > 0);
-      if (base.length > 0) out.groups.push([...new Set(base.flatMap((b) => b.groups[0]!))]);
+      if (base.length > 0) out.groups.push([...new Set(base.flatMap((b) => rarest(b.groups)))]);
       if (branches.some((b) => b.cyclic) && !common.length) out.cyclic = true;
     }
   }
   if (typeof r.matches === "string") {
     if (active.has(r.matches)) out.cyclic = true;
-    else if (utils[r.matches] !== undefined) {
+    else if (source.utils[r.matches] !== undefined) {
       const next = new Set(active); next.add(r.matches);
-      mergeRequirement(out, ruleRequirements(utils[r.matches], utils, next));
+      mergeRequirement(out, ruleRequirements(source.utils[r.matches], source, next));
     }
   }
   return out;
@@ -99,168 +101,94 @@ function mergeRequirement(into: Requirement, from: Requirement): void {
   if (from.cyclic) into.cyclic = true;
 }
 
-function regexRequirement(src: string): string[][] | null {
-  if (!src.startsWith("^")) return null;
-  let body = src.slice(1).replace(/\$$/, "");
-  const suffix = "(\\[\\])*";
-  if (body.endsWith(suffix)) body = body.slice(0, -suffix.length);
-  const bound = body.replace(/\\b$/, "");
-  const literal = /^([A-Za-z0-9_@-]{3,})$/.exec(bound);
-  if (literal) return [[literal[1]!]];
-  const alternatives = /^\(([A-Za-z0-9_@-]+(?:\|[A-Za-z0-9_@-]+)+)\)$/.exec(bound);
-  if (alternatives) return [alternatives[1]!.split("|")];
-  // Mandatory top-level literal runs and positive alternatives groups, with no top-level alternation.
-  const groups: string[][] = [];
-  for (let i = 0, depth = 0, inClass = false; i < body.length;) {
-    const ch = body[i]!;
-    if (ch === "\\") { i += 2; continue; }
-    if (inClass) { if (ch === "]") inClass = false; i++; continue; }
-    if (ch === "[") { inClass = true; i++; continue; }
-    if (ch === "(" && depth === 0) {
-      let j = i + 1, nested = 1, closed = false;
-      for (; j < body.length; j++) {
-        if (body[j] === "\\") { j++; continue; }
-        if (body[j] === "(") nested++;
-        else if (body[j] === ")" && --nested === 0) { closed = true; break; }
+// The literal text that every match of a regex holds. One group for each literal run outside an
+// optional part; alternatives give one group with a run of each, or nothing when one has no run.
+// translate() takes only the syntax that these tokens know.
+const REGEX_TOKEN = /\w+(?![?*+{])|\\(?:x..|u....|[^])|\[\^?\]?(?:\\[^]|[^\]\\])*\]|\{[^}]*\}|[^]/g;
+const LITERAL = /^(?:\w+|[^\\^$.|?*+()[\]{}\ud800-\udfff]|\\[^0-9A-Za-z])$/;
+const OPTIONAL = /^[?*{]/;
+function regexRequirement(src: string): string[][] {
+  if (/^\(\?s*i/.test(src)) return [];   // a letter in any case
+  const tokens: string[] = src.replace(/^\(\?s+\)/, "").match(REGEX_TOKEN) ?? [];
+  let at = 0;
+  const alternatives = (): string[][] => {
+    const branches: string[][][] = [[]];
+    let run = "";
+    const close = (): void => { if (run.length >= 2) branches.at(-1)!.push([run]); run = ""; };
+    for (; at < tokens.length && tokens[at] !== ")"; at++) {
+      const token = tokens[at]!;
+      if (token === "(") {
+        close();
+        const flags = tokens[at + 1] === "?" && tokens[at + 2] !== "<" && tokens[at + 2] !== ":";
+        if (tokens[at + 1] === "?") at = tokens[at + 2] === "<" ? tokens.indexOf(">", at) : at + 2;
+        at++;
+        const inner = alternatives();
+        if (!flags && !OPTIONAL.test(tokens[at + 1] ?? "")) branches.at(-1)!.push(...inner);
+      } else if (token === "|") { close(); branches.push([]); }
+      else if (!LITERAL.test(token) || OPTIONAL.test(tokens[at + 1] ?? "")) close();
+      else {
+        run += token[0] === "\\" ? token[1] : token;
+        if (tokens[at + 1] === "+") close();
       }
-      if (!closed) return null;
-      const inner = body.slice(i + 1, j), next = body[j + 1];
-      if (!/[?*{]/.test(next ?? "") && /^[A-Za-z0-9_@-]+(?:\|[A-Za-z0-9_@-]+)+$/.test(inner)) groups.push(inner.split("|"));
-      i = j + 1;
-      continue;
     }
-    if (ch === "(") { depth++; i++; continue; }
-    if (ch === ")") { depth--; i++; continue; }
-    if (ch === "|" && depth === 0) return null;
-    if (depth === 0 && /[A-Za-z0-9_@-]/.test(ch)) {
-      let j = i; while (j < body.length && /[A-Za-z0-9_@-]/.test(body[j]!)) j++;
-      const run = body.slice(i, j), next = body[j];
-      if (run.length >= 4 && next !== "?" && next !== "*" && next !== "{") groups.push([run]);
-      i = j; continue;
-    }
-    i++;
-  }
-  return groups.length ? groups : null;
+    close();
+    return branches.length === 1 ? branches[0]! : branches.every((groups) => groups.length > 0) ? [branches.flatMap(rarest)] : [];
+  };
+  return alternatives();
+}
+
+// The group with the longest words is the one a file is least likely to hold by chance. Of two equal
+// ones the last says more: a member after its object, a value after its key.
+function rarest(groups: string[][]): string[] {
+  const shortest = (group: string[]) => Math.min(...group.map((word) => word.length));
+  return groups.reduce((best, group) => shortest(group) >= shortest(best) ? group : best);
 }
 
 // A regex that gave up anywhere (even under a `not`) voids the whole search: the form names its line.
 export function findAll(p: Parsed, c: Compiled, now: Clock): Match[] | Form {
   if (grammarOf(p.rel) !== c.grammar) throw new Error(`${p.rel}: patterns compiled for ${c.grammar}`);
   if (c.requires && !c.requires.every((group) => group.some((text) => p.text.includes(text)))) return [];
-  const found: Match[] = [];
-  const inspect = (r: Rec): void => {
-    const env = matchCore(r, c, now);
-    if (env) found.push({ node: nativeNode(r), env: Object.fromEntries(Object.entries(env).map(([k, v]) => [k, nodes(v)])) });
+  const t = p.root.tree.walked(), found: Match[] = [];
+  const inspect = (n: number): void => {
+    const env = matchCore(t, n, c, now);
+    if (env) found.push({ node: new Node(t, n), env: Object.fromEntries(Object.entries(env).map(([k, v]) => [k, typeof v === "number" ? new Node(t, v) : v.map((at) => new Node(t, at))])) });
   };
-  const visit = (r: Rec): void => {
-    const stack: Rec[] = [r];
-    while (stack.length) {
-      const at = stack.pop()!;
-      inspect(at);
-      const kids = at.children;
-      for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]!);
-    }
-  };
-  return search(p, c.kinds, inspect, visit) ?? found;
+  return search(t, c.kinds, inspect) ?? found;
 }
 
-function search(p: Parsed, kinds: number[] | undefined, inspect: (r: Rec) => void, visit: (r: Rec) => void): Form | null {
+// Each candidate list is in the same pre-order as the complete traversal.
+function search(t: SourceTree, kinds: number[] | undefined, inspect: (n: number) => void): Form | null {
   try {
-    const root = tree(p);
-    if (kinds) for (const r of candidates(root, kinds)) inspect(r);
-    else visit(root);
+    if (kinds) for (const n of t.ofKinds(kinds)) inspect(n);
+    else for (let n = 0; n < t.size; n++) inspect(n);
     return null;
   } catch (e) {
-    if (e instanceof GaveUp) return { cause: "regex-limit", line: nativeNode(e.at).startPosition.row + 1 };
+    if (e instanceof GaveUp) return { cause: "regex-limit", line: t.row(t.start[e.at]!) + 1 };
     throw e;
   }
 }
 
-// Each candidate list is in the same pre-order as the complete traversal.
-function candidates(root: Rec, kinds: number[]): Rec[] {
-  const index = recKindIndex(root);
-  return kinds.length === 1 ? index[kinds[0]!] ?? []
-    : kinds.flatMap(kind => index[kind] ?? []).sort((a, b) => a.order - b.order);
-}
-
 class GaveUp {
-  constructor(readonly at: Rec) {}
+  constructor(readonly at: number) {}
 }
 
 const EMPTY_ENV: Env = Object.freeze({});
 
 // Constraints check the single captures the rule bound, each against the env as it grows.
-function matchCore(r: Rec, c: Compiled, now: Clock): Env | null {
-  const bound = c.rule(r, EMPTY_ENV, now);
+function matchCore(t: SourceTree, n: number, c: Compiled, now: Clock): Env | null {
+  const bound = c.rule(t, n, EMPTY_ENV, now);
   let env = bound;
   for (const [name, test] of c.constraints) {
     const v = bound?.[`$${name}`];
-    if (env && v && !Array.isArray(v)) env = test(v as Rec, env, now);
+    if (env && typeof v === "number") env = test(t, v, env, now);
   }
   return env;
 }
 
-function nodes(v: Rec | readonly Rec[]): Node | Node[] {
-  return Array.isArray(v) ? v.map(nativeNode) : nativeNode(v as Rec);
-}
-
-function tree(p: Parsed): Rec {
-  return recTree(p);
-}
-
-// Drop the materialized pattern tree and its indexes before deleting the native tree. Explicit
-// release keeps bulk checks from retaining every file's node records across the whole pass.
-export function forgetPatternTree(p: Parsed): void {
-  const root = forgetRecTree(p);
-  if (!root) return;
-  textIndexes.delete(root);
-}
-
-const nativeNode = recNative;
-const recExtras = new WeakMap<Rec, boolean>();
-
-function extra(r: Rec): boolean {
-  let value = recExtras.get(r);
-  if (value === undefined) recExtras.set(r, value = nativeNode(r).isExtra);
-  return value;
-}
-
-function text(r: Rec): string {
-  return r.src.slice(r.start, r.end);
-}
-
-// tree-sitter's child_by_field_id, which also resolves fields inherited through hidden nodes.
-const recFieldCache = new WeakMap<Rec, Map<number, Rec | null>>();
-
-function fieldChild(r: Rec, field: number): Rec | null {
-  let fields = recFieldCache.get(r);
-  if (!fields) recFieldCache.set(r, fields = new Map());
-  if (!fields.has(field)) {
-    let found: Rec | null = null;
-    for (const c of r.children) if (c.field === field) { found = c; break; }
-    if (!found) {
-      const n = nativeNode(r).childForFieldId(field);
-      found = n ? r.children.find((c) => nativeNode(c).id === n.id) ?? null : null;
-    }
-    fields.set(field, found);
-  }
-  return fields.get(field)!;
-}
-
-function first<T>(items: readonly T[], f: (x: T) => Env | null): Env | null {
-  for (const x of items) {
-    const env = f(x);
-    if (env) return env;
-  }
-  return null;
-}
-
-function preorder(r: Rec, test: Test, env: Env, now: Clock): Env | null {
-  const found = test(r, env, now);
-  if (found) return found;
-  for (const child of r.children) {
-    const hit = preorder(child, test, env, now);
-    if (hit) return hit;
+function preorder(t: SourceTree, n: number, test: Test, env: Env, now: Clock): Env | null {
+  for (let at = n, stop = t.next[n]!; at < stop; at++) {
+    const found = test(t, at, env, now);
+    if (found) return found;
   }
   return null;
 }
@@ -287,7 +215,7 @@ function compileRule(raw: unknown, s: Scope, at: string): Test {
     s.refs.push(id);
     // Utilities can refer to one declared later. Read the hint only after all utilities
     // are compiled and same-node cycles have been rejected.
-    tail.push(Object.defineProperty((n: Rec, env: Env, now: Clock) => s.utils.get(id)!(n, env, now),
+    tail.push(Object.defineProperty((t: SourceTree, n: number, env: Env, now: Clock) => s.utils.get(id)!(t, n, env, now),
       "kinds", { get: () => s.utils.get(id)?.kinds }));
   }
   if (r.scope !== undefined) tail.push(scopeTest(str(r.scope, `${at}.scope`), `${at}.scope`));
@@ -297,10 +225,10 @@ function compileRule(raw: unknown, s: Scope, at: string): Test {
   if (!head.length && !tail.length && !excluded) throw new Error(`${at}: a rule needs at least one matcher`);
   if (!excluded) return joined([...head, ...tail]);
   const [before, after] = [joined(head), joined(tail)];
-  return Object.defineProperty((n: Rec, env: Env, now: Clock) => {
-    const seen = before(n, env, now);
-    const found = seen && after(n, seen, now);
-    return found && !excluded(n, seen, now) ? found : null;
+  return Object.defineProperty((t: SourceTree, n: number, env: Env, now: Clock) => {
+    const seen = before(t, n, env, now);
+    const found = seen && after(t, n, seen, now);
+    return found && !excluded(t, n, seen, now) ? found : null;
   }, "kinds", { get: () => before.kinds });
 }
 
@@ -351,67 +279,55 @@ function timedRegex(raw: unknown): boolean {
 
 // With a leaf input, same() requires equal text even for a non-leaf candidate.
 // Index all nodes of that length; remaining captures retain the original traversal.
-function boundNodes(n: Rec, env: Env, test: Test): Rec[] | null {
+function boundNodes(t: SourceTree, env: Env, test: Test): number[] | null {
   const bound = test.query && env[test.query.key];
-  if (!bound || Array.isArray(bound) || (bound as Rec).children.some(child => child.named)) return null;
-  let root = n;
-  while (root.parent) root = root.parent;
-  const subject = text(bound as Rec), size = subject.length;
-  let cached = textIndexes.get(root);
-  if (!cached) {
-    cached = { sizes: new Map(), words: new Map() };
-    const add = (at: Rec): void => {
-      const length = at.end - at.start, nodes = cached!.sizes.get(length) ?? [];
-      nodes.push(at); cached!.sizes.set(length, nodes);
-      for (const child of at.children) add(child);
-    };
-    add(root); textIndexes.set(root, cached);
-  }
-  let index = cached.words.get(size);
+  if (typeof bound !== "number" || t.children(bound).some((child) => t.isNamed(child))) return null;
+  const subject = t.textOf(bound), size = subject.length;
+  const { sizes, words } = t.memo(TEXT_INDEX, (): TextIndex => {
+    const sizes = new Map<number, number[]>();
+    for (let at = 0; at < t.size; at++) {
+      const length = t.end[at]! - t.start[at]!, nodes = sizes.get(length);
+      if (nodes) nodes.push(at); else sizes.set(length, [at]);
+    }
+    return { sizes, words: new Map() };
+  });
+  let index = words.get(size);
   if (!index) {
     index = new Map();
-    for (const at of cached.sizes.get(size) ?? []) {
-      const word = text(at), entries = index.get(word) ?? [];
+    for (const at of sizes.get(size) ?? []) {
+      const word = t.textOf(at), entries = index.get(word) ?? [];
       entries.push(at); index.set(word, entries);
     }
-    cached.words.set(size, index);
+    words.set(size, index);
   }
   return index.get(subject) ?? [];
 }
 
-function descendants(n: Rec, words: Rec[]): Rec[] {
-  const found = new Set<Rec>();
-  for (const word of words) {
-    const path: Rec[] = [];
-    let at: Rec | null = word;
-    while (at && at !== n) { path.push(at); at = at.parent; }
-    if (at === n) for (const item of path) found.add(item);
+// The nodes under `n` that hold one of these words, in pre-order.
+function descendants(t: SourceTree, n: number, words: number[]): number[] {
+  const found = new Set<number>();
+  for (const word of words) if (word > n && word < t.next[n]!) {
+    for (let at = word; at !== n && !found.has(at); at = t.parent[at]!) found.add(at);
   }
-  return [...found].sort((a, b) => a.order - b.order);
+  return [...found].sort((a, b) => a - b);
 }
 
-function reachable(n: Rec, candidate: Rec, stop: Stop, stops: Stops, now: Clock): boolean {
-  if (stop === "neighbor") return candidate.parent === n;
-  for (let at = candidate.parent; at && at !== n; at = at.parent) if (stops(at, now)) return false;
+function reachable(t: SourceTree, n: number, candidate: number, stop: Stop, stops: Stops, now: Clock): boolean {
+  if (stop === "neighbor") return t.parent[candidate] === n;
+  for (let at = t.parent[candidate]!; at >= 0 && at !== n; at = t.parent[at]!) if (stops(t, at, now)) return false;
   return true;
 }
 
-function indexedSiblings(n: Rec, words: Rec[], forward: boolean): Rec[] {
-  const parent = n.parent ?? n, children = parent.children, possible = new Set<Rec>();
-  let low = 0, high = children.length;
-  while (low < high) {
-    const middle = (low + high) >>> 1;
-    if (children[middle]!.end <= n.start) low = middle + 1;
-    else high = middle;
-  }
-  const cutoff = children[low];
-  if (!cutoff) return [];
+function indexedSiblings(t: SourceTree, n: number, words: number[], forward: boolean): number[] {
+  const parent = t.parent[n]! < 0 ? n : t.parent[n]!, possible = new Set<number>();
+  const cutoff = siblingFrom(t, n);
+  if (cutoff < 0) return [];
   for (const word of words) {
     let at = word;
-    while (at.parent && at.parent !== parent) at = at.parent;
-    if (at.parent === parent && (forward ? at.order > cutoff.order : at.order < cutoff.order)) possible.add(at);
+    while (t.parent[at]! >= 0 && t.parent[at] !== parent) at = t.parent[at]!;
+    if (t.parent[at] === parent && (forward ? at > cutoff : at < cutoff)) possible.add(at);
   }
-  return [...possible].sort((a, b) => forward ? a.order - b.order : b.order - a.order);
+  return [...possible].sort((a, b) => forward ? a - b : b - a);
 }
 
 function joined(tests: Test[]): Test {
@@ -419,17 +335,17 @@ function joined(tests: Test[]): Test {
 }
 
 function allOf(tests: Test[]): Test {
-  return Object.defineProperty((n: Rec, env: Env, now: Clock) => {
+  return Object.defineProperty((t: SourceTree, n: number, env: Env, now: Clock) => {
     let e: Env | null = env;
-    for (const t of tests) if (!(e = t(n, e, now))) return null;
+    for (const test of tests) if (!(e = test(t, n, e, now))) return null;
     return e;
   }, "kinds", { get: () => tests.find(t => t.kinds)?.kinds });
 }
 
 function anyOf(tests: Test[]): Test {
-  return Object.defineProperty((n: Rec, env: Env, now: Clock) => {
+  return Object.defineProperty((t: SourceTree, n: number, env: Env, now: Clock) => {
     for (const test of tests) {
-      const found = test(n, env, now);
+      const found = test(t, n, env, now);
       if (found) return found;
     }
     return null;
@@ -483,17 +399,18 @@ const SEMANTIC_KINDS: Record<string, Record<Grammar, string[]>> = {
 const SCOPES = new Set<ScopeKind>(["local", "module", "parameter", "unshadowed"]);
 
 function kindTest(kind: string, s: Scope, at: string): Test {
-  const lang = language(s.grammar);
+  const lang = languageOf(s.grammar);
   const names = SEMANTIC_KINDS[kind]?.[s.grammar] ?? [kind];
   const ids = names.map((name) => lang.idForNodeType(name, true)).filter((id): id is number => id !== null && id > 0);
   if (!ids.length) throw new Error(`${at}: unknown kind ${kind} in the ${s.grammar} grammar`);
-  const set = new Set(ids);
-  return Object.assign((n: Rec, env: Env) => (set.has(n.kind) ? env : null), { kinds: ids });
+  const [only] = ids, set = new Set(ids);
+  return Object.assign(ids.length === 1 ? (t: SourceTree, n: number, env: Env) => (t.kind[n] === only ? env : null)
+    : (t: SourceTree, n: number, env: Env) => (set.has(t.kind[n]!) ? env : null), { kinds: ids });
 }
 
 function scopeTest(raw: string, at: string): Test {
   if (!SCOPES.has(raw as ScopeKind)) throw new Error(`${at}: unknown scope ${raw}`);
-  return (n, env) => (identifierScopeOf(nativeNode(n)) === raw ? env : null);
+  return (t, n, env) => (identifierScopeOf(new Node(t, n)) === raw ? env : null);
 }
 
 // nthChild counts named siblings (comments included), 1-based; ofRule filters them first.
@@ -504,12 +421,12 @@ function nthChild(raw: unknown, s: Scope, at: string): Test {
     || (spec.reverse !== undefined && typeof spec.reverse !== "boolean")) throw new Error(`${at}: invalid nthChild`);
   const position = spec.position as number;
   const of = spec.ofRule === undefined ? null : compileRule(spec.ofRule, s, `${at}.ofRule`);
-  return (n, env, now) => {
-    const siblings = n.parent?.children.filter((c) => c.named && (!of || of(c, env, now))) ?? [];
+  return (t, n, env, now) => {
+    const siblings = t.parent[n]! < 0 ? [] : t.children(t.parent[n]!).filter((c) => t.isNamed(c) && (!of || of(t, c, env, now)));
     if (spec.reverse) siblings.reverse();
     const i = siblings.indexOf(n);
     if (i < 0 || i + 1 !== position) return null;
-    return of ? of(n, env, now) : env;
+    return of ? of(t, n, env, now) : env;
   };
 }
 
@@ -523,7 +440,7 @@ function relation(key: "inside" | "has" | "precedes" | "follows", raw: unknown, 
   const field = r.field === undefined ? null : fieldId(str(r.field, `${at}.field`), s, `${at}.field`);
   const stop: Stop = r.stopBy === undefined || r.stopBy === "neighbor" ? "neighbor" : r.stopBy === "end" ? "end"
     : compileRule(r.stopBy, s, `${at}.stopBy`);
-  const stops: Stops = (n, now) => typeof stop === "function" && stop(n, {}, now) !== null;
+  const stops: Stops = (t, n, now) => typeof stop === "function" && stop(t, n, {}, now) !== null;
   const free = key === "has" && stop !== "neighbor" ? freeVariables([rawInner, r.stopBy]) : null;
   if (key === "has") return free === null ? has(inner, field, stop, stops, s) : once(has(inner, field, stop, stops, s), free);
   if (key === "inside") return inside(inner, field, stop, stops);
@@ -546,12 +463,13 @@ function freeVariables(raw: unknown): string[] | null {
 }
 
 function once(test: Test, variables: string[]): Test {
-  const answers = new WeakMap<Rec, Env | null>();   // the bindings the test adds at a node, or null
-  return (n, env, now) => {
-    if (variables.some((name) => env[name] !== undefined)) return test(n, env, now);
+  const owner = {};
+  return (t, n, env, now) => {
+    if (variables.some((name) => env[name] !== undefined)) return test(t, n, env, now);
+    const answers = t.memo(owner, () => new Map<number, Env | null>());   // the bindings the test adds at a node, or null
     let added = answers.get(n);
     if (added === undefined) {
-      const found = test(n, env, now);
+      const found = test(t, n, env, now);
       added = found === null ? null : Object.fromEntries(variables.flatMap((name) => found[name] === undefined ? [] : [[name, found[name]!]]));
       answers.set(n, added);
     }
@@ -560,13 +478,13 @@ function once(test: Test, variables: string[]): Test {
 }
 
 function inside(inner: Test, field: number | null, stop: Stop, stops: Stops): Test {
-  return (n, env, now) => {
+  return (t, n, env, now) => {
     let last = n;
-    for (let a = n.parent; a; a = a.parent) {
+    for (let a = t.parent[n]!; a >= 0; a = t.parent[a]!) {
       const expected = last;
       last = a;
-      const found = field !== null && fieldChild(a, field) !== expected ? null : inner(a, env, now);
-      if (found || stop === "neighbor" || stops(a, now)) return found;
+      const found = field !== null && t.fieldChild(a, field) !== expected ? null : inner(t, a, env, now);
+      if (found || stop === "neighbor" || stops(t, a, now)) return found;
     }
     return null;
   };
@@ -574,105 +492,113 @@ function inside(inner: Test, field: number | null, stop: Stop, stops: Stops): Te
 
 // precedes (forward) and follows.
 function sibling(inner: Test, forward: boolean, stop: Stop, stops: Stops, s: Scope): Test {
-  return (n, env, now) => {
+  return (t, n, env, now) => {
+    const parent = t.parent[n]!;
     if (stop === "neighbor") {
-      const next = n.parent?.children[n.parent.children.indexOf(n) + (forward ? 1 : -1)];
-      return next ? inner(next, env, now) : null;
+      if (parent < 0) return null;
+      if (forward) return t.next[n]! < t.next[parent]! ? inner(t, t.next[n]!, env, now) : null;
+      const before = previousSibling(t, n);
+      return before < 0 ? null : inner(t, before, env, now);
     }
-    const words = s.indexed && stop === "end" ? boundNodes(n, env, inner) : null;
-    const siblings = words ? indexedSiblings(n, words, forward) : siblingsPast(n, forward);
+    const words = s.indexed && stop === "end" ? boundNodes(t, env, inner) : null;
+    const siblings = words ? indexedSiblings(t, n, words, forward) : siblingsPast(t, n, forward);
     for (const sib of siblings) {
-      const found = inner(sib, env, now);
-      if (found || stops(sib, now)) return found;
+      const found = inner(t, sib, env, now);
+      if (found || stops(t, sib, now)) return found;
     }
     return null;
   };
 }
 
 function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Scope): Test {
+  const children = (t: SourceTree, n: number, env: Env, now: Clock): Env | null => {
+    for (let at = n + 1, end = t.next[n]!; at < end; at = t.next[at]!) {
+      const found = inner(t, at, env, now);
+      if (found) return found;
+    }
+    return null;
+  };
   if (field !== null) {
-    return (n, env, now) => {
-      const child = fieldChild(n, field);
-      if (!child) return null;
-      if (stop === "neighbor") return inner(child, env, now);
-      if (stop === "end") return preorder(child, inner, env, now);
-      const direct = inner(child, env, now);
-      if (direct || stops(child, now)) return direct;
-      for (const grandchild of child.children) {
-        const found = inner(grandchild, env, now);
-        if (found) return found;
-      }
-      return null;
+    return (t, n, env, now) => {
+      const child = t.fieldChild(n, field);
+      if (child < 0) return null;
+      if (stop === "neighbor") return inner(t, child, env, now);
+      if (stop === "end") return preorder(t, child, inner, env, now);
+      const direct = inner(t, child, env, now);
+      return direct || stops(t, child, now) ? direct : children(t, child, env, now);
     };
   }
-  if (stop === "neighbor") return (n, env, now) => {
-    for (const child of n.children) {
-      const found = inner(child, env, now);
+  if (stop === "neighbor") return children;
+  if (stop === "end") return (t, n, env, now) => {
+    for (let at = n + 1, end = t.next[n]!; at < end; at++) {
+      const found = inner(t, at, env, now);
       if (found) return found;
     }
     return null;
   };
-  if (stop === "end") return (n, env, now) => {
-    for (const child of n.children) {
-      const found = preorder(child, inner, env, now);
+  const down: Test = (t, n, env, now) => {
+    for (let at = n + 1, end = t.next[n]!; at < end;) {
+      const found = inner(t, at, env, now);
       if (found) return found;
+      at = stops(t, at, now) ? t.next[at]! : at + 1;
     }
     return null;
   };
-  const down: Test = (n, env, now) => {
-    for (const child of n.children) {
-      const found = inner(child, env, now);
-      if (found) return found;
-      if (stops(child, now)) continue;
-      const below = down(child, env, now);
-      if (below) return below;
-    }
-    return null;
-  };
-  const memo = new WeakMap<Rec, Map<string, Rec | null>>();
-  return (n, env, now) => {
-    const words = s.indexed ? boundNodes(n, env, inner) : null;
-    if (!words) return down(n, env, now);
-    const key = inner.query!.key, subject = text(env[key] as Rec);
+  const owner = {};
+  return (t, n, env, now) => {
+    const words = s.indexed ? boundNodes(t, env, inner) : null;
+    if (!words) return down(t, n, env, now);
+    const key = inner.query!.key, subject = t.textOf(env[key] as number);
+    const memo = t.memo(owner, () => new Map<number, Map<string, number>>());
     let saved = memo.get(n);
     if (inner.query!.only && saved?.has(subject)) {
       const captured = saved.get(subject)!;
-      return captured ? { ...env, [key]: captured } : null;
+      return captured >= 0 ? { ...env, [key]: captured } : null;
     }
     let found: Env | null = null;
-    for (const candidate of descendants(n, words)) {
-      if (reachable(n, candidate, stop, stops, now) && (found = inner(candidate, env, now))) break;
+    for (const candidate of descendants(t, n, words)) {
+      if (reachable(t, n, candidate, stop, stops, now) && (found = inner(t, candidate, env, now))) break;
     }
     if (inner.query!.only) {
       if (!saved) memo.set(n, saved = new Map());
-      saved.set(subject, found ? found[key] as Rec : null);
+      saved.set(subject, found ? found[key] as number : -1);
     }
     return found;
   };
 }
 
 // ast-grep's next_all/prev_all: the siblings past the parent's first child that ends after this node
-// starts (for the root, past its own first child), nearest first.
-function siblingsPast(n: Rec, forward: boolean): Rec[] {
-  const all = (n.parent ?? n).children;
-  const i = all.findIndex((c) => c.end > n.start);
-  return i < 0 ? [] : forward ? all.slice(i + 1) : all.slice(0, i).reverse();
+// starts (for the root, past its own first child), nearest first. One at a time: a file can have
+// thousands of statements, and a rule usually stops at the first.
+function* siblingsPast(t: SourceTree, n: number, forward: boolean): Generator<number> {
+  let at = siblingFrom(t, n);
+  if (at < 0) return;
+  const stop = t.next[t.parent[at]!]!;
+  if (forward) while ((at = t.next[at]!) < stop) yield at;
+  else while ((at = previousSibling(t, at)) >= 0) yield at;
+}
+
+// No child before the node ends after the start of the node, so the search begins at the node.
+function siblingFrom(t: SourceTree, n: number): number {
+  const root = t.parent[n]! < 0, stop = t.next[root ? n : t.parent[n]!]!;
+  let at = root ? n + 1 : n;
+  while (at < stop && t.end[at]! <= t.start[n]!) at = t.next[at]!;
+  return at < stop ? at : -1;
+}
+
+// The node before this one in pre-order is the last leaf of the sibling before it, or the parent.
+function previousSibling(t: SourceTree, n: number): number {
+  const parent = t.parent[n]!;
+  let at = n - 1;
+  if (at <= parent) return -1;
+  while (t.parent[at] !== parent) at = t.parent[at]!;
+  return at;
 }
 
 function fieldId(name: string, s: Scope, at: string): number {
-  const id = language(s.grammar).fieldIdForName(name);
+  const id = languageOf(s.grammar).fieldIdForName(name);
   if (!id) throw new Error(`${at}: unknown field ${name} in the ${s.grammar} grammar`);
   return id;
-}
-
-function language(g: Grammar): Language {
-  const cached = languages.get(g);
-  if (cached) return cached;
-  const parsed = parse(grammarPath(g), "");
-  const lang = parsed.root.tree.language;
-  parsed.root.tree.delete();
-  languages.set(g, lang);
-  return lang;
 }
 
 // Leading `(?i)`/`(?s)` become flags and `.` excludes only \n, as in Rust. What Rust's linear regex
@@ -741,63 +667,61 @@ const REMEMBER_FROM = 2048;
 
 function regexTest(src: string, at: string): Test {
   const { re, repeatsGroup } = regex(src, at);
-  const answers = new WeakMap<Rec, boolean>();
-  if (!repeatsGroup) return (n, env) => {
-    let matched: boolean;
-    if (n.end - n.start < REMEMBER_FROM) matched = re.test(text(n));
-    else {
-      const hit = answers.get(n);
-      if (hit === undefined) answers.set(n, matched = re.test(text(n)));
-      else matched = hit;
-    }
-    return matched ? env : null;
+  const owner = {};
+  const matches = (t: SourceTree, n: number, now: Clock): boolean => {
+    const subject = t.textOf(n);
+    if (!repeatsGroup) return re.test(subject);
+    const start = now(), matched = re.test(subject);
+    if (!matched && (subject.length > LONG || now() - start > SLOW_MS)) throw new GaveUp(n);
+    return matched;
   };
-  return (n, env, now) => {
-    let matched: boolean;
-    if (n.end - n.start < REMEMBER_FROM) {
-      const subject = text(n), start = now();
-      matched = re.test(subject);
-      if (!matched && (subject.length > LONG || now() - start > SLOW_MS)) throw new GaveUp(n);
-    } else {
-      const hit = answers.get(n);
-      if (hit !== undefined) matched = hit;
-      else {
-        const subject = text(n), start = now();
-        matched = re.test(subject);
-        if (!matched && (subject.length > LONG || now() - start > SLOW_MS)) throw new GaveUp(n);
-        answers.set(n, matched);
-      }
-    }
+  return (t, n, env, now) => {
+    if (t.end[n]! - t.start[n]! < REMEMBER_FROM) return matches(t, n, now) ? env : null;
+    const answers = t.memo(owner, () => new Map<number, boolean>());
+    let matched = answers.get(n);
+    if (matched === undefined) answers.set(n, matched = matches(t, n, now));
     return matched ? env : null;
   };
 }
 
 function compilePatternText(src: string, s: Scope, at: string): Test {
-  const root = tree(parse(grammarPath(s.grammar), src));
-  if (!root.children.length) throw new Error(`${at}: empty pattern`);
-  if (root.children.length > 1) throw new Error(`${at}: the pattern ${src} has more than one node`);
-  if (nativeNode(root).hasError) throw new Error(`${at}: the pattern ${src} does not parse in the ${s.grammar} grammar`);
-  let n = root;
-  while (n.children.length === 1) n = n.children[0]!;
-  const goal = toPattern(n, s);
+  const { root } = parse(grammarPath(s.grammar), src), t = root.tree.walked();
+  let goal: PNode;
+  try {
+    const children = t.children(0);
+    if (!children.length) throw new Error(`${at}: empty pattern`);
+    if (children.length > 1) throw new Error(`${at}: the pattern ${src} has more than one node`);
+    if (root.hasError) throw new Error(`${at}: the pattern ${src} does not parse in the ${s.grammar} grammar`);
+    let n = 0;
+    for (let only = children; only.length === 1; only = t.children(n)) n = only[0]!;
+    goal = toPattern(t, n, s);
+    s.leaves.set(src, namedLeaves(goal));
+  } finally { t.delete(); }
   if ("var" in goal && goal.var.multi) throw new Error(`${at}: a pattern cannot be only ${src}`);
-  return Object.assign((cand: Rec, env: Env) => {
-    if (!("var" in goal) && goal.kind !== cand.kind) return null;
-    if ("var" in goal && goal.var.named && !cand.named) return null;
+  return Object.assign((t: SourceTree, cand: number, env: Env) => {
+    if (!("var" in goal) && goal.kind !== t.kind[cand]) return null;
+    if ("var" in goal && goal.var.named && !t.isNamed(cand)) return null;
     const agg = { env };
-    const ok = "var" in goal ? bindVar(goal.var, cand, agg) : matchNode(goal, cand, agg) === "both";
+    const ok = "var" in goal ? bindVar(t, goal.var, cand, agg) : matchNode(t, goal, cand, agg) === "both";
     return ok ? agg.env : null;
   }, { kinds: "var" in goal ? undefined : [goal.kind] });
 }
 
-function toPattern(r: Rec, s: Scope): PNode {
-  const v = metaVar(text(r));
+function namedLeaves(goal: PNode): string[] {
+  if ("var" in goal) return [];
+  if ("leaf" in goal) return goal.named ? [goal.leaf] : [];
+  return [...new Set(goal.children.flatMap(namedLeaves))];
+}
+
+function toPattern(t: SourceTree, n: number, s: Scope): PNode {
+  const v = metaVar(t.textOf(n));
   if (v) {
     if (v.name) s.vars.add(v.name);
     return { var: v };
   }
-  if (!r.children.length) return { leaf: text(r), named: r.named, kind: r.kind };
-  return { kind: r.kind, children: r.children.map((c) => toPattern(c, s)) };
+  const kind = t.kind[n]!, children = t.children(n);
+  if (!children.length) return { leaf: t.textOf(n), named: t.isNamed(n), kind };
+  return { kind, children: children.map((c) => toPattern(t, c, s)) };
 }
 
 // $A (named node), $$A (any node), $_ (ignored), $$$ and $$$A (a list); names are [A-Z_][A-Z0-9_]*.
@@ -811,25 +735,25 @@ function metaVar(t: string): MetaVar | null {
 type Agg = { env: Env };
 type One = "both" | "skip" | "no";   // MatchedBoth, SkipCandidate, NoMatch
 
-function matchNode(goal: PNode, cand: Rec, agg: Agg): One {
-  if ("var" in goal) return extra(cand) ? "skip" : bindVar(goal.var, cand, agg) ? "both" : "no";
-  const kindOk = goal.kind === cand.kind;
+function matchNode(t: SourceTree, goal: PNode, cand: number, agg: Agg): One {
+  if ("var" in goal) return t.isExtra(cand) ? "skip" : bindVar(t, goal.var, cand, agg) ? "both" : "no";
+  const kindOk = goal.kind === t.kind[cand];
   if ("leaf" in goal) {
-    if (kindOk && (!goal.named || goal.leaf === text(cand))) return "both";
-    return extra(cand) || !cand.named ? "skip" : "no";
+    if (kindOk && (!goal.named || goal.leaf === t.textOf(cand))) return "both";
+    return t.isExtra(cand) || !t.isNamed(cand) ? "skip" : "no";
   }
-  return kindOk && matchChildren(goal.children, cand.children, agg) ? "both" : "no";
+  return kindOk && matchChildren(t, goal.children, t.children(cand), agg) ? "both" : "no";
 }
 
-function matchChildren(goals: PNode[], cands: Rec[], agg: Agg): boolean {
+function matchChildren(t: SourceTree, goals: PNode[], cands: number[], agg: Agg): boolean {
   const at = { g: 0, c: 0 };
   if (!cands.length) return false;
   for (;;) {
-    const ellipsis = matchEllipsis(goals, cands, at, agg);
+    const ellipsis = matchEllipsis(t, goals, cands, at, agg);
     if (ellipsis === "fail") return false;
     if (ellipsis === "done") return true;
     if (ellipsis === "next") continue;
-    if (!matchOne(goals, cands, at, agg)) return false;
+    if (!matchOne(t, goals, cands, at, agg)) return false;
     if (at.g < goals.length) {
       at.g++;
       at.c++;
@@ -847,11 +771,11 @@ function trivial(goal: PNode | undefined): boolean {
   return goal !== undefined && "leaf" in goal && !goal.named;
 }
 
-function matchEllipsis(goals: PNode[], cands: Rec[], at: { g: number; c: number }, agg: Agg): "fail" | "done" | "next" | "on" {
+function matchEllipsis(t: SourceTree, goals: PNode[], cands: number[], at: { g: number; c: number }, agg: Agg): "fail" | "done" | "next" | "on" {
   if (at.g >= goals.length) return "done";
   const v = ellipsisOf(goals[at.g]);
   if (!v) return "on";
-  const matched: Rec[] = [];
+  const matched: number[] = [];
   at.g++;
   let skipped = 0;
   while (trivial(goals[at.g])) {
@@ -861,66 +785,67 @@ function matchEllipsis(goals: PNode[], cands: Rec[], at: { g: number; c: number 
   if (at.g >= goals.length) {
     matched.push(...cands.slice(at.c));
     at.c = cands.length;
-    return bindList(v, matched, skipped, agg) ? "done" : "fail";
+    return bindList(t, v, matched, skipped, agg) ? "done" : "fail";
   }
   if (ellipsisOf(goals[at.g])) {
     matched.push(cands[at.c++]!);
-    return at.c < cands.length && bindList(v, matched, skipped, agg) ? "next" : "fail";
+    return at.c < cands.length && bindList(t, v, matched, skipped, agg) ? "next" : "fail";
   }
   for (;;) {
-    if (matchNode(goals[at.g]!, cands[at.c]!, { env: agg.env }) === "both") return bindList(v, matched, skipped, agg) ? "on" : "fail";
+    if (matchNode(t, goals[at.g]!, cands[at.c]!, { env: agg.env }) === "both") return bindList(t, v, matched, skipped, agg) ? "on" : "fail";
     matched.push(cands[at.c++]!);
     if (at.c >= cands.length) return "fail";
   }
 }
 
-function matchOne(goals: PNode[], cands: Rec[], at: { g: number; c: number }, agg: Agg): boolean {
+function matchOne(t: SourceTree, goals: PNode[], cands: number[], at: { g: number; c: number }, agg: Agg): boolean {
   for (;;) {
     if (at.c >= cands.length) {
       while (ellipsisOf(goals[at.g])) at.g++;
       return at.g >= goals.length;
     }
-    const one = matchNode(goals[at.g]!, cands[at.c]!, agg);
+    const one = matchNode(t, goals[at.g]!, cands[at.c]!, agg);
     if (one === "both") return true;
     if (one === "no") return false;
     at.c++;
   }
 }
 
-function bindVar(v: MetaVar, cand: Rec, agg: Agg): boolean {
-  if (v.named && !v.multi && !cand.named) return false;
+function bindVar(t: SourceTree, v: MetaVar, cand: number, agg: Agg): boolean {
+  if (v.named && !v.multi && !t.isNamed(cand)) return false;
   if (!v.name) return true;
-  return v.multi ? bindList(v, [cand], 0, agg) : bind(`$${v.name}`, cand, agg);
+  return v.multi ? bindList(t, v, [cand], 0, agg) : bind(t, `$${v.name}`, cand, agg);
 }
 
 // A list drops the anonymous tokens that closed it (`)`, `]`) when they were skipped in the goal.
-function bindList(v: MetaVar, matched: Rec[], skipped: number, agg: Agg): boolean {
+function bindList(t: SourceTree, v: MetaVar, matched: number[], skipped: number, agg: Agg): boolean {
   if (!v.name) return true;
   const list = matched.slice(0, Math.max(0, matched.length - skipped));
   const key = `$$$${v.name}`;
-  const prev = agg.env[key] as readonly Rec[] | undefined;
+  const prev = agg.env[key] as readonly number[] | undefined;
   if (prev) {
-    const [a, b] = [prev.filter((r) => r.named), list.filter((r) => r.named)];
-    if (a.length !== b.length || a.some((r, i) => !same(r, b[i]!))) return false;
+    const [a, b] = [prev.filter((n) => t.isNamed(n)), list.filter((n) => t.isNamed(n))];
+    if (a.length !== b.length || a.some((n, i) => !same(t, n, b[i]!))) return false;
   }
   agg.env = { ...agg.env, [key]: list };
   return true;
 }
 
 // A consistent rebinding moves the metavariable to the newer node, as ast-grep's env does.
-function bind(key: string, cand: Rec, agg: Agg): boolean {
-  const prev = agg.env[key] as Rec | undefined;
-  if (prev && !same(prev, cand)) return false;
+function bind(t: SourceTree, key: string, cand: number, agg: Agg): boolean {
+  const prev = agg.env[key] as number | undefined;
+  if (prev !== undefined && !same(t, prev, cand)) return false;
   agg.env = { ...agg.env, [key]: cand };
   return true;
 }
 
 // A repeated metavariable matches the same code: same node, or same text for a node without named
 // children, or same kind with matching children.
-function same(a: Rec, b: Rec): boolean {
+function same(t: SourceTree, a: number, b: number): boolean {
   if (a === b) return true;
-  if (!a.children.some((c) => c.named) || !b.children.some((c) => c.named)) return text(a) === text(b);
-  return a.kind === b.kind && a.children.length === b.children.length && a.children.every((c, i) => same(c, b.children[i]!));
+  const [left, right] = [t.children(a), t.children(b)];
+  if (!left.some((c) => t.isNamed(c)) || !right.some((c) => t.isNamed(c))) return t.textOf(a) === t.textOf(b);
+  return t.kind[a] === t.kind[b] && left.length === right.length && left.every((c, i) => same(t, c, right[i]!));
 }
 
 function cycles(utils: Record<string, unknown>, id: string): void {
