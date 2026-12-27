@@ -1092,7 +1092,7 @@ test("an uncommitted preset that predates first contact is enforced without Sess
 
 // ── A path source with a regex that backtracks: regex-limit and the watchdog ───────────────
 
-// A local check, "no name with a run of a followed by b", written with a given regex. Its fixtures
+// A local check, "no name with a run of a followed by b", written as a given rule. Its fixtures
 // are short, so `rules test` passes and the preset compiles.
 const doc = (o: object): string => `${JSON.stringify(o, null, 2)}\n`;
 const CHECK_DIR = "checks/naming/no-a-runs";
@@ -1103,12 +1103,12 @@ const fixture = (name: string, code: string, lines: number[]): Record<string, st
   }),
   [`${CHECK_DIR}/fixtures/${name}/files/src/x.ts.fixture`]: code,
 });
-const localRules = (regex: string): Record<string, string> => ({
+const localRules = (rule: object): Record<string, string> => ({
   "source.json": doc({ ns: "local", version: "1.0.0" }),
   [`${CHECK_DIR}/check.json`]: doc({
     id: "local/naming/no-a-runs", version: "1.0.0", area: "naming", cardinality: "singleton", dimension: "naming.a-runs",
     minSeverity: null, params: {}, phase: ["pre", "stop", "commit", "ci"],
-    impl: { kind: "pattern", patterns: { typescript: [{ id: "a-run", rule: { kind: "identifier", regex } }] } },
+    impl: { kind: "pattern", patterns: { typescript: [{ id: "a-run", rule: { kind: "identifier", ...rule } }] } },
     feedback: { message: "{symbol} is named with a run of a followed by b." },
   }),
   "methodologies/naming.json": doc({
@@ -1127,19 +1127,24 @@ const localRules = (regex: string): Record<string, string> => ({
   ...fixture("pass/almost", "export const baa = 1;\n", []),
   ...fixture("trap/surrounded-run", "export const prefix_aab_suffix = 1;\n", [1]),
 });
-// `(a+)+b` backtracks over the run of a until JavaScriptCore gives up and answers "no match" (O27),
-// though the name ends in "ab". `a*a*a*a*a*a*a+b` has no group, so JavaScriptCore never gives up: the
-// engine hangs.
-const GIVES_UP = { regex: "(a+)+b", content: `export const ${"a".repeat(40)}Xab = 1;\n` };
-const HANGS = { regex: "a*a*a*a*a*a*a+b", content: `export const ${"a".repeat(100)}X = 1;\n` };
+// Past 65,536 characters the "no match" of a repeated group is no answer (O27).
+const GIVES_UP = { rule: { regex: "(a+)+b" }, content: `export const ${"a".repeat(70_000)}X = 1;\n` };
+// The compiled engine answers each regex in linear time, so a regex cannot hang it. Here each name of
+// a list looks at all the names before it, four times nested: hours of work for one small file.
+const behind = (rule: object, depth: number): object =>
+  depth === 0 ? rule : { follows: { kind: "identifier", stopBy: "end", ...behind(rule, depth - 1) } };
+const HANGS = {
+  rule: { any: [{ regex: "a+b" }, behind({ regex: "^absent$" }, 4)] },
+  content: `export const names = [${"x, ".repeat(400)}x];\n`,
+};
 
 const local = new Map<string, { r: Repo; payload: string }>();
-// The repo with the local rule in that regex, and the Write payload of its content.
-function withLocalRule({ regex, content }: { regex: string; content: string }): { r: Repo; payload: string } {
-  const cached = local.get(regex);
+// The repo with that local rule, and the Write payload of its content.
+function withLocalRule({ rule, content }: { rule: object; content: string }): { r: Repo; payload: string } {
+  const key = JSON.stringify(rule), cached = local.get(key);
   if (cached !== undefined) return cached;
   const r = repo({ ".": "backend-clean-ddd" }, true);
-  for (const [rel, text] of Object.entries(localRules(regex))) put(r, `.pregate/rules/${rel}`, text);
+  for (const [rel, text] of Object.entries(localRules(rule))) put(r, `.pregate/rules/${rel}`, text);
   recommit(r, (p) => {
     (p.sources as object[]).push({ ns: "local", kind: "path", path: ".pregate/rules" });
     (p.methodologies as string[]).push("local/naming");
@@ -1147,7 +1152,7 @@ function withLocalRule({ regex, content }: { regex: string; content: string }): 
   const a = claude(r);
   ok(a.start(), "SessionStart");
   const made = { r, payload: payload(a.session, "PreToolUse", tool("Write", { file_path: at(r, "src/domain/names.ts"), content })) };
-  local.set(regex, made);
+  local.set(key, made);
   return made;
 }
 

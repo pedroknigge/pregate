@@ -355,20 +355,21 @@ test("compilePattern rejects what it cannot evaluate exactly", () => {
   expect(() => findAll(parse("a.tsx", "x"), compilePattern({ id: "t", rule: { kind: "identifier" } }, "typescript"), clock)).toThrow("compiled for typescript");
 });
 
-// O27: JavaScriptCore gives up on a regex with a repeated group and answers "no match" without
-// throwing. The engine takes that answer for none: the search ends in a regex-limit form.
+// O27: JavaScriptCore before Bun 1.5.0 gave up on a regex with a repeated group and answered "no
+// match" without throwing. The engine takes such a late answer for none: the search ends in a
+// regex-limit form.
 describe("a regex that may have given up never reads as no match", () => {
   const search = (rule: Config["rule"], source: string, now: Clock = clock) =>
     findAll(parse("a.ts", source), compilePattern({ id: "t", rule }, "typescript"), now);
-  // `(a+)+b` backtracks over the run of a until JavaScriptCore gives up, before it reaches the "ab".
+  // `(a+)+b` backtracks over the run of a before it reaches the "ab".
   const RUN = `${"a".repeat(40)}Xab`;
   const quoted = (body: string): string => `const s = "${body}";`;
 
-  test("JavaScriptCore's answer: a wrong false, after more than twice SLOW_MS, without throwing", () => {
-    const t = performance.now();
-    expect(/(a+)+b/.test(RUN)).toBe(false);
-    expect(performance.now() - t).toBeGreaterThan(100);
-    expect(oracle({ rule: { kind: "identifier", regex: "(a+)+b" } }, `const ${RUN} = 1;`, "typescript")).toHaveLength(1);
+  test("the pinned runtime finds the match that lies behind a catastrophic run", () => {
+    expect(/(a+)+b/.test(RUN)).toBe(true);
+    const rule = { kind: "identifier", regex: "(a+)+b" }, source = `const ${RUN} = 1;`;
+    expect(oracle({ rule }, source, "typescript")).toHaveLength(1);
+    expect(search(rule, source)).toHaveLength(1);
   });
 
   test("pinned runtime regex controls: long noncapturing match, capture-memory exhaustion and safe-length matches", () => {
@@ -379,15 +380,18 @@ describe("a regex that may have given up never reads as no match", () => {
     const found = search({ kind: "string", regex: '^"(?:ab)*"$' }, quoted("ab".repeat(1_400_000)));
     if (answered) expect(found).toHaveLength(1);
     else expect(found).toEqual({ cause: "regex-limit", line: 1 });
-    expect(new RegExp(`^(?:${"(a)|".repeat(200)}b)*$`).test("a".repeat(30_000))).toBe(false);
+    expect(new RegExp(`^(?:${"(a)|".repeat(200)}b)*$`).test("a".repeat(30_000))).toBe(true);
     expect(new RegExp(`^${"(".repeat(16)}a${")*".repeat(16)}$`).test("a".repeat(65_536))).toBe(true);
     expect(new RegExp(`^(?:${"(a)|".repeat(15)}b)*$`).test("a".repeat(65_536))).toBe(true);
     expect(/^[ab]*$/.test("ab".repeat(4_000_000))).toBe(true);
   });
 
-  test("a regex that gives up ends the search in regex-limit, even under not", () => {
-    expect(search({ kind: "identifier", regex: "(a+)+b" }, `x;\nconst ${RUN} = 1;`)).toEqual({ cause: "regex-limit", line: 2 });
-    expect(search({ kind: "identifier", not: { regex: "(a+)+b" } }, `const ${RUN} = 1;`)).toEqual({ cause: "regex-limit", line: 1 });
+  test("a late no match ends the search in regex-limit, even under not", () => {
+    let t = 0;
+    const slow: Clock = () => (t += 1_000);
+    const source = `x;\nconst ${"a".repeat(40)}Xb = 1;`;
+    expect(search({ kind: "identifier", regex: "^a", all: [{ regex: "(a+)+b" }] }, source, slow)).toEqual({ cause: "regex-limit", line: 2 });
+    expect(search({ kind: "identifier", regex: "^a", not: { regex: "(a+)+b" } }, source, slow)).toEqual({ cause: "regex-limit", line: 2 });
   });
 
   test("past LONG a repeated group's match counts and its no match gives up; other regexes answer", () => {
