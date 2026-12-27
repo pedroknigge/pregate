@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
-  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -81,8 +81,12 @@ function isolated(): Isolated {
   mkdirSync(join(root, "tmp"), { recursive: true });
   if (git !== null && !WINDOWS) symlinkSync(git, join(root, "bin", "git"));
   const data = join(env.XDG_DATA_HOME, "pregate");
-  // The cache layout a prepared engine has: <DATA>/<version>/pregate.
-  engineAt(join(data, PIN, "pregate"));
+  // The cache layout a prepared engine has: <DATA>/<version>/pregate. No case writes into the engine,
+  // so the cases link one copy: macOS scans each new copy for seconds before it runs the first time.
+  const copy = join(TMP, "engine/copy", ENGINE_FILE);
+  if (!existsSync(copy)) engineAt(copy);
+  mkdirSync(join(data, PIN), { recursive: true });
+  linkSync(copy, join(data, PIN, ENGINE_FILE));
   return { root, home, data, engine: join(data, PIN, ENGINE_FILE), env };
 }
 

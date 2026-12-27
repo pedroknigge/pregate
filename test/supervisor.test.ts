@@ -19,7 +19,8 @@ afterAll(() => removeTree(area));
 const raw = JSON.stringify({ cwd: root, session_id: "timeout", tool_name: "Write", tool_input: { file_path: join(root, "src/a.ts"), content: "export const a = 1;" } });
 const source = JSON.stringify(fileURLToPath(new URL("../src/progress.ts", import.meta.url)));
 
-test("a supervisor deadline lets the call through and names the individual rule still executing", async () => {
+// The six tests that wait for a real five-second deadline wait together: their engines only sleep.
+test.concurrent("a supervisor deadline lets the call through and names the individual rule still executing", async () => {
   const script = `import { checkpoint, ruleEvaluationProgress } from ${source};
     checkpoint("rules");
     ruleEvaluationProgress("pack/ACTUAL-001", () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0));`;
@@ -34,7 +35,7 @@ test("a supervisor deadline lets the call through and names the individual rule 
   expect(performance.now() - start).toBeLessThan(8_000);
 });
 
-test("a timed-out engine is dead before the call is let through", async () => {
+test.concurrent("a timed-out engine is dead before the call is let through", async () => {
   const pidFile = join(area, "engine.pid");
   const script = `import { writeFileSync } from "node:fs";
     writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
@@ -55,7 +56,7 @@ test("a timed-out engine is dead before the call is let through", async () => {
 // The child had reached admission, and the rest of the classification was killed because startup
 // had already used the 5 s. A child that spends most of that window before admission, then finishes
 // inside 5 s of the checkpoint, is an allow. A child that hangs after admission is still killed 5 s later.
-test("time before admission does not consume the pre budget", async () => {
+test.concurrent("time before admission does not consume the pre budget", async () => {
   const script = `import { checkpoint } from ${source};
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 600);
     checkpoint("admission");
@@ -69,7 +70,7 @@ test("time before admission does not consume the pre budget", async () => {
   expect(elapsed).toBeLessThan(12_000);
 });
 
-test("a hang after admission is still cut 5 s after that checkpoint", async () => {
+test.concurrent("a hang after admission is still cut 5 s after that checkpoint", async () => {
   const mark = join(area, "admitted-at");
   const script = `import { writeFileSync } from "node:fs";
     import { checkpoint } from ${source};
@@ -87,7 +88,7 @@ test("a hang after admission is still cut 5 s after that checkpoint", async () =
   expect(waited).toBeLessThan(8_000);
 });
 
-test("a resolution timeout does not blame a completed individual rule", async () => {
+test.concurrent("a resolution timeout does not blame a completed individual rule", async () => {
   const script = `import { checkpoint, ruleEvaluationProgress, sharedResolutionProgress } from ${source};
     checkpoint("dependency-review");
     ruleEvaluationProgress("pack/COMPLETED-001", () => 1);
@@ -99,6 +100,20 @@ test("a resolution timeout does not blame a completed individual rule", async ()
   expect(out.stdout + out.stderr).toContain("executing shared dependency resolution");
   expect(out.stdout + out.stderr).not.toContain("executing rule");
   expect(out.stdout + out.stderr).not.toContain("pack/COMPLETED-001");
+});
+
+// The project opts into the earlier behavior with the exact preset value "closed".
+test.concurrent("a project whose preset says uncertainty closed still denies a timed-out engine", async () => {
+  const closed = join(area, "closed-project");
+  mkdirSync(join(closed, ".pregate"), { recursive: true });
+  writeFileSync(join(closed, ".pregate/preset.json"), '{"uncertainty":"closed"}\n');
+  enable(closed, data);
+  const call = JSON.stringify({ ...JSON.parse(raw), cwd: closed, tool_input: { file_path: join(closed, "src/a.ts"), content: "export const a = 1;" } });
+  const script = "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);";
+  const out = await supervise(data, version, ["-e", script], call);
+  expect(out.exit).toBe(2);
+  expect(out.stdout + out.stderr).toContain("the engine timed out");
+  expect(out.stdout + out.stderr).not.toContain("Not blocked.");
 });
 
 test("without consent records, Stop reaches the engine only after a session reached a consented root", async () => {
@@ -126,15 +141,4 @@ test("no arguments and no input print a hint instead of running the engine", asy
   for (const [input, entry] of [["", { invalid: true }], ["\u00a0", {}]] as const) {
     expect((await supervise(data, version, [], input, entry)).stderr).not.toContain("no command");
   }
-});
-
-// The project opts into the earlier behavior with the exact preset value "closed".
-test("a project whose preset says uncertainty closed still denies a timed-out engine", async () => {
-  mkdirSync(join(root, ".pregate"), { recursive: true });
-  writeFileSync(join(root, ".pregate/preset.json"), '{"uncertainty":"closed"}\n');
-  const script = "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);";
-  const out = await supervise(data, version, ["-e", script], raw);
-  expect(out.exit).toBe(2);
-  expect(out.stdout + out.stderr).toContain("the engine timed out");
-  expect(out.stdout + out.stderr).not.toContain("Not blocked.");
 });
