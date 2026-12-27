@@ -26,7 +26,8 @@ function compilerAgreement(area: string, cases: [string, boolean][]): void {
       writeFileSync(path, text);
       const result = Bun.spawnSync([process.execPath, resolve("node_modules/typescript/bin/tsc"), "--ignoreConfig", "--noEmit",
         "--strict", "--skipLibCheck", "--target", "es2022", "--jsx", "preserve", path], { stdout: "pipe", stderr: "pipe" });
-      expect(result.exitCode, `${source}: ${result.stdout.toString()}${result.stderr.toString()}`).toBe(valid ? 0 : 1);
+      // TypeScript 7 ends with 2, not 1, when it found errors and wrote nothing because of --noEmit.
+      expect(result.exitCode, `${source}: ${result.stdout.toString()}${result.stderr.toString()}`).toBe(valid ? 0 : 2);
       if (!valid) expect(result.stdout.toString()).toContain("TS1110: Type expected.");
       const parsed = parse(path, text);
       expect(errorIn(parsed, null) === null).toBe(valid);
