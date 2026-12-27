@@ -1,0 +1,6 @@
+import fs from "node:fs";
+
+export function* walk(files: string[]): Generator<string | boolean> {
+  for (const file of files) yield fs.existsSync(file);
+  yield* fs.existsSync("index") ? files : [];
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "trpc/server/no-throw-in-procedure",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "area": "server",
   "cardinality": "singleton",
   "dimension": "trpc.procedure-error",
@@ -32,7 +32,26 @@
                     "inside": {
                       "stopBy": "end",
                       "kind": "program",
-                      "regex": "(?i)(\\bfrom\\s*|\\brequire\\s*\\(\\s*|\\bimport\\s*\\(\\s*)[\"'][^\"'\\n]*trpc[^\"'\\n]*[\"']"
+                      "regex": "(?i)(\\bfrom\\s*|\\brequire\\s*\\(\\s*|\\bimport\\s*\\(\\s*)[\"'][^\"'\\n]*trpc[^\"'\\n]*[\"']",
+                      "not": {
+                        "any": [
+                          {
+                            "has": {
+                              "kind": "expression_statement",
+                              "regex": "^[\"']use client[\"']"
+                            }
+                          },
+                          {
+                            "has": {
+                              "kind": "import_statement",
+                              "has": {
+                                "field": "source",
+                                "regex": "^[\"'](react|@trpc/(client|react-query|tanstack-react-query)|[^\"']*trpc/react)[\"']$"
+                              }
+                            }
+                          }
+                        ]
+                      }
                     }
                   },
                   {
@@ -62,7 +81,11 @@
                 ]
               }
             ]
-          }
+          },
+          "ignores": [
+            "**/__tests__/**",
+            "**/*.{test,spec}.*"
+          ]
         }
       ]
     }

@@ -24,7 +24,7 @@
       "source": { "work": "Node.js documentation, uncaughtException and unhandledRejection", "locator": "warning: using these events incorrectly can cause an infinite loop or a process that resumes after a crash", "paraphrase": "A handler for uncaughtException or unhandledRejection exits with process.exit or rethrows. Logging and returning leaves the process running after an unknown failure. An empty callback is the same resume." },
       "why": "The process keeps taking work after its state is unknown. The next request sees that state.",
       "fixHint": "Rethrow from the handler, or call process.exit. Rethrow also satisfies NODE-EXIT-001. Setting process.exitCode and returning does not. Omitting the listener lets the runtime exit.",
-      "avoid": "Fidelity: proxy, same-call. A named listener such as process.on(\"uncaughtException\", crash) is reported, because the body is another statement. shutdown() is not process.exit. NODE-EXIT-001 still reports process.exit outside this choice. This is the only id for that requirement.",
+      "avoid": "Fidelity: proxy, same-call. A named listener such as process.on(\"uncaughtException\", crash) is reported, because the body is another statement. A test file that also removes a listener of these events with process.off or process.removeListener is not reported. shutdown() is not process.exit. NODE-EXIT-001 still reports process.exit outside this choice. This is the only id for that requirement.",
       "examples": { "pass": "pass/rethrow", "fail": "fail/empty-arrow" }
     },
     {

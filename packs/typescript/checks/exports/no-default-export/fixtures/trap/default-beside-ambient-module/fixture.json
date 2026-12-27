@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/icon.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      }
+    ]
+  },
+  "trap": {
+    "family": "default-beside-ambient-module",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A module declaration in the same file does not cover the default export of the file itself."
+  }
+}

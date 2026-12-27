@@ -1,0 +1,7 @@
+declare module "*.svg" {
+  export default url;
+}
+
+export default function icon(): string {
+  return "icon";
+}

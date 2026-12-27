@@ -1,0 +1,11 @@
+--- a/grammar.js
++++ b/grammar.js
+@@ -709,7 +709,7 @@
+     special_argument_list: $ => seq(
+       '(',
+       optional(seq(
+-        $._type,
++        choice(prec.dynamic(2, $._type), $._expression),
+         repeat(seq(',', $._expression)),
+         optional(','),
+       )),

@@ -1,0 +1,8 @@
+export function wrap(run: () => void): void {
+  try {
+    run();
+  } catch (error) {
+    error = new Error("failed");
+    throw error;
+  }
+}

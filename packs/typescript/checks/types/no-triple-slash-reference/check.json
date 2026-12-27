@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "typescript/types/no-triple-slash-reference",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "types",
   "cardinality": "singleton",
   "dimension": "typescript.triple-slash-reference",
@@ -16,7 +16,10 @@
           "rule": {
             "kind": "comment",
             "regex": "^///\\s*<reference"
-          }
+          },
+          "ignores": [
+            "**/next-env.d.ts"
+          ]
         }
       ]
     }

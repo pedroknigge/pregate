@@ -1,0 +1,7 @@
+import { Module } from "@nestjs/common";
+import { PrismaReadService } from "./prisma-read.service";
+
+@Module({
+  providers: [{ provide: PrismaReadService, useValue: new PrismaReadService() }],
+})
+export class PrismaModule {}

@@ -459,7 +459,17 @@ function directlyExported(fn: Node): boolean {
 }
 
 function rethrows(root: Node): Node[] {
-  return root.descendantsOfType("throw_statement").filter((node) => inside(node, "catch_clause") && !hasCause(node));
+  return root.descendantsOfType("throw_statement").filter((node) => inside(node, "catch_clause") && !hasCause(node) && !throwsCaughtAgain(node));
+}
+
+// The caught error, thrown again after other work, keeps its own stack. A catch that only throws it again has no purpose.
+function throwsCaughtAgain(node: Node): boolean {
+  const thrown = node.namedChildren[0];
+  if (thrown?.type !== "identifier") return false;
+  const clause = ancestors(node).find((item) => item.type === "catch_clause" && item.childForFieldName("parameter")?.text === thrown.text);
+  const body = clause?.childForFieldName("body");
+  if (!body || body.namedChildren.filter((child) => child.type !== "comment").every((child) => child.equals(node))) return false;
+  return !body.descendantsOfType("assignment_expression").some((write) => write.childForFieldName("left")?.text === thrown.text);
 }
 
 function hasCause(node: Node): boolean {

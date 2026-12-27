@@ -1130,7 +1130,7 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 tree-sitter-go 0.25.0
 https://github.com/tree-sitter/tree-sitter-go
-Embedded: tree-sitter-go.wasm, unmodified from the pinned npm tarball
+Embedded: tree-sitter-go.wasm (built from the pinned npm tarball with a grammar patch; see vendor/tree-sitter-go/ORIGIN)
 License: MIT
 
 The MIT License (MIT)

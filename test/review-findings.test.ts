@@ -2,6 +2,9 @@ import { beforeAll, expect, test } from "bun:test";
 import { setUpGrammars } from "../src/assets.ts";
 import { fixtureLock } from "../src/compile.ts";
 import { bundledBetween, reviewDiff } from "../src/contract.ts";
+import { analyze } from "../src/evaluate.ts";
+import { clock } from "../src/gate.ts";
+import { introduced } from "../src/ratchet.ts";
 import { loosening } from "../src/loosening.ts";
 import { layerOf } from "../src/paths.ts";
 import { sha256 } from "../src/state.ts";
@@ -57,6 +60,21 @@ test("a value import beside a type import of the same module on one line is stil
   expect(cycleImports(both).map((edge) => edge.spec)).toEqual(["./b"]);
   const typesOnly = parse("src/a.ts", 'import type { A } from "./b"; import { type B } from "./b";\n');
   expect(cycleImports(typesOnly)).toEqual([]);
+});
+
+test("a new import cycle is reported at the import that closes it, also when the edit moves the older lines", () => {
+  const cycle = { ...check, id: "architecture/dependencies/import-cycle", dimension: "deps.cycles", impl: { kind: "primitive", primitive: "diff", op: "no-increase", count: "import-cycles" } } as unknown as Check;
+  const rules = fixtureLock(cycle, {}, {});
+  const others: Record<string, string> = { "src/b.ts": 'import { a } from "./a";\n', "src/c.ts": 'import { a } from "./a";\n' };
+  const judged = (source: string) => {
+    const files = { ...others, "src/a.ts": source };
+    const out = analyze(rules, "pre", "src/a.ts", source, { read: (rel) => (files as Record<string, string>)[rel] ?? null, list: () => Object.keys(files), now: clock });
+    if ("cause" in out) throw new Error(out.cause);
+    return out;
+  };
+  const before = judged('import { b } from "./b";\nexport const a = b;\n');
+  const after = judged('// moved\n\nimport { b } from "./b";\nimport { c } from "./c";\nexport const a = b + c;\n');
+  expect(introduced(rules, "src/a.ts", before, after).map(({ line, measured, limit }) => [line, measured, limit])).toEqual([[4, 3, 2]]);
 });
 
 test("a brace group or a bracket class does not make a broad layer glob outrank a specific one", () => {

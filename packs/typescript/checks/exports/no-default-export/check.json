@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "typescript/exports/no-default-export",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "exports",
   "cardinality": "singleton",
   "dimension": "modules.default-export",
@@ -140,6 +140,12 @@
                       }
                     }
                   ]
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "ambient_declaration"
+                  }
                 }
               ]
             }

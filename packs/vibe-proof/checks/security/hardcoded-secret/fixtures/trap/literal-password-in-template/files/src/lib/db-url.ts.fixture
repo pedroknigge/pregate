@@ -1,0 +1,1 @@
+export const url = (user: string, host: string) => `postgres://${user}:s3cret-token@${host}/invoices`;

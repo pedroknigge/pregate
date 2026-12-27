@@ -123,9 +123,9 @@
         "locator": "Error options cause",
         "paraphrase": "A thrown error can carry the error that caused it. A rethrow that drops the caught value drops the stack."
       },
-      "why": "Every throw inside a catch must pass an object property named cause, either as a pair or as a shorthand. Empty catch stays clean-code CC-ER-002. A throw that is not inside catch is not this rule, and TS-THROW-001 still owns throws on an exported boundary.",
+      "why": "Every new error thrown inside a catch must pass an object property named cause, either as a pair or as a shorthand. Empty catch stays clean-code CC-ER-002. A throw that is not inside catch is not this rule, and TS-THROW-001 still owns throws on an exported boundary.",
       "fixHint": "throw new Error(\"failed\", { cause: error }) or throw new Error(\"failed\", { cause }).",
-      "avoid": "The cause property has to be a direct argument object of the thrown call, or the thrown object itself. A cause nested inside another call is not accepted. Putting the caught value in the message does not count.",
+      "avoid": "The cause property has to be a direct argument object of the thrown call, or the thrown object itself. A cause nested inside another call is not accepted. Putting the caught value in the message does not count. A catch that does other work and then throws the same error again loses nothing and is not reported; a catch that only throws it again has no purpose and is.",
       "examples": {
         "pass": "pass/cause-property",
         "fail": "fail/bare"

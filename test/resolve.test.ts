@@ -110,6 +110,64 @@ describe("resolve", () => {
     expect(resolve(from, "@/lib/db/schema", loadTsPaths(reader(both)), reader(both))).toEqual({ rel: "src/lib/db/schema.ts" });
   });
 
+  test("a name that no paths target holds goes on to the packages, and a wildcard keeps `$`", () => {
+    const tree = { ...files, "src/routes/$$lang.ts": "", "src/routes/$&.ts": "", "node_modules/@acme/ui/package.json": "{}", "types/env.d.ts": "" };
+    const at = (spec: string, paths: Record<string, string[]>) => resolve("src/domain/a.ts", spec, loadTsPaths(reader({ ...tree, "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }) })), reader(tree));
+    expect(at("react", { "*": ["./types/*"] })).toBe("external");
+    expect(at("fs", { "*": ["./types/*"] })).toBe("external");
+    expect(at("env", { "*": ["./types/*"] })).toEqual({ rel: "types/env.d.ts" });
+    expect(at("@acme/ui", { "@acme/*": ["./packages/*"] })).toBe("external");
+    expect(at("@acme/new", { "@acme/*": ["./packages/*"] })).toEqual({ rel: "packages/new" });
+    expect(at("@/routes/$$lang", { "@/*": ["./src/*"] })).toEqual({ rel: "src/routes/$$lang.ts" });
+    expect(at("@/routes/$&", { "@/*": ["./src/*"] })).toEqual({ rel: "src/routes/$&.ts" });
+  });
+
+  test("${configDir} in a shared config names the folder of the config that extends it", () => {
+    const tree = {
+      ...files,
+      "configs/base.json": JSON.stringify({ compilerOptions: { baseUrl: "${configDir}/src", paths: { "@/*": ["${configDir}/src/*"], "~/*": ["*"] } } }),
+      "tsconfig.json": JSON.stringify({ extends: "./configs/base.json" }),
+      "apps/web/tsconfig.json": JSON.stringify({ extends: "../../configs/base.json" }),
+    };
+    expect(loadTsPaths(reader(tree))).toEqual({ baseUrl: "src", paths: [{ pattern: "@/*", targets: ["src/*"] }, { pattern: "~/*", targets: ["src/*"] }] });
+    expect(loadTsPaths(reader(tree), "apps/web/src/a.ts")).toMatchObject({ baseUrl: "apps/web/src", paths: [{ targets: ["apps/web/src/*"] }, { targets: ["apps/web/src/*"] }] });
+  });
+
+  test("extends reads the config that an installed package names in exports or in its tsconfig field", () => {
+    const base = JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } });
+    const tree = {
+      "node_modules/@acme/style/package.json": JSON.stringify({ exports: { "./ts/node": "./configs/node.json" } }), "node_modules/@acme/style/configs/node.json": base,
+      "node_modules/shared/package.json": JSON.stringify({ tsconfig: "base.json" }), "node_modules/shared/base.json": base,
+    };
+    for (const [spec, targets] of [["@acme/style/ts/node", ["node_modules/@acme/style/configs/src/*"]], ["shared", ["node_modules/shared/src/*"]]] as const) {
+      expect(loadTsPaths(reader({ ...tree, "tsconfig.json": JSON.stringify({ extends: spec }) })), spec).toMatchObject({ paths: [{ pattern: "@/*", targets }] });
+    }
+    expect(loadTsPaths(reader({ ...tree, "tsconfig.json": JSON.stringify({ extends: "@acme/style/none" }) }))).toBe("invalid");
+  });
+
+  test("jsconfig.json gives the paths of a JavaScript project, and a tsconfig.json next to it wins", () => {
+    const js = { "jsconfig.json": JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }), "src/infra/db.js": "" };
+    expect(resolve("src/domain/a.js", "@/infra/db", loadTsPaths(reader(js), "src/domain/a.js"), reader(js))).toEqual({ rel: "src/infra/db.js" });
+    const nested = { "apps/web/jsconfig.json": js["jsconfig.json"], "apps/web/src/infra/db.js": "" };
+    expect(resolve("apps/web/src/a.js", "@/infra/db", loadTsPaths(reader(nested), "apps/web/src/a.js"), reader(nested))).toEqual({ rel: "apps/web/src/infra/db.js" });
+    expect(loadTsPaths(reader({ ...js, "tsconfig.json": "{}" }))).toEqual({ baseUrl: null, paths: [] });
+  });
+
+  test("a `#` import resolves through imports of the nearest package.json, as in Node", () => {
+    const tree = {
+      ...files,
+      "package.json": JSON.stringify({ imports: { "#db": { development: "./src/infra/db.tsx", default: "./dist/db.js" }, "#lib/*.js": "./src/lib/*.js", "#hash": { node: "node-hash" }, "#built": "./dist/x.js", "#up": "../other/x.ts" } }),
+      "packages/a/package.json": JSON.stringify({ imports: { "#db": "./src/own.ts" } }), "packages/a/src/own.ts": "",
+    };
+    const at = (spec: string, from = "src/domain/a.ts") => resolve(from, spec, null, reader(tree));
+    expect(at("#db")).toEqual({ rel: "src/infra/db.tsx" });
+    expect(at("#lib/legacy.js")).toEqual({ rel: "src/lib/legacy.js" });
+    expect(at("#hash")).toBe("external");
+    expect(at("#db", "packages/a/src/a.ts")).toEqual({ rel: "packages/a/src/own.ts" });
+    for (const spec of ["#built", "#none", "#up"]) expect(`${spec} ${JSON.stringify(at(spec))}`).toBe(`${spec} "unresolved"`);
+    expect(at("#lib/legacy.js", "packages/a/src/a.ts")).toBe("unresolved");
+  });
+
   test("extends: the config wins over its parents, the later over the earlier; paths are relative to baseUrl, else to their config", () => {
     const tree = {
       ...files,

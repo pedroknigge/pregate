@@ -48,6 +48,26 @@ test("Go groups parameters, excludes receivers and names nested closures", () =>
   });
 });
 
+test("Go reads new(expression) of Go 1.26 and keeps the type argument of new and make", () => {
+  const argument = (call: string): string => {
+    let found = "";
+    parsed("a.go", `package app\nfunc f() {\n\tx := ${call}\n}\n`, (p) => {
+      found = p.root.descendantsOfType("argument_list")[0]!.namedChildren.map((node) => node.type).join(" ");
+    });
+    return found;
+  };
+  expect(argument('new("yes")')).toBe("interpreted_string_literal");
+  expect(argument("new(9)")).toBe("int_literal");
+  expect(argument("new(f(x))")).toBe("call_expression");
+  expect(argument("new(Foo{A: 1})")).toBe("composite_literal");
+  expect(argument("new(a < b)")).toBe("binary_expression");
+  expect(argument("new(T)")).toBe("type_identifier");
+  expect(argument("new(*T)")).toBe("pointer_type");
+  expect(argument("make([]int, 3)")).toBe("slice_type int_literal");
+  const broken = parse("a.go", "package app\nvar x = new(1 +)\n");
+  deleting(broken, (p) => expect(errorIn(p, null)).toBe(2));
+});
+
 test("Python public methods are declared names, including decorators, excluding underscore names", () => {
   parsed("a.py", "class Store:\n    def public(self): pass\n    def _private(self): pass\n    @staticmethod\n    def build(): pass\n    @property\n    def value(self): return 1\n", (p) => {
     expect(classes(p)).toEqual([{ symbol: "Store", line: 1, publicMethods: 3 }]);
@@ -129,6 +149,11 @@ test("Go resolves nearest module and local replacements as package directories, 
   expect(resolve("internal/core/a.go", "fmt", null, read)).toBe("external");
   expect(resolve("internal/core/a.go", "example.com/app/../infra", null, read)).toBe("unresolved");
   expect(resolve("nested/core/a.go", "nested/app/infra", null, reader({ "go.mod": "module outer/app\n", "nested/go.mod": "module nested/app\n" }))).toEqual({ rel: "nested/infra/" });
+  // Go reads "(" as its own token, so the space before it is free.
+  for (const open of ["replace (", "replace(", "replace  ("]) {
+    const block = reader({ "go.mod": `module example.com/app\n${open}\n\texample.com/lib => ./internal/lib\n)\n` });
+    expect(resolve("internal/core/a.go", "example.com/lib/store", null, block)).toEqual({ rel: "internal/lib/store/" });
+  }
   for (const config of ["module broken extra\n", "module example.com/app\nreplace example.com/lib => ../outside\n", "module example.com/app\nreplace example.com/lib v1.0.0 => ./lib\n"]) {
     expect(resolve("core/a.go", "example.com/lib", null, reader({ "go.mod": config }))).toBe("unresolved");
   }

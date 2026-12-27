@@ -19,6 +19,8 @@ test("a Prisma 6 range stays quiet and a Prisma 7 range applies", () => {
   expect(dependencySatisfies(read({ "package.json": manifest("workspace:^7.0.0") }), "src/db.ts", since)).toBe(true);
   expect(dependencySatisfies(read({ "package.json": manifest("7.0.0-rc.1") }), "src/db.ts", since)).toBe(false);
   expect(dependencySatisfies(read({}), "src/db.ts", since)).toBe(false);
+  for (const spec of [">= 7.0.0", "7.x", "^7.x", "7", "7.1.x", "7.0.0 - 8", ">= 7.0.0 < 9"]) expect(`${spec} ${dependencySatisfies(read({ "package.json": manifest(spec) }), "src/db.ts", since)}`).toBe(`${spec} true`);
+  for (const spec of [">= 6.0.0", "6.x", "^6.x", "6.0.0 - 7.1.0", "x", "< 9"]) expect(`${spec} ${dependencySatisfies(read({ "package.json": manifest(spec) }), "src/db.ts", since)}`).toBe(`${spec} false`);
   expect(dependencySatisfies(read({ "package.json": manifest("workspace:*") }), "src/db.ts", since)).toBe(false);
 });
 

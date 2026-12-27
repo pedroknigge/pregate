@@ -1,0 +1,8 @@
+"use client";
+
+import { trpc } from "@acme/trpc/react";
+
+export function TeamTable({ teamId }: { teamId?: string }) {
+  if (!teamId) throw new Error("TeamTable needs a team");
+  return trpc.team.list.useQuery({ teamId }).data?.length ?? 0;
+}

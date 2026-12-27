@@ -17,7 +17,7 @@
       },
       "why": "Importing server modules into app code bundles server-only dependencies into the client and leaks secrets and database handles.",
       "fixHint": "Expose the server logic through a server route or move the shared piece to a framework-agnostic util both sides may import.",
-      "avoid": "Lazy import() does not fix the boundary. A dynamic import of a server module still ships it to the client.",
+      "avoid": "Lazy import() does not fix the boundary. A dynamic import of a server module still ships it to the client. import type and export type leave no code, so they are not reported; an inline type beside a value is.",
       "examples": {
         "pass": "pass/server-route-ignored",
         "fail": "fail/static-import"

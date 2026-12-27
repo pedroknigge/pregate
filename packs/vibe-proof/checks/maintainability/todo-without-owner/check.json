@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "vibe-proof/maintainability/todo-without-owner",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "maintainability",
   "cardinality": "singleton",
   "dimension": "maintainability.todo-owner",
@@ -15,7 +15,17 @@
           "id": "todo-owner",
           "rule": {
             "kind": "comment",
-            "regex": "(?i)\\b(TODO|FIXME|HACK|XXX)\\b",
+            "any": [
+              {
+                "regex": "\\b(TODO|FIXME|HACK|XXX)\\b"
+              },
+              {
+                "regex": "(?i)(^|\\n)[ \\t/*@(\\[-]*(todo|fixme|hack|xxx)\\b"
+              },
+              {
+                "regex": "(?i)\\b(todo|fixme|hack|xxx)\\s*[:(]"
+              }
+            ],
             "not": {
               "regex": "(?i)\\b(TODO|FIXME|HACK|XXX)\\([A-Za-z0-9][A-Za-z0-9._-]{1,}\\)"
             }

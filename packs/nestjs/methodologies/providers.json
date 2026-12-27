@@ -4,7 +4,7 @@
   "id": "nestjs/providers",
   "invariants": [
     {
-      "avoid": "Passing the dependency through a static factory that still calls new keeps the bypass. Register the class and inject it.",
+      "avoid": "Passing the dependency through a static factory that still calls new keeps the bypass. The useFactory of a provider runs inside the injector and is not reported; useValue is. Register the class and inject it.",
       "check": "nestjs/providers/no-new-injectable",
       "defaults": {},
       "examples": {

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/env.d.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "other-declaration-file",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "Only the file that Next.js writes again at each build is exempt. Other declaration files belong to the author."
+  }
+}

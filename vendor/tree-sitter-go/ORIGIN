@@ -3,7 +3,20 @@ url: https://registry.npmjs.org/tree-sitter-go/-/tree-sitter-go-0.25.0.tgz
 tarball-sha256: f7265544d6b297797dc3675c02b76fb182c177ce29fda10ac1f36e9ab33fd90e
 source: https://github.com/tree-sitter/tree-sitter-go/tree/v0.25.0
 license: MIT
-modified: no; LICENSE and published WASM copied byte for byte.
+modified: yes. grammar.patch applies with `patch -p1` to package/ of the tarball (grammar.js); the WASM
+  is rebuilt from the patched source. LICENSE is byte for byte.
+build: tree-sitter-cli@0.25.8 (the version that generated 0.25.0): `tree-sitter generate` in package/, then
+  emscripten 3.1.64 in package/src/: emcc -o output.wasm -Os -s WASM=1 -s SIDE_MODULE=2
+  -s TOTAL_MEMORY=33554432 -s NODEJS_CATCH_EXIT=0 -s EXPORTED_FUNCTIONS=["_tree_sitter_go"]
+  -fno-exceptions -fvisibility=hidden -I . parser.c
+reproducible: the same toolchain on the unpatched tarball yields its published WASM byte for byte
+  (tree-sitter-go.wasm 9504573f352b...), so the patch is the only difference.
+patch: `new(expression)`, valid since Go 1.26 (`new("yes")`, `new(9)`, `new(f(x))`): own. 0.25.0 accepts only a
+  type as the first argument of `new` and `make`. The type wins when both readings are possible, so `new(T)`,
+  `new(*T)` and `make([]int, 3)` keep their trees. `new(true)` is now the literal and not a type name.
+verification: the 67 upstream corpus tests pass. The 6482 Go files of go1.26.0 outside testdata/ and test/ parse
+  without an error (2 failed before), and the trees of the others do not change.
 files:
 2e0110e07abef7c2548b26ec9d6969775617ca539a0dc8dbeeb14d6452c711d1  LICENSE
-9504573f352b20be7f2f1911754d710622aedc15afff16d5ed8fb5645681aee7  tree-sitter-go.wasm
+539205c9f53885a0edf5e483fb7104c2b6d7d43f8073ff8f6591bf440fde4fee  grammar.patch
+519374164c27cdb4d47a0dbd62a902bcaeaa88b008f208b2091f719c3213c76a  tree-sitter-go.wasm

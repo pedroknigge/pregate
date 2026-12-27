@@ -27,7 +27,7 @@ const PACKAGE = /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*(\/.*)?$/i;
 // configs is kept per reader: a run reads each of them once, not once per import.
 interface Memo {
   configs: Map<string, TsPaths | null | "invalid">;
-  nested: Map<string, string | null>;      // folder -> nearest tsconfig.json below the root
+  nested: Map<string, string | null>;      // folder -> nearest tsconfig.json or jsconfig.json below the root
   packages: Map<string, { dir: string; manifest: Record<string, unknown> } | null>;   // by workspace package name
   root?: { name: string | null; globs: string[] };   // the root package.json and pnpm-workspace.yaml
 }
@@ -39,11 +39,11 @@ function memoOf(read: Read): Memo {
   return memo;
 }
 
-// The config that governs `fromRel`: the nearest tsconfig.json at or above its folder, with the root
-// one behind it. null: there is no tsconfig.json. "invalid": that config, or a config it extends,
+// The config that governs `fromRel`: the nearest tsconfig.json, or jsconfig.json where there is none, at or
+// above its folder, with the root one behind it. null: there is no config. "invalid": that config, or a config it extends,
 // is missing or unreadable (fail closed rather than falling back silently to root).
 export function loadTsPaths(read: Read, fromRel?: string): TsPaths | null | "invalid" {
-  const root = loadConfig("tsconfig.json", read);
+  const root = loadConfig("tsconfig.json", read) ?? loadConfig("jsconfig.json", read);
   const at = fromRel === undefined ? null : nestedConfig(dirname(fromRel), read);
   const own = at === null ? null : loadConfig(at, read);
   if (own === "invalid") return "invalid";
@@ -55,8 +55,8 @@ function nestedConfig(dir: string, read: Read): string | null {
   if (dir === "" || outside(dir)) return null;
   const { nested } = memoOf(read);
   if (!nested.has(dir)) {
-    const file = `${dir}/tsconfig.json`;
-    nested.set(dir, read(file) !== null ? file : nestedConfig(dirname(dir), read));
+    const file = [`${dir}/tsconfig.json`, `${dir}/jsconfig.json`].find((path) => read(path) !== null);
+    nested.set(dir, file ?? nestedConfig(dirname(dir), read));
   }
   return nested.get(dir)!;
 }
@@ -73,6 +73,7 @@ function parseConfig(config: string, read: Read): TsPaths | null | "invalid" {
   if (read(config) === null) return null;
   const found: Found = {};
   const missing: string[] = [];
+  const top = dirname(config);
   const extended = (dir: string, spec: string): string | "missing" | null => {
     const at = extendedConfig(dir, spec, read);
     if (at !== null || !uninstalledPackage(dir, spec, read)) return at;
@@ -84,7 +85,7 @@ function parseConfig(config: string, read: Read): TsPaths | null | "invalid" {
     const text = read(file);
     const json = text === null || chain.includes(file) ? null : jsonc(text);
     const dir = dirname(file);
-    if (!isObject(json) || !adopt(found, json.compilerOptions ?? {}, dir)) return false;
+    if (!isObject(json) || !adopt(found, json.compilerOptions ?? {}, dir, top)) return false;
     const parents = json.extends === undefined ? [] : [json.extends].flat();
     return parents.every((p) => typeof p === "string") && [...parents].reverse().every((p) => {
       const parent = extended(dir, p as string);
@@ -94,7 +95,7 @@ function parseConfig(config: string, read: Read): TsPaths | null | "invalid" {
   if (!visit(config, [])) return "invalid";
   const baseUrl = found.baseUrl ?? null;
   const from = baseUrl ?? found.pathsDir ?? "";
-  const paths = (found.paths ?? []).map(({ pattern, targets }) => ({ pattern, targets: targets.map((t) => join(from, t)) }));
+  const paths = (found.paths ?? []).map(({ pattern, targets }) => ({ pattern, targets: targets.map((t) => placed(from, t, top)) }));
   return missing.length ? { baseUrl, paths, missing } : { baseUrl, paths };
 }
 
@@ -106,12 +107,13 @@ export function tsconfigNotice(read: Read): string | null {
 }
 
 // One config's baseUrl and paths, unless a config that extends it already set them; false when they
-// are not what TypeScript accepts. `dir` is the config's folder, which its relative values start from.
-function adopt(found: Found, options: unknown, dir: string): boolean {
+// are not what TypeScript accepts. `dir` is the config's folder, which its relative values start from;
+// `top` is the folder of the config that was loaded, which `${configDir}` names.
+function adopt(found: Found, options: unknown, dir: string, top: string): boolean {
   if (!isObject(options)) return false;
   if (found.baseUrl === undefined && options.baseUrl !== undefined) {
     if (typeof options.baseUrl !== "string") return false;
-    found.baseUrl = join(dir, options.baseUrl);
+    found.baseUrl = placed(dir, options.baseUrl, top);
   }
   if (found.paths === undefined && options.paths !== undefined) {
     const entries = isObject(options.paths) ? Object.entries(options.paths) : null;
@@ -120,6 +122,12 @@ function adopt(found: Found, options: unknown, dir: string): boolean {
     found.pathsDir = dir;
   }
   return true;
+}
+
+// A shared config writes `${configDir}/src/*` to name the folder of the config that extends it.
+function placed(dir: string, path: string, top: string): string {
+  const own = /^\$\{configDir\}(.*)$/s.exec(path);
+  return own ? join(top, own[1]!) : join(dir, path);
 }
 
 // With an invalid tsconfig any bare specifier may be an alias of anything: it is "unresolved". So is a
@@ -134,8 +142,9 @@ export function resolve(fromRel: string, spec: string, ts: TsPaths | null | "inv
   if (/[?\\]|.#/.test(spec)) return "unresolved";   // a leading `#` is a subpath alias (`#db`)
   if (spec === "." || spec === ".." || spec.startsWith("./") || spec.startsWith("../")) return local(join(dirname(fromRel), spec), read);
   if (ts === "invalid" || spec.split("/").some((seg) => seg === "." || seg === "..")) return "unresolved";
-  const byConfig = ts && (configured(spec, ts, read) ?? (ts.outer ? configured(spec, ts.outer, read) : null));
+  const byConfig = ts && (configured(fromRel, spec, ts, read) ?? (ts.outer ? configured(fromRel, spec, ts.outer, read) : null));
   if (byConfig) return byConfig;
+  if (spec.startsWith("#")) return subpathImport(dirname(fromRel), spec, read);
   if (/^(node|bun):/.test(spec)) return "external";
   if (!PACKAGE.test(spec) || packageOf(spec) === ownName(read)) return "unresolved";
   // A workspace package that does not resolve to a file stays external, as every package was.
@@ -143,13 +152,16 @@ export function resolve(fromRel: string, spec: string, ts: TsPaths | null | "inv
   return rel === null ? "external" : { rel, workspace: true };
 }
 
-function configured(spec: string, ts: TsPaths, read: Read): Resolved | null {
+function configured(fromRel: string, spec: string, ts: TsPaths, read: Read): Resolved | null {
   const alias = aliasOf(spec, ts);
   if (alias) {
     // The wildcard may end next to a `..` of its own (`@d*` with `@d../infra`): normalize as TypeScript does.
-    const candidates = alias.targets.map((t) => join("", t.replace("*", alias.rest)));
+    const candidates = alias.targets.map((t) => join("", t.replace("*", () => alias.rest)));
     const found = candidates.map((c) => (outside(c) ? null : locate(c, read))).find((c) => c !== null);
-    return found ? { rel: found } : local(candidates[0]!, read);
+    if (found) return { rel: found };
+    // As TypeScript does, a name that no target holds goes on to the packages: `"*": ["types/*"]` does not
+    // make `react` a local file, nor does `@acme/*` an installed `@acme/ui`. Any other name is a file to come.
+    return alias.every || installed(dirname(fromRel), spec, read) ? null : local(candidates[0]!, read);
   }
   const underBase = ts.baseUrl != null ? locate(join(ts.baseUrl, spec), read) : null;
   return underBase ? { rel: underBase } : null;
@@ -223,18 +235,36 @@ function importsOfTree(parsed: Parsed): ReturnType<typeof imports> | "too-deep" 
 }
 
 // The longest prefix wins, as in TypeScript; a pattern without `*` matches only itself.
-function aliasOf(spec: string, ts: TsPaths): { targets: string[]; rest: string } | null {
-  let best: { targets: string[]; rest: string; prefix: number } | null = null;
+function aliasOf(spec: string, ts: TsPaths): { targets: string[]; rest: string; every: boolean } | null {
+  let best: { targets: string[]; rest: string; prefix: number; every: boolean } | null = null;
   for (const { pattern, targets } of ts.paths) {
     const star = pattern.indexOf("*");
     const [head, tail] = star < 0 ? [pattern, null] : [pattern.slice(0, star), pattern.slice(star + 1)];
     const hit = tail === null ? spec === head : spec.startsWith(head) && spec.endsWith(tail) && spec.length >= head.length + tail.length;
     const prefix = tail === null ? Infinity : head.length;
     if (hit && targets.length && (!best || prefix > best.prefix)) {
-      best = { targets, rest: tail === null ? "" : spec.slice(head.length, spec.length - tail.length), prefix };
+      best = { targets, rest: tail === null ? "" : spec.slice(head.length, spec.length - tail.length), prefix, every: pattern === "*" };
     }
   }
   return best;
+}
+
+function installed(dir: string, spec: string, read: Read): boolean {
+  return PACKAGE.test(spec) && moduleDirs(dir).some((m) => read(`${m}/${packageOf(spec)}/package.json`) !== null);
+}
+
+// `#db` through `imports` of the nearest package.json, as Node reads it. A target can be a file or a package.
+// A target that is not here (a build output) leaves the import unresolved.
+function subpathImport(dir: string, spec: string, read: Read): Resolved {
+  const text = read(dir === "" ? "package.json" : `${dir}/package.json`);
+  if (text === null) return dir === "" ? "unresolved" : subpathImport(dirname(dir), spec, read);
+  const imports = jsonc(text)?.imports;
+  for (const target of isObject(imports) ? mappedTargets(imports, spec) : []) {
+    if (!target.startsWith("./")) return PACKAGE.test(target) ? "external" : "unresolved";
+    const path = join(dir, target), file = outside(path) ? null : locate(path, read);
+    if (file) return { rel: file };
+  }
+  return "unresolved";
 }
 
 function local(path: string, read: Read): Resolved {
@@ -265,10 +295,18 @@ function workspaceModule(spec: string, read: Read): string | null {
 const EXPORT_CONDITIONS = ["source", "development", "bun", "node", "import", "require", "default", "types"];
 function exportTargets(exports: unknown, sub: string): string[] {
   const key = sub ? `./${sub}` : ".";
-  const targets = (v: unknown): string[] => typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(targets)
-    : isObject(v) ? EXPORT_CONDITIONS.flatMap((condition) => targets(v[condition])) : [];
-  if (!isObject(exports) || !Object.keys(exports).some((k) => k.startsWith("."))) return key === "." ? targets(exports) : [];
-  if (Object.hasOwn(exports, key)) return targets(exports[key]);
+  if (!isObject(exports) || !Object.keys(exports).some((k) => k.startsWith("."))) return key === "." ? conditionTargets(exports) : [];
+  return mappedTargets(exports, key);
+}
+
+function conditionTargets(v: unknown): string[] {
+  return typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(conditionTargets)
+    : isObject(v) ? EXPORT_CONDITIONS.flatMap((condition) => conditionTargets(v[condition])) : [];
+}
+
+// The targets of `key` in an `exports` or `imports` map: the key itself, then the longest pattern.
+function mappedTargets(exports: Record<string, unknown>, key: string): string[] {
+  if (Object.hasOwn(exports, key)) return conditionTargets(exports[key]);
   let best: { head: number; tail: number; value: unknown; match: string } | null = null;
   for (const [pattern, value] of Object.entries(exports)) {
     const star = pattern.indexOf("*"), head = pattern.slice(0, star), tail = pattern.slice(star + 1);
@@ -277,7 +315,7 @@ function exportTargets(exports: unknown, sub: string): string[] {
       best = { head: head.length, tail: tail.length, value, match: key.slice(head.length, key.length - tail.length) };
     }
   }
-  return best === null ? [] : targets(best.value).map((t) => t.replaceAll("*", best.match));
+  return best === null ? [] : conditionTargets(best.value).map((t) => t.replaceAll("*", () => best.match));
 }
 
 // A Read cannot list folders, so a workspace glob is not expanded: its one wildcard is tried with the
@@ -358,7 +396,18 @@ function locate(path: string, read: Read): string | null {
 // up as TypeScript does: in node_modules from the config's folder up to the root.
 function extendedConfig(dir: string, spec: string, read: Read): string | null {
   const bases = spec.startsWith(".") ? [join(dir, spec)] : moduleDirs(dir).map((m) => join(m, spec));
-  return bases.flatMap((b) => [b, `${b}.json`, `${b}/tsconfig.json`]).find((c) => !outside(c) && read(c) !== null) ?? null;
+  const files = bases.flatMap((b) => [b, `${b}.json`, `${b}/tsconfig.json`]);
+  return files.concat(spec.startsWith(".") ? [] : publishedConfigs(dir, spec, read)).find((c) => !outside(c) && read(c) !== null) ?? null;
+}
+
+// The config an installed package names in `exports`, or in its `tsconfig` field.
+function publishedConfigs(dir: string, spec: string, read: Read): string[] {
+  const name = packageOf(spec), sub = spec.slice(name.length + 1);
+  return moduleDirs(dir).flatMap((m) => {
+    const manifest = jsonc(read(`${m}/${name}/package.json`) ?? "");
+    const targets = manifest ? [...exportTargets(manifest.exports, sub), ...(!sub && typeof manifest.tsconfig === "string" ? [manifest.tsconfig] : [])] : [];
+    return targets.map((target) => join(`${m}/${name}`, target));
+  });
 }
 
 // A package-shaped extends whose package is not installed. An installed package without that config
