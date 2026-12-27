@@ -1,0 +1,8 @@
+import { existsSync } from "node:fs";
+import { expect, it } from "vitest";
+import assert from "node:assert";
+
+it("ships", () => {
+  expect(existsSync("public/icon.png")).toBe(true);
+  assert.ok(!existsSync("public/old-icon.png"));
+});

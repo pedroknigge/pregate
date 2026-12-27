@@ -1,0 +1,7 @@
+export function fail(error: Error, res: Res): void {
+  process.stderr.write(`${error.stack}\n`);
+  res.write(error.stack);
+  process.stdout.write(`${error.stack}\n`);
+}
+
+interface Res { write(body: unknown): void }

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "node/security/no-fs-exists",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "security",
   "cardinality": "singleton",
   "dimension": "node.fs.exists",
@@ -27,6 +27,63 @@
                   "regex": "^existsSync$"
                 }
               ]
+            },
+            "not": {
+              "any": [
+                {
+                  "inside": {
+                    "matches": "assertion-arguments"
+                  }
+                },
+                {
+                  "inside": {
+                    "kind": "unary_expression",
+                    "inside": {
+                      "matches": "assertion-arguments"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "utils": {
+            "assertion-arguments": {
+              "kind": "arguments",
+              "inside": {
+                "kind": "call_expression",
+                "any": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "^(expect|expect\\.soft)$"
+                    },
+                    "inside": {
+                      "kind": "member_expression",
+                      "has": {
+                        "field": "property",
+                        "regex": "^(not|resolves|rejects|to|be|to[A-Z]\\w*)$"
+                      }
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "^(assert|assert\\.\\w+)$"
+                    },
+                    "inside": {
+                      "stopBy": "end",
+                      "kind": "program",
+                      "has": {
+                        "kind": "import_statement",
+                        "has": {
+                          "field": "source",
+                          "regex": "^.(node:test|vitest|bun:test|@jest/globals|@playwright/test).$"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
             }
           }
         }

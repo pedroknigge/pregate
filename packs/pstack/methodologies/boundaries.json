@@ -67,7 +67,7 @@
       },
       "why": "A Partial patch hides which fields the operation is allowed to change. Callers invent combinations the domain never named.",
       "fixHint": "Replace the patch with a named operation whose parameters are the fields it actually changes.",
-      "avoid": "A type alias `type Patch = Partial<Order>` is not a parameter, so this rule does not see it. Intersecting Partial with `{ id: string }` does not name the operation.",
+      "avoid": "A type alias `type Patch = Partial<Order>` is not a parameter, so this rule does not see it. A `Partial<Record<Kind, T>>` that the function only reads as `names[kind]` is a lookup map, not a patch, and is not reported; spread, assigned, forwarded, read by a fixed field or keyed by `keyof`, it is. Intersecting Partial with `{ id: string }` does not name the operation.",
       "examples": {
         "pass": "pass/named-operation",
         "fail": "fail/partial-param"

@@ -77,6 +77,18 @@
       "summary": "Doctor printed one identical stale-skill error per harness home, so one cause became up to seven lines.",
       "source": "minimization-20261129-user-surface.md.",
       "test": "D25: setup installs versioned skills; doctor detects missing/stale copies; uninstall removes them"
+    },
+    {
+      "id": "conditional-with-dot-decimal-parses",
+      "summary": "flag?.5:.25 and a member such as in_stock after a line without a semicolon gave a parse failure, so no rule read the file.",
+      "source": "CHANGELOG Unreleased, Fixed, #198.",
+      "test": "parse: `?.` before a digit is a conditional, and a line that starts with a name such as in_stock is a new member"
+    },
+    {
+      "id": "scoped-package-is-not-next",
+      "summary": "NEXT-PIN-001 read a scoped lockfile name such as @example/next as the next package.",
+      "source": "CHANGELOG Unreleased, Fixed, #202.",
+      "test": "a lockfile name that ends in /next is another package"
     }
   ]
 }

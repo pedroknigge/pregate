@@ -364,8 +364,14 @@ function versionOnKey(key: string, name: string): string | null {
 }
 
 function versionInToken(token: string, name: string): string | null {
-  const match = new RegExp(`(?:^|[\\s/'"])${escapeRegExp(name)}@(?:npm:)?(\\d+\\.\\d+\\.\\d+)(?![\\d.])`).exec(token);
+  const match = resolvedToken(name).exec(token);
   return match ? match[1]! : null;
+}
+
+// `name@1.2.3` in a lockfile. pnpm 6 to 8 write a slash before the name (`/next@15.0.0`, or
+// `registry.example.com/next@15.0.0`); a slash that ends a scope is part of another name (`@example/next`).
+function resolvedToken(name: string): RegExp {
+  return new RegExp(`(?:^|[\\s'"]|(?<!(?:^|[\\s/'"])@[^\\s/'"]+)/)${escapeRegExp(name)}@(?:npm:)?(\\d+\\.\\d+\\.\\d+)(?![\\d.])`);
 }
 
 function coreOf(version: string): string | null {
@@ -409,7 +415,7 @@ function blockEnd(lines: string[], start: number): number {
 function lineScan(text: string, name: string, introduced: Bound, fixed: Bound): number | null {
   const lines = text.split("\n");
   const escaped = escapeRegExp(name);
-  const direct = new RegExp(`(?:^|[\\s/'"])${escaped}@(?:npm:)?(\\d+\\.\\d+\\.\\d+)(?![\\d.])`);
+  const direct = resolvedToken(name);
   const slash = new RegExp(`(?:^|[\\s'"])/${escaped}/(\\d+\\.\\d+\\.\\d+)(?![\\d.])`);
   for (let i = 0; i < lines.length; i++) {
     const match = direct.exec(lines[i]!) ?? slash.exec(lines[i]!);

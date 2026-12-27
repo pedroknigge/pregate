@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/components/not-constant.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      },
+      {
+        "line": 4
+      },
+      {
+        "line": 5
+      },
+      {
+        "line": 6
+      },
+      {
+        "line": 7
+      },
+      {
+        "line": 8
+      }
+    ]
+  },
+  "trap": {
+    "family": "computed-markup",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "An interpolation, a spread or a function called sanitize can carry user text. DOMPurify cleans HTML; text inside script or style is code and stays as it is."
+  }
+}

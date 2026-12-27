@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "drizzle/queries/no-template-injection",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "queries",
   "cardinality": "singleton",
   "dimension": "drizzle.where-string",
@@ -13,25 +13,215 @@
       "typescript": [
         {
           "id": "where-string",
+          "x-note": "The value of the first argument must be a string. A string that is only compared, as in \"code\" in by ? eq(a, b) : eq(c, d), does not reach where.",
           "rule": {
             "all": [
               {
                 "kind": "call_expression",
-                "all": [{ "has": { "field": "function", "regex": "\\.where$" } }, { "has": { "field": "arguments", "regex": "^\\([\"'`]" } }]
+                "all": [
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "\\.where$"
+                    }
+                  },
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "kind": "arguments",
+                      "has": {
+                        "nthChild": {
+                          "position": 1,
+                          "ofRule": {
+                            "not": {
+                              "kind": "comment"
+                            }
+                          }
+                        },
+                        "matches": "raw-string"
+                      }
+                    }
+                  }
+                ]
               },
-              { "not": { "has": { "field": "function", "regex": "createQueryBuilder" } } },
+              {
+                "not": {
+                  "has": {
+                    "field": "function",
+                    "regex": "createQueryBuilder"
+                  }
+                }
+              },
               {
                 "any": [
-                  { "has": { "field": "function", "regex": "\\.(from|update|delete)\\(\\s*[A-Za-z_$][\\w$.]*\\s*\\)" } },
-                  { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^drizzle-orm(/|$)", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+                  {
+                    "has": {
+                      "field": "function",
+                      "regex": "\\.(from|update|delete)\\(\\s*[A-Za-z_$][\\w$.]*\\s*\\)"
+                    }
+                  },
+                  {
+                    "inside": {
+                      "stopBy": "end",
+                      "kind": "program",
+                      "has": {
+                        "stopBy": "end",
+                        "kind": "string_fragment",
+                        "regex": "^drizzle-orm(/|$)",
+                        "inside": {
+                          "kind": "string",
+                          "inside": {
+                            "any": [
+                              {
+                                "kind": "import_statement"
+                              },
+                              {
+                                "kind": "export_statement"
+                              },
+                              {
+                                "kind": "import_require_clause"
+                              },
+                              {
+                                "kind": "arguments",
+                                "inside": {
+                                  "kind": "call_expression",
+                                  "has": {
+                                    "field": "function",
+                                    "regex": "^(require|import)$"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
                 ]
               }
             ]
+          },
+          "utils": {
+            "raw-string": {
+              "any": [
+                {
+                  "kind": "string"
+                },
+                {
+                  "kind": "template_string"
+                },
+                {
+                  "any": [
+                    {
+                      "kind": "parenthesized_expression"
+                    },
+                    {
+                      "kind": "as_expression"
+                    },
+                    {
+                      "kind": "satisfies_expression"
+                    },
+                    {
+                      "kind": "non_null_expression"
+                    }
+                  ],
+                  "has": {
+                    "matches": "raw-string"
+                  }
+                },
+                {
+                  "kind": "binary_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "operator",
+                        "regex": "^(\\+|&&|\\|\\||\\?\\?)$"
+                      }
+                    },
+                    {
+                      "any": [
+                        {
+                          "has": {
+                            "field": "right",
+                            "matches": "raw-string"
+                          }
+                        },
+                        {
+                          "not": {
+                            "has": {
+                              "field": "operator",
+                              "regex": "^&&$"
+                            }
+                          },
+                          "has": {
+                            "field": "left",
+                            "matches": "raw-string"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "ternary_expression",
+                  "any": [
+                    {
+                      "has": {
+                        "field": "consequence",
+                        "matches": "raw-string"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "alternative",
+                        "matches": "raw-string"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "has": {
+                      "field": "object",
+                      "matches": "raw-string"
+                    }
+                  }
+                },
+                {
+                  "kind": "subscript_expression",
+                  "has": {
+                    "field": "object",
+                    "matches": "raw-string"
+                  }
+                },
+                {
+                  "kind": "call_expression",
+                  "has": {
+                    "field": "function",
+                    "kind": "subscript_expression",
+                    "has": {
+                      "field": "object",
+                      "matches": "raw-string"
+                    }
+                  }
+                }
+              ]
+            }
           }
         }
       ]
     }
   },
-  "phase": ["pre", "stop", "commit", "ci"],
-  "feedback": { "message": "{symbol} passes a raw string to where. Filter with eq, and, or over columns, or a parameterized sql`` fragment." }
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} passes a raw string to where. Filter with eq, and, or over columns, or a parameterized sql`` fragment."
+  }
 }

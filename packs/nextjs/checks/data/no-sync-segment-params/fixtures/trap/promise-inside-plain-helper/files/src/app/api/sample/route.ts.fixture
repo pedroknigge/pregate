@@ -1,0 +1,14 @@
+type Segment = Promise<{ id: string }>;
+
+function read(params: URLSearchParams) {
+  const inner = (params: Promise<{ id: string }>) => params.id;
+  return [params.get("q"), inner];
+}
+
+function viaAlias(params: Segment) {
+  return params.id;
+}
+
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return Response.json({ q: read(new URL(req.url).searchParams), id: params.id, viaAlias });
+}

@@ -165,7 +165,7 @@
          'new',
 --- a/common/scanner.h
 +++ b/common/scanner.h
-@@ -13,6 +13,9 @@
+@@ -13,12 +13,17 @@
      JSX_TEXT,
      FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON,
      ERROR_RECOVERY,
@@ -175,7 +175,15 @@
  };
  
  static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
-@@ -27,7 +30,11 @@
+ 
+ static void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
+ 
++static bool is_identifier_char(int32_t c) { return iswalnum(c) || c == '_' || c == '$'; }
++
+ static bool scan_template_chars(TSLexer *lexer) {
+     lexer->result_symbol = TEMPLATE_CHARS;
+     for (bool has_content = false;; has_content = true) {
+@@ -27,7 +32,11 @@
              case '`':
                  return has_content;
              case '\0':
@@ -188,7 +196,7 @@
              case '$':
                  advance(lexer);
                  if (lexer->lookahead == '{') {
-@@ -53,13 +60,13 @@
+@@ -53,13 +62,13 @@
  
              if (lexer->lookahead == '/') {
                  skip(lexer);
@@ -204,7 +212,7 @@
                      if (lexer->lookahead == '*') {
                          skip(lexer);
                          if (lexer->lookahead == '/') {
-@@ -84,7 +91,7 @@
+@@ -84,7 +93,7 @@
      lexer->mark_end(lexer);
  
      for (;;) {
@@ -213,7 +221,7 @@
              return true;
          }
          if (lexer->lookahead == '}') {
-@@ -123,7 +130,6 @@
+@@ -123,7 +132,6 @@
          case '*':
          case '%':
          case '>':
@@ -221,7 +229,7 @@
          case '=':
          case '?':
          case '^':
-@@ -133,6 +139,11 @@
+@@ -133,6 +141,11 @@
          case ':':
              return false;
  
@@ -233,20 +241,43 @@
          case '{':
              if (valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON]) {
                  return false;
-@@ -172,6 +183,12 @@
+@@ -172,7 +185,13 @@
              }
              skip(lexer);
  
+-            if (!iswalpha(lexer->lookahead)) {
 +            // After a type (no binary operator is valid), `in?:` or `in:` starts a member named
 +            // `in`. After an expression, TypeScript reads `in` as the operator.
 +            if (!valid_symbols[LOGICAL_OR] && (lexer->lookahead == '?' || lexer->lookahead == ':')) {
 +                return true;
 +            }
 +
-             if (!iswalpha(lexer->lookahead)) {
++            if (!is_identifier_char(lexer->lookahead)) {
                  return false;
              }
-@@ -262,7 +279,7 @@
+ 
+@@ -183,7 +202,7 @@
+                 skip(lexer);
+             }
+ 
+-            if (!iswalpha(lexer->lookahead)) {
++            if (!is_identifier_char(lexer->lookahead)) {
+                 return false;
+             }
+             break;
+@@ -203,8 +222,9 @@
+     if (lexer->lookahead == '?') {
+         advance(lexer);
+ 
+-        /* Optional chaining. */
+-        if (lexer->lookahead == '?' || lexer->lookahead == '.') {
++        /* Nullish coalescing. Optional chaining is decided below: `?.` before a digit is a
++           conditional with a decimal (`flag?.5:1`). */
++        if (lexer->lookahead == '?') {
+             return false;
+         }
+ 
+@@ -262,7 +282,7 @@
          return false;
      }
  
@@ -255,7 +286,7 @@
             lexer->lookahead != 0x2029) {
          advance(lexer);
      }
-@@ -273,6 +290,35 @@
+@@ -273,6 +293,35 @@
      return true;
  }
  
@@ -291,7 +322,7 @@
  static bool scan_jsx_text(TSLexer *lexer) {
      // saw_text will be true if we see any non-whitespace content, or any whitespace content that is not a newline and
      // does not immediately follow a newline.
-@@ -281,8 +327,22 @@
+@@ -281,8 +330,22 @@
      // immediately follows a newline.
      bool at_newline = false;
  
@@ -316,15 +347,15 @@
          bool is_wspace = iswspace(lexer->lookahead);
          if (lexer->lookahead == '\n') {
              at_newline = true;
-@@ -310,10 +370,94 @@
+@@ -310,10 +373,94 @@
          advance(lexer);
      }
  
 -    lexer->result_symbol = JSX_TEXT;
 +    lexer->mark_end(lexer);
      return saw_text;
- }
- 
++}
++
 +// A JSX attribute string has no escapes: a character reference is its own token, a bare
 +// ampersand (`title="T&M"`) is part of the fragment.
 +static bool scan_jsx_string_fragment(TSLexer *lexer, int32_t quote) {
@@ -343,8 +374,8 @@
 +    }
 +    lexer->mark_end(lexer);
 +    return has_content;
-+}
-+
+ }
+ 
 +// Resolve `f<<T>(value: T) => T>()` without changing shift-expression tokens.
 +// Look ahead only to the generic function's arrow, leaving the token end after
 +// the first `<`. The grammar still validates the complete type and call.
@@ -412,7 +443,7 @@
  static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
      if (valid_symbols[TEMPLATE_CHARS]) {
          if (valid_symbols[AUTOMATIC_SEMICOLON]) {
-@@ -322,13 +466,26 @@
+@@ -322,13 +469,26 @@
          return scan_template_chars(lexer);
      }
  

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "vibe-proof/security/dom-html-sink",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "area": "security",
   "cardinality": "singleton",
   "dimension": "security.dom-html-sink",
@@ -96,6 +96,30 @@
             "static-markup": {
               "any": [
                 {
+                  "matches": "safe-part"
+                },
+                {
+                  "kind": "ternary_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "consequence",
+                        "matches": "safe-part"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "alternative",
+                        "matches": "safe-part"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "safe-part": {
+              "any": [
+                {
                   "kind": "string"
                 },
                 {
@@ -107,45 +131,173 @@
                   }
                 },
                 {
-                  "kind": "ternary_expression",
-                  "all": [
-                    {
-                      "has": {
-                        "field": "consequence",
-                        "any": [
-                          {
-                            "kind": "string"
-                          },
-                          {
-                            "kind": "template_string",
-                            "not": {
-                              "has": {
-                                "kind": "template_substitution"
-                              }
-                            }
+                  "matches": "purified"
+                }
+              ]
+            },
+            "purified": {
+              "kind": "call_expression",
+              "all": [
+                {
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "object",
+                          "kind": "identifier",
+                          "pattern": "$PURIFY"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "property",
+                          "regex": "^sanitize$"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "has": {
+                    "field": "arguments",
+                    "kind": "arguments",
+                    "has": {
+                      "nthChild": {
+                        "position": 1,
+                        "ofRule": {
+                          "not": {
+                            "kind": "comment"
                           }
-                        ]
+                        }
+                      },
+                      "not": {
+                        "kind": "spread_element"
                       }
                     },
-                    {
+                    "not": {
                       "has": {
-                        "field": "alternative",
-                        "any": [
-                          {
-                            "kind": "string"
-                          },
-                          {
-                            "kind": "template_string",
+                        "nthChild": {
+                          "position": 2,
+                          "ofRule": {
                             "not": {
-                              "has": {
-                                "kind": "template_substitution"
-                              }
+                              "kind": "comment"
                             }
                           }
-                        ]
+                        }
                       }
                     }
-                  ]
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "kind": "import_statement",
+                      "not": {
+                        "regex": "^import\\s+type\\b"
+                      },
+                      "all": [
+                        {
+                          "has": {
+                            "field": "source",
+                            "regex": "^[\"'](isomorphic-)?dompurify[\"']$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "kind": "import_clause",
+                            "has": {
+                              "kind": "identifier",
+                              "pattern": "$PURIFY"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "inside": {
+                      "stopBy": "end",
+                      "kind": "@fn",
+                      "any": [
+                        {
+                          "has": {
+                            "field": "parameter",
+                            "pattern": "$PURIFY"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "parameters",
+                            "has": {
+                              "stopBy": "end",
+                              "kind": "identifier",
+                              "pattern": "$PURIFY"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "inside": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "assignment_expression"
+                        },
+                        {
+                          "kind": "augmented_assignment_expression"
+                        }
+                      ],
+                      "has": {
+                        "field": "left",
+                        "has": {
+                          "field": "object",
+                          "kind": "identifier",
+                          "pattern": "$EL"
+                        }
+                      },
+                      "inside": {
+                        "stopBy": "end",
+                        "has": {
+                          "any": [
+                            {
+                              "kind": "lexical_declaration"
+                            },
+                            {
+                              "kind": "variable_declaration"
+                            }
+                          ],
+                          "has": {
+                            "kind": "variable_declarator",
+                            "all": [
+                              {
+                                "has": {
+                                  "field": "name",
+                                  "kind": "identifier",
+                                  "pattern": "$EL"
+                                }
+                              },
+                              {
+                                "has": {
+                                  "field": "value",
+                                  "regex": "createElement(NS)?\\([^)]*[\"'`](script|style)[\"'`]"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               ]
             }
@@ -161,6 +313,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} writes a computed string into the DOM as HTML. Set textContent or build nodes; if markup is required, sanitize it in one named function."
+    "message": "{symbol} writes a computed string into the DOM as HTML. Set textContent or build nodes; if markup is required, write DOMPurify.sanitize(value) directly."
   }
 }

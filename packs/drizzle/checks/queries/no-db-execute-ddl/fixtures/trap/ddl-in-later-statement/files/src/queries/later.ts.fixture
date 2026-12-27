@@ -1,0 +1,3 @@
+await db.execute(sql`UPDATE items SET note = 'x'; DROP TABLE items`);
+await db.execute(sql`DO $$ BEGIN IF NOT EXISTS (SELECT 1) THEN CREATE TYPE kind AS ENUM ('a'); END IF; END $$`);
+await db.execute(sql`DO $$ BEGIN EXECUTE 'DROP TABLE items'; END $$`);

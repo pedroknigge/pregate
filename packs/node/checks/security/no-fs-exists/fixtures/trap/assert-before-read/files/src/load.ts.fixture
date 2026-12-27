@@ -1,0 +1,7 @@
+import assert from "node:assert";
+import { existsSync, readFileSync } from "node:fs";
+
+export function load(path: string): string {
+  assert(existsSync(path));
+  return readFileSync(path, "utf8");
+}

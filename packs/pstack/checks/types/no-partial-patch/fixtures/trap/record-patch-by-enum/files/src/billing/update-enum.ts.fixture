@@ -1,0 +1,4 @@
+enum Field { A = "a", B = "b" }
+export function update(order: Order, patch: Partial<Record<Field, string>>): Order {
+  return { a: patch[Field.A] ?? order.a, b: patch[Field.B] ?? order.b };
+}

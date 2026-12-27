@@ -1,0 +1,4 @@
+import DOMPurify from "dompurify";
+export const S = ({ html }: { html: string }) => (
+  <motion.style dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />
+);

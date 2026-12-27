@@ -78,9 +78,9 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 | Default severity | Aliases |
 | --- | ---: |
-| deny | 965 |
+| deny | 964 |
 | ask | 7 |
-| warn | 176 |
+| warn | 177 |
 | off | 30 |
 
 These are declarations, not effective project policy or verification of complete semantic requirements. [All defaults, scope, phases and rule limits](../docs/packs.md).

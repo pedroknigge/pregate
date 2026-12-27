@@ -35,3 +35,12 @@ test("a single introduced and fixed pair stays one window", () => {
   const text = `{\n  "dependencies": {\n    "mongodb": "7.8.1"\n  }\n}\n`;
   expect(dependencyPinHit("package.json", text, "mongodb", pinWindows(params))).toBe(3);
 });
+
+test("a lockfile name that ends in /next is another package", () => {
+  const pnpm = (key: string) => dependencyPinHit("pnpm-lock.yaml", `packages:\n\n  ${key}:\n    resolution: {integrity: sha512-A}\n`, "next", ranges);
+  const berry = (name: string) => dependencyPinHit("yarn.lock", `"${name}@npm:^15.0.0":\n  version: 15.0.0\n  resolution: "${name}@npm:15.0.0"\n`, "next", ranges);
+  const bun = (name: string) => dependencyPinHit("bun.lock", `{\n  "packages": {\n    "x": ["${name}@15.0.0", "", {}, "sha512-A"],\n  }\n}\n`, "next", ranges);
+  expect(["'@example/next@5.1.17'", "/@example/next@5.1.17", "/@example/next/5.1.17", "registry.example.com/@example/next@5.1.17"].map(pnpm)).toEqual([null, null, null, null]);
+  expect(["next@15.0.0", "'next@15.0.0'", "/next@15.0.0(react@19.0.0)", "/next/15.0.0", "registry.example.com/next@15.0.0"].map(pnpm)).toEqual([3, 3, 3, 3, 3]);
+  expect([berry("@example/next"), berry("next"), bun("@example/next"), bun("next")]).toEqual([null, 3, null, 3]);
+});

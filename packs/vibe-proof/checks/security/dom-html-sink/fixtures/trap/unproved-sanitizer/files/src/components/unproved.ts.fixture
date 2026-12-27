@@ -1,0 +1,10 @@
+import DOMPurify from "dompurify";
+import { sanitize } from "./text";
+
+export function show(el: HTMLElement, html: string): void {
+  el.innerHTML = sanitize(html);
+  el.innerHTML = cleaner.sanitize(html);
+  el.innerHTML = DOMPurify.sanitize(html) + html;
+  el.innerHTML = DOMPurify.sanitize(html, { ADD_TAGS: ["script"] });
+  el.innerHTML = `<p title="${DOMPurify.sanitize(html)}">`;
+}

@@ -1,0 +1,2 @@
+
+export const k = "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,ABCDEF0123456789\n\nMIIBfakefakefakefakefakefakefakefakefakefakefakefakefakefakefake\n-----END RSA PRIVATE KEY-----";

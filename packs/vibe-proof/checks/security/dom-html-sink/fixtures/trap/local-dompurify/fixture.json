@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/components/local.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      }
+    ]
+  },
+  "trap": {
+    "family": "sanitizer-name",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "The name DOMPurify counts only when the file imports it from the package."
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/lib/key.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      }
+    ]
+  },
+  "trap": {
+    "family": "labelled-private-key",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "Armor lines between the header and the body do not make the key public. A passphrase does not make a committed key safe."
+  }
+}

@@ -1,13 +1,20 @@
 import type { Node, Parsed } from "./ts.ts";
 
-const TOKEN = /sk_live_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|BEGIN PRIVATE KEY/;
+// A labelled key (RSA, EC, OPENSSH, ENCRYPTED, PGP...) needs a header and the start of a body, so code that only
+// compares or strips the header is not a secret. The body can follow armor lines such as "Proc-Type: 4,ENCRYPTED".
+const KEY_LABEL = String.raw`(?:[A-Z0-9]+ ){0,3}PRIVATE KEY(?: BLOCK)?-----`;
+const KEY_GAP = String.raw`(?:\\[nr]|[\s\\*])`; // line breaks as text or as escapes, continuations, comment stars
+const KEY_BODY = String.raw`${KEY_GAP}*(?:[A-Z][A-Za-z-]+: [^\n\\]+(?:\n|\\[nr])${KEY_GAP}*)*[A-Za-z0-9+/]{24}`;
+const TOKEN = new RegExp(String.raw`sk_live_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|BEGIN PRIVATE KEY|BEGIN ${KEY_LABEL}${KEY_BODY}`);
+// For redaction the whole block goes: up to its END line, or to the end of a text that was cut before it.
+const KEY_BLOCK = new RegExp(String.raw`(?:-----)?BEGIN ${KEY_LABEL}(?:[^]*?-----END ${KEY_LABEL}|${KEY_BODY}[^]*)`, "g");
 const CREDENTIAL_URL = /:\/\/[^/\s:]+:[^/\s@]+@/;
 const REDACTED = "[redacted]";
 
 // The same token and credential-URL shapes as credentialLiterals, for text that is not source.
 // A fresh expression keeps TOKEN.lastIndex untouched for the source scan.
 export function redactCredentialText(text: string): string {
-  return text.replace(new RegExp(TOKEN.source, "g"), REDACTED).replace(new RegExp(CREDENTIAL_URL.source, "g"), "://[redacted]@");
+  return text.replace(KEY_BLOCK, REDACTED).replace(new RegExp(TOKEN.source, "g"), REDACTED).replace(new RegExp(CREDENTIAL_URL.source, "g"), "://[redacted]@");
 }
 const PLACEHOLDER_URL = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/\s:]+:(?:secret|password|changeme)@[^/\s@]+(?:\/[^\s]*)?$/;
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;

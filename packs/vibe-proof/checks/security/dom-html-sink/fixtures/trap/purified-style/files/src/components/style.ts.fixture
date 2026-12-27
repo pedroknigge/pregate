@@ -1,0 +1,6 @@
+import DOMPurify from "dompurify";
+export function show(html: string) {
+  const s = document.createElement("style");
+  s.innerHTML = DOMPurify.sanitize(html);
+  document.head.append(s);
+}

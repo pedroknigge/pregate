@@ -1,0 +1,3 @@
+export const find = (by) =>
+  db.select().from(items).where("code" in by ? eq(items.code, by.code) : eq(items.id, by.id)).limit(1);
+export const mine = (mode) => db.select().from(items).where("all" === mode ? undefined : eq(items.owner, me));

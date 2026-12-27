@@ -1,0 +1,7 @@
+type Kind = "a" | "b";
+
+export function label(names: Partial<Record<Kind, string>>, kind: Kind) {
+  return names[kind] ?? kind;
+}
+
+export const short = (kind: Kind, names: Readonly<Partial<Record<Kind, string>>> = {}) => names[kind]?.slice(0, 3);

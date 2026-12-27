@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "package": "next",
+    "ranges": [
+      {
+        "introduced": "0.0.0",
+        "fixed": "15.5.29"
+      },
+      {
+        "introduced": "16.0.0",
+        "fixed": "16.4.5"
+      }
+    ]
+  },
+  "target": "pnpm-lock.yaml",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 8
+      }
+    ]
+  },
+  "trap": {
+    "family": "slash-before-next",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "pnpm 6 writes a slash before the name, so the slash alone does not make next another package."
+  }
+}

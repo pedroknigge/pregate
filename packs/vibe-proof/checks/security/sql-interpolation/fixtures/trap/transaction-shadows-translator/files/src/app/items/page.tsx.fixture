@@ -1,0 +1,10 @@
+import { getTranslations } from "next-intl/server";
+export default async function Page() {
+  const t = await getTranslations("items");
+  async function remove(form: FormData) {
+    "use server";
+    const t = await knex.transaction();
+    await t.raw(`delete from items where id = ${form.get("id")}`);
+  }
+  return <form action={remove}>{t("remove")}</form>;
+}

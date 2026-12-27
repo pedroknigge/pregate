@@ -1,0 +1,6 @@
+async function load(params: { id: string }) {
+  return db.find(params.id);
+}
+export async function GET(_r: Request, { params }: { params: { id: string } }) {
+  return Response.json(await load(params));
+}

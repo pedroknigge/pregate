@@ -1,0 +1,8 @@
+import { getTranslations } from "next-intl/server";
+
+export async function Report({ id }: { id: string }) {
+  const t = await getTranslations("report");
+  const rows = await db.raw(`select name from reports where id = ${id}`);
+  await db.transaction(async t => t.raw(`delete from drafts where id = ${id}`));
+  return <p>{t("title")}{rows.length}</p>;
+}

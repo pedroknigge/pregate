@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/billing/update-record.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      },
+      {
+        "line": 8
+      },
+      {
+        "line": 12
+      },
+      {
+        "line": 16
+      },
+      {
+        "line": 20
+      }
+    ]
+  },
+  "trap": {
+    "family": "record-patch",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A Partial of a Record that is spread, copied, forwarded, read by fixed field or keyed by keyof is a patch."
+  }
+}

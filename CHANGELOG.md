@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Private keys with a label are found.** `VP-SECRET-001` knew only the `BEGIN PRIVATE KEY` header. It now also finds RSA, EC, DSA, OPENSSH, ENCRYPTED and PGP keys, when the start of the key body is in the same literal or comment. A header alone, as in code that strips it, is not a finding. The output of a failed fitness command is stored without the complete key block; before, only the plain header was removed and the key stayed. The Python, Go and Rust rule of `cyber-hardening` finds the same labels. (#199)
+- **Two forms of valid TypeScript parse.** `flag?.5:.25`, and a line that starts with a name such as `in_stock` or `in2` after a line without a semicolon, gave a parse failure, so no rule read the file. (#198)
+- **`vibe-proof` false positives.** `VP-INPUT-001` accepts `schema.parse` when the raw body has no other use. `VP-HTML-001` and `VP-HTML-002` accept `DOMPurify.sanitize(value)` with its default options, but not in `script` or `style`; `VP-HTML-001` also accepts literals. `VP-SQL-001` does not read `t.raw` of a `next-intl` translator as SQL. `VP-STACK-001` does not read standard error as a response. (#200)
+- **`drizzle` false positives.** `DRIZ-MIG-001` reads a DDL word only where a SQL statement can start, not in a comment or a quoted value. DDL that SQL builds from pieces before `EXECUTE` is no longer seen. `DRIZ-SQL-001` reads the value of the first argument, so a string that is only compared passes, and a raw string in parentheses or a cast is now found. (#201)
+- **Other false positives.** `NEXT-PIN-001` does not read `@scope/next` as `next`; the pins of `mongodb`, `nuxt` and `trpc` have the same correction. `NEXT-SEGMENT-001` and `NEXT-PARAMS-001` accept a parameter with its own type, such as `URLSearchParams`. `EVA-DYN-001` accepts `Function` as a declared name, and now finds `{ Function }`. `PS-PARTIAL-001` accepts a map that is only read by a variable key. `NODE-EXISTS-001` accepts a test assertion. (#202)
+
+### Changed
+
+- **`NODE-EXISTS-001`** went from `deny` to `warn`. The syntax does not show whether the file is used after the check.
+
 ## [0.0.34] - 2026-12-26
 
 Patch release that gives a project with older rules of its own a way to update. No catalog rule changed.

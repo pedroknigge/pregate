@@ -1,0 +1,25 @@
+import { z } from "zod";
+const Body = z.object({ name: z.string() });
+
+export async function POST(request: Request): Promise<Response> {
+  try {
+    const input = Body.parse(await request.json());
+    await save(input);
+    return Response.json({ ok: true });
+  } catch { return Response.json({ error: "Invalid" }, { status: 400 }); }
+}
+
+export async function PUT(request: Request): Promise<Response> {
+  let body: unknown;
+  try { body = await request.json(); } catch { return Response.json({ error: "Invalid" }, { status: 400 }); }
+  const input = await Body.parseAsync(body);
+  await save(input);
+  return Response.json({ ok: true });
+}
+
+export async function PATCH(request: Request): Promise<Response> {
+  const parsed = await Body.safeParseAsync(await request.json());
+  if (!parsed.success) return Response.json({ error: "Invalid" }, { status: 400 });
+  await save(parsed.data);
+  return Response.json({ ok: true });
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "typescript/integrity/no-dynamic-import-in-layer",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "area": "integrity",
   "cardinality": "singleton",
   "dimension": "integrity.dynamic-load",
@@ -71,8 +71,27 @@
                 "regex": "^(createRequire|eval|Function)$"
               },
               {
+                "kind": "shorthand_property_identifier",
+                "regex": "^(createRequire|eval|require|Function)$"
+              },
+              {
+                "kind": "string",
+                "regex": "^[\"'](createRequire|Function)[\"']$",
+                "inside": { "kind": "pair_pattern", "field": "key" }
+              },
+              {
                 "kind": "property_identifier",
-                "regex": "^(createRequire|Function)$"
+                "regex": "^(createRequire|Function)$",
+                "inside": {
+                  "any": [
+                    {
+                      "kind": "member_expression"
+                    },
+                    {
+                      "kind": "pair_pattern"
+                    }
+                  ]
+                }
               },
               {
                 "kind": "subscript_expression",
@@ -178,7 +197,7 @@
               }
             ]
           },
-          "x-note": "A module that is not a literal cannot be resolved, so no layer or package rule can see it. require is allowed only as the callee of a literal call; any other reference (alias, require.call) is a loader in disguise, as are eval, Function and createRequire under any name. require and eval as properties count only on the global object or module (also cast, parenthesized or chained, as in (globalThis as any).eval or globalThis.window.eval), by member, bracket or destructuring (O35): a method of another object named require, or an object key eval:, is not a loader. The object counts when it names the global object, one of its window aliases (top, parent, frames, document.defaultView), module, process.mainModule or import.meta anywhere in its text, so (0, globalThis), (<any>globalThis) and Object(globalThis) count too; a false deny is the safe direction. Residual: an alias of the global object in a local (const g = globalThis; g.eval(x)) is not followed."
+          "x-note": "A module that is not a literal cannot be resolved, so no layer or package rule can see it. require is allowed only as the callee of a literal call; any other reference (alias, require.call) is a loader in disguise, as are eval, Function and createRequire under any name. require and eval as properties count only on the global object or module (also cast, parenthesized or chained, as in (globalThis as any).eval or globalThis.window.eval), by member, bracket or destructuring (O35): a method of another object named require, or an object key eval:, is not a loader. Function and createRequire as properties count when they are read, by member, bracket or destructuring, from any object, and a shorthand { Function } reads the global; a name that is only declared (an object key, an enum member, a class or interface member) reads nothing. The object counts when it names the global object, one of its window aliases (top, parent, frames, document.defaultView), module, process.mainModule or import.meta anywhere in its text, so (0, globalThis), (<any>globalThis) and Object(globalThis) count too; a false deny is the safe direction. Residual: an alias of the global object in a local (const g = globalThis; g.eval(x)) is not followed."
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "vibe-proof/security/dangerous-html",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "area": "security",
   "cardinality": "singleton",
   "dimension": "security.dangerous-html",
@@ -17,13 +17,242 @@
             "any": [
               {
                 "kind": "property_identifier",
-                "regex": "^dangerouslySetInnerHTML$"
+                "regex": "^dangerouslySetInnerHTML$",
+                "not": {
+                  "inside": {
+                    "any": [
+                      {
+                        "has": {
+                          "matches": "only-html",
+                          "has": {
+                            "has": {
+                              "field": "value",
+                              "matches": "literal"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "has": {
+                          "has": {
+                            "matches": "only-html",
+                            "has": {
+                              "has": {
+                                "field": "value",
+                                "matches": "literal"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "has": {
+                          "has": {
+                            "matches": "only-html",
+                            "has": {
+                              "has": {
+                                "field": "value",
+                                "matches": "purified"
+                              }
+                            }
+                          }
+                        },
+                        "inside": {
+                          "has": {
+                            "field": "name",
+                            "not": {
+                              "regex": "(^|[.:])[Ss](cript|tyle)$"
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "not": {
+                      "kind": "pair_pattern"
+                    }
+                  }
+                }
               },
               {
                 "kind": "identifier",
                 "regex": "^dangerouslySetInnerHTML$"
               }
             ]
+          },
+          "utils": {
+            "only-html": {
+              "kind": "object",
+              "has": {
+                "kind": "pair",
+                "has": {
+                  "field": "key",
+                  "regex": "^[\"']?__html[\"']?$"
+                }
+              },
+              "not": {
+                "has": {
+                  "nthChild": {
+                    "position": 2,
+                    "ofRule": {
+                      "not": {
+                        "kind": "comment"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "literal": {
+              "any": [
+                {
+                  "matches": "literal-part"
+                },
+                {
+                  "kind": "ternary_expression",
+                  "all": [
+                    {
+                      "has": {
+                        "field": "consequence",
+                        "matches": "literal-part"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "alternative",
+                        "matches": "literal-part"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "literal-part": {
+              "any": [
+                {
+                  "kind": "string"
+                },
+                {
+                  "kind": "template_string",
+                  "not": {
+                    "has": {
+                      "kind": "template_substitution"
+                    }
+                  }
+                }
+              ]
+            },
+            "purified": {
+              "kind": "call_expression",
+              "all": [
+                {
+                  "has": {
+                    "field": "function",
+                    "kind": "member_expression",
+                    "all": [
+                      {
+                        "has": {
+                          "field": "object",
+                          "kind": "identifier",
+                          "pattern": "$PURIFY"
+                        }
+                      },
+                      {
+                        "has": {
+                          "field": "property",
+                          "regex": "^sanitize$"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "has": {
+                    "field": "arguments",
+                    "kind": "arguments",
+                    "has": {
+                      "nthChild": {
+                        "position": 1,
+                        "ofRule": {
+                          "not": {
+                            "kind": "comment"
+                          }
+                        }
+                      },
+                      "not": {
+                        "kind": "spread_element"
+                      }
+                    },
+                    "not": {
+                      "has": {
+                        "nthChild": {
+                          "position": 2,
+                          "ofRule": {
+                            "not": {
+                              "kind": "comment"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "program",
+                    "has": {
+                      "kind": "import_statement",
+                      "not": {
+                        "regex": "^import\\s+type\\b"
+                      },
+                      "all": [
+                        {
+                          "has": {
+                            "field": "source",
+                            "regex": "^[\"'](isomorphic-)?dompurify[\"']$"
+                          }
+                        },
+                        {
+                          "has": {
+                            "kind": "import_clause",
+                            "has": {
+                              "kind": "identifier",
+                              "pattern": "$PURIFY"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "not": {
+                    "inside": {
+                      "stopBy": "end",
+                      "kind": "@fn",
+                      "any": [
+                        {
+                          "has": {
+                            "field": "parameter",
+                            "pattern": "$PURIFY"
+                          }
+                        },
+                        {
+                          "has": {
+                            "field": "parameters",
+                            "has": {
+                              "stopBy": "end",
+                              "kind": "identifier",
+                              "pattern": "$PURIFY"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
           }
         }
       ]
@@ -36,6 +265,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} sets HTML from a string. Encode the text, or sanitize a documented subset."
+    "message": "{symbol} sets HTML from a computed string. Render text, or write DOMPurify.sanitize(value) directly in the prop."
   }
 }

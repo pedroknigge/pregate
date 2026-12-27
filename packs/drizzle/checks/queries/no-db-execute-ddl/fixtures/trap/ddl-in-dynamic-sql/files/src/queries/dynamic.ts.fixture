@@ -1,0 +1,4 @@
+await db.execute(sql`DO $do$ BEGIN EXECUTE $ddl$CREATE TABLE x (id int)$ddl$; END $do$`);
+await db.execute(sql`EXPLAIN CREATE TABLE x AS SELECT 1`);
+await db.execute(sql`SELECT cron.schedule('n', '0 0 * * *', 'TRUNCATE x')`);
+await db.execute(sql`/*!40000 DROP TABLE x */`);

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "nextjs/data/no-sync-segment-params",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "area": "data",
   "cardinality": "singleton",
   "dimension": "nextjs.sync-segment-params",
@@ -114,6 +114,126 @@
                   }
                 }
               ]
+            },
+            "binds-params": {
+              "kind": "@fn",
+              "any": [
+                {
+                  "has": {
+                    "field": "parameter",
+                    "regex": "^params$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "parameters",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "identifier"
+                        },
+                        {
+                          "kind": "shorthand_property_identifier_pattern"
+                        }
+                      ],
+                      "regex": "^params$"
+                    }
+                  }
+                }
+              ]
+            },
+            "plain-params": {
+              "kind": "@fn",
+              "has": {
+                "field": "parameters",
+                "has": {
+                  "any": [
+                    {
+                      "kind": "required_parameter"
+                    },
+                    {
+                      "kind": "optional_parameter"
+                    }
+                  ],
+                  "all": [
+                    {
+                      "has": {
+                        "field": "pattern",
+                        "kind": "identifier",
+                        "regex": "^params$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "type",
+                        "any": [
+                          {
+                            "regex": "^:\\s*Awaited\\s*<"
+                          },
+                          {
+                            "regex": "^:\\s*(\\{|Record\\b)",
+                            "not": {
+                              "any": [
+                                {
+                                  "regex": "\\b(Promise|params|searchParams)\\b"
+                                },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "property_signature",
+                                          "has": {
+                                            "field": "name",
+                                            "regex": "^params$"
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "regex": "Promise"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "required_parameter",
+                                          "has": {
+                                            "field": "pattern",
+                                            "kind": "object_pattern",
+                                            "has": {
+                                              "stopBy": "end",
+                                              "kind": "shorthand_property_identifier_pattern",
+                                              "regex": "^params$"
+                                            }
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "not": {
+                                                "regex": "^:\\s*any$"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "regex": "^:\\s*(ReadonlyURLSearchParams|URLSearchParams)\\b"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
             }
           },
           "rule": {
@@ -161,6 +281,16 @@
                         "matches": "resolved-params"
                       }
                     }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-params"
+                        },
+                        "matches": "plain-params"
+                      }
+                    }
                   }
                 ]
               },
@@ -205,6 +335,16 @@
                       "inside": {
                         "stopBy": "end",
                         "matches": "resolved-params"
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-params"
+                        },
+                        "matches": "plain-params"
                       }
                     }
                   }
@@ -316,6 +456,126 @@
                   }
                 }
               ]
+            },
+            "binds-params": {
+              "kind": "@fn",
+              "any": [
+                {
+                  "has": {
+                    "field": "parameter",
+                    "regex": "^params$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "parameters",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "identifier"
+                        },
+                        {
+                          "kind": "shorthand_property_identifier_pattern"
+                        }
+                      ],
+                      "regex": "^params$"
+                    }
+                  }
+                }
+              ]
+            },
+            "plain-params": {
+              "kind": "@fn",
+              "has": {
+                "field": "parameters",
+                "has": {
+                  "any": [
+                    {
+                      "kind": "required_parameter"
+                    },
+                    {
+                      "kind": "optional_parameter"
+                    }
+                  ],
+                  "all": [
+                    {
+                      "has": {
+                        "field": "pattern",
+                        "kind": "identifier",
+                        "regex": "^params$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "type",
+                        "any": [
+                          {
+                            "regex": "^:\\s*Awaited\\s*<"
+                          },
+                          {
+                            "regex": "^:\\s*(\\{|Record\\b)",
+                            "not": {
+                              "any": [
+                                {
+                                  "regex": "\\b(Promise|params|searchParams)\\b"
+                                },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "property_signature",
+                                          "has": {
+                                            "field": "name",
+                                            "regex": "^params$"
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "regex": "Promise"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "required_parameter",
+                                          "has": {
+                                            "field": "pattern",
+                                            "kind": "object_pattern",
+                                            "has": {
+                                              "stopBy": "end",
+                                              "kind": "shorthand_property_identifier_pattern",
+                                              "regex": "^params$"
+                                            }
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "not": {
+                                                "regex": "^:\\s*any$"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "regex": "^:\\s*(ReadonlyURLSearchParams|URLSearchParams)\\b"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
             }
           },
           "rule": {
@@ -363,6 +623,16 @@
                   "inside": {
                     "stopBy": "end",
                     "matches": "resolved-params"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "inside": {
+                    "stopBy": {
+                      "matches": "binds-params"
+                    },
+                    "matches": "plain-params"
                   }
                 }
               }

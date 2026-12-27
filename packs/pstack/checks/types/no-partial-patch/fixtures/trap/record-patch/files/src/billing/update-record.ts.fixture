@@ -1,0 +1,20 @@
+type Field = "total" | "note";
+type Order = Record<Field, string>;
+
+export function merge(order: Order, patch: Partial<Record<Field, string>>): Order {
+  return { ...order, ...patch };
+}
+
+export function rebuild(patch: Partial<Record<Field, string>>): Order {
+  return { total: patch.total ?? "0", note: patch["note"] ?? "" };
+}
+
+export function copy(order: Order, patch: Partial<Record<Field, string>>, fields: Field[]): void {
+  for (const field of fields) order[field] = patch[field] ?? order[field];
+}
+
+export function pick(patch: Partial<Record<keyof Order, string>>, field: Field): string | undefined {
+  return patch[field];
+}
+
+export const save = (db: { set(patch: unknown): void }, patch: Partial<Record<Field, string>>) => db.set(patch);

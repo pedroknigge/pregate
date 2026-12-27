@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 const sha256 = (path: string): string => createHash("sha256").update(readFileSync(path)).digest("hex");
 const notices = readFileSync("THIRD_PARTY_NOTICES", "utf8");
 
-for (const dir of readdirSync("vendor")) {
+for (const { name: dir } of readdirSync("vendor", { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
   const origin = readFileSync(`vendor/${dir}/ORIGIN`, "utf8");
   const field = (key: string): string => new RegExp(`^${key}: (.+)$`, "m").exec(origin)?.[1] ?? "";
   const listed = [...origin.matchAll(/^([0-9a-f]{64}) {2}(\S+)$/gm)].map(([, hash, file]) => ({ hash, file }));
