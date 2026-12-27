@@ -306,12 +306,6 @@ function descendants(t: SourceTree, n: number, words: number[]): number[] {
   return [...found].sort((a, b) => a - b);
 }
 
-function reachable(t: SourceTree, n: number, candidate: number, stop: Stop, stops: Stops, now: Clock): boolean {
-  if (stop === "neighbor") return t.parent[candidate] === n;
-  for (let at = t.parent[candidate]!; at >= 0 && at !== n; at = t.parent[at]!) if (stops(t, at, now)) return false;
-  return true;
-}
-
 function indexedSiblings(t: SourceTree, n: number, words: number[], forward: boolean): number[] {
   const parent = t.parent[n]! < 0 ? n : t.parent[n]!, possible = new Set<number>();
   const cutoff = siblingFrom(t, n);
@@ -477,25 +471,36 @@ function looseUtil(id: string, s: Scope): Test {
 function possibleNodes(compiled: () => Test): Possible {
   let loose: Test | null = null;
   const owner = {};
-  const state = (t: SourceTree) => t.memo(owner, () => ({ spent: 0, all: null as Uint32Array | null, children: new Map<number, number[]>() }));
+  const state = (t: SourceTree) => t.memo(owner, () => ({ spent: 0, all: null as Uint32Array | null, asked: t.size, children: new Map<number, number[] | null>() }));
   const holds = (t: SourceTree, n: number, now: Clock) => (loose ??= compiled())(t, n, EMPTY_ENV, now) !== null;
   return {
     spend(t, nodes) { state(t).spent += nodes; },
     within(t, n, now) {
       const seen = state(t);
-      if (!seen.all) {
+      if (seen.all === null) {
         if (seen.spent <= t.size) return null;
-        const found: number[] = [];
-        for (let at = 0; at < t.size; at++) if (holds(t, at, now)) found.push(at);
-        seen.all = Uint32Array.from(found);
+        // From the last node to the first: a utility that contains itself asks here again about a node
+        // under the one that the pass is at, and those have their answer.
+        const found = new Uint32Array(t.size);
+        let from = t.size;
+        seen.all = found.subarray(from);
+        for (let at = t.size - 1; at >= 0; at--) {
+          if (holds(t, at, now)) { found[--from] = at; seen.all = found.subarray(from); }
+          seen.asked = at;
+        }
+        seen.all = seen.all.slice();
       }
+      if (n + 1 < seen.asked) return null;
       return seen.all.subarray(lowerBound(seen.all, n + 1), lowerBound(seen.all, t.next[n]!));
     },
     children(t, parent, now) {
       const seen = state(t);
       if (seen.spent <= t.size) return null;
       let found = seen.children.get(parent);
-      if (!found) seen.children.set(parent, found = t.children(parent).filter((child) => holds(t, child, now)));
+      if (found === undefined) {
+        seen.children.set(parent, null);   // the same question, asked while this list is made, uses the direct search
+        seen.children.set(parent, found = t.children(parent).filter((child) => holds(t, child, now)));
+      }
       return found;
     },
   };
@@ -626,7 +631,7 @@ function belowAll(search: Search): Test {
 
 // `has` up to a rule: nothing under a node where that rule holds.
 function belowUntil(search: Search): Test {
-  const { inner, stop, stops, s } = search, direct = directUntil(search), owner = {};
+  const { inner, s } = search, direct = directUntil(search), owner = {};
   return (t, n, env, now) => {
     const words = s.indexed ? boundNodes(t, env, inner) : null;
     if (!words) return direct(t, n, env, now);
@@ -637,10 +642,7 @@ function belowUntil(search: Search): Test {
       const captured = saved.get(subject)!;
       return captured >= 0 ? { ...env, [key]: captured } : null;
     }
-    let found: Env | null = null;
-    for (const candidate of descendants(t, n, words)) {
-      if (reachable(t, n, candidate, stop, stops, now) && (found = inner(t, candidate, env, now))) break;
-    }
+    const found = amongReachable(search, descendants(t, n, words), t, n, env, now);
     if (inner.query!.only) {
       if (!saved) memo.set(n, saved = new Map());
       saved.set(subject, found ? found[key] as number : -1);
@@ -668,9 +670,13 @@ function directUntil(search: Search): Test {
 
 function amongReachable({ inner, stops }: Search, few: Iterable<number>, ...[t, n, env, now]: Parameters<Test>): Env | null {
   let open = 0;   // the nodes before this position are under a node where stopBy holds
+  const clear = new Set<number>();   // it does not hold here, nor at a node between this one and `n`
   for (const at of few) {
     if (at < open) continue;
-    for (let up = t.parent[at]!; up !== n && at >= open; up = t.parent[up]!) if (stops(t, up, now)) open = t.next[up]!;
+    for (let up = t.parent[at]!; up !== n && at >= open && !clear.has(up); up = t.parent[up]!) {
+      if (stops(t, up, now)) open = t.next[up]!;
+      else clear.add(up);
+    }
     const found = at < open ? null : inner(t, at, env, now);
     if (found) return found;
   }

@@ -246,6 +246,28 @@ test.each(["follows", "precedes", "has to the end", "has up to a function"])("%s
   expect(reads[1]!).toBeLessThan(reads[0]! * 15);   // the same relation asked of every statement is a hundredfold
 });
 
+// The utility asks for the list of the relation that is making that list.
+const ITSELF = (relation: "has" | "follows", stopBy: unknown, kind: string): Config => ({
+  utils: { tainted: { any: [{ kind: "identifier", regex: "^evil$" }, { kind, [relation]: { stopBy, matches: "tainted" } }, { kind: "lexical_declaration", regex: "= evil" }] } },
+  rule: { kind: "expression_statement", [relation]: { stopBy, matches: "tainted" } } });
+test.each([["to the end", ITSELF("has", "end", "call_expression")], ["up to a function", ITSELF("has", { kind: "arrow_function" }, "call_expression")],
+  ["among the siblings", ITSELF("follows", "end", "expression_statement")]] as const)("a utility that contains itself, %s, gives the verdict of the direct search", (_name, config) => {
+  const source = "const a = evil;\n" + Array.from({ length: 40 }, (_, i) => `f${i}(g(h(a${i}), () => b));${i % 5 ? "" : " k(m(evil));"}${i % 9 ? "" : " { const c = 1; g(); g(); const d = evil; g(); g(); }"}`).join("\n");
+  const found = ours(config, source, "typescript");
+  expect(found).toEqual(oracle(config, source, "typescript"));
+  expect(found.length).toBeGreaterThan(0);
+});
+
+test("a relation up to a rule asks each enclosing node once, also in a long chain of operators", () => {
+  const n = 100, parsed = parse("x.ts", `const x = ${Array.from({ length: n }, (_, i) => `t("k${i}", 1)`).join(" + ")};`);
+  const rule = compilePattern({ id: "chain", rule: { kind: "binary_expression", has: { stopBy: { regex: "^=>" }, kind: "call_expression", not: { regex: "^t" } } } }, "typescript");
+  const read = spyOn(SourceTree.prototype, "textOf");
+  try {
+    withTree(parsed, () => { expect(findAll(parsed, rule, clock)).toEqual([]); });
+    expect(read.mock.calls.length).toBeLessThan(3 * n * n);   // each operator asks the terms under it; a climb from each term is n times more
+  } finally { read.mockRestore(); }
+});
+
 test("utility kind candidates resolve forward references without changing captures or recursive relations", () => {
   const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } } // ab";
   const parsed = parse("x.ts", source);
