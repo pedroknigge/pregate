@@ -5,8 +5,8 @@ import { dirname, join } from "node:path";
 // not stop the session. Only the exact JSON string "closed" opts a project into denying them.
 export function uncertaintyOpen(text: string): boolean {
   try {
-    const value = JSON.parse(text) as { uncertainty?: unknown };
-    return value.uncertainty !== "closed";
+    const value = JSON.parse(text) as { uncertainty?: unknown } | null;
+    return value?.uncertainty !== "closed";
   } catch (error) {
     if (error instanceof SyntaxError) return true;
     throw error;

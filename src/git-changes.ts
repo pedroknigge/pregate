@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { GitChanges } from "./shell.ts";
 
 // The files a git command that moves history or the worktree would change, found with read-only
@@ -24,7 +24,8 @@ export function pregateGitHook(cwd: string): boolean {
 }
 
 function hookMentionsPregate(root: string, rel: string): boolean {
-  try { return readFileSync(join(root, rel.trim()), "utf8").includes("pregate"); }
+  // Git answers an absolute path for a linked worktree and for an absolute core.hooksPath.
+  try { return readFileSync(resolve(root, rel), "utf8").includes("pregate"); }
   catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "EISDIR" || code === "ENOTDIR") return false;

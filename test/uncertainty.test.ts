@@ -19,6 +19,7 @@ test("only the exact JSON string closed opts in to denying", () => {
   expect(uncertaintyOpen('{"uncertainty":"CLOSED"}')).toBe(true);
   expect(uncertaintyOpen('{"note":"uncertainty closed"}')).toBe(true);
   expect(uncertaintyOpen("{")).toBe(true);
+  expect(uncertaintyOpen("null")).toBe(true);
 });
 
 test("a missing preset stays open and one closed preset denies every call that names its tree", () => {

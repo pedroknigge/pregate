@@ -1,10 +1,10 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { enable, markReached } from "../src/consent.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
+import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
 import { supervise } from "../src/supervisor.ts";
 import { removeTree } from "./remove-tree.ts";
 
@@ -137,4 +137,27 @@ test("a project whose preset says uncertainty closed still denies a timed-out en
   expect(out.exit).toBe(2);
   expect(out.stdout + out.stderr).toContain("the engine timed out");
   expect(out.stdout + out.stderr).not.toContain("Not blocked.");
+});
+
+test.skipIf(WINDOWS)("a temporary folder that cannot be removed does not replace the engine's answer", async () => {
+  const script = `import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+    import { dirname, join } from "node:path";
+    import { checkpoint } from ${source};
+    checkpoint("input");
+    const held = join(dirname(process.env.PREGATE_APPROVAL_DEADLINE!), "held");
+    mkdirSync(held); writeFileSync(join(held, "x"), ""); chmodSync(held, 0o500);
+    process.stdout.write("{}");`;
+  expect(await supervise(data, version, ["-e", script], raw)).toEqual({ exit: 0, stdout: "{}", stderr: "" });
+});
+
+test.skipIf(WINDOWS)("a temporary folder that takes no writes is a note, not a failed hook", async () => {
+  const before = process.env.TMPDIR, full = join(area, "full"), open = join(area, "open");
+  mkdirSync(open); enable(open, data);
+  mkdirSync(full); chmodSync(full, 0o500);
+  process.env.TMPDIR = full;
+  let out;
+  try { out = await supervise(data, version, ["-e", ""], JSON.stringify({ cwd: open, tool_name: "Read", tool_input: {} })); }
+  finally { if (before === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = before; chmodSync(full, 0o700); }
+  expect(out.exit).toBe(0);
+  expect(out.stderr).toContain("PREGATE NOTE engine-failure");
 });

@@ -21,7 +21,7 @@ interface Entry { startedAt?: number; inputTimeout?: boolean; invalid?: boolean 
 const STARTUP_CHECKPOINT = /^PREGATE-CHECKPOINT (?:input|admission)\r?$/m;
 interface EngineRun {
   data: string; version: string; argv: string[]; input: string | Buffer; raw: string; kind: string;
-  harness: HarnessId; dir: string; watch: Watch; inputTimeout?: boolean;
+  harness: HarnessId; deadline: number; budget: number; inputTimeout?: boolean;
 }
 
 export function launcherFailure(kind: string, claude: boolean, raw: string, why: string, harness: HarnessId = claude ? "claude-code" : "codex", native = false): Emission {
@@ -164,24 +164,26 @@ export async function supervise(data: string, version: string, args: string[], i
     // No consent allows. A native preToolUse still prints permission allow, or failClosed would block it.
     return cursorNativePre(argv) ? nativePreAllow() : { exit: 0, stdout: "", stderr: "" };
   }
-  const dir = mkdtempSync(join(tmpdir(), "pregate-supervisor-"));
   const budget = kind === "stop" ? 45_000 : kind === "session-start" ? 10_000 : 5_000;
-  const watch = { end: (entry.startedAt ?? performance.now()) + budget, budget, extension: join(dir, "approval"), executing: false };
-  return await engineEmission({ data, version, argv, input, raw, kind, harness, dir, watch, inputTimeout: entry.inputTimeout });
+  return await engineEmission({ data, version, argv, input, raw, kind, harness, budget,
+    deadline: (entry.startedAt ?? performance.now()) + budget, inputTimeout: entry.inputTimeout });
 }
 
 async function engineEmission(run: EngineRun): Promise<Emission> {
   // An engine redirects only for a root with an approved lock, so a failure after a redirect is a
   // project's call even when the session started in a folder above that root.
   let routed = false;
-  const local = projectEngine(run.data, run.version);
+  let dir: string | null = null;
   try {
+    const local = projectEngine(run.data, run.version);
     if (run.inputTimeout) throw new Error(STDIN_TIMEOUT);
-    let r = await child(installed(run.data, run.version, local), run.argv, run.input, run.dir, run.watch);
+    dir = mkdtempSync(join(tmpdir(), "pregate-supervisor-"));
+    const watch: Watch = { end: run.deadline, budget: run.budget, extension: join(dir, "approval"), executing: false };
+    let r = await child(installed(run.data, run.version, local), run.argv, run.input, dir, watch);
     if (r.code === 3) {
       routed = true;
       const v = r.stdout.split("\n")[0] ?? "";
-      r = await child(installed(run.data, v), run.argv, run.input, run.dir, run.watch);
+      r = await child(installed(run.data, v), run.argv, run.input, dir, watch);
     }
     const progress = progressOutput(r.stderr);
     r.stderr = progress.stderr;
@@ -202,6 +204,16 @@ async function engineEmission(run: EngineRun): Promise<Emission> {
     }
     return launcherFailure(run.kind, run.harness === "claude-code", run.raw, (e as Error).message, run.harness, cursorNativePre(run.argv));
   } finally {
-    rmSync(run.dir, { recursive: true, force: true });
+    if (dir !== null) removeQuietly(dir);
+  }
+}
+
+// Windows refuses to remove a file that a surviving grandchild still holds. The engine has already
+// answered: a folder left in the temporary directory must not replace that answer with a failure.
+function removeQuietly(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch (error) {
+    if (typeof (error as NodeJS.ErrnoException).code !== "string") throw error;
   }
 }

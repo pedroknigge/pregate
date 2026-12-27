@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gitChanges, pregateGitHook } from "../src/git-changes.ts";
@@ -115,6 +115,17 @@ test("git commit --no-verify is denied only when the installed hook is pregate's
   expect(pregateGitHook(dir)).toBe(true);
   expect(guard("git commit --no-verify -m x", dir, { ...context(dir), pregateGitHook })).toBe("shell-admin");
   runGit(dir, "config", "--unset", "core.hooksPath");
+});
+
+test("a linked worktree finds pregate's hook in the shared repository", () => {
+  const linked = join(area, "linked worktree"), hook = join(dir, ".git/hooks/pre-commit");
+  runGit(dir, "worktree", "add", "-q", "--detach", linked);
+  mkdirSync(dirname(hook), { recursive: true });
+  writeFileSync(hook, "#!/bin/sh\nexec pregate check --staged\n");
+  expect(pregateGitHook(dir)).toBe(true);
+  expect(pregateGitHook(linked)).toBe(true);
+  rmSync(hook);
+  runGit(dir, "worktree", "remove", "--force", linked);
 });
 
 test("a clean checkout of a branch that changes .pregate is protected-path", () => {
