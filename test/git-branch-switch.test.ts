@@ -158,12 +158,52 @@ test("a checkout or restore of a whole folder that rewrites the contract is prot
   runGit(dir, "commit", "-qm", "without a contract");
   runGit(dir, "checkout", "-qf", "main");
   const quiet = ["git checkout tutorial -- .", "git checkout .", "git restore .", "git restore --source=tutorial .", "git checkout contract -- src", "git restore --staged .",
-    "git restore --source=contract --staged .", "git checkout contract -- . ':!.pregate'", "git checkout empty -- .", "git checkout -p contract -- ."];
+    "git restore --source=contract --staged .", "git checkout contract -- . ':!.pregate'", "git checkout empty -- .", "git checkout -p contract -- src"];
   expect(quiet.filter((command) => judge(dir, command) !== null)).toEqual([]);
   // An approved contract that is not committed yet would be lost.
   put(dir, ".pregate/preset.json", "{\"name\":\"approved\"}\n");
   expect(["git checkout -- .", "git restore ."].map((command) => judge(dir, command))).toEqual(["protected-path", "protected-path"]);
 });
+
+test("each spelling that Git accepts for a revision, an option or a list of paths is judged", () => {
+  const verdicts = (commands: string[], expected: Cause | null) => expect(commands.filter((command) => judge(dir, command) !== expected)).toEqual([]);
+  verdicts([
+    // An attached value, a cluster, a unique prefix, and the last of two sources.
+    "git restore -scontract .", "git restore -WSscontract .", "git restore -WSs contract .", "git restore --sour=contract .", "git restore --sour contract .",
+    "git restore --source=HEAD -s contract .", "git checkout --conflict merge contract -- .", "git -C src restore -scontract ..",
+    // Another name of the same files.
+    "git restore --source='contract^{tree}' .", "git checkout contract^{tree} -- .", "git checkout contract: -- .", "git restore --source=contract...contract .", "git reset contract^{tree} -- .",
+    // The answers of an interactive patch can come from a pipe.
+    "yes | git checkout -p contract", "yes | git checkout -p contract -- .", "yes | git checkout --pat contract .", "yes | git restore -p -s contract", "yes | git restore --patch --source=contract .",
+    // A list that is not known: not there, from stdin, or written by the same line.
+    "git restore --source=contract --pathspec-from-file=missing", "git checkout contract --pathspec-from-file=-",
+    "printf . > src/list && git restore --source=contract --pathspec-from-file=src/list", "printf . > src/list && git restore --source=contract --pathspec-fr src/list",
+  ], "protected-path");
+  put(dir, "src/list", "src\n");
+  put(dir, "src/all", ".\n");
+  put(dir, "src/quoted", "\"src/\\303\\261\"\n");
+  verdicts(["git restore --source=contract --pathspec-from-file=src/list", "git restore --source=contract --pathspec-from-file src/list", "git checkout contract --pathspec-from-file=src/list",
+    "git reset contract --pathspec-from-file=src/list", "git -C src checkout -p contract .", "git restore -p -s contract src"], null);
+  verdicts(["src/all", "src/quoted"].map((list) => `git restore --source=contract --pathspec-from-file=${list}`), "protected-path");
+  for (const list of ["src/list", "src/all", "src/quoted"]) rmSync(join(dir, list));
+}, 60_000);
+
+test("a command that discards local changes is judged by the paths it names", () => {
+  const verdicts = (commands: string[], expected: Cause | null) => expect(commands.filter((command) => judge(dir, command) !== expected)).toEqual([]);
+  const discards = ["git checkout -f", "git checkout --forc", "yes | git checkout -p", "yes | git restore -p", "git stash", "git stash push -- .", "git stash push --pathspec-from-file=-"];
+  verdicts(discards, null);
+  put(dir, ".pregate/preset.json", "{\"name\":\"approved\"}\n");
+  verdicts(discards, "protected-path");
+  verdicts(["git stash push -- src", "yes | git restore -p src"], null);
+  verdicts(["git stash save src"], "protected-path");   // here the word is a message
+  runGit(dir, "stash");
+  verdicts(["git stash pop stash@{0}", "git stash apply 'stash@{0}'"], "protected-path");
+  runGit(dir, "stash", "drop");
+  put(dir, ".pregate/local.json", "{}\n");
+  verdicts(["echo c | git clean -i", "git clean -id", "git clean --forc -d", "git clean -fden", "git clean -f -e n -d"], "protected-path");
+  verdicts(["git clean -n -i", "git clean -fdn", "git clean --dry -fd", "git clean -fd src"], null);
+  rmSync(join(dir, ".pregate/local.json"));
+}, 60_000);
 
 test("a dirty worktree keeps the branch switch a write", () => {
   put(dir, "src/a.ts", "export const a = 3;\n");

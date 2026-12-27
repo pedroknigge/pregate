@@ -93,9 +93,9 @@ export interface GitChanges { worktree: string[]; index: string[] }
 // `machineOnly`: neither the cwd nor the session reached a root (MH-17). `held`: the first cause
 // that applies only with a root, kept while the rest of the command is read. `origin`: the call's
 // cwd, where a command whose cwd is unknown most likely runs. `bound`: the variables the command
-// line binds POSIX-style, shared by its nested scripts.
+// line binds POSIX-style, shared by its nested scripts. `alone`: the command line is one command.
 type Ctx = GuardContext & { machineOnly: boolean; harness: HarnessId; held: Cause | null; origin: string; guideInspection: boolean; configurationInspection: boolean;
-  vars: Map<string, string>; pendingProtected: Set<string>; bound: Set<string>; ciSet: boolean; direct: boolean; prints: boolean };
+  vars: Map<string, string>; pendingProtected: Set<string>; bound: Set<string>; ciSet: boolean; direct: boolean; alone: boolean; prints: boolean };
 
 // What denies in any session: the machine's protected paths (isProtected answers which), what
 // switches off the hooks of every repo, and an agent granting itself approval. The rest needs a
@@ -297,7 +297,7 @@ const INTERPRETERS = new Map<string, RegExp>([
 // or a directory outside the session. A non-literal `cd` still makes the directory unknown.
 export function guard(command: string, cwd: string, context: GuardContext & { machineOnly: boolean; harness: HarnessId }): Cause | null {
   const ctx: Ctx = { ...context, held: null, origin: cwd, guideInspection: isolatedGuideInspection(command), configurationInspection: isolatedConfigurationInspection(command),
-    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true, prints: !BLOCK_OUTPUT.test(command) };
+    vars: new Map(), pendingProtected: new Set(), bound: new Set(), ciSet: false, direct: true, alone: true, prints: !BLOCK_OUTPUT.test(command) };
   const cause = script(command, cwd, ctx) ?? (command.includes("\\") ? script(command.replace(/\\(?=[\w.-])/g, "/"), cwd, ctx) : null);
   if (cause !== null) return cause;
   return ctx.held !== null && ctx.touched() ? ctx.held : null;
@@ -948,7 +948,9 @@ function script(src: string, cwd: string | null, ctx: Ctx, block = false): Cause
   const saved: (string | null)[] = [];
   const subCtx: Ctx = { ...ctx, vars: new Map(ctx.vars), pendingProtected: new Set() };
   let pipedIn = false, called = false, calling = false, subshell = 0, forged = false;
-  for (const command of lex(src)) {
+  const calls = lex(src);
+  subCtx.alone &&= calls.filter((c) => c.words.length + c.redirs.length > 0).length === 1;
+  for (const command of calls) {
     bindNames(command, subCtx.bound);
     const { words } = command;
     // A brace group or a subshell is another command the human did not type as `pregate approve`.
@@ -1993,7 +1995,7 @@ function xargs(flags: Flag[], options: Word[], inner: Word[]): Word[] {
 function git(args: Word[], cwd: string | null, ctx: Ctx): Cause | null {
   const { flags, operands } = getopt(args, ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"], true);
   const base = flags.reduce((dir, [flag, v]) => (flag !== "-C" ? dir : v?.literal ? resolve(dir, v.text) : null), cwd);
-  const [sub, rest] = [operands[0]?.text, operands.slice(1)];
+  const sub = operands[0]?.text, rest = gitOptions(sub ?? "", operands.slice(1), ctx.alone);
   // Creating a repository writes `.git`, not gated source.
   if (sub === "init") return null;
   // `commit -n` is --no-verify. It denies only when this checkout's git hook is PREGATE's.
@@ -2005,7 +2007,7 @@ function git(args: Word[], cwd: string | null, ctx: Ctx): Cause | null {
   }
   const dash = rest.findIndex((w) => w.text === "--");
   if (sub !== undefined && movesHistory(sub, rest, dash)) {
-    const literal = base !== null && rest.every((w) => w.literal)
+    const literal = base !== null && rest.every((w) => w.literal || (w.subs.length === 0 && REVISION.test(w.text)))
       && flags.every(([flag, v]) => flag === "-C" || (flag === "-c" && v?.literal === true && !/^core\.(worktree|bare)\b/i.test(v.text)));
     const change = literal ? ctx.gitChanges?.(base, [sub, ...rest.map((w) => w.text)]) ?? null : null;
     if (change === null) return null;
@@ -2015,6 +2017,39 @@ function git(args: Word[], cwd: string | null, ctx: Ctx): Cause | null {
     return writes(change.worktree.map((text) => ({ text, literal: true, subs: [] })), base, ctx);
   }
   return null;
+}
+
+// The long options that decide what movesHistory and gitChanges answer, per command.
+const PATHS_LONG = ["--patch", "--pathspec-from-file", "--pathspec-file-nul", "--conflict", "--unified", "--inter-hunk-context"];
+const GIT_LONG: Record<string, readonly string[]> = {
+  reset: [...PATHS_LONG, "--soft", "--mixed", "--hard", "--merge", "--keep"],
+  checkout: [...PATHS_LONG, "--orphan", "--force", "--detach", "--no-overlay"],
+  restore: [...PATHS_LONG, "--source", "--staged", "--worktree"],
+  switch: ["--create", "--force-create", "--orphan", "--detach", "--force", "--discard-changes", "--conflict"],
+  stash: [...PATHS_LONG, "--staged", "--include-untracked", "--all", "--message"],
+  clean: ["--force", "--interactive", "--dry-run", "--exclude"],
+  "cherry-pick": ["--mainline", "--strategy", "--strategy-option", "--cleanup", "--quit", "--continue", "--skip", "--abort"],
+  revert: ["--mainline", "--strategy", "--strategy-option", "--cleanup", "--quit", "--continue", "--skip", "--abort"],
+  "checkout-index": ["--all", "--force", "--no-create", "--prefix", "--stdin", "--temp"],
+};
+
+// `stash@{1}` and `HEAD~1^{tree}`: braces without a comma or a range do not expand.
+const REVISION = /^[\w./@^:+=-](?:[\w./@^:+=~-]|\{(?![^}]*\.\.)[^{},$`*?[]*\})*$/;
+
+// The words after a git command, with each unique prefix of a long option spelled out (`--sour=X`),
+// as Git reads them. A list of paths that another command of the line can write is not known yet.
+function gitOptions(sub: string, rest: Word[], alone: boolean): Word[] {
+  const known = Object.hasOwn(GIT_LONG, sub) ? GIT_LONG[sub]! : [];
+  const end = rest.findIndex((w) => w.text === "--");
+  return rest.map((w, i) => {
+    const name = /^--[a-z][a-z-]*(?==|$)/.exec(w.text)?.[0];
+    if (!alone && rest[i - 1]?.text.startsWith("--pathspec-fr") && !rest[i - 1]!.text.includes("=")) return { ...w, text: "-" };
+    if (name === undefined || (end >= 0 && i > end)) return w;
+    const found = known.includes(name) ? [name] : known.filter((option) => option.startsWith(name));
+    if (found.length !== 1) return w;
+    const value = !alone && found[0] === "--pathspec-from-file" && w.text.includes("=") ? "=-" : w.text.slice(name.length);
+    return { ...w, text: found[0]! + value };
+  });
 }
 
 // A git command that rewrites the worktree or the index from another commit, a stash or nothing
@@ -2027,7 +2062,7 @@ function movesHistory(sub: string, rest: Word[], dash: number): boolean {
     case "reset": return !flag(/^--soft$/) && (flag(/^--(hard|merge|keep)$/) || rest.some((w, k) => !/^-./.test(w.text) && (dash < 0 || k < dash)));
     case "checkout": {
       const { flags, operands } = getopt(rest, ["-b", "-B", "--orphan"]);
-      return operands.length > 0 && !flags.some(([f]) => f === "--orphan");
+      return (operands.length > 0 || flags.some(([f]) => /^(-[pf]|--(patch|force|pathspec-from-file))$/.test(f))) && !flags.some(([f]) => f === "--orphan");
     }
     case "restore": return true;
     case "switch": {
@@ -2035,7 +2070,10 @@ function movesHistory(sub: string, rest: Word[], dash: number): boolean {
       return operands.length > 0 || flags.some(([f]) => f === "--orphan");
     }
     case "stash": return rest.length === 0 || /^-|^(push|save|pop|apply|branch)$/.test(rest[0]!.text);
-    case "clean": return (cluster("f") || flag(/^--force$/) || cluster("i") || flag(/^--interactive$/)) && !cluster("n") && !flag(/^--dry-run$/);
+    case "clean": {
+      const { flags } = getopt(rest, ["-e", "--exclude"]);
+      return flags.some(([f]) => /^(-[fi]|--(force|interactive))$/.test(f)) && !flags.some(([f]) => /^(-n|--dry-run)$/.test(f));
+    }
     case "cherry-pick": case "revert": return !flag(/^--quit$/);
     case "read-tree": return true;
     case "checkout-index": return !cluster("n") && !flag(/^--no-create$/);
