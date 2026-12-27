@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -144,3 +144,33 @@ test("pack discovery rejects malformed definitions instead of listing unenforcea
   files["checks/complexity/fn-max-params/check.json"] = "{}";
   expect(packCatalog(files)).toHaveProperty("errors");
 });
+
+test("a cut pin or object folder in the pack cache is absent, and a fetch repairs it", async () => {
+  await grammars();
+  const area = mkdtempSync(join(tmpdir(), "pregate-packs-"));
+  const saved = process.env.XDG_DATA_HOME;
+  process.env.XDG_DATA_HOME = join(area, "data");
+  await restoredAfter(area, saved, async () => {
+    const remote = join(area, "remote pack é");
+    for (const [path, text] of Object.entries(packTemplate("acme"))) {
+      mkdirSync(dirname(join(remote, path)), { recursive: true });
+      writeFileSync(join(remote, path), text);
+    }
+    for (const args of [["init", "-q"], ["add", "."], ["commit", "-qm", "pack"]]) {
+      Bun.spawnSync(["git", "-c", "user.name=Pack", "-c", "user.email=pack@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: remote });
+    }
+    const source = fetchPack(remote, "HEAD", clock);
+    if ("errors" in source) throw new Error(source.errors.join("\n"));
+    const files = cachedPack(source)!;
+    const pins = join(area, "data/pregate/packs/pins"), pin = join(pins, readdirSync(pins)[0]!);
+    for (const cut of ["", "null", "{"]) {
+      writeFileSync(pin, cut);
+      expect(cachedPack(source)).toBeNull();
+    }
+    // A fetch that stopped between two files left the folder without the rest of them.
+    rmSync(join(area, "data/pregate/packs/objects", sha256(canonical(files)), "source.json"));
+    expect(fetchPack(remote, source.ref, clock)).toEqual(source);
+    expect(cachedPack(source)).toEqual(files);
+    expect(readdirSync(join(area, "data/pregate/packs/objects"))).toEqual([sha256(canonical(files))]);
+  });
+}, 60_000);

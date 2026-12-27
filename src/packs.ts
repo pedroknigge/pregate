@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { canonical, listChecks } from "./compile.ts";
 import { dataHome } from "./consent.ts";
-import { readTree, writeAtomic } from "./disk.ts";
+import { readTree, removeReleased, renameReleased, writeAtomic } from "./disk.ts";
 import { testCheck } from "./fixtures.ts";
 import { git } from "./git.ts";
 import { sha256 } from "./state.ts";
@@ -22,12 +22,38 @@ export function cachedPackEntry(source: GitSource & { hash?: string }): { files:
   if (typeof source.url !== "string" || typeof source.ref !== "string") return null;
   const pin = index(source.url, source.ref);
   if (!/^[0-9a-f]{40}$/.test(source.ref) || !existsSync(pin)) return null;
-  const hash = JSON.parse(readFileSync(pin, "utf8")) as string;
-  if (!/^[0-9a-f]{64}$/.test(hash) || (source.hash !== undefined && source.hash !== hash)) return null;
-  const dir = join(dataHome(), "packs/objects", hash);
-  if (!existsSync(dir)) return null;
-  const files = readTree(dir, true);
-  return sha256(canonical(files)) === hash ? { files, hash } : null;
+  // A cut pin is an absent pack: pack restore fetches it again.
+  const hash = /^"([0-9a-f]{64})"$/.exec(readFileSync(pin, "utf8"))?.[1];
+  if (hash === undefined || (source.hash !== undefined && source.hash !== hash)) return null;
+  const files = packObject(hash);
+  return files === null ? null : { files, hash };
+}
+
+function objectDir(hash: string): string {
+  return join(dataHome(), "packs/objects", hash);
+}
+
+function packObject(hash: string): Files | null {
+  if (!existsSync(objectDir(hash))) return null;
+  const files = readTree(objectDir(hash), true);
+  return sha256(canonical(files)) === hash ? files : null;
+}
+
+// The folder appears complete or not at all; one that does not verify is replaced.
+function storeObject(hash: string, files: Files): void {
+  if (packObject(hash) !== null) return;
+  const next = join(dataHome(), "packs/fetch", `${hash}-${crypto.randomUUID()}`);
+  try {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(next, path)), { recursive: true });
+      writeFileSync(join(next, path), text);
+    }
+    mkdirSync(dirname(objectDir(hash)), { recursive: true });
+    removeReleased(objectDir(hash));
+    renameReleased(next, objectDir(hash));
+  } catch (error) {
+    if (packObject(hash) === null) throw error; // another fetch may have stored the same pack
+  } finally { rmSync(next, { recursive: true, force: true }); }
 }
 
 export function testPack(files: Files, now: Clock): string[] {
@@ -62,11 +88,7 @@ function fetchInto(temp: string, url: string, ref: string, now: Clock, expected?
     const ns = (JSON.parse(files["source.json"]!) as { ns: string }).ns;
     const hash = sha256(canonical(files));
     if (expected && (ns !== expected.ns || hash !== expected.hash)) return { errors: ["Pinned pack namespace or content hash differs; cache and contract unchanged."] };
-    const dir = join(dataHome(), "packs/objects", hash);
-    if (!existsSync(dir)) for (const [path, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(dir, path)), { recursive: true });
-      writeAtomic(join(dir, path), text);
-    }
+    storeObject(hash, files);
     mkdirSync(dirname(index(url, commit)), { recursive: true });
     writeAtomic(index(url, commit), JSON.stringify(hash));
     return { ns, kind: "git", url, ref: commit };
