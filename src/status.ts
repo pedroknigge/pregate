@@ -78,14 +78,13 @@ function present(path: string): boolean {
 
 function backstops(root: string) {
   const repository = hasRepository(root);
-  const available = git(root, ["--version"]) !== null;
-  const hook = repository ? git(root, ["rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit"])?.trim() : undefined;
-  const top = repository ? git(root, ["rev-parse", "--show-toplevel"])?.trim() : undefined;
+  const [top, hook] = repository ? git(root, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-path", "hooks/pre-commit"])?.trim().split("\n") ?? [] : [];
+  const available = top !== undefined || git(root, ["--version"]) !== null;
   return { repository, available, baseline: repository ? "CLI: Git HEAD/index/merge-base; Stop: retained session snapshot (pregate report --json)" : "filesystem snapshot; check --all scans the complete tree",
     preCommitConfigured: hook !== undefined && present(resolve(root, hook)) && (text(resolve(root, hook)) ?? "").includes("check --staged"),
     ciRunsFitness: top !== undefined && /^[^#\n]*(?:\bfitness run --all\b|\bmode:\s*["']?fitness\b)/m.test(text(join(top, ".github/workflows/pregate.yml")) ?? ""),
     ciTemplatePresent: top !== undefined && existsSync(join(top, ".github/workflows/pregate.yml")),
-    ciProviders: detectProviders(root).map((provider) => ({ id: provider.id, detail: provider.detail, checks: provider.checks })) };
+    ciProviders: detectProviders(root, top).map((provider) => ({ id: provider.id, detail: provider.detail, checks: provider.checks })) };
 }
 
 
