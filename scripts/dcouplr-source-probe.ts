@@ -959,7 +959,7 @@ function observePolicyTypes(scratch: string, bytes: Map<string, Buffer>) {
     const errors = [...diagnostics.matchAll(/invalid\.mts\((\d+),\d+\): error TS(\d+):/g)].map(found => ({ line: Number(found[1]), code: Number(found[2]) }));
     if (name === "valid") { strictEqual(checked.exitCode, 0, diagnostics); strictEqual(diagnostics.trim(), "", diagnostics); }
     else {
-      strictEqual(checked.exitCode, 1, diagnostics);
+      strictEqual(checked.exitCode, 2, diagnostics); // TypeScript 7: errors, and no output because of noEmit
       deepStrictEqual(errors, INVALID_POLICY_TYPES.map((text, index) => ({ line: index + 2,
         code: /const missing(?:Setup|SagaJoin|FactoryCreate|FactoryIdentifier):/.test(text) || text.startsWith("const asyncSystemFactory:") ? 2741 : /^const unknown(?:Setup|Inspector|DebugConsole):/.test(text) ? 2561
           : text.startsWith("const enqueueNumericRank") ? 2345 : text.startsWith("const assumedPriorityConstructor") ? 2693 : 2322 })), diagnostics);
