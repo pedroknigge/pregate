@@ -6,5 +6,5 @@ export async function runAsync(cmd: string[], o: { cwd: string; env: Record<stri
   const p = Bun.spawn(cmd, { cwd: o.cwd, env: o.env, stdin: o.input === undefined ? "ignore" : Buffer.from(o.input), stdout: "pipe", stderr: "pipe",
     timeout: o.timeout, killSignal: o.killSignal ?? "SIGTERM" });
   const [stdout, stderr] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
-  return { code: p.exitCode, signal: p.signalCode, stdout, stderr };
+  return { code: p.exitCode, signal: p.signalCode as NodeJS.Signals | null, stdout, stderr };
 }

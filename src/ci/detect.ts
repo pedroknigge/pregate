@@ -20,8 +20,8 @@ const SCRIPT = "scripts/pregate-vercel-build.sh";
 // Local files that make a provider required. This does not call GitHub. A repository with no
 // Actions workflow is not required to have an Actions check; a Vercel build recipe is required
 // on its own.
-export function detectProviders(dir: string): DetectedProvider[] {
-  const top = git(dir, ["rev-parse", "--show-toplevel"])?.trim() || dir;
+export function detectProviders(dir: string, known?: string): DetectedProvider[] {
+  const top = known ?? (git(dir, ["rev-parse", "--show-toplevel"])?.trim() || dir);
   const places = top === dir ? [dir] : [dir, top];
   const providers: DetectedProvider[] = [];
   const actions = detectActions(top);

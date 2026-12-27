@@ -36,8 +36,11 @@ export function hashPolicy(files: Files): string {
 const sourceRoot = join(import.meta.dir, "..");
 
 // Build-time identities. Macro callers pass no dynamic arguments, so the result inlines as data.
+// The macros of one module run together: the text and its hash come from one read of the tree.
+let catalog: Files | undefined;
+let policy: Files | undefined;
 export function readCatalog(): Files {
-  return readTree(join(sourceRoot, "catalog"), false);
+  return catalog ??= readTree(join(sourceRoot, "catalog"), false);
 }
 export function readAssets(): Files {
   return readTree(join(sourceRoot, "assets"), true);
@@ -104,6 +107,11 @@ function sha256(text: string): string {
 
 // The shipped library includes executable data and fixtures, not normative prose catalogs.
 export function readLibrary(withFixtures = true): Files {
+  if (!withFixtures) return policy ??= libraryTree(false);
+  return libraryTree(true);
+}
+
+function libraryTree(withFixtures: boolean): Files {
   return Object.fromEntries(Object.entries(readTree(join(sourceRoot, "packs"), withFixtures))
     .filter(([path]) => /^[^/]+\/(source\.json$|checks\/|methodologies\/)/.test(path)));
 }
@@ -213,11 +221,11 @@ export function samePlace(a: string, b: string): boolean {
   // name and the long name never compare equal as strings. The file index does.
   try {
     const id = (path: string) => {
-      const stat = statSync(path);
-      return stat.ino ? `${stat.dev}:${stat.ino}` : "";
+      const stat = statSync(path, { throwIfNoEntry: false });   // an error for each old record of a deleted worktree costs more than the stat
+      return stat?.ino ? `${stat.dev}:${stat.ino}` : "";
     };
-    const left = id(a), right = id(b);
-    return left !== "" && left === right;
+    const left = id(a);
+    return left !== "" && left === id(b);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     // A path that is not there is a different place. A permission or loop error is not

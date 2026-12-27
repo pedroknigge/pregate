@@ -11,6 +11,7 @@ import {
   EVENT_READ_CAP, H, beforeText, beforeTexts, ensureSnapshot, eventFiles, eventName, eventWindow, firstContact, history, key, record, roots, sessionDir, sha256, snapshot, sourcesOk, stateDir, stopBlocks, turnDenials,
 } from "../src/state.ts";
 import type { CallEvent, Snapshot } from "../src/types.ts";
+import { reader } from "../src/workspace.ts";
 import { removeTree } from "./remove-tree.ts";
 
 function withCleanup<T>(work: () => T, cleanup: () => void): T {
@@ -389,6 +390,20 @@ describe("git", () => {
     expect(indexFiles(root, "nothing-here")).toEqual({});
   });
 
+  test("a staged read gives the index text of every path, also where the disk differs", () => {
+    writeFileSync(`${root}/src/half.ts`, "export const staged = 1;\n");
+    sh(root, "add", "src/half.ts");
+    writeFileSync(`${root}/src/half.ts`, "export const unstaged = 1;\n");
+    const paths = ["src/clean.ts", "src/half.ts", "src/edited.ts", "src/deleted.ts", "src/untracked.ts", "src/nope.ts", "src", "src/in head.ts", "src/renamed.ts", "src/../docs/readme.md", "../outside.ts", "docs/readme.md/x"];
+    const expected = paths.map((rel) => catFileBatch(root, [`:./${rel}`])![0] ?? null);
+    withCleanup(() => {
+      const read = reader(root, true);
+      expect(paths.map(read)).toEqual(expected);
+      expect(expected[1]).toBe("export const staged = 1;\n");
+      expect(expected[2]).toBe("export const v = 1;\n");
+    }, () => { sh(root, "rm", "-qf", "--cached", "src/half.ts"); unlinkSync(`${root}/src/half.ts`); });
+  });
+
   test("Git reads the caller's alternate index without changing the normal index", () => {
     const alternate = `${base}/alternate-index`;
     const index = sh(repo, "rev-parse", "--git-path", "index").trim();
@@ -440,6 +455,34 @@ test("a session at the event cap reports nothing omitted, and past it keeps the 
   expect(stored).toHaveLength(EVENT_READ_CAP + 2);
   expect(stored.find((e) => e.callId === "c0")?.omittedEvents).toBeUndefined();
   expect(stored.find((e) => e.callId === "oldest")?.omittedEvents).toBe(1);
+});
+
+test("past the cap, the list of event times gives the same window as the event files", () => {
+  const sid = "s-times", at = Date.parse("2026-06-02T12:00:00Z"), dir = sessionDir(sid), list = `${dir}/event-times`;
+  const put = (callId: string, time: number) => record(sid, event({ callId, at: time, path: "src/a.ts" }), null);
+  for (let i = 0; i < EVENT_READ_CAP; i++) put(`c${i}`, at + i);
+  expect(fs.existsSync(list)).toBe(false);
+  put("d0", at - 5);
+  put("d1", at - 6);
+  const day = `${dir}/events/2026-06-02`;
+  expect(readFileSync(list, "utf8").trimEnd().split("\n")).toHaveLength(readdirSync(day).length);
+  // One of the kept events comes back with an older time, and one of the omitted ones with a newer.
+  put("c7", at - 7);
+  put("d0", at + 5000);
+  const fromList = eventWindow(dir);
+  // A line that a crash cut in two names no event.
+  writeFileSync(list, `${readFileSync(list, "utf8")}${"2026-06-02/x.json 17"}`);
+  expect(eventWindow(dir)).toEqual(fromList);
+  // The times come from the list, not from a file that it names.
+  const kept = fromList.files.at(-1)!, text = readFileSync(kept, "utf8");
+  writeFileSync(kept, "{");
+  expect(eventWindow(dir)).toEqual(fromList);
+  writeFileSync(kept, text);
+  fs.rmSync(list);
+  expect(eventWindow(dir)).toEqual(fromList);
+  const calls = history(sid, "-", H("src/a.ts")).map((e) => e.callId);
+  expect(calls).not.toContain("c7");
+  expect(calls.at(-1)).toBe("d0");
 });
 
 test("an unreadable tree is not published when git status fails", () => {

@@ -216,10 +216,15 @@ export function contractState(root: string): { valid: boolean; errors: string[];
   try {
     const preset = readText(join(root, PRESET));
     if (preset === null) return { valid: false, errors: ["Preset missing."], lock: null, text: null };
+    // The lock file as this build compiled it from these sources. A lock read from a preset of other
+    // versions names another preset hash and takes the path below.
+    const file = readText(join(root, LOCK));
+    const known = file === null ? null : loadCompiledLock(root, preset, file);
+    if (known !== null && known.lock.presetHash === state.sha256(normalize(preset))) return { valid: true, errors: [], lock: known.lock, text: file!.replaceAll("\r\n", "\n") };
     const result = compileHere(preset, sourcesOf(root));
     if ("errors" in result) return { valid: false, errors: result.errors, lock: null, text: null };
     // A preset read with this engine's versions is not the committed contract byte for byte.
-    const same = !result.rebased && result.text === readText(join(root, LOCK))?.replaceAll("\r\n", "\n");
+    const same = !result.rebased && result.text === file?.replaceAll("\r\n", "\n");
     return { valid: true, errors: same ? [] : [STALE_LOCK], lock: result.lock, text: result.text };
   } catch (e) { return { valid: false, errors: [(e as Error).message], lock: null, text: null }; }
 }

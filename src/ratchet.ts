@@ -85,37 +85,53 @@ export function comparedLock(lock: Lock, after: Analysis): Lock {
   return { ...lock, rules: lock.rules.filter((r) => violated.has(r.id) || isImportRule(r) || (r.impl.kind === "primitive" && (r.impl.primitive === "diff" || r.impl.primitive === "churn-ratchet"))) };
 }
 
+// Whether introduced() can report anything for this "after": a violation, a size, or a count that the
+// "before" may beat. When it cannot, the "before" changes nothing and nobody has to read it.
+export function comparesBefore(lock: Lock, after: Analysis): boolean {
+  return after.violations.length > 0 || Object.keys(after.sizes ?? {}).length > 0 || lock.rules.some((r) => {
+    const now = after.counts[r.id];
+    return now !== undefined && (now > 0 || !(r.impl.kind === "primitive" && r.impl.primitive === "diff" && r.impl.op === "no-increase"));
+  });
+}
+
 // no-new: on a symbol the "before" had, a rule whose count in the file grew reports the symbols whose
 // own count grew. A symbol it did not have is new, unless its body is an unchanged body that moved
 // here by rename, move or extraction. Only the violations the old symbol no longer carries can move,
 // each spent once: a copy next to an original that still has the violation has nothing to spend.
 function noNew(before: Analysis, after: Analysis, violations: Violation[]): Violation[] {
   const existed = new Set(before.symbols);
-  const count = (vs: Violation[], rule: string, symbol?: string) =>
-    vs.filter((v) => v.rule === rule && (symbol === undefined || v.symbol === symbol)).length;
-  const old = violations.filter((v) => existed.has(v.symbol));
+  const old = tally(violations.filter((v) => existed.has(v.symbol))), was = tally(before.violations);
+  // Body hashes walk the whole file two times: only a violation on a new symbol asks for them.
+  let pool: Map<string, number> | undefined;
+  return violations.filter((v) => {
+    if (existed.has(v.symbol)) return old.get(v.rule)! > (was.get(v.rule) ?? 0) && old.get(onSymbol(v))! > (was.get(onSymbol(v)) ?? 0);
+    pool ??= movable(before, after, old, was);
+    const key = `${v.rule}\0${after.symbolBodies[v.symbol]}`;
+    const left = pool.get(key) ?? 0;
+    if (left > 0) pool.set(key, left - 1);
+    return left <= 0;
+  });
+}
+
+const onSymbol = (v: Violation): string => `${v.rule}\0${v.symbol}`;
+
+// The violations of each rule in the file, and of each rule on each symbol.
+function tally(violations: Violation[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const v of violations) for (const key of [v.rule, onSymbol(v)]) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return counts;
+}
+
+// (rule, body) → the violations that the old symbols of that body no longer carry.
+function movable(before: Analysis, after: Analysis, old: Map<string, number>, was: Map<string, number>): Map<string, number> {
   const pool = new Map<string, number>();
-  for (const symbol of new Set(before.violations.map((v) => v.symbol))) {
-    if (!bodyMoved(before, after, symbol)) continue;
-    for (const rule of new Set(before.violations.filter((v) => v.symbol === symbol).map((v) => v.rule))) {
-      const freed = count(before.violations, rule, symbol) - count(old, rule, symbol);
-      if (freed <= 0) continue;
-      const key = `${rule}\0${before.symbolBodies[symbol]}`;
-      pool.set(key, (pool.get(key) ?? 0) + freed);
-    }
+  for (const v of new Map(before.violations.map((b) => [onSymbol(b), b])).values()) {
+    const freed = was.get(onSymbol(v))! - (old.get(onSymbol(v)) ?? 0);
+    if (freed <= 0 || !bodyMoved(before, after, v.symbol)) continue;
+    const key = `${v.rule}\0${before.symbolBodies[v.symbol]}`;
+    pool.set(key, (pool.get(key) ?? 0) + freed);
   }
-  const introduced: Violation[] = [];
-  for (const v of violations) {
-    if (existed.has(v.symbol)) {
-      if (count(old, v.rule) > count(before.violations, v.rule) && count(old, v.rule, v.symbol) > count(before.violations, v.rule, v.symbol)) introduced.push(v);
-      continue;
-    }
-    const hash = after.symbolBodies[v.symbol];
-    const left = hash === undefined ? 0 : pool.get(`${v.rule}\0${hash}`) ?? 0;
-    if (left > 0) pool.set(`${v.rule}\0${hash}`, left - 1);
-    else introduced.push(v);
-  }
-  return introduced;
+  return pool;
 }
 
 // The measure the same symbol had in the "before", so the message can show the trend.

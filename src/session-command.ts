@@ -190,10 +190,9 @@ export async function onStop(e: Extract<HookEvent, { kind: "stop" }>, budgetMs =
   if (roots.length === 0) return missingRepository(e, sid, startedAt) ?? told(lost);
   // Cursor's Stop followups each get a new generation_id; they still belong to the blocked turn.
   const turn = turnOf(e.session.harness === "cursor" ? { ...e.session, turnId: null } : e.session);
-  await grammars();
   const priorStops = state.history(sid, agentH, "stop"), deadline = startedAt + budgetMs;
   const order = stopOrder(sid, roots, turn, e.cwd, priorStops.at(-1)?.stopSkipped ?? []);
-  const { results, skipped } = judgeRoots(sid, order, scope, deadline);
+  const { results, skipped } = await judgeRoots(sid, order, scope, deadline);
   const chosen = results.find(rootBlocks)
     ?? results.find((r) => r.introduced.length > 0 || r.approved.length > 0) ?? results[0];
   const call: Call = { session: e.session, kind: "stop", callId: "stop", abs: null, root: chosen?.root ?? null, rel: chosen?.rel ?? null, startedAt };
@@ -273,12 +272,12 @@ function budgetNotice(skipped: string[]): string {
 
 // Judge roots in order until one blocks. Once the deadline passes, the rest are returned unjudged;
 // the first root is always judged, so a Stop never releases without evaluating anything.
-function judgeRoots(sid: string, roots: string[], scope: StopScope, deadline: number): { results: RootResult[]; skipped: string[] } {
+async function judgeRoots(sid: string, roots: string[], scope: StopScope, deadline: number): Promise<{ results: RootResult[]; skipped: string[] }> {
   const results: RootResult[] = [];
   for (const [i, root] of roots.entries()) {
     if (i > 0 && clock() >= deadline) return { results, skipped: roots.slice(i) };
     stopRootProgress(i + 1, roots.length, root);
-    const result = stopRoot(sid, root, scope);
+    const result = await stopRoot(sid, root, scope);
     results.push(result);
     if (rootBlocks(result)) break;
   }
@@ -348,7 +347,7 @@ function stopScope(sid: string, session: Session): StopScope {
   return { agent: false, roots: () => true, files: (abs) => !busy.has(pathKey(abs)) };
 }
 
-function stopRoot(sid: string, root: string, scope: StopScope): RootResult {
+async function stopRoot(sid: string, root: string, scope: StopScope): Promise<RootResult> {
   const none: RootResult = { root, rel: null, lock: null, lockHash: null, form: null, introduced: [], approved: [] };
   const snap = state.ensureSnapshot(sid, root, null);
   if (isCause(snap)) return { ...none, form: form(snap) };
@@ -362,6 +361,7 @@ function stopRoot(sid: string, root: string, scope: StopScope): RootResult {
   const all = stopFiles(sid, snap);
   if (isCause(all)) return { ...known, form: form(all) };
   const files = all.filter((f) => scope.files(join(root, f.rel)));
+  if (files.length > 0) await grammars();   // a Stop with nothing to judge does not load the parsers
   const read = reader(root);
   const before = snapshotReader(sid, snap);
   // Only this root's exact admitted contract pair is exempt from source rules. lockOf/verify

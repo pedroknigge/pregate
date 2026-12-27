@@ -454,6 +454,14 @@ arm() {
 run() {
   e=$data/$1/pregate
   shift
+  # A hook ends before the last compiler tiers (FTL, and OMG for WebAssembly) pay back their CPU and
+  # memory, so only a function that runs far longer than usual gets them. These names belong to one Bun
+  # release, and Bun stops on a name it does not know: only the engine of this same version gets them.
+  if [ "$e" = "$data/$version/pregate" ]; then
+    export BUN_JSC_thresholdForFTLOptimizeAfterWarmUp=1000000 BUN_JSC_thresholdForOMGOptimizeAfterWarmUp=1000000
+  else
+    unset BUN_JSC_thresholdForFTLOptimizeAfterWarmUp BUN_JSC_thresholdForOMGOptimizeAfterWarmUp
+  fi
   PREGATE_LAUNCHER_PID=$$ PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PATH=$path "$e" "$@" <&3 >"$tmp/out" 2>"$tmp/err" 5>"$tmp/trace" 3<&- 4>&- &
   pid=$!
   while :; do

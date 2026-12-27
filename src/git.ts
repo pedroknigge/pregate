@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { relativePath as relative } from "./paths.ts";
 import type { Cause, Files } from "./types.ts";
@@ -91,6 +91,7 @@ export function unmerged(root: string, paths: string[]): string[] {
 
 // Fitness verification fingerprints exact index bytes, including binary verifier inputs.
 export function catFileBytesBatch(root: string, objs: string[]): (Uint8Array | null)[] | null {
+  if (objs.length === 0) return [];
   if (objs.some((o) => o.includes("\n"))) return null;   // would desynchronize the batch protocol
   const out = spawn(root, ["cat-file", "--batch"], new TextEncoder().encode(objs.map((o) => `${o}\n`).join("")));
   return out === null ? null : batchBytes(out, objs.length);
@@ -115,6 +116,27 @@ function batchBytes(out: Uint8Array, count: number): (Uint8Array | null)[] {
     i += size + 1;
   }
   return texts;
+}
+
+// The blob the index holds for each path below `root` (relative to it); null when git fails.
+export function indexBlobs(root: string): Map<string, string> | null {
+  const listing = git(root, ["ls-files", "--stage", "-z", "--", "."]);
+  if (listing === null) return null;
+  return new Map(listing.split("\0").flatMap((line) => {
+    const m = /^\d+ ([0-9a-f]+) 0\t(.*)$/s.exec(line);   // stage 0: a path in conflict has no staged text
+    return m === null ? [] : [[m[2]!, m[1]!] as const];
+  }));
+}
+
+// The text of blob `sha`. A file at `path` with the same bytes answers without a git process: a
+// staged file is most often the one on disk. Another line ending or a later edit has another hash.
+export function blobText(root: string, sha: string, path: string): string | null {
+  let bytes: Uint8Array | null = null;
+  try { bytes = readFileSync(path); } catch { /* Absent, a folder or not readable: Git has the text. */ }
+  if (bytes !== null && new Bun.CryptoHasher(sha.length === 64 ? "sha256" : "sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex") === sha) {
+    return new TextDecoder().decode(bytes);
+  }
+  return catFileBatch(root, [sha])?.[0] ?? null;
 }
 
 // The staged rule sources under `dir` (relative to `root`), keyed relative to `dir`, with the same

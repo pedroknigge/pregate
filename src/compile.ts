@@ -53,7 +53,9 @@ export function compile(presetText: string, filesOf: (s: Preset["sources"][numbe
     ...(preset.fitness ? { fitness: preset.fitness } : {}),
     ...settings(preset), ...rules,
   };
-  return { lock, text: canonical(lock) };
+  // The lock in key order, as a reader of the file gets it: layerOf breaks a tie by that order.
+  const sorted = sortKeys(lock) as Lock;
+  return { lock: sorted, text: `${JSON.stringify(sorted, null, 2)}\n` };
 }
 
 // What a preset (or a fixture's context) sets for the whole lock, with the defaults of what it leaves out.
@@ -605,5 +607,5 @@ function sortKeys(v: unknown): unknown {
 }
 
 function sha256(text: string): string {
-  return (require("node:crypto") as typeof import("node:crypto")).createHash("sha256").update(text).digest("hex");
+  return new Bun.CryptoHasher("sha256").update(text).digest("hex");
 }

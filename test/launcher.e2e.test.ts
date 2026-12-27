@@ -89,7 +89,7 @@ function install(engines: Record<string, string | null>): Install {
   return { data, launcher, engine };
 }
 
-const recorded = (i: Install, v: string, what: "stdin" | "args" | "path"): string => readFileSync(`${i.engine(v)}.${what}`, "utf8");
+const recorded = (i: Install, v: string, what: "stdin" | "args" | "path" | "tiers"): string => readFileSync(`${i.engine(v)}.${what}`, "utf8");
 
 // ── Captured payloads and environments ─────────────────────────────────────────────────
 
@@ -294,6 +294,21 @@ test("exit 3 runs the pinned engine once, on the same stdin and arguments", () =
     expect(recorded(i, PINNED, "stdin")).toBe(payload(HARNESSES.agy.pre));
     expect(recorded(i, PINNED, "args")).toBe("hook pre --harness agy\n");
     expect(recorded(i, PINNED, "path")).toBe("/usr/local/bin:/usr/bin");
+  }
+});
+
+test("only the launcher's own engine gets the compiler tier settings, and this Bun knows their names", () => {
+  const names = ["BUN_JSC_thresholdForFTLOptimizeAfterWarmUp", "BUN_JSC_thresholdForOMGOptimizeAfterWarmUp"];
+  const tiers = `printf '%s' "$${names[0]} $${names[1]}" >"$0.tiers"`;
+  const i = install({ [VERSION]: `${tiers}; ${redirect(PINNED)}`, [PINNED]: `${tiers}; exit 0` });
+  for (const sh of SHELLS) {
+    neutral(run(hook(sh, i, "pre", HARNESSES.agy), payload(HARNESSES.agy.pre)));
+    const values = recorded(i, VERSION, "tiers").split(" ");
+    expect(values.every((value) => Number(value) > 0)).toBe(true);
+    expect(recorded(i, PINNED, "tiers")).toBe(" ");
+    const env = { ...process.env, [names[0]!]: values[0], [names[1]!]: values[1] };
+    const bun = Bun.spawnSync([process.execPath, "-e", "0"], { env, stderr: "pipe" });
+    expect(bun.exitCode, bun.stderr.toString()).toBe(0);
   }
 });
 

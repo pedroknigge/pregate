@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { BUILTIN } from "../src/assets.ts";
 import { compile } from "../src/compile.ts";
 import { LOCK, lockOf, PRESET, sourcesOf, VERSIONS } from "../src/gate.ts";
-import { type Loaded, sourcesMatch } from "../src/contract-diagnostic.ts";
+import { contractState, type Loaded, sourcesMatch, STALE_LOCK } from "../src/contract-diagnostic.ts";
 import { builtinContentHash, hashPolicy, libraryPackHashes } from "../src/disk.ts";
 import { librarySource } from "../src/library.ts";
 import { sha256, stateDir } from "../src/state.ts";
@@ -158,4 +158,28 @@ test("a path source without a path misses the cache and reports lock-stale inste
   edited.sources.push({ ns: "typed", kind: "path", path: 7 });
   write(join(root, PRESET), `${JSON.stringify(edited, null, 2)}\n`);
   expect(lockOf(root)).toBe("lock-stale");
+});
+
+test("contractState answers from the cached compile and sees each change of the contract", () => {
+  const { root, preset, source } = project();
+  const fresh = contractState(root);
+  expect(fresh).toMatchObject({ valid: true, errors: [] });
+  admitted(root);
+  expect(contractState(root)).toEqual(fresh);
+  expect(Object.keys(contractState(root).lock!.layers)).toEqual(Object.keys(fresh.lock!.layers));
+
+  write(join(root, "rules/local/source.json"), JSON.stringify({ ns: "local", version: "2.0.0" }, null, 2) + "\n");
+  expect(contractState(root)).not.toEqual(fresh);
+  write(join(root, "rules/local/source.json"), source);
+  expect(contractState(root)).toEqual(fresh);
+
+  const lock = readFileSync(join(root, LOCK), "utf8");
+  write(join(root, LOCK), `${lock} `);
+  expect(contractState(root).errors).toEqual([STALE_LOCK]);
+  write(join(root, LOCK), lock);
+
+  write(join(root, PRESET), preset.replace(/^\{/, '{\n  "generatedMarkers": ["@made"],'));
+  expect(contractState(root).errors).toEqual([STALE_LOCK]);
+  write(join(root, PRESET), "{");
+  expect(contractState(root).valid).toBe(false);
 });

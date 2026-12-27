@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { applyRequest, canonical, compile, fixtureLock, freshness, listChecks, sourcesHash } from "../src/compile.ts";
+import { layerOf } from "../src/paths.ts";
 import type { Check, Files, Lock, Preset } from "../src/types.ts";
 
 // A minimal catalog in memory: the real one (catalog/) is data that catalog.test.ts covers.
@@ -101,6 +102,14 @@ const lockOf = (presetText: string): Lock => {
 const VALID = readFileSync("test/presets/valid.json", "utf8");
 
 describe("compile", () => {
+  test("a file two layers claim gets the same layer from the compiled lock and from the lock file", () => {
+    const layer = { paths: ["src/**"], mayImport: [], kind: "core" };
+    const out = compile(base({ layers: { web: layer, app: layer } }), filesOf, V);
+    if ("errors" in out) throw new Error(out.errors.join("\n"));
+    expect(layerOf(out.lock, "src/a.ts")).toBe("app");
+    expect(layerOf(JSON.parse(out.text) as Lock, "src/a.ts")).toBe("app");
+  });
+
   test("aliases of one effective rule must agree on enforcement", () => {
     const p = {
       sources: [{ ns: "core", kind: "builtin", version: "0.1.0" }, { ns: "local", kind: "path", path: ".pregate/rules" }],

@@ -1,4 +1,4 @@
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { markReached } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
@@ -12,6 +12,7 @@ import { withStateWrite } from "./state-lease.ts";
 // reviewed retention may remove historical source blobs, never events or snapshot references.
 // <sid> is key(session):
 //   sessions/<sid>/events/<UTC date>/<turnH>~<agentH>~<fileH>~<verdict>~<form>~<callIdH>.json
+//   sessions/<sid>/event-times   <event file> <at>, one per line, only past EVENT_READ_CAP
 //   sessions/<sid>/blobs/<sha256>
 //   sessions/<sid>/disputes/<H(event, rule)>.json   a human's dispute of one told finding
 //   sessions/<sid>/<rootHash>/snapshot.json · head/<H(rel)>.json · sources.json
@@ -105,6 +106,20 @@ export interface EventWindow {
   omitted: number;
 }
 
+// The times that order a day past the cap. An event file does not change, so record() keeps the
+// time of each one it had to open: the next call opens only events the list does not name. A line
+// that is not whole names nothing, and its event is opened again.
+interface EventTimes { folder: string; known: Map<string, number> | null; opened: string[] }
+
+function knownTimes(folder: string): Map<string, number> {
+  const known = new Map<string, number>();
+  for (const line of (readOrNull(join(folder, "event-times")) ?? "").split("\n").slice(0, -1)) {
+    const [, file, at] = /^(\S+) (\d+)$/.exec(line) ?? [];
+    if (file !== undefined) known.set(file, Number(at));
+  }
+  return known;
+}
+
 export function eventName(e: CallEvent): string {
   const file = e.kind === "stop" ? "stop" : e.path === null ? "-" : H(pathKey(e.path));
   const call = H(e.kind === "stop" ? String(e.at) : e.callId);
@@ -130,6 +145,11 @@ export function eventFiles(folder: string, since = 0): string[] {
 }
 
 export function eventWindow(folder: string, since = 0): EventWindow {
+  const { files, omitted } = readWindow(folder, since, { folder, known: null, opened: [] });
+  return { files, omitted };
+}
+
+function readWindow(folder: string, since: number, times: EventTimes): EventWindow {
   const dir = join(folder, "events");
   const floor = new Date(since).toISOString().slice(0, 10);
   try {
@@ -148,8 +168,8 @@ export function eventWindow(folder: string, since = 0): EventWindow {
     }
     const kept = new Map<string, string>();
     let omitted = 0;
-    for (let i = dated.length - 1; i >= 0; i--) omitted += keepNewest(dated[i]!, kept);
-    omitted += keepNewest(flat, kept);
+    for (let i = dated.length - 1; i >= 0; i--) omitted += keepNewest(dated[i]!, kept, times);
+    omitted += keepNewest(flat, kept, times);
     return { files: [...kept.values()], omitted };
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return { files: [], omitted: 0 };
@@ -157,8 +177,8 @@ export function eventWindow(folder: string, since = 0): EventWindow {
   }
 }
 
-// `room === 0` counts the names without opening them. Only the day that crosses the cap is parsed.
-function keepNewest(files: { name: string; path: string }[], kept: Map<string, string>): number {
+// `room === 0` counts the names without opening them. Only the day that crosses the cap is ordered.
+function keepNewest(files: { name: string; path: string }[], kept: Map<string, string>, times: EventTimes): number {
   const fresh = files.filter((file) => !kept.has(file.name));
   const room = EVENT_READ_CAP - kept.size;
   if (fresh.length <= room) {
@@ -166,15 +186,25 @@ function keepNewest(files: { name: string; path: string }[], kept: Map<string, s
     return 0;
   }
   if (room === 0) return fresh.length;
-  const ranked = fresh.map((file) => ({ file, at: eventAt(file.path) }))
+  const ranked = fresh.map((file) => ({ file, at: eventAt(file.path, times) }))
     .sort((a, b) => b.at - a.at || (a.file.name < b.file.name ? 1 : a.file.name > b.file.name ? -1 : 0));
   for (const item of ranked.slice(0, room)) kept.set(item.file.name, item.file.path);
   return ranked.length - room;
 }
 
-function eventAt(path: string): number {
-  const at = (JSON.parse(readFileSync(path, "utf8")) as { at?: unknown }).at;
-  return typeof at === "number" && Number.isFinite(at) ? at : 0;
+function eventAt(path: string, times: EventTimes): number {
+  times.known ??= knownTimes(times.folder);
+  const key = eventKey(times.folder, path);
+  const known = times.known.get(key);
+  if (known !== undefined) return known;
+  const read = (JSON.parse(readFileSync(path, "utf8")) as { at?: unknown }).at;
+  const at = typeof read === "number" && Number.isFinite(read) ? read : 0;
+  times.opened.push(`${key} ${at}\n`);
+  return at;
+}
+
+function eventKey(folder: string, path: string): string {
+  return path.slice(join(folder, "events").length + 1);
 }
 
 function eventNames(sid: string): string[] {
@@ -270,11 +300,15 @@ export function record(sid: string, e: CallEvent, after: string | null, before: 
       if (sha256(before) !== e.beforeSha) throw new Error("record: beforeSha does not match before");
       blob(dir, before);
     }
-    const dated = `${dir}/events/${new Date(e.at).toISOString().slice(0, 10)}`;
+    const dated = join(dir, "events", new Date(e.at).toISOString().slice(0, 10)), file = join(dated, eventName(e));
     mkdirSync(dated, { recursive: true });
-    const omitted = eventWindow(dir).omitted;
+    const times: EventTimes = { folder: dir, known: null, opened: [] };
+    const { omitted } = readWindow(dir, 0, times);
     const body = omitted > 0 ? { ...e, omittedEvents: omitted } : e;
-    writeAtomic(`${dated}/${eventName(e)}`, JSON.stringify(body));
+    writeAtomic(file, JSON.stringify(body));
+    // Last, so that an event written again takes its new time.
+    const list = join(dir, "event-times");
+    if (times.known !== null || existsSync(list)) appendFileSync(list, `${times.opened.join("")}${eventKey(dir, file)} ${e.at}\n`);
   }));
   return done === "state-io" ? done : undefined;
 }
