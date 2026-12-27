@@ -67,7 +67,8 @@ export function delegate(_dir: string, _argv: string[], _data = engineHome()): {
 export function rejected(r: Rejected): Decision {
   if (r.kind === "post-invocation" || !reaches(r)) return told(null);
   const call: Call = { session: NOBODY, kind: r.kind, callId: "", abs: null, root: null, rel: null, startedAt: clock() };
-  const guarded = r.kind === "pre-edit" && (r.files ?? []).some(protectedFile);
+  const sid = r.session === null ? null : state.key(r.session);
+  const guarded = r.kind === "pre-edit" && (r.files ?? []).some((file) => protectedFile(file, sid));
   const input: DecideInput = {
     lock: null, lockHash: null, launcher: launcher(), session: call.session,
     event: call.kind, path: null, introduced: [], form: { cause: guarded ? "protected-path" : r.cause, line: null }, protectedPath: guarded,
@@ -80,15 +81,18 @@ export function rejected(r: Rejected): Decision {
   return d;
 }
 
-// Both readings of `..`: before the links of the path are followed, and after.
-function protectedFile(file: string): boolean {
+// Both readings of `..`: before the links of the path are followed, and after. A file outside every
+// project is a machine file, or in a folder that a project of this session names.
+function protectedFile(file: string, sid: string | null): boolean {
   return [resolve(file), file].some((path) => {
     try {
       const abs = canonical(path), root = findRoot(dirname(abs), enabled);
       if (root !== null && matches(REQUESTS, relativePath(root, abs))) return false;
-      return protects(abs, globsOf("", root, null));
-    } catch {
-      return false; // fail-closed: a path the file system refuses is not written by the tool either
+      return protects(abs, root === null && sid === null ? machine() : globsOf(sid ?? "", root, null));
+    } catch (error) {
+      // A path the file system refuses is not written by the tool either.
+      if (typeof (error as { code?: unknown }).code === "string" || (error instanceof Error && error.message.endsWith(": too many symbolic links"))) return false;
+      throw error;
     }
   });
 }
