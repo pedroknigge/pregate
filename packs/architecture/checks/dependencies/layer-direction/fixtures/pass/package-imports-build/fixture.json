@@ -1,0 +1,31 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "context": {
+    "layers": {
+      "domain": {
+        "paths": [
+          "src/domain/**"
+        ],
+        "mayImport": [],
+        "kind": "core"
+      },
+      "infra": {
+        "paths": [
+          "src/infra/**",
+          "packages/infra/**"
+        ],
+        "mayImport": [
+          "domain"
+        ],
+        "kind": "adapter"
+      }
+    }
+  },
+  "target": "src/domain/order.ts",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

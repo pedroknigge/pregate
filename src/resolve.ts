@@ -14,7 +14,8 @@ interface TsPaths {
 }
 // `workspace`: reached by a workspace package's name, which was an external import before.
 export type Resolved = { rel: string; workspace?: true } | "external" | "unresolved";
-export interface Edge { spec: string; to: Resolved }
+// `condition`: a file that a `#name` import reaches only under another condition of package.json.
+export interface Edge { spec: string; to: Resolved; condition?: true }
 type Found = { baseUrl?: string; paths?: TsPaths["paths"]; pathsDir?: string };   // tsconfig values as the extends chain sets them
 
 const EXTENSIONS = [".ts", ".tsx", ".d.ts", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -144,12 +145,29 @@ export function resolve(fromRel: string, spec: string, ts: TsPaths | null | "inv
   if (ts === "invalid" || spec.split("/").some((seg) => seg === "." || seg === "..")) return "unresolved";
   const byConfig = ts && (configured(fromRel, spec, ts, read) ?? (ts.outer ? configured(fromRel, spec, ts.outer, read) : null));
   if (byConfig) return byConfig;
-  if (spec.startsWith("#")) return subpathImport(dirname(fromRel), spec, read);
+  if (spec.startsWith("#")) return subpathImport(fromRel, spec, read);
   if (/^(node|bun):/.test(spec)) return "external";
   if (!PACKAGE.test(spec) || packageOf(spec) === ownName(read)) return "unresolved";
   // A workspace package that does not resolve to a file stays external, as every package was.
   const rel = workspaceModule(spec, read);
   return rel === null ? "external" : { rel, workspace: true };
+}
+
+// What one import reaches. A `#name` import has more than one answer: package.json can map it to a package,
+// which then counts under its own name, and to another target for each condition. A file of another condition
+// can be a build output, so its own re-exports are not followed.
+export function importEdges(fromRel: string, i: { spec: string; base?: string }, ts: TsPaths | null | "invalid", read: Read): Edge[] {
+  const own: Edge = { spec: i.spec, to: resolve(fromRel, i.spec, ts, read, i.base) };
+  if (!i.spec.startsWith("#")) return [own];
+  const { dir, targets } = subpathTargets(dirname(fromRel), i.spec, read);
+  const others = targets.flatMap((target): Edge[] => {
+    if (target.startsWith("./")) {
+      const file = targetFile(dir, target, read);
+      return file === null || (typeof own.to === "object" && own.to.rel === file) ? [] : [{ spec: i.spec, to: { rel: file }, condition: true }];
+    }
+    return packageTarget(target) ? [{ spec: target, to: resolve(fromRel, target, null, read) }] : [];
+  });
+  return [own, ...others];
 }
 
 function configured(fromRel: string, spec: string, ts: TsPaths, read: Read): Resolved | null {
@@ -200,9 +218,9 @@ export function reexportTargets(rel: string, ts: TsPaths | null | "invalid", rea
       if (exported === "too-deep") return "too-deep";
       if (exported.length && hop > MAX_HOPS) return "too-deep";
       for (const i of exported) {
-        const to = i.literal ? resolve(file, i.spec, tsOf(file), read, i.base) : "unresolved";
-        edges.push({ spec: i.spec, to });
-        if (typeof to === "object" && grammarOf(to.rel)) {
+        const reached: Edge[] = i.literal ? importEdges(file, i, tsOf(file), read) : [{ spec: i.spec, to: "unresolved" }];
+        edges.push(...reached);
+        for (const { to, condition } of reached) if (typeof to === "object" && !condition && grammarOf(to.rel)) {
           for (const module of modules(to.rel)) if (!seen.has(module)) {
             seen.add(module);
             next.push(module);
@@ -253,18 +271,33 @@ function installed(dir: string, spec: string, read: Read): boolean {
   return PACKAGE.test(spec) && moduleDirs(dir).some((m) => read(`${m}/${packageOf(spec)}/package.json`) !== null);
 }
 
-// `#db` through `imports` of the nearest package.json, as Node reads it. A target can be a file or a package.
-// A target that is not here (a build output) leaves the import unresolved.
-function subpathImport(dir: string, spec: string, read: Read): Resolved {
-  const text = read(dir === "" ? "package.json" : `${dir}/package.json`);
-  if (text === null) return dir === "" ? "unresolved" : subpathImport(dirname(dir), spec, read);
-  const imports = jsonc(text)?.imports;
-  for (const target of isObject(imports) ? mappedTargets(imports, spec) : []) {
-    if (!target.startsWith("./")) return PACKAGE.test(target) ? "external" : "unresolved";
-    const path = join(dir, target), file = outside(path) ? null : locate(path, read);
-    if (file) return { rel: file };
+// `#db` through `imports` of the nearest package.json, as Node reads it: the first file that is here, else
+// the package. A target that is not here (a build output) leaves the import unresolved.
+function subpathImport(from: string, spec: string, read: Read): Resolved {
+  const { dir, targets } = subpathTargets(dirname(from), spec, read);
+  for (const target of targets) {
+    const file = target.startsWith("./") ? targetFile(dir, target, read) : null;
+    if (file !== null) return { rel: file };
   }
-  return "unresolved";
+  const named = targets.find(packageTarget);
+  return named === undefined ? "unresolved" : resolve(from, named, null, read);
+}
+
+// Every target of a `#name` import, those of the conditions that TypeScript and Node read first.
+function subpathTargets(dir: string, spec: string, read: Read): { dir: string; targets: string[] } {
+  const text = read(dir === "" ? "package.json" : `${dir}/package.json`);
+  if (text === null) return dir === "" ? { dir, targets: [] } : subpathTargets(dirname(dir), spec, read);
+  const imports = jsonc(text)?.imports;
+  return { dir, targets: isObject(imports) ? [...new Set(mappedTargets(imports, spec, true))] : [] };
+}
+
+function targetFile(dir: string, target: string, read: Read): string | null {
+  const path = join(dir, target);
+  return outside(path) ? null : locate(path, read);
+}
+
+function packageTarget(target: string): boolean {
+  return PACKAGE.test(target) || /^(node|bun):/.test(target);
 }
 
 function local(path: string, read: Read): Resolved {
@@ -299,14 +332,17 @@ function exportTargets(exports: unknown, sub: string): string[] {
   return mappedTargets(exports, key);
 }
 
-function conditionTargets(v: unknown): string[] {
-  return typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(conditionTargets)
-    : isObject(v) ? EXPORT_CONDITIONS.flatMap((condition) => conditionTargets(v[condition])) : [];
+// `all` also gives the targets of conditions that are not in the list, such as `production` or `workerd`.
+function conditionTargets(v: unknown, all = false): string[] {
+  if (Array.isArray(v)) return v.flatMap((item) => conditionTargets(item, all));
+  if (!isObject(v)) return typeof v === "string" ? [v] : [];
+  const others = all ? Object.keys(v).filter((condition) => !EXPORT_CONDITIONS.includes(condition)) : [];
+  return [...EXPORT_CONDITIONS, ...others].flatMap((condition) => conditionTargets(v[condition], all));
 }
 
 // The targets of `key` in an `exports` or `imports` map: the key itself, then the longest pattern.
-function mappedTargets(exports: Record<string, unknown>, key: string): string[] {
-  if (Object.hasOwn(exports, key)) return conditionTargets(exports[key]);
+function mappedTargets(exports: Record<string, unknown>, key: string, all = false): string[] {
+  if (Object.hasOwn(exports, key)) return conditionTargets(exports[key], all);
   let best: { head: number; tail: number; value: unknown; match: string } | null = null;
   for (const [pattern, value] of Object.entries(exports)) {
     const star = pattern.indexOf("*"), head = pattern.slice(0, star), tail = pattern.slice(star + 1);
@@ -315,7 +351,7 @@ function mappedTargets(exports: Record<string, unknown>, key: string): string[] 
       best = { head: head.length, tail: tail.length, value, match: key.slice(head.length, key.length - tail.length) };
     }
   }
-  return best === null ? [] : conditionTargets(best.value).map((t) => t.replaceAll("*", () => best.match));
+  return best === null ? [] : conditionTargets(best.value, all).map((t) => t.replaceAll("*", () => best.match));
 }
 
 // A Read cannot list folders, so a workspace glob is not expanded: its one wildcard is tried with the

@@ -1,0 +1,8 @@
+import { Pool } from "#db";
+import { read } from "#store";
+import { Prisma } from "#orm/extension";
+import { readFile } from "#edge";
+import { Client } from "./client";
+import { recall } from "#memory";
+
+export const parts = [Pool, read, Prisma, readFile, Client, recall];

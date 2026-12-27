@@ -1,0 +1,16 @@
+{
+  "name": "app",
+  "imports": {
+    "#db": "pg",
+    "#store": {
+      "node": "pg",
+      "default": "./src/domain/memory.ts"
+    },
+    "#orm/*": "@prisma/client/*",
+    "#edge": {
+      "workerd": "fs",
+      "default": "./src/domain/memory.ts"
+    },
+    "#memory": "./src/domain/memory.ts"
+  }
+}

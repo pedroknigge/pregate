@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "context": {
+    "layers": {
+      "domain": {
+        "paths": [
+          "src/domain/**"
+        ],
+        "mayImport": [],
+        "kind": "core"
+      },
+      "infra": {
+        "paths": [
+          "src/infra/**",
+          "packages/infra/**"
+        ],
+        "mayImport": [
+          "domain"
+        ],
+        "kind": "adapter"
+      }
+    }
+  },
+  "target": "src/domain/order.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      },
+      {
+        "line": 2
+      },
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "package-imports-map",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "The #name reaches a workspace package of the infra layer, or an infra file under one condition only."
+  }
+}

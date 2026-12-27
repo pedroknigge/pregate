@@ -1,7 +1,7 @@
 import { analyze, isImportRule } from "./evaluate.ts";
 import { inScope, ruleApplies } from "./paths.ts";
 import { introduced } from "./ratchet.ts";
-import { loadTsPaths, reexportTargets, resolve } from "./resolve.ts";
+import { importEdges, loadTsPaths, reexportTargets } from "./resolve.ts";
 import { astHash, grammarOf, imports, parse, type Parsed, textHash } from "./ts.ts";
 import { enforcementOf } from "./enforcement.ts";
 import { languageApplies } from "./languages.ts";
@@ -222,8 +222,9 @@ function dependencyAffected(rel: string, text: string, context: DependencyContex
       : /\b(import|require|__import__)\b|importlib\.import_module\b/.test(text) || (/\bexport\b/.test(text) && /\bfrom\b/.test(text))) {
       const ts = grammar === "typescript" || grammar === "tsx" ? loadTsPaths(current, rel) : null;
       for (const imp of importsOf!(rel, text).imports.filter((i) => i.literal)) {
-        const target = resolve(rel, imp.spec, ts, current, imp.base);
-        if (typeof target === "object") reexportTargets(target.rel, ts, current, importsOf);
+        for (const { to, condition } of importEdges(rel, imp, ts, current)) {
+          if (typeof to === "object" && !condition) reexportTargets(to.rel, ts, current, importsOf);
+        }
       }
     }
     // Schema analysis can read additional imported definitions. Capture those

@@ -4,7 +4,7 @@ import { fixtureLock } from "../src/compile.ts";
 import { analyze } from "../src/evaluate.ts";
 import { dependencyReviews } from "../src/dependencies.ts";
 import { clock } from "../src/gate.ts";
-import { loadTsPaths, reexportTargets, resolve, tsconfigNotice } from "../src/resolve.ts";
+import { importEdges, loadTsPaths, reexportTargets, resolve, tsconfigNotice } from "../src/resolve.ts";
 import type { Check, Files, Read } from "../src/types.ts";
 import { reader as workspaceReader } from "../src/workspace.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -166,6 +166,27 @@ describe("resolve", () => {
     expect(at("#db", "packages/a/src/a.ts")).toEqual({ rel: "packages/a/src/own.ts" });
     for (const spec of ["#built", "#none", "#up"]) expect(`${spec} ${JSON.stringify(at(spec))}`).toBe(`${spec} "unresolved"`);
     expect(at("#lib/legacy.js", "packages/a/src/a.ts")).toBe("unresolved");
+  });
+
+  test("a `#` import also reaches the package and the other files that package.json maps it to", () => {
+    const tree = {
+      ...files, "packages/infra/package.json": JSON.stringify({ name: "@acme/infra", main: "./db.ts" }), "packages/infra/db.ts": "", "src/barrel.ts": 'export { x } from "#db";',
+      "package.json": JSON.stringify({ workspaces: ["packages/*"], imports: {
+        "#db": "pg", "#infra": "@acme/infra", "#both": { node: "pg", workerd: "./src/infra/db.tsx", default: "./src/domain/order.ts" }, "#fs": { node: "node:fs", default: "./dist/none.js" }, "#url": "https://x.example/a.js",
+      } }),
+    };
+    const at = (spec: string) => importEdges("src/domain/a.ts", { spec }, null, reader(tree));
+    const order = { rel: "src/domain/order.ts" };
+    expect(at("#db")).toEqual([{ spec: "#db", to: "external" }, { spec: "pg", to: "external" }]);
+    expect(at("#infra").map(({ to }) => to)).toEqual([{ rel: "packages/infra/db.ts", workspace: true }, { rel: "packages/infra/db.ts", workspace: true }]);
+    expect(at("#both")).toEqual([{ spec: "#both", to: order }, { spec: "pg", to: "external" }, { spec: "#both", to: { rel: "src/infra/db.tsx" }, condition: true }]);
+    expect(at("#fs")).toEqual([{ spec: "#fs", to: "external" }, { spec: "node:fs", to: "external" }]);
+    expect(at("#url")).toEqual([{ spec: "#url", to: "unresolved" }]);
+    expect(at("./order")).toEqual([{ spec: "./order", to: order }]);
+    expect(reexportTargets("src/barrel.ts", null, reader(tree))).toEqual([{ spec: "#db", to: "external" }, { spec: "pg", to: "external" }]);
+    // The runtime does not read the paths of tsconfig.json, so the package counts beside the file they name.
+    const paths = loadTsPaths(reader({ "tsconfig.json": JSON.stringify({ compilerOptions: { paths: { "#db": ["./src/domain/order.ts"] } } }) }));
+    expect(importEdges("src/domain/a.ts", { spec: "#db" }, paths, reader({ ...tree }))).toEqual([{ spec: "#db", to: order }, { spec: "pg", to: "external" }]);
   });
 
   test("extends: the config wins over its parents, the later over the earlier; paths are relative to baseUrl, else to their config", () => {
