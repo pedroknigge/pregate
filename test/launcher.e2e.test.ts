@@ -836,6 +836,14 @@ test("approval deadline extends the launcher without treating SIGUSR2 as engine 
   expect(out.ms).toBeLessThan(10_000);
 });
 
+test("an engine that asks for more time and ends at once keeps its answer", () => {
+  const i = install({ [VERSION]: 'kill -s USR2 "$PREGATE_LAUNCHER_PID"; echo "PREGATE DENY fake" >&2; exit 2' });
+  for (const sh of SHELLS) {
+    const lost = Array.from({ length: 100 }, () => pre(sh, i)).filter((out) => out.code !== 2 || !out.stderr.includes("PREGATE DENY fake"));
+    expect(lost.map((out) => out.stderr), sh).toEqual([]);
+  }
+});
+
 // ── The cost of a "no", and what must stay protected (#193) ────────────────────────────
 
 const gitIn = (dir: string, ...args: string[]): void => {

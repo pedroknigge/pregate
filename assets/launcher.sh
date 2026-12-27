@@ -466,11 +466,13 @@ run() {
   fi
   PREGATE_LAUNCHER_PID=$$ PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PATH=$path "$e" "$@" <&3 >"$tmp/out" 2>"$tmp/err" 5>"$tmp/trace" 3<&- 4>&- &
   pid=$!
+  # The engine asks for more time (USR2) and can end at once. A status over 128 is a `wait` that the
+  # signal interrupted; any other one is the answer, and a second `wait` for it gives 127 in dash.
   while :; do
     extended=
     wait $pid
     rc=$?
-    [ -n "$extended" ] || break
+    [ -n "$extended" ] && [ $rc -gt 128 ] || break
   done
 }
 
