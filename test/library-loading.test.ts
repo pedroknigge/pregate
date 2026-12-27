@@ -16,7 +16,8 @@ const sources = librarySources(); observed.push(counts());
 librarySource("typescript"); observed.push(counts());
 const fixtures = librarySource("typescript", true); observed.push(counts());
 librarySources(); librarySource("typescript", true); observed.push(counts());
-console.log(JSON.stringify({ observed, sources: sources.length, fixtures: Object.keys(fixtures).some(path => path.includes("/fixtures/")) }));
+console.log(JSON.stringify({ observed, sources: sources.length, fixtures: Object.keys(fixtures).some(path => path.includes("/fixtures/")),
+  each: sources.filter(({ ns }) => Object.keys(librarySource(ns, true)).some(path => path.includes("/fixtures/"))).length }));
 `);
     const built = await Bun.build({ entrypoints: [entry], target: "bun", minify: variant === "minified" });
     expect(built.success, JSON.stringify(built.logs)).toBe(true);
@@ -36,7 +37,7 @@ console.log(JSON.stringify({ observed, sources: sources.length, fixtures: Object
     const run = Bun.spawnSync([process.execPath, executable], { stdout: "pipe", stderr: "pipe" });
     expect(run.exitCode, run.stderr.toString()).toBe(0);
     expect(JSON.parse(run.stdout.toString())).toEqual({
-      observed: [[0, 0], [1, 0], [1, 0], [1, 1], [1, 1]], sources: 50, fixtures: true,
+      observed: [[0, 0], [1, 0], [1, 0], [1, 1], [1, 1]], sources: 50, fixtures: true, each: 50,
     });
   });
 }, 60_000); // Bun.build of the whole library alone takes ~5 s on a Windows runner.

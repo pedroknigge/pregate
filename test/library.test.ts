@@ -29,19 +29,16 @@ const PRESETS = [
   "musk-algorithm", "human-maintainability", "react-spa", "nextjs-fullstack",
   "node-api", "vue-spa", "python-starter", "go-starter", "mixed-starter",
 ];
-test("policy-only library loading preserves every bundled contract and fixture-independent source hash", () => {
+test("policy-only library loading preserves every bundled contract", () => {
   for (const ns of PACKS) {
     const policy = librarySource(ns)!;
-    const full = librarySource(ns, true)!;
-    const expected = Object.fromEntries(Object.entries(readTree(`packs/${ns}`, true))
-      .filter(([path]) => /^(source\.json$|checks\/|methodologies\/)/.test(path) && !path.includes("/fixtures/") && path.endsWith(".json")));
+    const expected = Object.fromEntries(Object.entries(readTree(`packs/${ns}`, false))
+      .filter(([path]) => /^(source\.json$|checks\/|methodologies\/)/.test(path)));
     expect(policy, ns).toEqual(expected);
     expect(Object.keys(policy).some((path) => path.includes("/fixtures/")), ns).toBe(false);
-    expect(Object.keys(full).some((path) => path.includes("/fixtures/")), ns).toBe(true);
-    expect(sourcesHash([policy]), ns).toBe(sourcesHash([full]));
   }
 });
-const filesOf = (s: Preset["sources"][number]) => s.kind === "builtin" ? BUILTIN : s.kind === "path" ? readTree(s.path, true) : s.kind === "library" ? librarySource(s.ns, true) : null;
+const filesOf = (s: Preset["sources"][number]) => s.kind === "builtin" ? BUILTIN : s.kind === "path" ? readTree(s.path, true) : s.kind === "library" ? librarySource(s.ns) : null;
 const preset = (): Preset => JSON.parse(readFileSync("packs/presets/observe-only.json", "utf8"));
 const compiled = (p: Preset): Lock => {
   const result = compile(JSON.stringify(p), filesOf, VERSIONS);
@@ -56,6 +53,9 @@ const findings = (lock: Lock): Violation[] => {
 
 test.each(PACKS)("library %s: every real pass/fail/trap fixture passes", (ns) => {
   const files = readTree(`packs/${ns}`, true);
+  expect(Object.keys(files).some((path) => path.includes("/fixtures/"))).toBe(true);
+  // The hash of a contract does not depend on the fixtures.
+  expect(sourcesHash([librarySource(ns)!])).toBe(sourcesHash([files]));
   const listed = listChecks(files);
   if ("errors" in listed) throw new Error(listed.errors.join("\n"));
   for (const id of listed.ids) expect(testCheck(files, id, clock).ok).toBe(true);
@@ -301,7 +301,7 @@ test("bundled sources pin their version and content independently of the builtin
 });
 
 test.each(["python", "go"])("invalid %s syntax cannot count as a passing pack fixture", (ns) => {
-  const files = { ...librarySource(ns, true)! };
+  const files = readTree(`packs/${ns}`, true);
   const fixturePath = Object.keys(files).find((path) => path.startsWith("checks/complexity/fn-max-params/fixtures/pass/") && path.endsWith("fixture.json"))!;
   const fixture = JSON.parse(files[fixturePath]!);
   const target = fixturePath.slice(0, -"fixture.json".length) + "files/" + fixture.target;
