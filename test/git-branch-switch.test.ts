@@ -203,3 +203,30 @@ test("the single remote-tracking branch of that name is an existing branch", () 
   expect(ambiguous?.index ?? []).toEqual([]);
   expect((ambiguous?.worktree ?? []).some((path) => slash(path).endsWith("src/a.ts"))).toBe(false);
 });
+
+test("a signed pick, a stash by number and a staged rename name every file they change", () => {
+  const repo = join(area, "change-forms"), preset = join(repo, ".pregate/preset.json"), moved = join(repo, "moved.json");
+  init(repo);
+  const lines = Array.from({ length: 30 }, (_, i) => `line ${i}\n`).join("");
+  put(repo, ".pregate/preset.json", lines);
+  put(repo, "a.txt", "a\n");
+  commitAll(repo, "one");
+  runGit(repo, "checkout", "-qb", "weak");
+  put(repo, ".pregate/preset.json", `${lines}weak\n`);
+  commitAll(repo, "weak");
+  runGit(repo, "checkout", "-q", "main");
+  for (const args of [["cherry-pick", "weak"], ["cherry-pick", "-S", "weak"], ["cherry-pick", "--gpg-sign", "weak"], ["revert", "-S", "weak"]]) {
+    expect(gitChanges(repo, args), args.join(" ")).toEqual({ worktree: [preset], index: [preset] });
+  }
+  put(repo, ".pregate/preset.json", `${lines}stashed\n`);
+  runGit(repo, "stash");
+  put(repo, "a.txt", "b\n");
+  runGit(repo, "stash");
+  for (const args of [["stash", "pop", "1"], ["stash", "apply", "--index", "1"], ["stash", "apply", "stash@{1}"], ["stash", "branch", "again", "1"]]) {
+    expect(gitChanges(repo, args), args.join(" ")).toEqual({ worktree: [preset], index: [preset] });
+  }
+  runGit(repo, "mv", ".pregate/preset.json", "moved.json");
+  for (const args of [["stash"], ["stash", "push", "--staged"], ["checkout", "-f", "main"], ["switch", "-f", "main"]]) {
+    expect(gitChanges(repo, args)?.worktree.sort(), args.join(" ")).toEqual([preset, moved]);
+  }
+}, 60_000);

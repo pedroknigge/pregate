@@ -90,7 +90,7 @@ class Repo {
     return git(this.top, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${rev}^{tree}`])?.trim() || null;
   }
   // Tracked files whose worktree or index content differs from HEAD.
-  dirty(): string[] { return this.names(["diff", "--name-only", "HEAD"]); }
+  dirty(): string[] { return this.names(["diff", "--name-only", "--no-renames", "HEAD"]); }
   between(a: string, b: string): string[] { return this.names(["diff", "--name-only", "--no-renames", a, b, "--"]); }
   untracked(ignored: "no" | "also" | "only", specs: string[] = []): string[] {
     const filter = ignored === "also" ? [] : ignored === "only" ? ["--ignored", "--exclude-standard"] : ["--exclude-standard"];
@@ -214,14 +214,14 @@ function stash(repo: Repo, rest: string[]): Change | null {
   const { flags, operands } = options(args, ["-m", "--message", "--pathspec-from-file"]);
   if (sub === "push" || sub === "save") {
     if (flags.includes("--pathspec-from-file")) return null;
-    const staged = has(flags, "-S", "--staged") ? repo.names(["diff", "--name-only", "--cached", "HEAD"]) : repo.dirty();
+    const staged = has(flags, "-S", "--staged") ? repo.names(["diff", "--name-only", "--no-renames", "--cached", "HEAD"]) : repo.dirty();
     const untracked = has(flags, "-a", "--all") ? repo.untracked("also") : has(flags, "-u", "--include-untracked") ? repo.untracked("no") : [];
     const all = [...staged, ...untracked];
     return { worktree: all, index: staged };
   }
   if (sub === "pop" || sub === "apply" || sub === "branch") {
-    const ref = (sub === "branch" ? operands[1] : operands[0]) ?? "stash@{0}";
-    const commit = repo.commit(ref);
+    const ref = (sub === "branch" ? operands[1] : operands[0]) ?? "0";
+    const commit = repo.commit(/^\d+$/.test(ref) ? `stash@{${ref}}` : ref);   // git reads a plain number as an entry
     if (commit === null) return null;
     const files = repo.between(`${commit}^1`, commit);
     const untracked = repo.commit(`${commit}^3`) === null ? [] : repo.names(["ls-tree", "-r", "--name-only", `${commit}^3`]);
@@ -243,7 +243,8 @@ function clean(repo: Repo, rest: string[]): Change | null {
 
 // Each picked or reverted commit's own changes are applied to the worktree and the index.
 function pick(repo: Repo, rest: string[]): Change | null {
-  const { flags, operands } = options(rest, ["-m", "--mainline", "-X", "--strategy-option", "--strategy", "--cleanup", "-S", "--gpg-sign"]);
+  // `-S` and `--gpg-sign` take their key attached, so the next word is a commit.
+  const { flags, operands } = options(rest, ["-m", "--mainline", "-X", "--strategy-option", "--strategy", "--cleanup"]);
   if (flags.includes("--quit")) return NONE;
   if (flags.some((f) => ["--continue", "--skip", "--abort"].includes(f)) || operands.length === 0) return null;
   const listed = git(repo.top, ["rev-list", "--no-walk", "--end-of-options", ...operands]);
