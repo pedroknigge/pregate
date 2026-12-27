@@ -3,10 +3,12 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { canonical } from "../src/disk.ts";
-import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
+import { WINDOWS } from "../src/platform.ts";
 import { removeTree } from "./remove-tree.ts";
+
+const binary = sharedEngine();
 
 // A harness `!` line: stdin is a pipe, and setsid (detached) leaves no controlling terminal.
 // The release binary cannot be answered by PREGATE_TEST_ANSWER.
@@ -17,8 +19,6 @@ test("a detached approve with piped stdin names the root and command and leaves 
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(join(root, "src/a.ts"), "export const value = 1;\n");
     expect(Bun.spawnSync(["git", "init", "-q", "-b", "main", root]).exitCode).toBe(0);
-    const binary = join(area, ENGINE_FILE);
-    engineAt(binary, false);
     const data = join(area, "data");
     const env: Record<string, string | undefined> = {
       ...process.env, HOME: join(area, "home"), XDG_DATA_HOME: data, XDG_STATE_HOME: join(area, "state"),

@@ -40,9 +40,18 @@ export function engineAt(outfile: string, testApproval = false): void {
   const target = process.platform === "win32" && !outfile.toLowerCase().endsWith(".exe") ? `${outfile}.exe` : outfile;
   mkdirSync(dirname(target), { recursive: true });
   copyFileSync(built(testApproval), target);
+  // macOS scans a new executable before its first run. On a loaded computer that takes longer than the
+  // five seconds that some tests give the engine, so the first run is here and has no deadline.
+  if (process.platform === "darwin") Bun.spawnSync([target, "--version"], { stdout: "ignore", stderr: "ignore" });
 }
 
-// The shared test-approval engine, for a suite that only needs to run one.
+// The shared engine itself, for a suite that only runs it: no copy, and macOS scans it one time for
+// all the suites. A suite that changes the engine or reads its location uses `engineAt`.
+export function sharedEngine(testApproval = false): string {
+  return built(testApproval);
+}
+
+// The engine CI names in its environment, or the shared test-approval engine.
 export function testEngine(): string {
   const env = process.env[COMPILED_ENGINE_ENV];
   if (typeof env === "string" && env.length > 0 && existsSync(env)) return env;

@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { canonical } from "../src/disk.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
 import { removeReleased } from "./remove-tree.ts";
 
 // The front door: one command with no mode flag leaves a new project in advisor. An edit that
@@ -14,11 +13,8 @@ import { removeReleased } from "./remove-tree.ts";
 setDefaultTimeout(60_000);
 
 const area = canonical(mkdtempSync(join(tmpdir(), "pregate-advisor-first-")));
-// The engine's installation tree is protected from agent writes, so it gets a directory of its own.
-const installed = canonical(mkdtempSync(join(tmpdir(), "pregate-advisor-first-engine-")));
-const binary = join(installed, "bin", ENGINE_FILE);
-beforeAll(() => engineAt(binary, true), 120_000);
-afterAll(() => { removeReleased(area); removeReleased(installed); }, 40_000);
+const binary = sharedEngine(true);
+afterAll(() => removeReleased(area), 20_000);
 
 const SOURCES: Record<string, string> = {
   "package.json": '{"name":"shop","type":"module"}\n',

@@ -1,20 +1,19 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { removeTree } from "./remove-tree.ts";
-import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
+import { WINDOWS } from "../src/platform.ts";
 import { canonical } from "../src/disk.ts";
 import { eventName, sha256 } from "../src/state.ts";
 import type { CallEvent } from "../src/types.ts";
 
 setDefaultTimeout(60_000);
 const area = realpathSync(mkdtempSync(join(tmpdir(), "pregate-feedback-")));
-const binary = join(area, "engine", "version", ENGINE_FILE);
+const binary = sharedEngine(true);
 const template = JSON.parse(readFileSync("test/fixtures/report-events.json", "utf8"))[1].event as CallEvent;
-beforeAll(() => engineAt(binary, true));
 afterAll(() => removeTree(area));
 
 function project() {

@@ -509,8 +509,7 @@ jobs:
             Write-Output "Diagnostic exit code: $LASTEXITCODE"
           }
           exit 0
-      - run: bun src/main.ts rules test catalog
-        if: startsWith(matrix.shard, '1/')
+      # The build also runs every fixture of the catalog and of the bundled packs on this platform.
       - name: Windows archive
         if: startsWith(matrix.shard, '1/')
         run: bun run scripts/build.ts windows-x64

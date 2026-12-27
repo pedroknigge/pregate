@@ -1,12 +1,11 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { canonical } from "../src/disk.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
 import type { Proposal } from "../src/proposal.ts";
 import type { Lock, Preset } from "../src/types.ts";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { pathWithoutHarnesses } from "./host-path.ts";
 import { removeTree } from "./remove-tree.ts";
 import { arkConfig, arkFiles } from "./arkgate-fixture.ts";
@@ -14,9 +13,8 @@ import { arkConfig, arkFiles } from "./arkgate-fixture.ts";
 // A release binary: a code on a pipe applies the reviewed proposal. A bare approve still refuses.
 setDefaultTimeout(180_000);
 const area = mkdtempSync(join(tmpdir(), "pregate-arkgate-e2e-"));
-const binary = join(area, ENGINE_FILE);
+const binary = sharedEngine();
 
-beforeAll(() => engineAt(binary, false), 180_000);
 afterAll(() => removeTree(area));
 
 function git(root: string, args: string[]): void {

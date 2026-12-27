@@ -6,13 +6,17 @@ import { analyze, placement } from "./evaluate.ts";
 import { compilePattern } from "./match.ts";
 import { canonical, introduced } from "./ratchet.ts";
 import { equal, validate } from "./schema.ts";
-import type { Check, Clock, Files, Fixture, Form, Grammar, Manifest, Read, RuleLanguage, Violation } from "./types.ts";
+import type { Check, Clock, Files, Fixture, Form, Grammar, Lock, Manifest, Read, RuleLanguage, Violation } from "./types.ts";
 import { grammarOf, languageApplies } from "./languages.ts";
 import { errorIn, parse, type Parsed } from "./ts.ts";
 import { fitnessResult } from "./fitness.ts";
 import { adrTouch } from "./proxy-checks.ts";
 
 interface Case { name: string; fixture: Fixture; tree: Files }   // name: "fail/long-function"; tree: rel to the case
+
+// The one-rule locks of one check, by params and context. Cases with the same ones share the rule object,
+// and so its compiled patterns, as every call of one gate does.
+type Locks = Map<string, Lock>;
 
 const MINIMUM = { pass: 2, fail: 2, trap: 1 };
 
@@ -45,8 +49,9 @@ export function testCheck(files: Files, checkId: string, now: Clock): { ok: bool
   const fail = (problem: string): string => `FAIL ${checkId}: ${problem}`;
   const problems = grammarErrors(check);
   const cases = loadCases(files, dir, problems);
+  const locks: Locks = new Map();
   const lines = [
-    ...problems.map(fail), ...cases.map((c) => runCase(check, checkId, c, now)),
+    ...problems.map(fail), ...cases.map((c) => runCase(check, checkId, c, now, locks)),
     ...coverageErrors(cases, aliasesOf(files, checkId), check).map(fail),
   ];
   return { ok: lines.every((l) => l.startsWith("ok")), lines };
@@ -154,10 +159,10 @@ export function matchedLines(check: Check, fixture: Fixture, tree: Files, now: C
   } catch (e) { return (e as Error).message; }
 }
 
-function runCase(check: Check, checkId: string, c: Case, now: Clock): string {
+function runCase(check: Check, checkId: string, c: Case, now: Clock, locks: Locks = new Map()): string {
   const expected = (c.fixture.expect.violations ?? []).map((v) => ({ line: v.line, measured: v.measured ?? null }))
     .sort((a, b) => a.line - b.line || (a.measured ?? 0) - (b.measured ?? 0));
-  const runs = twoOutcomes(check, checkId, c, now);
+  const runs = twoOutcomes(check, checkId, c, now, locks);
   if (typeof runs === "string") return runs;
   const [first, second] = runs;
   const got = show(first);
@@ -169,9 +174,9 @@ function runCase(check: Check, checkId: string, c: Case, now: Clock): string {
   return `ok   ${checkId} ${c.name} -> ${got}`;
 }
 
-function twoOutcomes(check: Check, checkId: string, c: Case, now: Clock): [Violation[] | Form, Violation[] | Form] | string {
+function twoOutcomes(check: Check, checkId: string, c: Case, now: Clock, locks: Locks): [Violation[] | Form, Violation[] | Form] | string {
   try {
-    return [outcome(check, c, now), outcome(check, c, now)];
+    return [outcome(check, c, now, locks), outcome(check, c, now, locks)];
   } catch (e) {
     return `FAIL ${checkId} ${c.name}: ${(e as Error).message}`;
   }
@@ -179,7 +184,7 @@ function twoOutcomes(check: Check, checkId: string, c: Case, now: Clock): [Viola
 
 // The project of the case: `after` is files/, `before` is files/ with before/ on top. The check's own
 // one-rule lock, ratchet no-new: without a before it is strict (§6.4).
-function outcome(check: Check, c: Case, now: Clock): Violation[] | Form {
+function outcome(check: Check, c: Case, now: Clock, locks: Locks = new Map()): Violation[] | Form {
   const { fixture } = c;
   if (check.impl.kind === "primitive" && (check.impl.primitive === "fitness" || (check.impl.primitive === "node-pin" && fixture.context?.fitness))) {
     const ctx = fixture.context?.fitness, verifier = String(fixture.params.verifier ?? "");
@@ -192,7 +197,9 @@ function outcome(check: Check, c: Case, now: Clock): Violation[] | Form {
   const grammar = grammarOf(fixture.target);
   if (!skipsGrammar(check) && (grammar === null || (grammar === "tsx" ? "typescript" : grammar) !== fixture.language || !languageApplies(check, fixture.target))) throw new Error("Fixture language, target extension and check coverage must agree.");
   const { fitness: _fitness, changed: listed, commits, ...rest } = fixture.context ?? {};
-  const lock = fixtureLock(check, fixture.params, rest);
+  const key = JSON.stringify([fixture.params, rest]);
+  const lock = locks.get(key) ?? fixtureLock(check, fixture.params, rest);
+  locks.set(key, lock);
   const phase = check.phase[0]!;
   const was = before[fixture.target] ?? null;
   const trees: Parsed[] = [];

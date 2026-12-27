@@ -3,7 +3,6 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { dirname, join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import * as disk from "../src/disk.ts";
-import { librarySources } from "../src/library.ts";
 import { PS_MODULES } from "../src/windows-command.ts";
 
 // The release (MULTI-HARNESS MH-32): the catalog must pass `rules test`, then one binary per target,
@@ -167,7 +166,7 @@ function checkSources(): void {
   run([process.execPath, "scripts/invariant-coverage.ts", "--check"]);
   run([process.execPath, "scripts/docs-reference.ts", "--check"]);
   run([process.execPath, "src/main.ts", "rules", "test", "catalog"]);
-  for (const source of librarySources()) run([process.execPath, "src/main.ts", "rules", "test", "--library", source.ns]);
+  run([process.execPath, "scripts/test-library.ts"]);
 }
 
 // The installers, and the checksums of them and of the archive of each target. A missing archive stops here.

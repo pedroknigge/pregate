@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { WINDOWS } from "../src/platform.ts";
 import { VERSIONS } from "../src/versions.ts";
 import { policyFixture } from "./policy-fixtures.ts";
@@ -16,10 +16,9 @@ import { removeTree } from "./remove-tree.ts";
 setDefaultTimeout(300_000);
 
 const area = mkdtempSync(join(tmpdir(), "pregate-ci-vercel-"));
-const binary = join(area, "pregate");
+const binary = sharedEngine(true);
 const EN = "Vercel \u2013 app";
 
-beforeAll(() => engineAt(binary, true));
 afterAll(() => removeTree(area));
 
 test("the compiled binary recognizes Vercel statuses and check runs, with and without Actions", async () => {

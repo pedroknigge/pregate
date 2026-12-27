@@ -1,9 +1,8 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { removeReleased } from "./remove-tree.ts";
 
 // The agent proposes, the engine reports evidence, the human approves one digest: a layer map
@@ -11,8 +10,7 @@ import { removeReleased } from "./remove-tree.ts";
 setDefaultTimeout(60_000);
 
 const area = mkdtempSync(join(tmpdir(), "pregate-proposals-"));
-const binary = join(area, ENGINE_FILE);
-beforeAll(() => engineAt(binary, true), 120_000);
+const binary = sharedEngine(true);
 afterAll(() => removeReleased(area), 20_000);
 
 const SOURCES: Record<string, string> = {

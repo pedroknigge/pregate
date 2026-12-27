@@ -4,13 +4,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { removeReleased } from "./remove-tree.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { BUILTIN, setUpGrammars } from "../src/assets.ts";
 import { compile } from "../src/compile.ts";
 import { VERSIONS, LOCK, PRESET } from "../src/gate.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
 import { errorIn, parse } from "../src/ts.ts";
 import type { Preset } from "../src/types.ts";
+
+const binary = sharedEngine();
 
 const area = mkdtempSync(join(tmpdir(), "pregate-import-type-parser-"));
 beforeAll(setUpGrammars);
@@ -136,7 +137,7 @@ test("a tsx import type query with type arguments stays a type beside JSX", () =
 });
 
 test("production audit and stdin checks accept inline import arrays and reject changed malformed syntax", () => {
-  const root = join(area, "native"), binary = join(area, ENGINE_FILE);
+  const root = join(area, "native");
   mkdirSync(join(root, "src"), { recursive: true }); mkdirSync(join(root, ".pregate"));
   const env = { ...process.env, HOME: join(area, "home"), XDG_DATA_HOME: join(area, "data"), XDG_STATE_HOME: join(area, "state") };
   for (const name of ["HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"] as const) mkdirSync(env[name], { recursive: true });
@@ -150,7 +151,6 @@ test("production audit and stdin checks accept inline import arrays and reject c
     const git = Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: root, stderr: "pipe" });
     if (git.exitCode !== 0) throw new Error(git.stderr.toString());
   }
-  engineAt(binary);
   const invoke = (args: string[], stdin?: string) => Bun.spawnSync([binary, ...args], { cwd: root, env, stdin: stdin === undefined ? "ignore" : Buffer.from(stdin), stdout: "pipe", stderr: "pipe", timeout: 10_000 });
   for (const ext of ["ts", "tsx"]) {
     const path = join(root, `src/markers.${ext}`), baseline = "export const placeholder = 1;\n";
