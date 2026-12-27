@@ -27,7 +27,7 @@ import { policyFixture } from "./policy-fixtures.ts";
 import { proposeContract, readProposal, PENDING_MS } from "../src/approval.ts";
 import { commandOnPath } from "../src/control-file.ts";
 import { proposeBatch } from "../src/proposal.ts";
-import { findings } from "../src/recorded.ts";
+import { findings, judge } from "../src/recorded.ts";
 import { inert, projectUpdateMention } from "../src/admission.ts";
 import { pendingRoot } from "../src/proposal.ts";
 import { issueContent } from "../src/issue.ts";
@@ -959,10 +959,24 @@ test("a missing importer baseline does not halt the turn, and the layer rule sti
   });
 });
 
+test("a clean text is judged without its baseline, and a finding reads it", async () => {
+  const root = repo(), loaded = lockOf(root);
+  if (typeof loaded === "string") throw new Error(loaded);
+  await contractDiagnostic.grammars();
+  const asked: string[] = [];
+  const before = (rel: string): string => { asked.push(rel); return "const a = 1;\n"; };
+  const judged = (after: string) => judge(loaded.lock, "pre", { rel: "src/domain/a.ts", base: "const a = 1;\n", before, after }, () => null, { beforeRead: before });
+  expect(judged("const a = 1;\nconst b = 2;\n")).toMatchObject({ violations: [], form: null });
+  expect(asked).toEqual([]);
+  expect(judged("// @ts-ignore\nconst a = 1;\n").violations).not.toEqual([]);
+  expect(asked).toContain("src/domain/a.ts");
+});
+
 test("first-touch Pre batches its own immutable baseline with discovered dependency baselines", async () => {
   const root = repo();
   put(join(root, "src/domain/value.ts"), "export const value = 1;\n");
-  const before = "import { value } from './value';\nexport const a = value;\n";
+  // The suppression makes the edit compare its count with the "before"; a clean text needs none.
+  const before = "import { value } from './value';\n// @ts-ignore\nexport const a = value;\n";
   put(join(root, "src/domain/a.ts"), before);
   git(root, "add", "."); git(root, "commit", "-qm", "dependency baseline");
   const s = session();
