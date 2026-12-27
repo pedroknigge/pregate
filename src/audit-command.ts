@@ -8,7 +8,7 @@ import { visible } from "./contract.ts";
 import { canonical, findRoot } from "./disk.ts";
 import { tsconfigNotice } from "./resolve.ts";
 import { inScope, slash } from "./paths.ts";
-import { auditExclusionReview, hasGeneratedHeader } from "./exclude-scan.ts";
+import { auditExclusionReview, hasGeneratedHeader, type Seen } from "./exclude-scan.ts";
 import { contractState, grammars } from "./contract-diagnostic.ts";
 import { PRESET, readText } from "./admission.ts";
 import { sha256 } from "./state.ts";
@@ -34,6 +34,8 @@ const HUMAN_RULE_LIMIT = 10;
 const HUMAN_DETAIL_LIMIT = 5;
 type Emit = (record: Record<string, unknown>) => void;
 type AuditReport = Awaited<ReturnType<typeof scan>> & { root: string; elapsedMs: number; fitness: ReturnType<typeof projectFitness> };
+interface AuditSeen extends Seen { plain: Set<string> }
+interface Reuse { lockHash: string; fresh: boolean }
 interface AuditedFile { rel: string; hash: string | null }
 interface AuditRun {
   lock: ReturnType<typeof auditRules>["lock"]; reader: SourceReader; cache: AuditCache; importsOf: ImportMemo;
@@ -141,7 +143,7 @@ function exitLine(r: AuditReport, code: number, strict: boolean): string {
   return `Exit 2: incomplete, not a count of violations: ${why}. The findings above hold for the files that were read. Fix the cause and run again for a complete result.`;
 }
 
-async function scan(root: string, lock: NonNullable<ReturnType<typeof contractState>["lock"]>, seen: { folders: Folders; plain: Set<string> }, reuse: { lockHash: string; fresh: boolean }, emit: Emit | null) {
+async function scan(root: string, lock: NonNullable<ReturnType<typeof contractState>["lock"]>, seen: AuditSeen, reuse: Reuse, emit: Emit | null) {
   const { folders, plain } = seen, inventory = workspacePaths(root, () => true, undefined, folders), selected = auditRules(lock), reader = sourceReader(root, folders, { file: MAX_SOURCE_BYTES, cache: MAX_SOURCE_CACHE_BYTES });
   const cache = openAuditCache(root, sha256(JSON.stringify([EVALUATOR, reuse.lockHash])), reuse.fresh);
   const findings: AuditFinding[] = [], errors: AuditError[] = [], unsupported: string[] = [];
