@@ -1,0 +1,7 @@
+import { test } from "vitest";
+
+process.on("unhandledRejection", () => {});
+
+test("loads", async () => {
+  await import("./server");
+});

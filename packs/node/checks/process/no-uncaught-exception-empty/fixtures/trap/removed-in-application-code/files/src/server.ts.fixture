@@ -1,0 +1,6 @@
+const swallow = (error: unknown) => console.error(error);
+process.on("uncaughtException", swallow);
+
+export function close(): void {
+  process.off("uncaughtException", swallow);
+}

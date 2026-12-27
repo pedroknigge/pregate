@@ -42,6 +42,22 @@
                       "matches": "assertion-arguments"
                     }
                   }
+                },
+                {
+                  "all": [
+                    {
+                      "has": {
+                        "field": "function",
+                        "regex": "\\.exists$"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "kind": "yield_expression",
+                        "regex": "^yield\\s*\\*"
+                      }
+                    }
+                  ]
                 }
               ]
             }
