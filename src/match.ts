@@ -336,8 +336,8 @@ function reachable(t: SourceTree, n: number, candidate: number, stop: Stop, stop
 
 function indexedSiblings(t: SourceTree, n: number, words: number[], forward: boolean): number[] {
   const parent = t.parent[n]! < 0 ? n : t.parent[n]!, possible = new Set<number>();
-  const cutoff = t.children(parent).find((child) => t.end[child]! > t.start[n]!);
-  if (cutoff === undefined) return [];
+  const cutoff = siblingFrom(t, n);
+  if (cutoff < 0) return [];
   for (const word of words) {
     let at = word;
     while (t.parent[at]! >= 0 && t.parent[at] !== parent) at = t.parent[at]!;
@@ -513,8 +513,7 @@ function sibling(inner: Test, forward: boolean, stop: Stop, stops: Stops, s: Sco
     if (stop === "neighbor") {
       if (parent < 0) return null;
       if (forward) return t.next[n]! < t.next[parent]! ? inner(t, t.next[n]!, env, now) : null;
-      let before = -1;
-      for (let at = parent + 1; at < n; at = t.next[at]!) before = at;
+      const before = previousSibling(t, n);
       return before < 0 ? null : inner(t, before, env, now);
     }
     const words = s.indexed && stop === "end" ? boundNodes(t, env, inner) : null;
@@ -585,11 +584,31 @@ function has(inner: Test, field: number | null, stop: Stop, stops: Stops, s: Sco
 }
 
 // ast-grep's next_all/prev_all: the siblings past the parent's first child that ends after this node
-// starts (for the root, past its own first child), nearest first.
-function siblingsPast(t: SourceTree, n: number, forward: boolean): number[] {
-  const all = t.children(t.parent[n]! < 0 ? n : t.parent[n]!);
-  const i = all.findIndex((c) => t.end[c]! > t.start[n]!);
-  return i < 0 ? [] : forward ? all.slice(i + 1) : all.slice(0, i).reverse();
+// starts (for the root, past its own first child), nearest first. One at a time: a file can have
+// thousands of statements, and a rule usually stops at the first.
+function* siblingsPast(t: SourceTree, n: number, forward: boolean): Generator<number> {
+  let at = siblingFrom(t, n);
+  if (at < 0) return;
+  const stop = t.next[t.parent[at]!]!;
+  if (forward) while ((at = t.next[at]!) < stop) yield at;
+  else while ((at = previousSibling(t, at)) >= 0) yield at;
+}
+
+// No child before the node ends after the start of the node, so the search begins at the node.
+function siblingFrom(t: SourceTree, n: number): number {
+  const root = t.parent[n]! < 0, stop = t.next[root ? n : t.parent[n]!]!;
+  let at = root ? n + 1 : n;
+  while (at < stop && t.end[at]! <= t.start[n]!) at = t.next[at]!;
+  return at < stop ? at : -1;
+}
+
+// The node before this one in pre-order is the last leaf of the sibling before it, or the parent.
+function previousSibling(t: SourceTree, n: number): number {
+  const parent = t.parent[n]!;
+  let at = n - 1;
+  if (at <= parent) return -1;
+  while (t.parent[at] !== parent) at = t.parent[at]!;
+  return at;
 }
 
 function fieldId(name: string, s: Scope, at: string): number {

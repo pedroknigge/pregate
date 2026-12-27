@@ -288,54 +288,61 @@ function isValueUse(node: Node): boolean {
 // The declarations that hold an unparsed JSON value at this point of the walk.
 type Taint = Set<number>;
 function boundaryParses(root: Node): Node[] {
-  const hits: Node[] = [];
-  walk(root, new Set(), hits);
-  return hits;
-}
-
-function walk(node: Node, taint: Taint, hits: Node[]): void {
-  if (node.type === "if_statement") {
-    const condition = node.childForFieldName("condition");
-    if (condition) walk(condition, taint, hits);
-    const afterThen: Taint = new Set(taint), afterElse: Taint = new Set(taint);
-    const consequence = node.childForFieldName("consequence");
-    const alternative = node.childForFieldName("alternative");
-    if (consequence) walk(consequence, afterThen, hits);
-    if (alternative) walk(alternative, afterElse, hits);
-    taint.clear();
-    for (const branch of [afterThen, afterElse]) for (const decl of branch) taint.add(decl);
-    return;
-  }
-  if (node.type === "variable_declarator") {
-    const value = node.childForFieldName("value");
-    if (value) walk(value, taint, hits);
-    const tainted = exprTaint(value, taint);
-    mark(taint, node, tainted);
-    const type = node.childForFieldName("type");
-    if (tainted && type && !isUnknownAnnotation(type)) hits.push(node);
-    return;
-  }
-  if (node.type === "assignment_expression") {
-    const right = node.childForFieldName("right");
-    const left = node.childForFieldName("left");
-    if (right) walk(right, taint, hits);
-    if (left?.type === "identifier") {
-      const decl = resolveBinding(left);
-      if (decl) mark(taint, decl, exprTaint(right, taint));
+  const hits: Node[] = [], taint: Taint = new Set();
+  // Only these nodes make, move or use a value, and the walk goes from one to the next in source order.
+  const steps = root.descendantsOfType(["if_statement", "variable_declarator", "assignment_expression", "as_expression"]);
+  const { next } = root.tree;
+  let step = 0, changed = new Map<number, boolean>();   // what the current branch changed, with the value before it
+  const mark = (decl: number, tainted: boolean): void => {
+    if (!changed.has(decl)) changed.set(decl, taint.has(decl));
+    if (tainted) taint.add(decl); else taint.delete(decl);
+  };
+  const walk = (part: Node | null): void => {
+    const end = part ? next[part.id]! : 0;
+    while (step < steps.length && steps[step]!.id < end) {
+      const node = steps[step++]!;
+      if (node.id < part!.id) continue;   // in a part that has no value: the target of an assignment
+      visit(node);
+      while (step < steps.length && steps[step]!.id < next[node.id]!) step++;
     }
-    return;
-  }
-  if (node.type === "as_expression") {
-    const inner = node.namedChildren[0] ?? null;
-    if (inner) walk(inner, taint, hits);
-    if (exprTaint(inner, taint) && !isUnknownOnly(node)) hits.push(node);
-    return;
-  }
-  for (const child of node.namedChildren) walk(child, taint, hits);
-}
-
-function mark(taint: Taint, decl: Node, tainted: boolean): void {
-  if (tainted) taint.add(decl.id); else taint.delete(decl.id);
+  };
+  // The state at the end of the branch, for what it changed. The other branch starts from the same state.
+  const branch = (part: Node | null): Map<number, boolean> => {
+    const outer = changed;
+    changed = new Map();
+    walk(part);
+    const after = new Map([...changed.keys()].map((decl) => [decl, taint.has(decl)]));
+    for (const [decl, before] of changed) if (before) taint.add(decl); else taint.delete(decl);
+    changed = outer;
+    return after;
+  };
+  const visit = (node: Node): void => {
+    if (node.type === "if_statement") {
+      walk(node.childForFieldName("condition"));
+      const branches = [branch(node.childForFieldName("consequence")), branch(node.childForFieldName("alternative"))];
+      for (const decl of new Set(branches.flatMap((after) => [...after.keys()]))) {
+        const before = taint.has(decl);
+        mark(decl, branches.some((after) => after.get(decl) ?? before));
+      }
+    } else if (node.type === "variable_declarator") {
+      const value = node.childForFieldName("value"), type = node.childForFieldName("type");
+      walk(value);
+      const tainted = exprTaint(value, taint);
+      mark(node.id, tainted);
+      if (tainted && type && !isUnknownAnnotation(type)) hits.push(node);
+    } else if (node.type === "assignment_expression") {
+      const right = node.childForFieldName("right"), left = node.childForFieldName("left");
+      walk(right);
+      const decl = left?.type === "identifier" ? resolveBinding(left) : null;
+      if (decl) mark(decl.id, exprTaint(right, taint));
+    } else {
+      const inner = node.namedChildren[0] ?? null;
+      walk(inner);
+      if (exprTaint(inner, taint) && !isUnknownOnly(node)) hits.push(node);
+    }
+  };
+  walk(root);
+  return hits;
 }
 
 function exprTaint(expr: Node | null, taint: Taint): boolean {

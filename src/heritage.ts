@@ -11,7 +11,9 @@ const MAX_FILES = 32;
 
 interface ClassFact { name: string; symbol: string; line: number; parent: { kind: "none" } | { kind: "stop" } | { kind: "name"; name: string } }
 interface Binding { local: string; remote: string; spec: string }
-interface Loaded { classes: ClassFact[]; imports: Binding[] }
+// By name; the first one with a name holds.
+interface Loaded { classes: Map<string, ClassFact>; imports: Map<string, Binding> }
+const EMPTY: Loaded = { classes: new Map(), imports: new Map() };
 interface HeritageHit { symbol: string; line: number; measured: number; own: null }
 
 export function heritageDepths(parsed: Parsed, read: Read): HeritageHit[] {
@@ -22,7 +24,7 @@ export function heritageDepths(parsed: Parsed, read: Read): HeritageHit[] {
   const load = (rel: string): Loaded => {
     const hit = cache.get(rel);
     if (hit) return hit;
-    if (cache.size >= MAX_FILES && rel !== parsed.rel) return { classes: [], imports: [] };
+    if (cache.size >= MAX_FILES && rel !== parsed.rel) return EMPTY;
     if (rel === parsed.rel) {
       const loaded = facts(parsed);
       cache.set(rel, loaded);
@@ -30,9 +32,8 @@ export function heritageDepths(parsed: Parsed, read: Read): HeritageHit[] {
     }
     const text = read(rel);
     if (text === null) {
-      const empty = { classes: [], imports: [] };
-      cache.set(rel, empty);
-      return empty;
+      cache.set(rel, EMPTY);
+      return EMPTY;
     }
     const tree = parse(rel, text);
     try {
@@ -46,28 +47,35 @@ export function heritageDepths(parsed: Parsed, read: Read): HeritageHit[] {
   const depth = (rel: string, name: string, stack: string[]): number => {
     const key = `${rel}\0${name}`;
     if (stack.includes(key) || stack.length >= MAX_HOPS) return 0;
-    const cls = load(rel).classes.find((item) => item.name === name);
+    const cls = load(rel).classes.get(name);
     if (!cls || cls.parent.kind === "none") return 0;
     if (cls.parent.kind === "stop") return 1;
     const next = [...stack, key];
     const parent = cls.parent.name;
-    if (load(rel).classes.some((item) => item.name === parent)) return 1 + depth(rel, parent, next);
-    const bound = load(rel).imports.find((item) => item.local === parent);
+    if (load(rel).classes.has(parent)) return 1 + depth(rel, parent, next);
+    const bound = load(rel).imports.get(parent);
     if (!bound) return 1;
     const to = resolve(rel, bound.spec, rel === parsed.rel ? ts : loadTsPaths(read, rel), read);
     if (typeof to !== "object") return 1;
     const targetGrammar = grammarOf(to.rel);
     if (targetGrammar !== "typescript" && targetGrammar !== "tsx") return 1;
-    return load(to.rel).classes.some((item) => item.name === bound.remote) ? 1 + depth(to.rel, bound.remote, next) : 1;
+    return load(to.rel).classes.has(bound.remote) ? 1 + depth(to.rel, bound.remote, next) : 1;
   };
-  return load(parsed.rel).classes.flatMap((cls) => {
+  // Two classes of one name are both reported, each with the depth of the first.
+  return classFacts(parsed).flatMap((cls) => {
     if (cls.parent.kind === "none") return [];
     return [{ symbol: cls.symbol, line: cls.line, measured: depth(parsed.rel, cls.name, []), own: null }];
   });
 }
 
 function facts(parsed: Parsed): Loaded {
-  return { classes: classFacts(parsed), imports: importBindings(parsed) };
+  return { classes: firstBy(classFacts(parsed), (item) => item.name), imports: firstBy(importBindings(parsed), (item) => item.local) };
+}
+
+function firstBy<T>(items: T[], key: (item: T) => string): Map<string, T> {
+  const found = new Map<string, T>();
+  for (const item of items) if (!found.has(key(item))) found.set(key(item), item);
+  return found;
 }
 
 function classFacts(parsed: Parsed): ClassFact[] {
