@@ -1,19 +1,17 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { removeTree } from "./remove-tree.ts";
 
 // Compiled CLI on a small Next.js tree whose layer map still calls src/app core,
 // which is the saved map behind issue 158.
 setDefaultTimeout(180_000);
 const area = mkdtempSync(join(tmpdir(), "pregate-ca-next-"));
-const binary = join(area, "engine", "version", ENGINE_FILE);
-beforeAll(() => engineAt(binary, true), 180_000);
+const binary = sharedEngine(true);
 afterAll(() => removeTree(area));
 
 const ROUTE = "src/app/api/admin/position-access/external/[kind]/route.ts";

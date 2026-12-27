@@ -42,7 +42,13 @@ export function engineAt(outfile: string, testApproval = false): void {
   copyFileSync(built(testApproval), target);
 }
 
-// The shared test-approval engine, for a suite that only needs to run one.
+// The shared engine itself, for a suite that only runs it: no copy, and macOS scans it one time for
+// all the suites. A suite that changes the engine or reads its location uses `engineAt`.
+export function sharedEngine(testApproval = false): string {
+  return built(testApproval);
+}
+
+// The engine CI names in its environment, or the shared test-approval engine.
 export function testEngine(): string {
   const env = process.env[COMPILED_ENGINE_ENV];
   if (typeof env === "string" && env.length > 0 && existsSync(env)) return env;

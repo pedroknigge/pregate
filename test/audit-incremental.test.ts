@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -8,8 +8,7 @@ import { compile } from "../src/compile.ts";
 import { canonical, evaluationFingerprint } from "../src/disk.ts";
 import { LOCK, PRESET, sourcesOf, VERSIONS } from "../src/gate.ts";
 import { sha256 } from "../src/state.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { policyFixture } from "./policy-fixtures.ts";
 import { fitnessFingerprint } from "../src/fitness-command.ts";
 import { removeTree } from "./remove-tree.ts";
@@ -22,11 +21,9 @@ async function withCleanupAsync<T>(work: () => Promise<T>, cleanup: () => void |
 setDefaultTimeout(60_000);
 
 const base = canonical(mkdtempSync(join(tmpdir(), "pregate-incremental-")));
-const binary = join(base, ENGINE_FILE);
+const binary = sharedEngine();
 const names = ["HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"] as const;
 let saved: Record<string, string | undefined>, root: string, area: string, serial = 0;
-// Compiling the engine takes longer than bun's 5 s hook default on Windows runners.
-beforeAll(() => engineAt(binary), 120_000);
 beforeEach(() => {
   // Canonical forward-slash form, as the engine reports it (join would use \ on Windows).
   area = `${base}/${++serial}`; root = `${area}/repo`;

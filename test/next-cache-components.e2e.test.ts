@@ -1,17 +1,15 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { removeTree } from "./remove-tree.ts";
 
 setDefaultTimeout(120_000);
 const area = mkdtempSync(join(tmpdir(), "pregate-next-cache-"));
-const binary = join(area, "engine", "version", ENGINE_FILE);
-beforeAll(() => engineAt(binary, true), 120_000);
+const binary = sharedEngine(true);
 afterAll(() => removeTree(area));
 
 function releasedCapture<T>(capture: string, descriptors: number[], body: () => T): T {

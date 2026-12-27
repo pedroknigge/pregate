@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
-import { removeTree } from "./remove-tree.ts";
+import { sharedEngine } from "./compiled-engine.ts";
+
+const binary = sharedEngine();
 
 const root = join(import.meta.dir, "..");
 const run = (entry: string, argv: string[]) => {
@@ -24,16 +23,9 @@ test("entry routes normal CLI commands through cli.ts", () => {
 });
 
 test("the compiled engine starts through entry.ts and prints the same version and help", () => {
-  const area = mkdtempSync(join(tmpdir(), "pregate-entry-engine-"));
-  try {
-    const binary = join(area, "engine", "release", process.platform === "win32" ? "pregate.exe" : "pregate");
-    engineAt(binary);
-    for (const argv of [["--version"], ["--help"], ["--help", "--all"], ["status", "--help"], ["no-such-command"]]) {
-      const out = spawnSync(binary, argv, { cwd: root, encoding: "utf8", timeout: 30_000 });
-      const source = run("entry.ts", argv);
-      expect({ status: out.status, stdout: out.stdout, stderr: out.stderr }, argv.join(" ")).toEqual(source);
-    }
-  } finally {
-    removeTree(area);
+  for (const argv of [["--version"], ["--help"], ["--help", "--all"], ["status", "--help"], ["no-such-command"]]) {
+    const out = spawnSync(binary, argv, { cwd: root, encoding: "utf8", timeout: 30_000 });
+    const source = run("entry.ts", argv);
+    expect({ status: out.status, stdout: out.stdout, stderr: out.stderr }, argv.join(" ")).toEqual(source);
   }
 });

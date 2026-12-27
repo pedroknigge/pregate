@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { compile } from "../src/compile.ts";
 import { clock, grammars, VERSIONS } from "../src/gate.ts";
 import { deadGlobLines, deriveLayers, layerEvidence, layerEvidenceLines, detectedScope, detectLayers, detectStack, emptyLayerLines, initialScope, onboardingCard, onboardingPreset, scopeCoverage } from "../src/onboard.ts";
 import type { Files } from "../src/types.ts";
-import { engineAt } from "./compiled-engine.ts";
+import { engineAt, sharedEngine } from "./compiled-engine.ts";
 import { ENGINE_FILE } from "../src/platform.ts";
 import { repoFiles } from "../src/init.ts";
 import { librarySources } from "../src/library.ts";
@@ -23,11 +23,7 @@ import { removeReleased, removeTree } from "./remove-tree.ts";
 // The scenarios isolate project/home state; they can share the unchanged executable.
 // Each case spawns the compiled engine several times; on Windows a spawn costs 0.3-1 s.
 setDefaultTimeout(60_000);
-const executable = mkdtempSync(join(tmpdir(), "pregate-onboard-engine-"));
-const binary = join(executable, ENGINE_FILE);
-// Compiling the engine takes longer than bun's 5 s hook default on Windows runners.
-beforeAll(() => engineAt(binary, true), 120_000);
-afterAll(() => removeTree(executable));
+const binary = sharedEngine(true);
 
 const files: Files = {
   "package.json": '{"dependencies":{"express":"5.0.0"}}',

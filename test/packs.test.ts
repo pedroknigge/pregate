@@ -3,14 +3,15 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { canonical, packCatalog } from "../src/compile.ts";
 import { packTemplate } from "../src/pack-template.ts";
 import { cachedPack, fetchPack, testPack } from "../src/packs.ts";
 import { clock, grammars } from "../src/gate.ts";
 import { sha256 } from "../src/state.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
 import { removeTree } from "./remove-tree.ts";
+
+const binary = sharedEngine(true);
 
 test("a data-only scaffold has real pass, fail and trap coverage", async () => {
   await grammars();
@@ -53,8 +54,6 @@ test("local Git packs pin commit and content, never auto-update, reject corrupti
     expect(cachedPack(first)).toBeNull();
     writeFileSync(cache, tree["source.json"]!);
     expect(cachedPack({ ...first, hash: "a".repeat(64) })).toBeNull();
-    const binary = join(area, ENGINE_FILE);
-    engineAt(binary, true);
     const root = join(area, "repo");
     mkdirSync(root);
     Bun.spawnSync(["git", "init", "-q", root]);
