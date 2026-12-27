@@ -83,7 +83,7 @@ function ruleRequirements(raw: unknown, source: RequirementSource, active: Set<s
       const common = [...sets[0]!].filter((key) => sets.every((set) => set.has(key)));
       for (const key of common) out.groups.push(JSON.parse(key) as string[]);
       const base = branches.filter((b) => b.groups.length > 0);
-      if (base.length > 0) out.groups.push([...new Set(base.flatMap((b) => b.groups[0]!))]);
+      if (base.length > 0) out.groups.push([...new Set(base.flatMap((b) => rarest(b.groups)))]);
       if (branches.some((b) => b.cyclic) && !common.length) out.cyclic = true;
     }
   }
@@ -110,10 +110,11 @@ function regexRequirement(src: string): string[][] | null {
   return branches.length === 1 ? branches[0]! : [branches.flatMap(rarest)];
 }
 
-// The group with the longest words is the one a file is least likely to hold by chance.
+// The group with the longest words is the one a file is least likely to hold by chance. Of two equal
+// ones the last says more: a member after its object, a value after its key.
 function rarest(groups: string[][]): string[] {
   const shortest = (group: string[]) => Math.min(...group.map((word) => word.length));
-  return groups.reduce((best, group) => shortest(group) > shortest(best) ? group : best);
+  return groups.reduce((best, group) => shortest(group) >= shortest(best) ? group : best);
 }
 
 // The end of the regex token at `i`: an escape, a class, a whole group, a count, or one character.

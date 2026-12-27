@@ -47,7 +47,18 @@ function join(dir: string, name: string): string {
   return dir === "" ? name : `${dir}/${name}`;
 }
 
+// Every file of a project asks the same few manifests, so the pins of a text are read once.
+const MANIFEST_PINS = new Map<string, Array<number | null | undefined>>();
 function packagePins(text: string): Array<number | null | undefined> {
+  let pins = MANIFEST_PINS.get(text);
+  if (!pins) {
+    if (MANIFEST_PINS.size >= 512) MANIFEST_PINS.clear();
+    MANIFEST_PINS.set(text, pins = readPins(text));
+  }
+  return pins;
+}
+
+function readPins(text: string): Array<number | null | undefined> {
   let doc: unknown;
   try { doc = JSON.parse(text.replace(/^\uFEFF/, "")); }
   catch (error) {

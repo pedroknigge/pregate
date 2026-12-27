@@ -197,7 +197,7 @@ async function scan(root: string, lock: NonNullable<ReturnType<typeof contractSt
     summary.add(result.findings, result.errors); errors.push(...result.errors);
     if (emit === null) findings.push(...result.findings);
     else emit({ schemaVersion: 1, type: "file", path: rel, hash: file.hash, ...result });
-    if (++evaluated % 8 === 0) Bun.gc(true);
+    if (++evaluated % 64 === 0) Bun.gc(true);
   }
   Bun.gc(true);
   const changedDuringAudit = reader.changed()
@@ -281,7 +281,7 @@ async function analyzeSource({ lock, cache, reader, importsOf }: AuditRun, file:
   if (reused !== null) return reused;
   await grammars();
   const inputs: Record<string, string | null> = Object.create(null);
-  const read: Read = (path) => { const value = reader.read(path); inputs[path] = value === null ? null : sha256(value); return value; };
+  const read: Read = cache === null ? reader.read : (path) => { const value = reader.read(path); inputs[path] = value === null ? null : sha256(value); return value; };
   const result = auditFile(lock, file.rel, file.text, { read, now: () => performance.now(), hash: false }, importsOf);
   if (cache !== null) {
     rememberAnalysis(cache, file.rel, file.hash, inputs, result);

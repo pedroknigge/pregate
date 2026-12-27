@@ -301,10 +301,10 @@ export async function check(root: string, m: CheckMode, format: "agent" | "sarif
       reviews[item.index] = { rel: f.rel, ...review(loaded.lock, phase, f, cachedDisk, before, { changed: diffPaths, commits, list, importsOf }) };
       f.after = null;
     }
-    // WASM tree-sitter wrappers and the pattern tree are short-lived per file; explicit periodic
-    // collection bounds peak RSS in bulk checks without waiting for the young-generation limit.
+    // The columns of a tree are short-lived per file; explicit periodic collection bounds peak RSS
+    // in bulk checks without waiting for the young-generation limit.
     reviewed++;
-    if (grammarOf(f.rel) !== null && ++parsedCount % 8 === 0) Bun.gc(true);
+    if (grammarOf(f.rel) !== null && ++parsedCount % 64 === 0) Bun.gc(true);
   }
   if (cache) saveCheckCache(cache);
   const paths = m.kind === "staged" ? changed(root, ["ls-files", "-z", "--", "."]) ?? [] : [];

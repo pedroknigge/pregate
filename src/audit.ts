@@ -49,6 +49,18 @@ function unreadIn(rel: string, errors: AuditError[]): NonNullable<Host["unread"]
   return () => { if (!errors.some((e) => e.cause === "rule-unreadable")) errors.push({ path: rel, cause: "rule-unreadable", line: null }); };
 }
 
+// The other rules, then the import rules. The same two locks serve every file, so what the evaluator
+// remembers about a lock is made once.
+const RULE_HALVES = new WeakMap<Lock, Lock[]>();
+function ruleHalves(lock: Lock): Lock[] {
+  let halves = RULE_HALVES.get(lock);
+  if (!halves) {
+    halves = [false, true].map((imports) => ({ ...lock, rules: lock.rules.filter((r) => isImportRule(r) === imports) })).filter((half) => half.rules.length > 0);
+    RULE_HALVES.set(lock, halves);
+  }
+  return halves;
+}
+
 function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host, importsOf: ImportMemo): { findings: AuditFinding[]; errors: AuditError[] } {
   try {
     const line = errorIn(parsed, null);
@@ -56,9 +68,7 @@ function auditParsed(lock: Lock, rel: string, parsed: Parsed, host: Host, import
     const findings: AuditFinding[] = [], errors: AuditError[] = [];
     importsOf.remember(parsed);
     // Keep independently established metric/pattern findings even if import resolution fails.
-    for (const imports of [false, true]) {
-      const selected = { ...lock, rules: lock.rules.filter((r) => isImportRule(r) === imports) };
-      if (selected.rules.length === 0) continue;
+    for (const selected of ruleHalves(lock)) {
       const result = analyze(selected, "ci", rel, parsed, { ...host, hash: false, importsOf, unread: unreadIn(rel, errors) });
       if ("cause" in result) errors.push({ ...result, path: rel });
       else for (const v of canonical(result.violations)) {
