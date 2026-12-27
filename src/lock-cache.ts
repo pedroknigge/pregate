@@ -139,10 +139,9 @@ function pathHash(root: string, path: string): string | null {
 function identity(): EmbeddedIdentity {
   if (embedded !== null) return embedded;
   const catalog = require("./embedded.ts") as typeof import("./embedded.ts");
-  const packs = require("./library-assets.ts") as typeof import("./library-assets.ts");
   embedded = {
     builtin: catalog.builtinContentHash(),
-    libraries: packs.libraryContentHashes(),
+    libraries: catalog.libraryContentHashes(),
     compiler: catalog.evaluator(),
   };
   return embedded;
