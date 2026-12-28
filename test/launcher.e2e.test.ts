@@ -1032,6 +1032,26 @@ function gather(data: string): void {
   expect(statSync(join(data, "consent.list")).mtimeMs).toBeGreaterThan(statSync(join(data, "consent")).mtimeMs);
 }
 
+test("a gathered file of other records does not hide an enabled project, nor does a line break in its path", () => {
+  const i = install({ [VERSION]: "echo 'PREGATE DENY reached' >&2; exit 2" }), folder = join(i.data, "consent"), list = join(i.data, "consent.list");
+  const known = join(TMP, "restored"), broken = join(TMP, "line\nbreak");
+  for (const root of [known, broken]) { mkdirSync(root); gitIn(root, "init", "-q"); enable(root, i.data); }
+  for (let n = 0; n < 6; n++) writeFileSync(join(folder, `${H(`restored-${n}`)}.json`), `${JSON.stringify({ root: `/other/${n}`, common: `/other/${n}` })}\n`);
+  const denies = (cwd: string, what: string): void => {
+    for (const sh of SHELLS) expect(run([sh, i.launcher, "hook", "pre", "--harness", "codex"], JSON.stringify({ hook_event_name: "PreToolUse", cwd }), {}, cwd), `${sh} ${what}`).toMatchObject({ code: 2, stderr: "PREGATE DENY reached\n" });
+  };
+  gather(i.data);
+  denies(known, "gathered"); denies(broken, "line break");
+  // A list from before the project was enabled, and a folder with an older time: a backup or a clock that went back.
+  writeFileSync(list, `${JSON.stringify({ root: "/other/0", common: "/other/0" })}\n`);
+  const now = Date.now() / 1000;
+  utimesSync(list, now, now); utimesSync(folder, now - 3_600, now - 3_600);
+  denies(known, "older folder");
+  // The folder of a copy without times: every file is new.
+  utimesSync(folder, now - 5, now - 5); utimesSync(join(i.data, "consent.since"), now, now);
+  denies(known, "copy");
+}, 60_000);
+
 test("hundreds of recorded projects below one checkout do not use the time of the call", () => {
   const top = join(TMP, "above"), i = install({ [VERSION]: "echo 'PREGATE DENY reached' >&2; exit 2" });
   mkdirSync(top); gitIn(top, "init", "-q"); enable(top, i.data);

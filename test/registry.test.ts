@@ -68,6 +68,19 @@ test("the gathered records say what the separate ones say, and only while no rec
   expect(consentedRoots(data)).toEqual(separate.roots);
   expect(consentedPlaces(data)).toEqual(separate.places);
   for (const [path, text] of kept) writeFileSync(path, text);
+  // A backup or a corrected clock can give the folder an older time, and a person can write a record in place.
+  quiet(60); gatherRecords(data);
+  writeFileSync(list, "");
+  quiet(3_600);
+  expect(read()).toEqual(separate);
+  gatherRecords(data);
+  const [path, text] = kept.find(([, text]) => text.includes(slash(on)))!;
+  writeFileSync(path, JSON.stringify({ root: "/other/place", common: "/other/place" }));
+  gatherRecords(data);
+  expect(readFileSync(list, "utf8")).not.toContain(slash(on));
+  writeFileSync(path, text);
+  gatherRecords(data);
+  expect(read()).toEqual(separate);
   // Each change removes the gathered file first: a clock that went back cannot make it count again.
   for (const change of [() => disable(on, data), () => enable(off, data), () => disableProject(gone, data)]) {
     quiet(60); gatherRecords(data);

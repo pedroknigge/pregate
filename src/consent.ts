@@ -320,15 +320,22 @@ const recordLine = (line: string): ConsentRecord | null => consentRecord(() => l
 // A hook asks whether anybody enabled this directory, and opening one file per project of the machine
 // costs more than the rest of the hook. <DATA>/consent.list holds every record, one per line. Its
 // time is the time of the consent directory plus one second, and it counts only while that is so:
-// a record that is added, replaced or removed gives the directory a later time. It is written only
+// a record that is added, replaced or removed gives the directory another time. It is written only
 // when the directory has been quiet for longer, so that a shell that compares whole seconds sees
-// the change too. The launchers read it with `-nt`.
+// the change too. A shell can only ask which file is newer, so <DATA>/consent.since has the time of the
+// directory minus one second: a directory that a backup or a corrected clock made older is not between.
 const QUIET_MS = 3_000;
 const mtime = (path: string): number | null => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? null;
 
 function gathered(data: string): boolean {
-  const list = mtime(join(data, "consent.list")), directory = mtime(join(data, "consent"));
-  return list !== null && directory !== null && Math.abs(list - directory - 1_000) < 1;
+  const [since, directory, list] = ["consent.since", "consent", "consent.list"].map((name) => mtime(join(data, name)));
+  return [[since, directory], [directory, list]].every(([a, b]) => a != null && b != null && Math.abs(b - a - 1_000) < 1);
+}
+
+// A record that a person overwrote in place leaves the time of the directory as it was.
+function overwritten(data: string): boolean {
+  const made = statSync(join(data, "consent.list")).ctimeMs;
+  return recordFiles(data).some((path) => statSync(path).ctimeMs > made);
 }
 
 function recordFiles(data: string): string[] {
@@ -337,7 +344,13 @@ function recordFiles(data: string): string[] {
 }
 
 function records(data: string): (ConsentRecord | null)[] {
-  if (gathered(data)) return readFileSync(join(data, "consent.list"), "utf8").split("\n").filter((line) => line !== "").map(recordLine);
+  if (gathered(data)) {
+    try {
+      return readFileSync(join(data, "consent.list"), "utf8").split("\n").filter((line) => line !== "").map(recordLine);
+    } catch {
+      // fail-closed: a change of a record removes the file, also while this runs. The records are read.
+    }
+  }
   return recordFiles(data).map(recordFile);
 }
 
@@ -352,7 +365,9 @@ export function pruneCalls(data = dataHome()): void {
 
 // Called when a session starts and when a turn ends. A few records are as fast in their own files.
 export function gatherRecords(data = dataHome()): void {
-  if (gathered(data)) return;
+  const list = join(data, "consent.list");
+  if (gathered(data) && !overwritten(data)) return;
+  rmSync(list, { force: true });
   const directory = join(data, "consent"), at = mtime(directory);
   if (at === null || Date.now() - at < QUIET_MS) return;
   const files = recordFiles(data);
@@ -360,11 +375,13 @@ export function gatherRecords(data = dataHome()): void {
   const lines = files.map((file) => readFileSync(file, "utf8").trim());
   // A record that this engine cannot read, or that spans lines, stays where a launcher finds it.
   if (lines.some((line) => line.includes("\n") || recordLine(line) === null)) return;
-  const list = join(data, "consent.list"), ready = `${list}.${process.pid}.tmp`;
+  const ready = `${list}.${process.pid}.tmp`;
   try {
-    writeFileSync(ready, lines.join("\n") + "\n");
-    utimesSync(ready, (at + 1_000) / 1_000, (at + 1_000) / 1_000);
-    if (mtime(directory) === at) renameSync(ready, list);
+    for (const [name, text, time] of [["consent.since", "", at - 1_000], ["consent.list", lines.join("\n") + "\n", at + 1_000]] as const) {
+      writeFileSync(ready, text);
+      utimesSync(ready, time / 1_000, time / 1_000);
+      if (mtime(directory) === at) renameSync(ready, join(data, name));
+    }
   } finally {
     rmSync(ready, { force: true });
   }

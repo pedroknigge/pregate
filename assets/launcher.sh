@@ -60,10 +60,17 @@ proposed() {
 # The consent records: in one file when the engine gathered them (consent.ts, gatherRecords) and none
 # changed since, else in a file each. Opening hundreds of files costs more than the engine does.
 gathered=
-[ -d "$data/consent" ] && [ "$data/consent.list" -nt "$data/consent" ] && gathered=$data/consent.list
+[ -d "$data/consent" ] && [ "$data/consent.list" -nt "$data/consent" ] && [ "$data/consent" -nt "$data/consent.since" ] &&
+  [ -e "$data/consent.since" ] && gathered=$data/consent.list
 among() {
   # By bytes: a path in another encoding must not make the file "binary", which hides its lines.
-  if [ -n "$gathered" ]; then LC_ALL=C grep "$@" "$gathered" 2>/dev/null; else LC_ALL=C grep "$@" "$data/consent/"*.json 2>/dev/null; fi
+  if [ -n "$gathered" ]; then
+    LC_ALL=C grep "$@" "$gathered" 2>/dev/null
+    among_code=$?
+    # A change of a record removes the file, also while this runs.
+    [ $among_code -gt 1 ] || return $among_code
+  fi
+  LC_ALL=C grep "$@" "$data/consent/"*.json 2>/dev/null
 }
 
 # Whether no record can concern this canonical directory: no review and no consent record names it, a
@@ -228,8 +235,8 @@ checkout_enforced() {
     [ -d "$ce_d/.git" ] && [ ! -L "$ce_d/.git" ] || return 2
     ce_g=$(cd "$ce_d/.git" 2>/dev/null && pwd -P) || return 2
   fi
-  case $ce_d in *\\*|*\"*) return 2 ;; esac
-  case $ce_g in *\\*|*\"*) return 2 ;; esac
+  case $ce_d in *\\*|*\"*|*"$nl"*) return 2 ;; esac
+  case $ce_g in *\\*|*\"*|*"$nl"*) return 2 ;; esac
   # zsh aborts a script when a glob matches nothing. An absent proposals directory is that case.
   [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
   case $nl$settled in *"$nl$ce_d$nl"*) [ -n "$ce_below" ] && return 2; return 1 ;; esac
