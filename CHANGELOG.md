@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.36] - 2026-12-27
+
+Patch release that makes each hook call faster, above all on a machine with many projects.
+
 ### Improved
 
 - **Each hook call is faster on a machine with many projects.** Every hook opened the consent record of every project of the machine, some of them more than once. The engine now also keeps all records in one file, which counts only while no record changed. On a Mac with 309 records, an edit in an enabled project went from 70 to 36 ms, a denied edit from 89 to 42 ms, and an edit in a project without Pregate from 89 to 25 ms.
