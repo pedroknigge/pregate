@@ -332,7 +332,16 @@ const mtime = (path: string): number | null => statSync(path, { throwIfNoEntry: 
 function gathered(data: string): boolean {
   const [since, directory, list] = ["consent.since", "consent", "consent.list"].map((name) => mtime(join(data, name)));
   return [[since, directory], [directory, list]].every(([a, b]) => a != null && b != null && Math.abs(b - a - 1_000) < 1)
-    && readFileSync(join(data, "consent.since"), "utf8") === `${recordFiles(data).length}\n`;
+    && textOf(join(data, "consent.since")) === `${recordFiles(data).length}\n`;
+}
+
+function textOf(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    // fail-closed: a gathered file that is absent, or that another user wrote, does not count. The records are read.
+    return null;
+  }
 }
 
 function recordFiles(data: string): string[] {
@@ -341,14 +350,8 @@ function recordFiles(data: string): string[] {
 }
 
 function records(data: string): (ConsentRecord | null)[] {
-  if (gathered(data)) {
-    try {
-      return readFileSync(join(data, "consent.list"), "utf8").split("\n").filter((line) => line !== "").map(recordLine);
-    } catch {
-      // fail-closed: a change of a record removes the file, also while this runs. The records are read.
-    }
-  }
-  return recordFiles(data).map(recordFile);
+  const text = gathered(data) ? textOf(join(data, "consent.list")) : null;
+  return text === null ? recordFiles(data).map(recordFile) : text.split("\n").filter((line) => line !== "").map(recordLine);
 }
 
 // The files of a call whose launcher was killed: they can hold source text. No call lasts an hour.
@@ -365,8 +368,10 @@ export function pruneCalls(data = dataHome()): void {
 export function gatherRecords(data = dataHome()): void {
   const list = join(data, "consent.list"), directory = join(data, "consent"), at = mtime(directory);
   const text = at === null || Date.now() - at < QUIET_MS ? null : joinedRecords(recordFiles(data));
-  if (at === null || text === null) return rmSync(list, { force: true });
-  if (gathered(data) && readFileSync(list, "utf8") === text) return;
+  if (text !== null && gathered(data) && textOf(list) === text) return;
+  // First, so that no old list counts with the new number when a write below fails.
+  rmSync(list, { force: true });
+  if (at === null || text === null) return;
   const ready = `${list}.${crypto.randomUUID()}.tmp`;
   try {
     for (const [name, content, time] of [["consent.since", `${text.split("\n").length - 1}\n`, at - 1_000], ["consent.list", text, at + 1_000]] as const) {

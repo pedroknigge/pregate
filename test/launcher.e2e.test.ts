@@ -1054,6 +1054,13 @@ test("a gathered file of other records does not hide an enabled project, nor doe
   // A backup with the times of its list, copied over the records of today.
   writeFileSync(join(i.data, "consent.since"), "1\n"); utimesSync(join(i.data, "consent.since"), now - 6, now - 6);
   denies(known, "backup");
+  // The engine makes the list again, and its write fails: a file here can have 1 KB at most, as on a full disk.
+  for (let n = 6; n < 40; n++) writeFileSync(join(folder, `${H(`restored-${n}`)}.json`), `${JSON.stringify({ root: `/other/${n}`, common: `/other/${n}` })}\n`);
+  utimesSync(folder, now - 60, now - 60); utimesSync(list, now - 59, now - 59); utimesSync(join(i.data, "consent.since"), now - 61, now - 61);
+  const remake = `import { gatherRecords } from ${JSON.stringify(join(import.meta.dir, "../src/consent.ts"))}; gatherRecords(${JSON.stringify(i.data)});`;
+  expect(Bun.spawnSync(["/bin/sh", "-c", 'ulimit -f 1; exec "$0" -e "$1"', process.execPath, remake], { stdout: "ignore", stderr: "ignore" }).exitCode).not.toBe(0);
+  expect(readFileSync(join(i.data, "consent.since"), "utf8")).toBe(`${readdirSync(folder).length}\n`);
+  denies(known, "failed write");
 }, 60_000);
 
 test("hundreds of recorded projects below one checkout do not use the time of the call", () => {

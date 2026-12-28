@@ -91,6 +91,11 @@ test("the gathered records say what the separate ones say, and only while no rec
   expect(enabled(newest, data)).toBe(true);
   gatherRecords(data);
   expect(readFileSync(list, "utf8")).toContain(slash(newest));
+  // A control file that cannot be read is no reason to fail: the records are read.
+  const all = read();
+  rmSync(join(data, "consent.since")); mkdirSync(join(data, "consent.since")); utimesSync(join(data, "consent.since"), times - 1, times - 1);
+  expect(read()).toEqual(all);
+  rmSync(join(data, "consent.since"), { recursive: true });
   // Each change removes the gathered file first: a clock that went back cannot make it count again.
   for (const change of [() => disable(on, data), () => enable(off, data), () => disableProject(gone, data)]) {
     quiet(60); gatherRecords(data);
