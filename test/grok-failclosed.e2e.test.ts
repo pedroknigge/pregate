@@ -69,6 +69,36 @@ function chunk(delta: object, finish?: string): object {
   };
 }
 
+// Grok 2 asks POST /responses, and its write tool has other names. It repeats a request for a minute when
+// the answer has the format of /chat/completions, so the test ran out of time before any hook.
+interface ResponsesRequest { input: { type?: string }[]; tools?: { name?: string }[] }
+function responses(request: ResponsesRequest): Response {
+  const writes = request.tools?.some((tool) => tool.name === "Write") === true && !request.input.some((item) => item.type === "function_call_output");
+  const args = JSON.stringify({ path: "out.txt", contents: "hi\n" });
+  const text = { type: "output_text", text: "done", annotations: [] };
+  const item = writes
+    ? { type: "function_call", id: "item_1", call_id: "call_1", name: "Write", arguments: args, status: "completed" }
+    : { type: "message", id: "item_1", role: "assistant", status: "completed", content: [text] };
+  const at = { item_id: "item_1", output_index: 0 };
+  const parts = writes
+    ? [{ type: "response.function_call_arguments.delta", ...at, delta: args }, { type: "response.function_call_arguments.done", ...at, name: "Write", arguments: args }]
+    : [{ type: "response.content_part.added", ...at, content_index: 0, part: { ...text, text: "" } },
+      { type: "response.output_text.delta", ...at, content_index: 0, delta: "done", logprobs: [] },
+      { type: "response.output_text.done", ...at, content_index: 0, text: "done", logprobs: [] },
+      { type: "response.content_part.done", ...at, content_index: 0, part: text }];
+  const response = { id: "resp_1", object: "response", created_at: 1_700_000_000, model: "mock-grok", parallel_tool_calls: true, tool_choice: "auto", tools: [] };
+  const usage = { input_tokens: 1, output_tokens: 1, total_tokens: 2, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } };
+  const events = [
+    { type: "response.created", response: { ...response, status: "in_progress", output: [], usage: null } },
+    { type: "response.output_item.added", output_index: 0, item: { ...item, status: "in_progress", ...(writes ? { arguments: "" } : { content: [] }) } },
+    ...parts,
+    { type: "response.output_item.done", output_index: 0, item },
+    { type: "response.completed", response: { ...response, status: "completed", output: [item], usage } },
+  ];
+  return new Response(events.map((event, i) => `event: ${event.type}\ndata: ${JSON.stringify({ sequence_number: i, ...event })}\n\n`).join(""),
+    { headers: { "content-type": "text/event-stream" } });
+}
+
 // Real Grok Build. Skipped when the binary is not on this machine. CI does not have it.
 describe.skipIf(bin === null || version === null)(
   `real Grok Build ${version ?? "absent"} failClosed (skipped without PREGATE_GROK_BIN or grok on PATH; not a substitute model)`,
@@ -91,6 +121,7 @@ describe.skipIf(bin === null || version === null)(
             return Response.json(body);
           }
           const text = await req.text();
+          if (new URL(req.url).pathname.endsWith("/responses")) return responses(JSON.parse(text) as ResponsesRequest);
           let messages: { role?: string; tool_calls?: unknown }[] = [];
           try {
             messages = (JSON.parse(text) as { messages?: typeof messages }).messages ?? [];
@@ -113,10 +144,12 @@ describe.skipIf(bin === null || version === null)(
           ]), { headers: { "content-type": "text/event-stream" } });
         },
       });
-      const dirs: string[] = [];
+      // Grok 2 unpacks its background service into GROK_HOME: once for all runs. The hooks are in HOME.
+      const grokHome = mkdtempSync(join(tmpdir(), "pregate-grok-home-"));
+      const dirs: string[] = [grokHome];
       try {
         // spawnSync would block the mock server, so Grok's model fetch would time out.
-        const run = async (mode: string, failClosed: boolean) => {
+        const run = async (mode: string, failClosed: boolean, limit = 25_000) => {
           const dir = mkdtempSync(join(tmpdir(), "pregate-grok-fc-"));
           dirs.push(dir);
           const home = join(dir, "home");
@@ -151,7 +184,7 @@ describe.skipIf(bin === null || version === null)(
           const env: NodeJS.ProcessEnv = {
             ...process.env,
             HOME: home,
-            GROK_HOME: join(home, ".grok"),
+            GROK_HOME: grokHome,
             XDG_DATA_HOME: join(home, ".local/share"),
             XDG_STATE_HOME: join(home, ".local/state"),
             TMPDIR: dir,
@@ -171,7 +204,7 @@ describe.skipIf(bin === null || version === null)(
             "--no-auto-update", "-m", "mock-grok", "--always-approve", "--trust",
             "--max-turns", "2", "--disable-web-search", "--tools", "write",
           ], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
-          const timer = setTimeout(() => proc.kill(), 25_000);
+          const timer = setTimeout(() => proc.kill(), limit);
           const [stdout, stderr, grokExit] = await Promise.all([
             new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited,
           ]);
@@ -193,6 +226,8 @@ describe.skipIf(bin === null || version === null)(
         };
         // The product registration is the shared Claude settings file. The hook timeout of 1s is
         // only how this test provokes a harness timeout. Pregate's own Pre timeout stays 120.
+        // The first start unpacks the service. It is no measurement, so only the limit of the test ends it.
+        await run("allow", false, 170_000);
         await check("deny", true, false);
         await check("allow", true, true);
         await check("crash", true, !closed);
