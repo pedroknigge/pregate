@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { canonical, findRoot, samePlace, writeAtomic } from "./disk.ts";
 import { git } from "./git.ts";
@@ -81,7 +81,10 @@ let hereStamp = "";
 // Bumped when this process writes a record, so a same-millisecond replace cannot reuse the old flags.
 let consentGeneration = 0;
 
-function forgetConsent(): void {
+function forgetConsent(data: string): void {
+  // A record is about to change. The gathered file goes first, so that the change also counts when the
+  // clock went back and the folder gets an earlier time.
+  rmSync(join(data, "consent.list"), { force: true });
   consentGeneration += 1;
   flagStamp = "";
   flagCache.clear();
@@ -120,11 +123,8 @@ function consentFlags(root: string, data: string): ConsentFlags {
   const cached = flagCache.get(key);
   if (cached !== undefined) return cached;
   const common = commonDir(root);
-  const directory = join(data, "consent");
-  const names = existsSync(directory) ? readdirSync(directory).filter((name) => name.endsWith(".json")) : [];
   const flags = { worktree: false, project: false, enabled: false, named: false };
-  for (const name of names) {
-    const record = consentRecord(join(directory, name));
+  for (const record of records(data)) {
     if (record === null) continue;
     if (typeof record.root === "string" && samePlace(record.root, here)) {
       if (record.disabled === true) flags.worktree = true;
@@ -248,7 +248,7 @@ function checkoutOf(dir: string): string | null {
 }
 
 export function enable(root: string, data = dataHome()): void {
-  forgetConsent();
+  forgetConsent(data);
   const common = commonDir(root);
   const path = file(root, data);
   mkdirSync(dirname(path), { recursive: true });
@@ -259,10 +259,10 @@ export function enable(root: string, data = dataHome()): void {
 // This checkout, and the repository consent other worktrees were inheriting. A worktree enabled by
 // name keeps its own record. A project-level disable record is left in place.
 export function disable(root: string, data = dataHome()): void {
-  forgetConsent();
+  forgetConsent(data);
   const common = commonDir(root);
   const repo = repoFile(common, data);
-  const record = existsSync(repo) ? consentRecord(repo) : null;
+  const record = existsSync(repo) ? recordFile(repo) : null;
   if (record === null || record.disabled !== true) rmSync(repo, { force: true });
   const path = file(root, data);
   mkdirSync(dirname(path), { recursive: true });
@@ -271,7 +271,7 @@ export function disable(root: string, data = dataHome()): void {
 
 // The whole repository. Every worktree stops, including one that was enabled by name.
 export function disableProject(root: string, data = dataHome()): void {
-  forgetConsent();
+  forgetConsent(data);
   const common = commonDir(root);
   const path = repoFile(common, data);
   mkdirSync(dirname(path), { recursive: true });
@@ -281,11 +281,8 @@ export function disableProject(root: string, data = dataHome()): void {
 // This machine's registry of projects a human enabled or disabled by name, from their consent
 // records. Repository-wide records name no root; a record whose project lost its preset is skipped.
 export function consentedRoots(data = dataHome()): { root: string; enabled: boolean }[] {
-  const directory = join(data, "consent");
-  if (!existsSync(directory)) return [];
   const found = new Map<string, boolean>();
-  for (const name of readdirSync(directory).filter((n) => n.endsWith(".json"))) {
-    const record = consentRecord(join(directory, name));
+  for (const record of records(data)) {
     if (record === null || typeof record.root !== "string" || !existsSync(join(record.root, ".pregate/preset.json"))) continue;
     found.set(canonical(record.root), record.disabled !== true);
   }
@@ -296,25 +293,103 @@ export function consentedRoots(data = dataHome()): { root: string; enabled: bool
 // preset: whatever a hook may still gate through a record, including worktrees that only inherit
 // repository consent. Engine pruning keeps what any of them pins.
 export function consentedPlaces(data = dataHome()): { roots: string[]; repos: string[] } {
-  const directory = join(data, "consent");
   const roots = new Set<string>(), repos = new Set<string>();
-  const names = existsSync(directory) ? readdirSync(directory).filter((n) => n.endsWith(".json")) : [];
   const present = (value: unknown): string[] => (typeof value === "string" && existsSync(value) ? [canonical(value)] : []);
-  for (const name of names) {
-    const record = consentRecord(join(directory, name));
+  for (const record of records(data)) {
     present(record?.root).forEach((root) => roots.add(root));
     [record?.repo, record?.common].flatMap(present).forEach((repo) => repos.add(repo));
   }
   return { roots: [...roots].sort(), repos: [...repos].sort() };
 }
 
-function consentRecord(path: string): { root?: unknown; disabled?: unknown; repo?: unknown; common?: unknown } | null {
+interface ConsentRecord { root?: unknown; disabled?: unknown; repo?: unknown; common?: unknown }
+
+function consentRecord(text: () => string): ConsentRecord | null {
   try {
-    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    const value: unknown = JSON.parse(text());
     return typeof value === "object" && value !== null ? value : null;
   } catch {
     return null;   // a damaged record is not a registered project; its consent is checked on use
   }
+}
+
+const recordFile = (path: string): ConsentRecord | null => consentRecord(() => readFileSync(path, "utf8"));
+const recordLine = (line: string): ConsentRecord | null => consentRecord(() => line);
+
+// ── All records in one file ──────────────────────────────────────────────────────────
+// A hook asks whether anybody enabled this directory, and opening one file per project of the machine
+// costs more than the rest of the hook. <DATA>/consent.list holds every record, one per line. Its
+// time is the time of the consent directory plus one second, and it counts only while that is so:
+// a record that is added, replaced or removed gives the directory another time. It is written only
+// when the directory has been quiet for longer, so that a shell that compares whole seconds sees
+// the change too. A shell can only ask which file is newer, so <DATA>/consent.since has the time of the
+// directory minus one second: a directory that a backup or a corrected clock made older is not between.
+const QUIET_MS = 3_000;
+const mtime = (path: string): number | null => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? null;
+
+// A backup that is copied back over newer records brings the three times back together, so the number of
+// records, which <DATA>/consent.since holds, must agree too.
+function gathered(data: string): boolean {
+  const [since, directory, list] = ["consent.since", "consent", "consent.list"].map((name) => mtime(join(data, name)));
+  return [[since, directory], [directory, list]].every(([a, b]) => a != null && b != null && Math.abs(b - a - 1_000) < 1)
+    && textOf(join(data, "consent.since")) === `${recordFiles(data).length}\n`;
+}
+
+function textOf(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    // fail-closed: a gathered file that is absent, or that another user wrote, does not count. The records are read.
+    return null;
+  }
+}
+
+function recordFiles(data: string): string[] {
+  const directory = join(data, "consent");
+  return existsSync(directory) ? readdirSync(directory).filter((name) => name.endsWith(".json")).map((name) => join(directory, name)) : [];
+}
+
+function records(data: string): (ConsentRecord | null)[] {
+  const text = gathered(data) ? textOf(join(data, "consent.list")) : null;
+  return text === null ? recordFiles(data).map(recordFile) : text.split("\n").filter((line) => line !== "").map(recordLine);
+}
+
+// The files of a call whose launcher was killed: they can hold source text. No call lasts an hour.
+export function pruneCalls(data = dataHome()): void {
+  const run = join(data, "run");
+  for (const name of existsSync(run) ? readdirSync(run) : []) {
+    const path = join(run, name), stat = statSync(path, { throwIfNoEntry: false });
+    if (stat?.isFile() && Date.now() - stat.mtimeMs > 3_600_000) rmSync(path, { force: true });
+  }
+}
+
+// Called when a session starts and when a turn ends. It reads each record, so a list that differs from
+// them for any reason, such as a record that a person wrote in place, does not outlive the turn.
+export function gatherRecords(data = dataHome()): void {
+  const list = join(data, "consent.list"), directory = join(data, "consent"), at = mtime(directory);
+  const text = at === null || Date.now() - at < QUIET_MS ? null : joinedRecords(recordFiles(data));
+  if (text !== null && gathered(data) && textOf(list) === text) return;
+  // First, so that no old list counts with the new number when a write below fails.
+  rmSync(list, { force: true });
+  if (at === null || text === null) return;
+  const ready = `${list}.${crypto.randomUUID()}.tmp`;
+  try {
+    for (const [name, content, time] of [["consent.since", `${text.split("\n").length - 1}\n`, at - 1_000], ["consent.list", text, at + 1_000]] as const) {
+      writeFileSync(ready, content);
+      utimesSync(ready, time / 1_000, time / 1_000);
+      if (mtime(directory) === at) renameSync(ready, join(data, name));
+    }
+  } finally {
+    rmSync(ready, { force: true });
+  }
+}
+
+// Null for a few records, which are as fast in their own files, and when one cannot be read by this
+// engine or spans lines: it stays where a launcher finds it.
+function joinedRecords(files: string[]): string | null {
+  if (files.length <= 4) return null;
+  const lines = files.map((file) => readFileSync(file, "utf8").trim());
+  return lines.some((line) => line.includes("\n") || recordLine(line) === null) ? null : lines.join("\n") + "\n";
 }
 
 export function status(root: string | null): string {

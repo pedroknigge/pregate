@@ -19,16 +19,31 @@ data=${self%/*/*}
 
 nl='
 '
-# Whether a review waits for this directory. A proposal file is named after its root: the first 12
-# hex digits of the SHA-256 of the path. One lookup answers, so the reviews of other projects, about
-# 1 MB each, are never read. Without a hash tool the content decides, as before.
-pr_any=
+# Whether a review waits for this directory. A review starts with its root, so the first 4 KB of a few
+# reviews name them all: one read for the whole call, and the 1 MB of each is never read. With more
+# than 20, or a root that is not found there, the file name answers, one process for each directory:
+# the first 12 hex digits of the SHA-256 of the path. Without a hash tool the content decides.
+pr_any= pr_roots=
 proposed() {
   if [ -z "$pr_any" ]; then
-    pr_any=no
-    [ -d "$data/proposals" ] && for pr_file in "$data/proposals/"*.json; do [ -f "$pr_file" ] && pr_any=yes; break; done
+    pr_any=no pr_n=0
+    [ -d "$data/proposals" ] && for pr_file in "$data/proposals/"*.json; do
+      [ -f "$pr_file" ] || break
+      pr_any=yes
+      case $pr_file in */batch.json) ;; *) pr_n=$((pr_n + 1)) ;; esac
+      [ "$pr_n" -le 20 ] || break
+    done
+    if [ "$pr_any" = yes ] && [ "$pr_n" -le 20 ]; then
+      pr_roots=$(LC_ALL=C head -c 4096 "$data/proposals/"*.json 2>/dev/null | LC_ALL=C awk '
+        index($0, "{\"root\":\"") == 1 { r = substr($0, 10); i = index(r, "\""); r = substr(r, 1, i - 1); if (i && !index(r, "\\")) { print r; n++ } }
+        END { print n + 0 }')
+      [ "${pr_roots##*"$nl"}" = "$pr_n" ] && pr_any=listed
+    fi
   fi
-  [ "$pr_any" = yes ] || return 1
+  case $pr_any in
+    no) return 1 ;;
+    listed) case $nl$pr_roots in *"$nl$1$nl"*) return 0 ;; *) return 1 ;; esac ;;
+  esac
   pr_key=
   if [ -x /sbin/sha256sum ]; then pr_key=$(printf '%s' "$1" | /sbin/sha256sum 2>/dev/null)
   elif [ -x /usr/bin/sha256sum ]; then pr_key=$(printf '%s' "$1" | /usr/bin/sha256sum 2>/dev/null)
@@ -42,15 +57,41 @@ proposed() {
   grep -qF "\"root\":\"$pr_root\"," "$data/proposals/"*.json 2>/dev/null
 }
 
+# The consent records: in one file when the engine gathered them (consent.ts, gatherRecords) and none
+# changed since, else in a file each. Opening hundreds of files costs more than the engine does. The
+# number of the records must agree too: a backup that is copied back brings its own times with it.
+counted() {
+  [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
+  IFS= read -r count <"$data/consent.since" || return 1
+  set -- "$data/consent/"*.json
+  [ "$#" = "$count" ]
+}
+gathered=
+[ -d "$data/consent" ] && [ "$data/consent.list" -nt "$data/consent" ] && [ "$data/consent" -nt "$data/consent.since" ] &&
+  [ -r "$data/consent.since" ] && counted && gathered=$data/consent.list
+among() {
+  # By bytes: a path in another encoding must not make the file "binary", which hides its lines.
+  if [ -n "$gathered" ]; then
+    LC_ALL=C grep "$@" "$gathered" 2>/dev/null
+    among_code=$?
+    # A change of a record removes the file, also while this runs.
+    [ $among_code -gt 1 ] || return $among_code
+  fi
+  LC_ALL=C grep "$@" "$data/consent/"*.json 2>/dev/null
+}
+
 # Whether no record can concern this canonical directory: no review and no consent record names it, a
 # parent up to the checkout, or the checkout's repository. One grep over the consent records and no
 # git. Anything unusual (a quoted path, Git overrides, an unreadable pointer) is not settled here.
-settled=
+# `barren` holds the settled directories that no record names anything below: a directory inside one,
+# of the same checkout, needs no search.
+settled= barren=
 unrecorded() {
   case $nl$settled in *"$nl$1$nl"*) return 0 ;; esac
   [ -z "${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] || return 1
-  un_d=$1 un_list=
+  un_d=$1 un_list= un_known=
   while [ "${un_d#/}" != "$un_d" ]; do
+    case $nl$settled in *"$nl$un_d$nl"*) un_known=$un_d; break ;; esac
     case $un_d in *\\*|*\"*|*"$nl"*) return 1 ;; esac
     proposed "$un_d" && return 1
     un_list="$un_list${un_list:+$nl}\"root\":\"$un_d\""
@@ -75,12 +116,18 @@ unrecorded() {
     un_d=${un_d%/*}
   done
   [ -n "$un_list" ] || return 1
-  grep -qF "$un_list" "$data/consent/"*.json 2>/dev/null && return 1
+  if [ -n "$un_known" ]; then
+    case $nl$barren in *"$nl$un_known$nl"*) settled=$settled$1$nl barren=$barren$1$nl; return 0 ;; esac
+  fi
+  un_hit=$(among -hF "$un_list$nl\"root\":\"${1%/}/")
+  if [ $? -gt 1 ]; then for un_file in "$data/consent/"*.json; do [ -f "$un_file" ] && return 1; break; done; fi
+  if [ -z "$un_hit" ]; then barren=$barren$1$nl; else among -qF "$un_list" && return 1; fi
   settled=$settled$1$nl
   return 0
 }
 
 has_consent() {
+  [ -z "$gathered" ] || return 0
   for record in "$data/consent/"*.json; do [ -f "$record" ] && return 0; done
   for record in "$data/proposals/"*.json; do [ -f "$record" ] && return 0; done
   return 1
@@ -100,17 +147,17 @@ consented() {
     fi
     r=$(printf '%s' "$d" | sed 's/\\/\\\\/g;s/"/\\"/g')
     g=$(printf '%s' "$g" | sed 's/\\/\\\\/g;s/"/\\"/g')
-    records=$(grep -hF "\"root\":\"$r\"," "$data/consent/"*.json 2>/dev/null)
+    records=$(among -hF "\"root\":\"$r\",")
     # An unavailable Git identity does not hide a consenting root when the engine fails.
     if [ -n "$records" ]; then
       # A worktree disable, and a project disable, are not enforced. The project record can sit
       # beside an older worktree enable record; disable wins, so a crash here must not block.
       printf '%s' "$records" | grep -qF '"disabled":true' && return 1
-      grep -hF "\"repo\":\"$g\"" "$data/consent/"*.json 2>/dev/null | grep -qF '"disabled":true' && return 1
+      among -hF "\"repo\":\"$g\"" | grep -qF '"disabled":true' && return 1
       { [ -n "$unknown" ] || printf '%s' "$records" | grep -qF "\"common\":\"$g\""; } && return 0
     fi
     # Repository consent covers every worktree top of that repository.
-    [ -z "$unknown" ] && [ -e "$d/.git" ] && [ "$g" != "$r" ] && grep -qF "{\"repo\":\"$g\"}" "$data/consent/"*.json 2>/dev/null && return 0
+    [ -z "$unknown" ] && [ -e "$d/.git" ] && [ "$g" != "$r" ] && among -qF "{\"repo\":\"$g\"}" && return 0
     # An initial review has no consent record. The engine validates proposal expiry; if the engine
     # is unavailable, protect the review conservatively until its stored candidate is removed.
     proposed "$d" && return 0
@@ -124,59 +171,46 @@ consented() {
 ce_take() {
   case $1 in
     *"\"root\":\"$ce_d\""*)
+      ce_seen=1
       case $1 in *'"disabled":true'*) ce_root_off=1 ;; esac
       case $1 in *"\"common\":\"$ce_g\""*) ce_root_on=1 ;; esac
       ;;
   esac
   case $1 in
     *"\"repo\":\"$ce_g\""*)
+      ce_seen=1
       case $1 in *'"disabled":true'*) ce_project_off=1 ;; *) ce_repo_on=1 ;; esac
       ;;
   esac
 }
 
 # A handful of records is read in the shell: that is the timed hook, and it starts no process.
-# A long directory (the e2e suite enables a repo per test) is one awk. Under bash that starts at 40
-# records: below that, its own reads of those files are cheaper than a process. Opening each file from dash, or walking
-# the lines in bash, costs more than the supervision budget.
+# Gathered records and a long directory (the e2e suite enables a repo per test) are one search. Under
+# bash a directory is long from 40 records: below that, its own reads of those files are cheaper than a
+# process. Opening each file from dash costs more than the supervision budget.
 ce_scan() {
   [ -d "$1" ] || return 0
   ce_n=0
-  for ce_record in "$1"/*.json; do
+  [ -n "$gathered" ] || for ce_record in "$1"/*.json; do
     [ -f "$ce_record" ] || return 0
     ce_n=$((ce_n + 1))
     [ "$ce_n" -gt 40 ] && break
   done
-  # A machine with many projects: one search settles a directory that nobody enabled.
-  [ "$ce_n" -gt 40 ] && unrecorded "$ce_d" && return 0
-  if [ "$ce_n" -gt 40 ] || { [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; }; then
-    # One process, and the last line counts even without a newline. A disable record that
-    # sorts last must still win, or a crash there blocks.
-    ce_flags=$(awk -v d="$ce_d" -v g="$ce_g" '
-      {
-        line = $0
-        if (index(line, "\"root\":\"" d "\"")) {
-          if (index(line, "\"disabled\":true")) roff = 1
-          if (index(line, "\"common\":\"" g "\"")) ron = 1
-        }
-        if (index(line, "\"repo\":\"" g "\"")) {
-          if (index(line, "\"disabled\":true")) poff = 1
-          else pon = 1
-        }
-      }
-      END { printf "%d %d %d %d\n", roff+0, poff+0, ron+0, pon+0 }
-    ' "$1"/*.json) || return 0
-    ce_roff=${ce_flags%% *}
-    ce_rest=${ce_flags#* }
-    ce_poff=${ce_rest%% *}
-    ce_rest=${ce_rest#* }
-    ce_ron=${ce_rest%% *}
-    ce_rest=${ce_rest#* }
-    ce_pon=${ce_rest%% *}
-    [ "$ce_roff" = 1 ] && ce_root_off=1
-    [ "$ce_poff" = 1 ] && ce_project_off=1
-    [ "$ce_ron" = 1 ] && ce_root_on=1
-    [ "$ce_pon" = 1 ] && ce_repo_on=1
+  if [ -n "$gathered" ] || [ "$ce_n" -gt 40 ] || { [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; }; then
+    # Only the records of this checkout, one or two lines: hundreds of them can name a folder below it,
+    # and a shell walks lines in quadratic time. The last line counts without a final newline too. A
+    # disable record that sorts last must still win, or a crash there blocks.
+    ce_rest=$(among -hF "\"root\":\"$ce_d\"$nl\"repo\":\"$ce_g\"")
+    [ $? -le 1 ] || return 0
+    ce_seen=
+    while [ -n "$ce_rest" ]; do
+      ce_take "${ce_rest%%"$nl"*}"
+      case $ce_rest in *"$nl"*) ce_rest=${ce_rest#*"$nl"} ;; *) ce_rest= ;; esac
+    done
+    # This is the whole answer for a checkout that nobody enabled.
+    if [ -z "$ce_seen${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] && ! proposed "$ce_d"; then
+      settled=$settled$ce_d$nl
+    fi
     return 0
   fi
   for ce_record in "$1"/*.json; do
@@ -188,24 +222,40 @@ ce_scan() {
 
 # 0 = enforced, 1 = not enforced, 2 = unsure (the caller uses consented, which starts git).
 # A real directory `.git` whose path needs no JSON escaping is answered in the shell: no git,
-# grep, or sed, while the directory stays small. That is the timed hook. A worktree, a parent
-# walk, a quoted path, and an unknown git stay with consented(). A settled "no" does not.
+# grep, or sed, while the directory stays small. That is the timed hook. For a directory below it, a
+# "yes" of the checkout counts when no record names a directory between them. A worktree, any other
+# answer below a checkout, a quoted path, and an unknown git stay with consented(). A settled "no" of
+# the checkout itself does not.
 checkout_enforced() {
+  ce_below=
   if [ "$1" = "$PWD" ] && [ -d "$PWD/.git" ] && [ ! -L "$PWD" ] && [ ! -L "$PWD/.git" ]; then
     ce_d=$PWD
     ce_g=$PWD/.git
   else
     ce_d=$(cd "$1" 2>/dev/null && pwd -P) || return 2
+    while [ ! -e "$ce_d/.git" ] && [ ! -L "$ce_d/.git" ]; do
+      case $ce_d in *\\*|*\"*|*"$nl"*) return 2 ;; esac
+      ce_below="$ce_below${ce_below:+$nl}\"root\":\"$ce_d\""
+      ce_d=${ce_d%/*}
+      [ -n "$ce_d" ] || return 2
+    done
     [ -d "$ce_d/.git" ] && [ ! -L "$ce_d/.git" ] || return 2
     ce_g=$(cd "$ce_d/.git" 2>/dev/null && pwd -P) || return 2
   fi
-  case $ce_d in *\\*|*\"*) return 2 ;; esac
-  case $ce_g in *\\*|*\"*) return 2 ;; esac
+  case $ce_d in *\\*|*\"*|*"$nl"*) return 2 ;; esac
+  case $ce_g in *\\*|*\"*|*"$nl"*) return 2 ;; esac
   # zsh aborts a script when a glob matches nothing. An absent proposals directory is that case.
   [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
-  case $nl$settled in *"$nl$ce_d$nl"*) return 1 ;; esac
+  case $nl$settled in *"$nl$ce_d$nl"*) [ -n "$ce_below" ] && return 2; return 1 ;; esac
   ce_root_off=; ce_project_off=; ce_root_on=; ce_repo_on=
   ce_scan "$data/consent"
+  if [ -n "$ce_below" ]; then
+    [ -z "${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] || return 2
+    [ -z "$ce_project_off$ce_root_off" ] && [ -n "$ce_root_on$ce_repo_on" ] || return 2
+    among -qF "$ce_below"
+    [ $? -eq 1 ] && return 0
+    return 2
+  fi
   if [ -n "$ce_project_off" ] || [ -n "$ce_root_off" ]; then return 1; fi
   if [ -n "$ce_root_on" ] || [ -n "$ce_repo_on" ]; then return 0; fi
   return 2
@@ -268,8 +318,8 @@ fail_closed() {
   for candidate in "${CLAUDE_PROJECT_DIR:-}" "${CURSOR_PROJECT_DIR:-}" "${GROK_WORKSPACE_ROOT:-}" "$PWD"; do
     consented "$candidate" && active=1 && active_dir=$candidate && break
   done
-  if [ -z "$active" ] && [ -f "$tmp/in" ]; then
-    candidate=$(sed -n 's/.*"workspacePaths":\["\([^"\\]*\)".*/\1/p' "$tmp/in")
+  if [ -z "$active" ] && [ -f "${tmp}in" ]; then
+    candidate=$(sed -n 's/.*"workspacePaths":\["\([^"\\]*\)".*/\1/p' "${tmp}in")
     consented "$candidate" && active=1 && active_dir=$candidate
   fi
   # An engine redirects only for a root with an approved lock: the call is a project's, also when
@@ -286,7 +336,7 @@ fail_closed() {
   case $event in
   stop)
     [ -n "$claude" ] || exit 0
-    if grep -q '"stop_hook_active" *: *true' "$tmp/in"; then
+    if grep -q '"stop_hook_active" *: *true' "${tmp}in"; then
       printf '{"systemMessage":"PREGATE could not verify this turn: %s. %s"}\n' "$2" "$hint"
       exit 0
     fi
@@ -362,26 +412,26 @@ checkpoint_only() {
     *) return 1 ;;
     esac
     checkpoint_bytes=$((checkpoint_bytes + ${#checkpoint_line} + 1))
-  done <"$tmp/err"
+  done <"${tmp}err"
   # Count only successful reads with LF; NUL truncation and unterminated bytes fall back.
   [ -z "$checkpoint_line" ] && [ "$checkpoint_bytes" -eq "$1" ]
 }
 
-# The engine writes its progress to fd 5 ($tmp/trace) so a clean stderr needs no filtering; an
+# The engine writes its progress to fd 5 (${tmp}trace) so a clean stderr needs no filtering; an
 # engine pinned by an older lock still writes it to stderr, which clean mode separates.
 progress_output() {
-  src=$tmp/err
-  [ "$1" != clean ] && [ -s "$tmp/trace" ] && src=$tmp/trace
+  src=${tmp}err
+  [ "$1" != clean ] && [ -s "${tmp}trace" ] && src=${tmp}trace
   [ -f "$src" ] || return
   bytes=0
   if [ "$1" = clean ]; then
-    bytes=$(wc -c <"$tmp/err") || return
+    bytes=$(wc -c <"${tmp}err") || return
     checkpoint_only "$bytes" && return
-    : >"$tmp/progress-select" || return
+    : >"${tmp}progress-select" || return
   fi
   # Classify a same-length copy; NUL is never a valid protocol character.
-  LC_ALL=C tr '\000' '?' <"$src" >"$tmp/progress" || return
-  LC_ALL=C awk -v mode="$1" -v bytes="$bytes" -v select="$tmp/progress-select" -v tail="$tmp/progress-tail" '
+  LC_ALL=C tr '\000' '?' <"$src" >"${tmp}progress" || return
+  LC_ALL=C awk -v mode="$1" -v bytes="$bytes" -v select="${tmp}progress-select" -v tail="${tmp}progress-tail" '
     function rule(id) { return length(id) <= 256 && id ~ /^[a-z][a-z0-9-]*\/[A-Za-z][A-Za-z0-9-]*(\/[a-z][a-z0-9-]*)?$/ }
     function consume(line, id, value) {
       if (line ~ /^PREGATE-CHECKPOINT (input|admission|parse|rules|dependency-review|stop-inventory)$/) {
@@ -424,13 +474,13 @@ progress_output() {
         if (duration != "") printf " (%s ms)", duration
       }
     }
-  ' "$tmp/progress" || return
+  ' "${tmp}progress" || return
   if [ "$1" = clean ]; then
     # Only numeric record addresses reach sed; stderr is copied from the original.
-    LC_ALL=C sed -n -f "$tmp/progress-select" "$tmp/err" || return
-    IFS= read -r tail_bytes <"$tmp/progress-tail" || return
+    LC_ALL=C sed -n -f "${tmp}progress-select" "${tmp}err" || return
+    IFS= read -r tail_bytes <"${tmp}progress-tail" || return
     # Copy an unterminated final record separately so sed cannot add an EOF newline.
-    [ "$tail_bytes" -eq 0 ] || tail -c "$tail_bytes" "$tmp/err"
+    [ "$tail_bytes" -eq 0 ] || tail -c "$tail_bytes" "${tmp}err"
   fi
 }
 progress_detail() { progress_output detail; }
@@ -467,8 +517,8 @@ run() {
     unset BUN_JSC_thresholdForFTLOptimizeAfterWarmUp BUN_JSC_thresholdForOMGOptimizeAfterWarmUp
     export PREGATE_LAUNCHER_PID=$$
   fi
-  PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PATH=$path "$e" "$@" <&3 >"$tmp/out" 2>"$tmp/err" 5>"$tmp/trace" 3<&- 4>&- &
-  pid=$!
+  PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PREGATE_SCRATCH=$tmp PATH=$path "$e" "$@" <&3 >"${tmp}out" 2>"${tmp}err" 5>"${tmp}trace" 3<&- 4>&- &
+  pid=$! started=1
   # An older engine asks for more time (USR2) and can end at once. A status over 128 is a `wait` that
   # a signal interrupted; any other one is the answer, and a second `wait` for it gives 127 in dash.
   while :; do
@@ -479,11 +529,44 @@ run() {
   done
 }
 
-pid= timer= tmp=
+# Without files of its own, no name under $tmp exists.
+pid= timer= tmp=/dev/null/ mine= started= closing=
+# The files of one call: what the engine prints, its progress, and the input when it is read twice. In
+# a folder of this installation they start no process here, and the engine removes them after a clean
+# answer; mktemp and rm cost more than the rest of this script. Only a new name is taken. Containers can
+# share the folder and have the same process numbers, so on Linux the name also has a random part. A
+# killed launcher's files under this name, or a folder that takes no 16 KB (read-only, full, over quota:
+# the engine could not write its denial there), mean mktemp.
+claim() {
+  [ -d "$data/run" ] || mkdir -m 700 "$data/run"
+  own=$$
+  [ -r /proc/sys/kernel/random/uuid ] && IFS= read -r unique </proc/sys/kernel/random/uuid && own=$$.$unique
+  own=$data/run/$own.
+  block=0123456789abcdef
+  for each in 1 2 3 4 5; do block=$block$block$block$block; done
+  set -C
+  true >"${own}out" && mine=files
+  set +C
+  if [ -n "$mine" ]; then
+    for left in "$own"*; do [ "$left" = "${own}out" ] || mine=; done
+    if [ -n "$mine" ] && printf '%s' "$block" >"${own}out" && [ -s "${own}out" ]; then tmp=$own; return 0; fi
+    mine=
+    rm -f "${own}out"
+  fi
+  mine=$(mktemp -d "${TMPDIR:-/tmp}/pregate.XXXXXX") || return 1
+  tmp=$mine/
+}
+discard() {
+  case $mine in
+  '') ;;
+  files) rm -f "$tmp"* ;;
+  *) rm -rf "$mine" ;;
+  esac
+}
 # A timer left behind would later signal whatever process reuses the launcher's PID. Remove the
-# temp dir synchronously: an asynchronous rm can be killed with the harness process group and
+# files synchronously: an asynchronous rm can be killed with the harness process group and
 # leave multi-megabyte trace files behind.
-trap '[ -z "$timer" ] || kill "$timer"; [ -z "$tmp" ] || rm -rf "$tmp" </dev/null >/dev/null 3<&- 4>&-' EXIT
+trap '[ -z "$timer" ] || kill "$timer"; discard </dev/null >/dev/null 3<&- 4>&-' EXIT
 # Cancelled by the harness: kill the engine and take the failure path all the same, with a reason:
 # Codex lets the tool run on an exit 2 without stderr.
 trap 'kill -s KILL $pid; fail_closed "the harness cancelled it" "the harness cancelled it"' TERM HUP
@@ -492,9 +575,14 @@ trap 'kill -s KILL $pid; fail_closed "the harness cancelled it" "the harness can
 granted=
 expired() {
   timer=
-  if [ -z "$granted" ] && [ -n "$tmp" ] && grep -q '^PREGATE-DEADLINE$' "$tmp/trace"; then
+  if [ -z "$granted" ] && grep -q '^PREGATE-DEADLINE$' "${tmp}trace"; then
     granted=1 extended=1
     arm 90
+  elif [ -n "$started" ] && [ -z "$closing" ] && [ ! -e "${tmp}trace" ]; then
+    # The engine removed its progress file: its answer is complete, and it only has to end.
+    closing=1 extended=1 answered=$((deadline + 1))
+    arm 1
+    deadline=$answered
   else
     kill -s KILL $pid
     timed_out
@@ -512,20 +600,20 @@ session-start) arm 10 ;;
 *) arm 5 ;;
 esac
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/pregate.XXXXXX") || fail_closed "no temporary directory" "no temporary directory"
+claim || fail_closed "no temporary directory" "no temporary directory"
 
 # Explicit Pre goes straight to the engine. Only a redirect needs replay: the engine returns the
 # original input after its version line. Stop/auto still need their input before a failure.
 if [ "$event" != pre ]; then
-  cat <&3 >"$tmp/in" 3<&- 4>&- &
+  cat <&3 >"${tmp}in" 3<&- 4>&- &
   pid=$!
   wait $pid || fail_closed "stdin could not be read" "stdin could not be read"
   pid=
-  exec 3<"$tmp/in"
+  exec 3<"${tmp}in"
 fi
 # Empty input is no hook payload: a bare call without one gets a hint and no decision. Byte
 # classes: in a UTF-8 locale an undecodable byte or U+00A0 would count as blank and skip the deny.
-if [ -n "$bare" ] && ! LC_ALL=C grep -q '[^[:space:]]' "$tmp/in"; then
+if [ -n "$bare" ] && ! LC_ALL=C grep -q '[^[:space:]]' "${tmp}in"; then
   printf '%s\n' "$hint" >&4
   exit 0
 fi
@@ -533,7 +621,7 @@ fi
 # hook_event_name can also appear inside tool_input, so only a single occurrence is trusted. Two on
 # one line print nothing and two on separate lines print two words: either way the event is Pre.
 if [ "$event" = auto ]; then
-  case $(sed -n '/"hook_event_name".*"hook_event_name"/q; s/.*"hook_event_name" *: *"\([A-Za-z]*\)".*/\1/p' "$tmp/in") in
+  case $(sed -n '/"hook_event_name".*"hook_event_name"/q; s/.*"hook_event_name" *: *"\([A-Za-z]*\)".*/\1/p' "${tmp}in") in
   Stop) event=stop; arm 45 ;;
   SessionStart) event=session-start; arm 10 ;;
   *) event=pre ;;
@@ -560,25 +648,36 @@ if [ "$event" = pre ] && [ -z "$bare" ]; then
     if [ "$ce_state" -eq 2 ] && consented "$candidate"; then enforced=1; break; fi
   done
   if [ -z "$enforced" ]; then
-    if [ ! -f "$tmp/in" ]; then
-      cat <&3 >"$tmp/in" 3<&- 4>&- || exit 0
-      exec 3<"$tmp/in" || exit 0
+    if [ ! -f "${tmp}in" ]; then
+      cat <&3 >"${tmp}in" 3<&- 4>&- || exit 0
+      exec 3<"${tmp}in" || exit 0
     fi
-    : >"$tmp/candidates" || exit 0
-    tr '\n\r' '  ' <"$tmp/in" >"$tmp/flat" || exit 0
-    # sed omits the newline when the payload has none, which would glue the next path on.
-    workspace=$(sed -n 's/.*"workspacePaths"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"\\]*\)".*/\1/p' "$tmp/flat") || workspace=
-    [ -n "$workspace" ] && printf '%s\n' "$workspace" >>"$tmp/candidates"
-    grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$tmp/flat" 2>/dev/null \
-      | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$tmp/candidates"
+    # The workspace first, then every path that a known name carries. The payload can span lines.
+    LC_ALL=C awk '
+      function value(text) { sub(/"$/, "", text); sub(/^.*"/, "", text); return text }
+      # JSON holds no raw control character but white space, so the payload is one record.
+      BEGIN { RS = "\001" }
+      NR == 1 {
+        all = $0; gsub(/[\r\n]/, " ", all)
+        rest = all; workspace = ""
+        while (match(rest, /"workspacePaths"[ \t]*:[ \t]*\[[ \t]*"[^"\\]*"/)) { workspace = value(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH) }
+        if (workspace != "") print workspace
+        rest = all
+        while (match(rest, /"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[ \t]*:[ \t]*"[^"\\]*"/)) {
+          path = value(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH)
+          if (!(path in seen)) print path
+          seen[path] = 1
+        }
+      }' "${tmp}in" >"${tmp}candidates" || exit 0
     # An edit names a file, which may not exist yet: its nearest existing folder decides.
     while IFS= read -r candidate; do
       while [ -n "$candidate" ] && [ ! -d "$candidate" ]; do
         case $candidate in /?*/*) candidate=${candidate%/*} ;; *) candidate= ;; esac
       done
       [ -n "$candidate" ] || continue
-      consented "$candidate" && enforced=1 && break
-    done <"$tmp/candidates"
+      # Only a "yes" is short here: a disabled checkout can have a review that waits.
+      if checkout_enforced "$candidate" || consented "$candidate"; then enforced=1; break; fi
+    done <"${tmp}candidates"
   fi
   [ -n "$enforced" ] || exit 0
 fi
@@ -589,7 +688,7 @@ run "$version" "$@"
 # pins". Once, on the same stdin, within the same deadline.
 if [ $rc = 3 ]; then
   routed=1
-  IFS= read -r v <"$tmp/out" || v=
+  IFS= read -r v <"${tmp}out" || v=
   case $v in *[!0-9A-Za-z.-]*) v= ;; esac
   printf '%s\n' "$v" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?' \
     || fail_closed "the engine named no valid version to run (exit 3)" "the engine named no valid version"
@@ -597,15 +696,24 @@ if [ $rc = 3 ]; then
     "engine $v is not installed" "Run pregate update --engine $v."
   # Explicit Pre's input has been consumed; the redirecting engine returns it verbatim.
   if [ "$2" = pre ]; then
-    tail -n +2 "$tmp/out" >"$tmp/in" || fail_closed "stdin could not be replayed" "stdin could not be replayed"
-    grep -Eq '^[[:space:]]*\{' "$tmp/in" || fail_closed "the engine returned no valid input to replay" "the engine returned no valid input"
+    tail -n +2 "${tmp}out" >"${tmp}in" || fail_closed "stdin could not be replayed" "stdin could not be replayed"
+    grep -Eq '^[[:space:]]*\{' "${tmp}in" || fail_closed "the engine returned no valid input to replay" "the engine returned no valid input"
   fi
-  exec 3<"$tmp/in"
+  exec 3<"${tmp}in"
   run "$v" "$@"
   [ $rc = 3 ] && fail_closed "engine $v redirected again (exit 3)" "engine $v redirected again"
 fi
 # A timer or a cancellation arriving now must not append a second output after the engine's.
 trap '' USR1 USR2 TERM HUP
+# An engine that removed its progress file checked its own answer (main.ts, settle): stdout is empty or
+# one JSON object, and stderr holds no progress. It removed the files that are empty.
+if [ ! -e "${tmp}trace" ] && { [ $rc = 0 ] || { [ $rc = 2 ] && [ -s "${tmp}err" ]; }; }; then
+  [ ! -e "${tmp}out" ] || cat "${tmp}out"
+  [ ! -e "${tmp}err" ] || cat "${tmp}err" >&4
+  # The input of a Stop, a session start or a call from another folder is still there.
+  [ "$mine" != files ] || [ -e "${tmp}out" ] || [ -e "${tmp}err" ] || [ -e "${tmp}in" ] || mine=
+  exit $rc
+fi
 
 # Claude Code 2.1.339 lets a tool run when a hook exits 0 with invalid JSON, including with
 # onFailure "block". Empty stdout is the neutral. One JSON object is a decision. Anything else
@@ -636,17 +744,17 @@ sys.exit(0 if isinstance(value, dict) else 1)' <"$1"
 
 case $rc in
 0|2)
-  cleanerr="$tmp/cleanerr"
+  cleanerr="${tmp}cleanerr"
   # An allowed call leaves stderr empty: nothing to separate, no extra process.
-  if [ -s "$tmp/err" ]; then
+  if [ -s "${tmp}err" ]; then
     progress_output clean >"$cleanerr" || fail_closed "engine progress could not be read" "engine progress could not be read"
   fi
   # Codex runs the tool on an exit 2 whose stderr is empty (MH-15).
   [ $rc = 0 ] || grep -q '[^[:space:]]' "$cleanerr" || fail_closed "the engine denied without a reason" "the engine denied without a reason"
   # Exit 2 already blocks. Claude Code treats exit 0 plus invalid JSON as success, so that
   # case is an engine failure. Other harnesses have their own stdout contracts.
-  [ "$rc" -ne 0 ] || [ -z "$claude" ] || json_object "$tmp/out" || fail_closed "the engine printed invalid JSON" "the engine printed invalid JSON"
-  [ -s "$tmp/out" ] && cat "$tmp/out"
+  [ "$rc" -ne 0 ] || [ -z "$claude" ] || json_object "${tmp}out" || fail_closed "the engine printed invalid JSON" "the engine printed invalid JSON"
+  [ -s "${tmp}out" ] && cat "${tmp}out"
   [ -s "$cleanerr" ] && cat "$cleanerr" >&4
   exit $rc ;;
 esac

@@ -1,8 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { consentedRoots, disable, enable } from "../src/consent.ts";
+import { consentedPlaces, consentedRoots, disable, disableProject, enable, enabled, explicitlyDisabled, gatherRecords, pruneCalls } from "../src/consent.ts";
 import { canonical } from "../src/disk.ts";
 import { dormantNotice, launcherVersion, updateReady } from "../src/admission.ts";
 import { WINDOWS } from "../src/platform.ts";
@@ -42,6 +42,81 @@ test("the consent registry lists enabled and disabled projects, skipping reposit
   put(join(data, "consent/repo.json"), JSON.stringify({ repo: join(area, ".git") }));
   expect(consentedRoots(data)).toEqual([{ root: slash(off), enabled: false }, { root: slash(on), enabled: true }]);
   expect(consentedRoots(join(area, "data-empty"))).toEqual([]);
+});
+
+test("the gathered records say what the separate ones say, and only while no record changed", () => {
+  const data = join(area, "data-gathered"), list = join(data, "consent.list"), folder = join(data, "consent");
+  const on = project("gathered-on", null), off = project("gathered-off", null), gone = project("gathered-gone", null);
+  enable(on, data); disable(off, data);
+  for (let i = 0; i < 5; i++) put(join(folder, `other-${i}.json`), `${JSON.stringify({ root: `/other/${i}`, common: `/other/${i}` })}\n`);
+  const quiet = (seconds: number): void => { const at = Date.now() / 1000 - seconds; utimesSync(folder, at, at); };
+  const read = () => ({ roots: consentedRoots(data), places: consentedPlaces(data), on: enabled(on, data), off: explicitlyDisabled(off, data) });
+  // A change that is as recent as this one may share its second with the next one.
+  gatherRecords(data);
+  expect(existsSync(list)).toBe(false);
+  quiet(60);
+  const separate = read();
+  gatherRecords(data);
+  expect(readFileSync(list, "utf8").trim().split("\n")).toHaveLength(readdirSync(folder).length);
+  quiet(50);   // a new time of the folder: the gathered file no longer counts, and is made again
+  writeFileSync(list, "");
+  expect(read()).toEqual(separate);
+  gatherRecords(data);
+  // The records are damaged in place, so only the gathered file can give the same answer.
+  const kept = readdirSync(folder).map((name) => [join(folder, name), readFileSync(join(folder, name), "utf8")] as const);
+  for (const [path] of kept) writeFileSync(path, "{");
+  expect(consentedRoots(data)).toEqual(separate.roots);
+  expect(consentedPlaces(data)).toEqual(separate.places);
+  for (const [path, text] of kept) writeFileSync(path, text);
+  // A backup or a corrected clock can give the folder an older time, and a person can write a record in place.
+  quiet(60); gatherRecords(data);
+  writeFileSync(list, "");
+  quiet(3_600);
+  expect(read()).toEqual(separate);
+  gatherRecords(data);
+  const [path, text] = kept.find(([, text]) => text.includes(slash(on)))!;
+  writeFileSync(path, JSON.stringify({ root: "/other/place", common: "/other/place" }));
+  gatherRecords(data);
+  expect(readFileSync(list, "utf8")).not.toContain(slash(on));
+  writeFileSync(path, text);
+  gatherRecords(data);
+  expect(read()).toEqual(separate);
+  // A backup without the newest project is copied back over the folder, with its times.
+  const newest = project("gathered-newest", null), saved = readFileSync(list, "utf8"), times = statSync(folder).mtimeMs / 1_000;
+  const since = readFileSync(join(data, "consent.since"), "utf8");
+  enable(newest, data);
+  writeFileSync(list, saved); utimesSync(list, times + 1, times + 1);
+  writeFileSync(join(data, "consent.since"), since); utimesSync(join(data, "consent.since"), times - 1, times - 1);
+  utimesSync(folder, times, times);
+  expect(enabled(newest, data)).toBe(true);
+  gatherRecords(data);
+  expect(readFileSync(list, "utf8")).toContain(slash(newest));
+  // A control file that cannot be read is no reason to fail: the records are read.
+  const all = read();
+  rmSync(join(data, "consent.since")); mkdirSync(join(data, "consent.since")); utimesSync(join(data, "consent.since"), times - 1, times - 1);
+  expect(read()).toEqual(all);
+  rmSync(join(data, "consent.since"), { recursive: true });
+  // Each change removes the gathered file first: a clock that went back cannot make it count again.
+  for (const change of [() => disable(on, data), () => enable(off, data), () => disableProject(gone, data)]) {
+    quiet(60); gatherRecords(data);
+    expect(existsSync(list)).toBe(true);
+    change();
+    expect(existsSync(list)).toBe(false);
+  }
+  expect(read()).toMatchObject({ on: false, off: false });
+  // A record that cannot be read stays in its own file, and so do the others.
+  put(join(folder, "damaged.json"), "{"); quiet(60);
+  gatherRecords(data);
+  expect(existsSync(list)).toBe(false);
+});
+
+test("files of a call that a killed launcher left are removed after an hour", () => {
+  const data = join(area, "data-run"), old = join(data, "run/12.out"), recent = join(data, "run/13.out");
+  put(old, "x"); put(recent, "x"); put(join(data, "run/0-folder/x"), "x");
+  const at = Date.now() / 1000 - 3_700;
+  utimesSync(old, at, at); utimesSync(join(data, "run/0-folder"), at, at);
+  pruneCalls(data);
+  expect([existsSync(old), existsSync(recent)]).toEqual([false, true]);
 });
 
 test("stale projects are only those pinning an older or unreadable engine, never a newer one", () => {
