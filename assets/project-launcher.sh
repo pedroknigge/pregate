@@ -170,11 +170,12 @@ ce_scan() {
     [ "$ce_n" -gt 40 ] && break
   done
   if [ -n "$gathered" ] || [ "$ce_n" -gt 40 ] || { [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; }; then
-    # Every record that names this checkout or something below it, also one without a final newline. A
+    # Only the records of this checkout, one or two lines: hundreds of them can name a folder below it,
+    # and a shell walks lines in quadratic time. The last line counts without a final newline too. A
     # disable record that sorts last must still win, or a crash there blocks.
-    ce_lines=$(among -hF "\"root\":\"$ce_d\"$nl\"repo\":\"$ce_g\"$nl\"root\":\"$ce_d/")
+    ce_rest=$(among -hF "\"root\":\"$ce_d\"$nl\"repo\":\"$ce_g\"")
     [ $? -le 1 ] || return 0
-    ce_seen= ce_rest=$ce_lines
+    ce_seen=
     while [ -n "$ce_rest" ]; do
       ce_take "${ce_rest%%"$nl"*}"
       case $ce_rest in *"$nl"*) ce_rest=${ce_rest#*"$nl"} ;; *) ce_rest= ;; esac
@@ -182,7 +183,6 @@ ce_scan() {
     # This is the whole answer for a checkout that nobody enabled.
     if [ -z "$ce_seen${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] && ! proposed "$ce_d"; then
       settled=$settled$ce_d$nl
-      [ -n "$ce_lines" ] || barren=$barren$ce_d$nl
     fi
     return 0
   fi

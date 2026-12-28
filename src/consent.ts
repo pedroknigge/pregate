@@ -81,7 +81,10 @@ let hereStamp = "";
 // Bumped when this process writes a record, so a same-millisecond replace cannot reuse the old flags.
 let consentGeneration = 0;
 
-function forgetConsent(): void {
+function forgetConsent(data: string): void {
+  // A record is about to change. The gathered file goes first, so that the change also counts when the
+  // clock went back and the folder gets an earlier time.
+  rmSync(join(data, "consent.list"), { force: true });
   consentGeneration += 1;
   flagStamp = "";
   flagCache.clear();
@@ -245,7 +248,7 @@ function checkoutOf(dir: string): string | null {
 }
 
 export function enable(root: string, data = dataHome()): void {
-  forgetConsent();
+  forgetConsent(data);
   const common = commonDir(root);
   const path = file(root, data);
   mkdirSync(dirname(path), { recursive: true });
@@ -256,7 +259,7 @@ export function enable(root: string, data = dataHome()): void {
 // This checkout, and the repository consent other worktrees were inheriting. A worktree enabled by
 // name keeps its own record. A project-level disable record is left in place.
 export function disable(root: string, data = dataHome()): void {
-  forgetConsent();
+  forgetConsent(data);
   const common = commonDir(root);
   const repo = repoFile(common, data);
   const record = existsSync(repo) ? recordFile(repo) : null;
@@ -268,7 +271,7 @@ export function disable(root: string, data = dataHome()): void {
 
 // The whole repository. Every worktree stops, including one that was enabled by name.
 export function disableProject(root: string, data = dataHome()): void {
-  forgetConsent();
+  forgetConsent(data);
   const common = commonDir(root);
   const path = repoFile(common, data);
   mkdirSync(dirname(path), { recursive: true });
@@ -336,6 +339,15 @@ function recordFiles(data: string): string[] {
 function records(data: string): (ConsentRecord | null)[] {
   if (gathered(data)) return readFileSync(join(data, "consent.list"), "utf8").split("\n").filter((line) => line !== "").map(recordLine);
   return recordFiles(data).map(recordFile);
+}
+
+// The files of a call whose launcher was killed: they can hold source text. No call lasts an hour.
+export function pruneCalls(data = dataHome()): void {
+  const run = join(data, "run");
+  for (const name of existsSync(run) ? readdirSync(run) : []) {
+    const path = join(run, name), at = mtime(path);
+    if (at !== null && Date.now() - at > 3_600_000) rmSync(path, { force: true });
+  }
 }
 
 // Called when a session starts and when a turn ends. A few records are as fast in their own files.

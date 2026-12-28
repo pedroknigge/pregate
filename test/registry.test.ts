@@ -2,8 +2,7 @@ import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { consentedPlaces, consentedRoots, disable, enable, enabled, explicitlyDisabled, gatherRecords } from "../src/consent.ts";
-import { pruneReviews } from "../src/proposal.ts";
+import { consentedPlaces, consentedRoots, disable, disableProject, enable, enabled, explicitlyDisabled, gatherRecords, pruneCalls } from "../src/consent.ts";
 import { canonical } from "../src/disk.ts";
 import { dormantNotice, launcherVersion, updateReady } from "../src/admission.ts";
 import { WINDOWS } from "../src/platform.ts";
@@ -47,7 +46,7 @@ test("the consent registry lists enabled and disabled projects, skipping reposit
 
 test("the gathered records say what the separate ones say, and only while no record changed", () => {
   const data = join(area, "data-gathered"), list = join(data, "consent.list"), folder = join(data, "consent");
-  const on = project("gathered-on", null), off = project("gathered-off", null);
+  const on = project("gathered-on", null), off = project("gathered-off", null), gone = project("gathered-gone", null);
   enable(on, data); disable(off, data);
   for (let i = 0; i < 5; i++) put(join(folder, `other-${i}.json`), `${JSON.stringify({ root: `/other/${i}`, common: `/other/${i}` })}\n`);
   const quiet = (seconds: number): void => { const at = Date.now() / 1000 - seconds; utimesSync(folder, at, at); };
@@ -69,10 +68,16 @@ test("the gathered records say what the separate ones say, and only while no rec
   expect(consentedRoots(data)).toEqual(separate.roots);
   expect(consentedPlaces(data)).toEqual(separate.places);
   for (const [path, text] of kept) writeFileSync(path, text);
-  disable(on, data); enable(off, data);
+  // Each change removes the gathered file first: a clock that went back cannot make it count again.
+  for (const change of [() => disable(on, data), () => enable(off, data), () => disableProject(gone, data)]) {
+    quiet(60); gatherRecords(data);
+    expect(existsSync(list)).toBe(true);
+    change();
+    expect(existsSync(list)).toBe(false);
+  }
   expect(read()).toMatchObject({ on: false, off: false });
   // A record that cannot be read stays in its own file, and so do the others.
-  rmSync(list); put(join(folder, "damaged.json"), "{"); quiet(60);
+  put(join(folder, "damaged.json"), "{"); quiet(60);
   gatherRecords(data);
   expect(existsSync(list)).toBe(false);
 });
@@ -82,7 +87,7 @@ test("files of a call that a killed launcher left are removed after an hour", ()
   put(old, "x"); put(recent, "x");
   const at = Date.now() / 1000 - 3_700;
   utimesSync(old, at, at);
-  pruneReviews(data);
+  pruneCalls(data);
   expect([existsSync(old), existsSync(recent)]).toEqual([false, true]);
 });
 

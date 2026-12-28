@@ -858,6 +858,31 @@ test("files that a killed launcher left under the same process number are not re
   expect(readdirSync(SCRATCH).filter((name) => name.startsWith("pregate."))).toEqual([]);
 });
 
+test("a folder that takes a name but no data is not used, so the denial is not lost", () => {
+  const i = install({ [VERSION]: `/bin/cat >/dev/null; case $PREGATE_SCRATCH in */run/*) exit 1 ;; esac; echo 'PREGATE DENY x' >&2; exit 2` });
+  const text = readFileSync(i.launcher, "utf8"), write = `printf '%s' "$block"`;
+  expect(text.split(write)).toHaveLength(2);
+  writeFileSync(i.launcher, text.replace(write, "false"));   // what a full disk answers
+  for (const sh of SHELLS) expect(pre(sh, i)).toMatchObject({ code: 2, stdout: "", stderr: "PREGATE DENY x\n" });
+  expect(readdirSync(join(i.data, "run"))).toEqual([]);
+});
+
+test("an engine that completed its answer just before the deadline is not cut, and one that never ends is", async () => {
+  const deny = `/bin/cat >/dev/null; echo 'PREGATE DENY x' >&2; ${SETTLED}`;
+  const slow = install({ [VERSION]: `${deny} /bin/sleep 1.5; exit 2` }), stuck = install({ [VERSION]: `${deny} exec /bin/sleep 60` });
+  for (const i of [slow, stuck]) {
+    const text = readFileSync(i.launcher, "utf8"), limit = "*) arm 5 ;;";
+    expect(text.split(limit)).toHaveLength(2);
+    writeFileSync(i.launcher, text.replace(limit, "*) arm 1 ;;"));
+  }
+  for (const sh of SHELLS) {
+    expect(pre(sh, slow)).toMatchObject({ code: 2, stdout: "", stderr: "PREGATE DENY x\n" });
+    const cut = pre(sh, stuck);
+    expect(notedPre(cut)).toBe(noted("the engine timed out after 2 s"));
+    expect(cut.ms).toBeLessThan(5_000);
+  }
+}, 60_000);
+
 test("D28: a cloned committed preset remains inert with a broken or missing launcher", () => {
   const parent = join(TMP, "clone-source");
   const clone = join(TMP, "inert-clone");
@@ -1006,6 +1031,20 @@ function gather(data: string): void {
   gatherRecords(data);
   expect(statSync(join(data, "consent.list")).mtimeMs).toBeGreaterThan(statSync(join(data, "consent")).mtimeMs);
 }
+
+test("hundreds of recorded projects below one checkout do not use the time of the call", () => {
+  const top = join(TMP, "above"), i = install({ [VERSION]: "echo 'PREGATE DENY reached' >&2; exit 2" });
+  mkdirSync(top); gitIn(top, "init", "-q"); enable(top, i.data);
+  for (let n = 0; n < 800; n++) writeFileSync(join(i.data, "consent", `${H(`below-${n}`)}.json`), `${JSON.stringify({ root: `${top}/proyecto-ñ-${n}`, common: `${top}/proyecto-ñ-${n}/.git` })}\n`);
+  for (const together of [false, true]) {
+    if (together) gather(i.data);
+    for (const sh of SHELLS) {
+      const o = run([sh, i.launcher, "hook", "pre", "--harness", "codex"], JSON.stringify({ hook_event_name: "PreToolUse", cwd: top }), { LANG: "en_US.UTF-8" }, top);
+      expect(o, `${sh} ${together}`).toMatchObject({ code: 2, stdout: "", stderr: "PREGATE DENY reached\n" });
+      expect(o.ms, `${sh} ${together}`).toBeLessThan(2_500);
+    }
+  }
+}, 60_000);
 
 test("the records in one file answer alone, and a record that changes later counts at once", () => {
   const repo = (name: string): string => { const dir = join(TMP, "gathered", name); mkdirSync(dir, { recursive: true }); gitIn(dir, "init", "-q"); return dir; };

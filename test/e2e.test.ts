@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import pkg from "../package.json" with { type: "json" };
@@ -1256,10 +1256,59 @@ for (const shell of ["sh", "bash", "dash"]) {
     const median = (xs: number[]): number => xs.sort((x, y) => x - y)[xs.length >> 1]!;
     console.log(JSON.stringify({ launcherOverhead: { shell, samples, medianMs: median([...overhead]) } }));
     expect(median(overhead)).toBeLessThan(20);
-    // The engine removed the files of these clean calls: the launcher did not have to.
-    expect(readdirSync(join(realpathSync(LAUNCHER), "../../run"))).toEqual([]);
   });
 }
+
+// The launcher removes what is left of a call. This copy of it leaves everything, so that the folder
+// shows what the engine removed itself.
+test("the engine removes the files of its own clean calls, and leaves those with something to read", () => {
+  const r = repo({ ".": "backend-clean-ddd" }), { session } = claude(r);
+  const files = join(DATA, "pregate/run"), keeps = join(DATA, "pregate/bin/keeps");
+  const text = readFileSync(LAUNCHER, "utf8"), discard = "\ndiscard() {\n";
+  expect(text.split(discard).length).toBe(2);
+  writeFileSync(keeps, text.replace(discard, `${discard}  return 0\n`), { mode: 0o755 });
+  const write = (rel: string): { out: Out; left: string[] } => {
+    rmSync(files, { recursive: true, force: true });
+    const input = payload(session, "PreToolUse", tool("Write", { file_path: at(r, rel), content: "{}\n" }));
+    const out = run([keeps, ...PRE], r.dir, session.env, input);
+    return { out, left: readdirSync(files).map((name) => name.replace(/^.*\./, "")).sort() };
+  };
+  try {
+    const clean = write("README.md");
+    silent(clean.out);
+    expect(clean.left).toEqual([]);
+    const refused = write(".pregate/preset.json");
+    denied(refused.out);
+    // Its answer is there for the launcher, and the missing progress file says that it is checked.
+    expect(refused.left).toEqual(["err", "out"]);
+  } finally {
+    rmSync(keeps, { force: true });
+    rmSync(files, { recursive: true, force: true });
+  }
+});
+
+test("a session start gathers the consent records and removes the files of killed calls", () => {
+  const repos = [0, 1, 2].map(() => repo({ ".": "backend-clean-ddd" }));
+  const data = join(DATA, "pregate"), list = join(data, "consent.list"), run = join(data, "run");
+  const names = readdirSync(join(data, "consent")).filter((name) => name.endsWith(".json"));
+  expect(names.length).toBeGreaterThan(4);
+  const old = new Date(Date.now() - 7_200_000);
+  mkdirSync(run, { recursive: true });
+  for (const name of ["1.in", "2.in"]) writeFileSync(join(run, name), "const secret = 1;\n");
+  utimesSync(join(run, "1.in"), old, old);
+  // The records are at rest: nothing was written to their folder in the last seconds.
+  utimesSync(join(data, "consent"), old, old);
+  rmSync(list, { force: true });
+  try {
+    ok(claude(repos[0]!).start(), "session start");
+    expect(readFileSync(list, "utf8").trim().split("\n").length).toBe(names.length);
+    expect(readdirSync(run)).toEqual(["2.in"]);
+    // The gathered file answers for the next call.
+    denied(claude(repos[1]!).write(".pregate/preset.json", "{}"));
+  } finally {
+    rmSync(run, { recursive: true, force: true });
+  }
+});
 
 // ── Shell guard on real roots ──────────────────────────────────────────────────────────────
 

@@ -5,7 +5,7 @@ import { eventOf } from "./harness/claude.ts";
 import { nativePreAllow } from "./harness/cursor.ts";
 import { HARNESSES, profile, subagentEvent } from "./harness/profile.ts";
 import { hookJsonObject, wireOf, type Place } from "./harness/wire.ts";
-import { enforcedHere, gatherRecords } from "./consent.ts";
+import { enforcedHere, gatherRecords, pruneCalls } from "./consent.ts";
 import { pendingRoot } from "./proposal.ts";
 import { literalPaths } from "./shell.ts";
 import type { Decision, Emission, HarnessId, HookEnv, HookEvent, HookKind, Rejected } from "./types.ts";
@@ -232,7 +232,7 @@ function dispatch(e: HookEvent, gate: Gate): Decision | Promise<Decision> {
 // other unforeseen failure: the launcher lets the call pass with a note, or denies if uncertainty is "closed".
 // agy 1.5.25 fails open on that non-zero exit, so an agy Pre answers on stdout instead.
 main(process.argv.slice(2)).then((code) => {
-  if (process.argv[2] === "hook" && (process.argv[3] === "session-start" || process.argv[3] === "stop")) gather();
+  if (process.argv[2] === "hook" && (process.argv[3] === "session-start" || process.argv[3] === "stop")) tidy();
   if (code === 0 || code === 2) settle(code);
   process.exit(code);
 }, (error: unknown) => {
@@ -250,11 +250,13 @@ main(process.argv.slice(2)).then((code) => {
   process.exit(1);
 });
 
-function gather(): void {
-  try {
-    gatherRecords();
-  } catch {
-    // fail-closed: without the gathered file, every reader opens the records themselves.
+function tidy(): void {
+  for (const step of [gatherRecords, pruneCalls]) {
+    try {
+      step();
+    } catch {
+      // fail-closed: readers then open the records themselves, and a file that is left changes no answer.
+    }
   }
 }
 

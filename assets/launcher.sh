@@ -183,11 +183,12 @@ ce_scan() {
     [ "$ce_n" -gt 40 ] && break
   done
   if [ -n "$gathered" ] || [ "$ce_n" -gt 40 ] || { [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; }; then
-    # Every record that names this checkout or something below it, also one without a final newline. A
+    # Only the records of this checkout, one or two lines: hundreds of them can name a folder below it,
+    # and a shell walks lines in quadratic time. The last line counts without a final newline too. A
     # disable record that sorts last must still win, or a crash there blocks.
-    ce_lines=$(among -hF "\"root\":\"$ce_d\"$nl\"repo\":\"$ce_g\"$nl\"root\":\"$ce_d/")
+    ce_rest=$(among -hF "\"root\":\"$ce_d\"$nl\"repo\":\"$ce_g\"")
     [ $? -le 1 ] || return 0
-    ce_seen= ce_rest=$ce_lines
+    ce_seen=
     while [ -n "$ce_rest" ]; do
       ce_take "${ce_rest%%"$nl"*}"
       case $ce_rest in *"$nl"*) ce_rest=${ce_rest#*"$nl"} ;; *) ce_rest= ;; esac
@@ -195,7 +196,6 @@ ce_scan() {
     # This is the whole answer for a checkout that nobody enabled.
     if [ -z "$ce_seen${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] && ! proposed "$ce_d"; then
       settled=$settled$ce_d$nl
-      [ -n "$ce_lines" ] || barren=$barren$ce_d$nl
     fi
     return 0
   fi
@@ -504,7 +504,7 @@ run() {
     export PREGATE_LAUNCHER_PID=$$
   fi
   PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PREGATE_SCRATCH=$tmp PATH=$path "$e" "$@" <&3 >"${tmp}out" 2>"${tmp}err" 5>"${tmp}trace" 3<&- 4>&- &
-  pid=$!
+  pid=$! started=1
   # An older engine asks for more time (USR2) and can end at once. A status over 128 is a `wait` that
   # a signal interrupted; any other one is the answer, and a second `wait` for it gives 127 in dash.
   while :; do
@@ -516,18 +516,29 @@ run() {
 }
 
 # Without files of its own, no name under $tmp exists.
-pid= timer= tmp=/dev/null/ mine=
+pid= timer= tmp=/dev/null/ mine= started= closing=
 # The files of one call: what the engine prints, its progress, and the input when it is read twice. In
 # a folder of this installation they start no process here, and the engine removes them after a clean
-# answer; mktemp and rm cost more than the rest of this script. Only a new name is taken: files that a
-# killed launcher left under this process number, or a folder that cannot be written, mean mktemp.
+# answer; mktemp and rm cost more than the rest of this script. Only a new name is taken. Containers can
+# share the folder and have the same process numbers, so on Linux the name also has a random part. A
+# killed launcher's files under this name, or a folder that takes no 4 KB (read-only, full, over quota:
+# the engine could not write its denial there), mean mktemp.
 claim() {
   [ -d "$data/run" ] || mkdir -m 700 "$data/run"
+  own=$$
+  [ -r /proc/sys/kernel/random/uuid ] && IFS= read -r unique </proc/sys/kernel/random/uuid && own=$$.$unique
+  own=$data/run/$own.
+  block=0123456789abcdef
+  block=$block$block$block$block; block=$block$block$block$block; block=$block$block$block$block; block=$block$block$block$block
   set -C
-  true >"$data/run/$$.out" && mine=files
+  true >"${own}out" && mine=files
   set +C
-  [ -z "$mine" ] || for left in "$data/run/$$."*; do [ "$left" = "$data/run/$$.out" ] || mine=; done
-  if [ -n "$mine" ]; then tmp=$data/run/$$.; return 0; fi
+  if [ -n "$mine" ]; then
+    for left in "$own"*; do [ "$left" = "${own}out" ] || mine=; done
+    if [ -n "$mine" ] && printf '%s' "$block" >"${own}out"; then tmp=$own; return 0; fi
+    mine=
+    rm -f "${own}out"
+  fi
   mine=$(mktemp -d "${TMPDIR:-/tmp}/pregate.XXXXXX") || return 1
   tmp=$mine/
 }
@@ -553,6 +564,11 @@ expired() {
   if [ -z "$granted" ] && grep -q '^PREGATE-DEADLINE$' "${tmp}trace"; then
     granted=1 extended=1
     arm 90
+  elif [ -n "$started" ] && [ -z "$closing" ] && [ ! -e "${tmp}trace" ]; then
+    # The engine removed its progress file: its answer is complete, and it only has to end.
+    closing=1 extended=1 answered=$((deadline + 1))
+    arm 1
+    deadline=$answered
   else
     kill -s KILL $pid
     timed_out
