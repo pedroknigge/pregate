@@ -1,0 +1,195 @@
+{
+  "$schema": "../../../../../schema/check.v1.json",
+  "id": "maintainability/comments/workaround-needs-issue",
+  "version": "1.0.0",
+  "area": "comments",
+  "cardinality": "singleton",
+  "dimension": "comments.workaround-issue",
+  "minSeverity": null,
+  "params": {},
+  "impl": {
+    "kind": "pattern",
+    "patterns": {
+      "typescript": [
+        {
+          "id": "unlinked-workaround",
+          "rule": {
+            "kind": "comment",
+            "regex": "(?i)\\b(?:work-?arounds?|for now|temporar(?:y|ily) (?:fix|hack|patch|solution|measure|disabled?|skip(?:ped)?|ignored?|commented)|(?:quick|dirty|ugly|nasty) (?:fix|hack)|hacky)\\b",
+            "all": [
+              {
+                "not": {
+                  "regex": "^(?:/\\*\\*|///|//!)"
+                }
+              },
+              {
+                "not": {
+                  "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                }
+              },
+              {
+                "not": {
+                  "precedes": {
+                    "kind": "comment",
+                    "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "follows": {
+                    "kind": "comment",
+                    "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "python": [
+        {
+          "id": "unlinked-workaround",
+          "rule": {
+            "kind": "comment",
+            "regex": "(?i)\\b(?:work-?arounds?|for now|temporar(?:y|ily) (?:fix|hack|patch|solution|measure|disabled?|skip(?:ped)?|ignored?|commented)|(?:quick|dirty|ugly|nasty) (?:fix|hack)|hacky)\\b",
+            "all": [
+              {
+                "not": {
+                  "regex": "^(?:/\\*\\*|///|//!)"
+                }
+              },
+              {
+                "not": {
+                  "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                }
+              },
+              {
+                "not": {
+                  "precedes": {
+                    "kind": "comment",
+                    "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "follows": {
+                    "kind": "comment",
+                    "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "go": [
+        {
+          "id": "unlinked-workaround",
+          "rule": {
+            "kind": "comment",
+            "regex": "(?i)\\b(?:work-?arounds?|for now|temporar(?:y|ily) (?:fix|hack|patch|solution|measure|disabled?|skip(?:ped)?|ignored?|commented)|(?:quick|dirty|ugly|nasty) (?:fix|hack)|hacky)\\b",
+            "all": [
+              {
+                "not": {
+                  "regex": "^(?:/\\*\\*|///|//!)"
+                }
+              },
+              {
+                "not": {
+                  "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                }
+              },
+              {
+                "not": {
+                  "precedes": {
+                    "kind": "comment",
+                    "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "follows": {
+                    "kind": "comment",
+                    "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "rust": [
+        {
+          "id": "unlinked-workaround",
+          "rule": {
+            "any": [
+              {
+                "kind": "line_comment"
+              },
+              {
+                "kind": "block_comment"
+              }
+            ],
+            "regex": "(?i)\\b(?:work-?arounds?|for now|temporar(?:y|ily) (?:fix|hack|patch|solution|measure|disabled?|skip(?:ped)?|ignored?|commented)|(?:quick|dirty|ugly|nasty) (?:fix|hack)|hacky)\\b",
+            "all": [
+              {
+                "not": {
+                  "regex": "^(?:/\\*\\*|///|//!)"
+                }
+              },
+              {
+                "not": {
+                  "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                }
+              },
+              {
+                "not": {
+                  "precedes": {
+                    "any": [
+                      {
+                        "kind": "line_comment",
+                        "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                      },
+                      {
+                        "kind": "block_comment",
+                        "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "not": {
+                  "follows": {
+                    "any": [
+                      {
+                        "kind": "line_comment",
+                        "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                      },
+                      {
+                        "kind": "block_comment",
+                        "regex": "https?://|#\\d+|\\b[A-Z][A-Z0-9]+-\\d+\\b"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "phase": [
+    "pre",
+    "stop",
+    "commit",
+    "ci"
+  ],
+  "feedback": {
+    "message": "{symbol} has a comment that calls the code a workaround or a temporary fix and links nothing. Fix the cause, or link the issue that ends it."
+  }
+}

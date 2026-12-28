@@ -36,7 +36,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **invariants**. Version: `1.0.0`. 48 distinct check IDs.
+Category: **invariants**. Version: `1.0.0`. 0 static checks and 48 project obligations.
 
 Methodologies: `design-invariants/architecture` (preview), `design-invariants/code-quality` (preview), `design-invariants/design-principles` (preview), `design-invariants/domain-state` (preview), `design-invariants/error-handling` (preview), `design-invariants/package-principles` (preview), `design-invariants/performance-and-data` (preview), `design-invariants/process` (preview), `design-invariants/security` (preview), `design-invariants/testing` (preview).
 

@@ -92,21 +92,21 @@ test("the compiled library is discoverable and its fixtures run offline before i
   const listed = p.run(["pack", "list", "--library", "--json"]);
   expect(listed.code).toBe(0);
   const packs = JSON.parse(listed.text).packs;
-  expect(packs).toHaveLength(50);
+  expect(packs).toHaveLength(49);
   expect(packs.find((pack: { ns: string }) => pack.ns === "nextjs").evidence).toBe("no evidence");
   expect(packs.find((pack: { ns: string }) => pack.ns === "senior").evidence).toBe("measured 11/11");
   expect(p.run(["pack", "list", "--library"]).text).toMatch(/nextjs@[^\n]*no evidence/);
   // The binary must embed every check authored under packs/, pack by pack.
   const authored: Record<string, number> = {};
   for (const path of new Bun.Glob("*/checks/*/*/check.json").scanSync(join(repo, "packs"))) {
-    const ns = path.split(/[\\/]/)[0]!;
-    authored[ns] = (authored[ns] ?? 0) + 1;
+    const ns = path.split(/[\\/]/)[0]!, obligation = JSON.parse(readFileSync(join(repo, "packs", path), "utf8")).impl.primitive === "fitness";
+    authored[ns] = (authored[ns] ?? 0) + (obligation ? 0 : 1);
   }
   expect(Object.fromEntries(packs.map((pack: { ns: string; checks: number }) => [pack.ns, pack.checks]))).toEqual(authored);
-  const documented = /(\d+) optional packs; (\d+) distinct check IDs/.exec(readFileSync(join(repo, "docs/packs.md"), "utf8"))!;
+  const documented = /(\d+) optional packs; (\d+) static checks/.exec(readFileSync(join(repo, "docs/packs.md"), "utf8"))!;
   expect([packs.length, Object.values(authored).reduce((n, c) => n + c, 0)]).toEqual([Number(documented[1]), Number(documented[2])]);
-  expect(packs.find((pack: { ns: string }) => pack.ns === "maintainability")).toMatchObject({ checks: 216, source: { version: "1.3.0" } });
-  expect(packs.find((pack: { ns: string }) => pack.ns === "pstack")).toMatchObject({ checks: 97, source: { version: "1.2.1" } });
+  expect(packs.find((pack: { ns: string }) => pack.ns === "maintainability")).toMatchObject({ checks: 17, obligations: 200, source: { version: "1.4.0" } });
+  expect(packs.find((pack: { ns: string }) => pack.ns === "pstack")).toMatchObject({ checks: 11, obligations: 0, source: { version: "2.0.0" } });
   expect(packs.find((pack: { ns: string }) => pack.ns === "mattpocock")).toMatchObject({ checks: 7, source: { version: "1.1.1" } });
   const languages = p.run(["pack", "list", "--library", "--category", "language", "--json"]);
   expect(languages.code).toBe(0);

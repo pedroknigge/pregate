@@ -20,7 +20,7 @@ import { validate } from "./schema.ts";
 import { dependencyRules } from "./dependencies.ts";
 import { workspacePaths } from "./workspace.ts";
 import { inScope, ruleApplies } from "./paths.ts";
-import type { Lock, Preset } from "./types.ts";
+import { type Check, isObligation, type Lock, type Preset } from "./types.ts";
 
 type Result = { code: number; text: string };
 type UpdateResult = Result & { held?: string[] };
@@ -371,15 +371,20 @@ function render(all: Catalog[], json: boolean, selected: string[], sources: Pres
     checks: c.checks.map((check) => ({ ...check, languages: ruleLanguages(check) })),
     methodologies: c.methodologies.map((m) => ({ ...m, selected: selected.includes(m.id) || m.id.startsWith("core/") })) }));
   if (json) return { code: 0, text: JSON.stringify({ packs: detailed ? packs : packs.map((c) => ({
-    ns: c.ns, version: c.version, category: c.category, source: c.source, languages: c.languages, validation: c.validation, evidence: c.evidence, checks: c.checks.length,
+    ns: c.ns, version: c.version, category: c.category, source: c.source, languages: c.languages, validation: c.validation, evidence: c.evidence, checks: c.checks.filter((check) => !isObligation(check)).length, obligations: c.checks.filter(isObligation).length,
     methodologies: c.methodologies.map((m) => ({ id: m.id, version: m.version, status: m.status, selected: m.selected, invariants: m.invariants.length })),
   })) }, null, 2) };
   return { code: 0, text: visible(packs.map((c) => [
-    `${c.ns}@${c.version} · ${c.category ?? "unclassified"} · ${c.checks.length} checks · ${c.evidence} · ${c.source?.kind ?? "unregistered local source"} · ${c.languages.join("/") || "language-independent guards"}`,
+    `${c.ns}@${c.version} · ${c.category ?? "unclassified"} · ${countsText(c.checks)} · ${c.evidence} · ${c.source?.kind ?? "unregistered local source"} · ${c.languages.join("/") || "language-independent guards"}`,
     ...c.methodologies.flatMap((m) => [`  ${m.id}@${m.version} · ${m.status} · ${m.selected ? "selected" : "not selected"}`,
       ...(detailed ? m.invariants.map((a) => `    ${c.ns}/${a.id} · ${a.severity} · ${a.check}\n      ${a.why}`) : [`    ${m.invariants.length} invariants; pack show ${m.id} for details.`])]),
     "  Structure validated; fixture execution and effective policies are separate (rules test / preset show).",
   ].join("\n")).join("\n\n")) };
+}
+
+function countsText(checks: Check[]): string {
+  const waiting = checks.filter(isObligation).length, running = checks.length - waiting;
+  return `${running} checks${waiting === 0 ? "" : ` · ${waiting} obligations (check nothing until you bind a command)`}`;
 }
 
 function importSource(context: Context, options: Options): Preset | { errors: string[] } {

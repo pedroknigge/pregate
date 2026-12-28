@@ -52,7 +52,7 @@ TypeScript browser messaging, credentialed CORS, token verification options and 
 
 Version `1.0.1`; included with the 0.0.21 release. Patterns use PREGATE's TypeScript/TSX, Python, Go and Rust grammars. Name-based patterns do not resolve imports, aliases or where a value was assigned. `SA-GO-SHELL-001` does report a variable, selector, index or slice used as the script of `sh -c`. No YAML, Dockerfile, HCL or CI workflow checks are included; those need [engine support](../ENGINE-REQUESTS.md).
 
-The existing `vibe-proof`, `express` and `agent-practices` packs cover adjacent forms (wildcard CORS with credentials, an open CORS header, security-review practices). Rules here that overlap them declare explicit relations.
+The existing `vibe-proof` and `express` packs cover adjacent forms (wildcard CORS with credentials, an open CORS header). Rules here that overlap them declare explicit relations.
 
 ## Inspect, validate and adopt
 
@@ -85,7 +85,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **practice**. Version: `1.0.1`. 18 distinct check IDs.
+Category: **practice**. Version: `1.0.1`. 18 static checks.
 
 Methodologies: `security-audit/client-and-agents` (preview), `security-audit/obvious-sinks` (preview).
 

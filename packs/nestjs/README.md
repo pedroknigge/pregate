@@ -50,7 +50,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.3.0`. 13 distinct check IDs.
+Category: **library**. Version: `1.3.0`. 13 static checks.
 
 Methodologies: `nestjs/controllers` (preview), `nestjs/providers` (preview), `nestjs/transport` (preview).
 

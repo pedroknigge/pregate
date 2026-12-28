@@ -67,7 +67,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.3.1`. 12 distinct check IDs.
+Category: **library**. Version: `1.3.1`. 12 static checks.
 
 Methodologies: `drizzle/queries` (preview), `drizzle/schema` (preview).
 

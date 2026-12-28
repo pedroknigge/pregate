@@ -1,6 +1,0 @@
-{
-  "$schema": "../../schema/source.v1.json",
-  "ns": "agent-practices",
-  "version": "1.0.0",
-  "category": "practice"
-}

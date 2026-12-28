@@ -17,7 +17,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.0.0`. 15 distinct check IDs.
+Category: **library**. Version: `1.0.0`. 0 static checks and 15 project obligations.
 
 Methodologies: `vercel/configuration` (preview), `vercel/cron` (preview), `vercel/environment` (preview), `vercel/functions` (preview), `vercel/protection` (preview), `vercel/recovery` (preview).
 

@@ -1,0 +1,2 @@
+// Temporary fix until the parser works.
+pub const TOTAL: u32 = 1;

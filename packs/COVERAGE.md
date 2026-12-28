@@ -23,17 +23,13 @@ corpus has no finding for the rest. `preview` here means not validated on real
 code. It does not mean the rules are wrong, and `complete` does not mean every
 rule of the pack was measured.
 
-The two normative Markdown catalogs contain 313 **nominal** entries: 100 FH,
-100 SE, and 113 PS. [`invariant-coverage.json`](invariant-coverage.json)
-records all 313 with source lines. The original syntax/workflow classification
-has 56 partial syntax references, 167 former candidates and 90 process entries.
-Every complete source clause now has an optional enforcing project-evidence
-owner: 200 maintainability clauses and 86 pstack clauses, 286 obligations total.
-The last 43 PS numbers share 16 authored clauses; each group has one rule whose
-assertion must cover the whole clause. These are evidence requirements, not 286
-universal semantic detectors. The inventory generator rejects missing IDs,
-unknown syntax references and missing/incorrect evidence owners. See
-[source-invariant adoption](../docs/guides/source-invariants.md).
+The normative maintainability catalog contains 200 entries: 100 FH and 100 SE.
+[`invariant-coverage.json`](invariant-coverage.json) records them with source
+lines. Each has an optional project obligation. These are evidence requirements,
+not semantic detectors. The inventory generator rejects missing IDs, unknown
+syntax references and missing or incorrect evidence owners. See
+[source-invariant adoption](../docs/guides/source-invariants.md). The 113 pstack
+entries are [guidance text](pstack/INVARIANTS.md) since 0.0.37.
 
 The four new framework presets start in shadow while findings are calibrated;
 builtin integrity remains enforced. Fixture verdicts test matcher behavior,
@@ -74,13 +70,13 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Current manifest inventory
 
-50 packs, 1175 distinct checks and 1178 aliases.
+49 packs, 583 static checks, 485 project obligations and 1071 aliases.
 
 | Default severity | Aliases |
 | --- | ---: |
-| deny | 964 |
+| deny | 856 |
 | ask | 7 |
-| warn | 177 |
+| warn | 178 |
 | off | 30 |
 
 These are declarations, not effective project policy or verification of complete semantic requirements. [All defaults, scope, phases and rule limits](../docs/packs.md).

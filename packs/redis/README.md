@@ -53,7 +53,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.2.1`. 11 distinct check IDs.
+Category: **library**. Version: `1.2.1`. 11 static checks.
 
 Methodologies: `redis/client` (preview), `redis/keys` (preview).
 

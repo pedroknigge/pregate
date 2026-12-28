@@ -1,10 +1,10 @@
-// Preserve each authored clause; a range is one obligation with multiple ledger entries.
+// Preserve each authored clause as one optional obligation.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
 export interface SourceInvariant {
-  ns: "maintainability" | "pstack"; id: string; method: string;
+  ns: "maintainability"; id: string; method: string;
   statement: string; path: string; line: number; entries: string[];
 }
 const statement = (text: string) => text.replace(/\s+\*\([^\n]*\)\*$/, "").replaceAll("**", "").trim();
@@ -16,20 +16,9 @@ export function sourceInvariants(): SourceInvariant[] {
     if (m) result.push({ ns: "maintainability", id: m[1]!, method: m[2] === "FH" ? "future-humans" : "engineering",
       statement: statement(m[3]!), path: maintenance, line: i + 1, entries: [m[1]!] });
   }
-  const pstack = "packs/pstack/INVARIANTS.md";
-  for (const [i, line] of readFileSync(join(root, pstack), "utf8").split(/\r?\n/).entries()) {
-    const m = /^(\d{1,3})(?:[–-](\d{1,3}))?\.\s+(.+)$/.exec(line);
-    if (!m) continue;
-    const first = Number(m[1]), last = Number(m[2] ?? m[1]);
-    if (first < 1 || last > 113 || first > last || (first <= 70 && last !== first)) throw new Error(`Invalid pstack range on line ${i + 1}.`);
-    const entries = Array.from({ length: last - first + 1 }, (_, at) => `PS-${String(first + at).padStart(2, "0")}`);
-    result.push({ ns: "pstack", id: `PS-${String(first).padStart(2, "0")}${last === first ? "" : `-${last}`}`,
-      method: first <= 23 ? "principles" : first <= 47 ? "operations" : first <= 70 ? "playbooks" : "workspace",
-      statement: statement(m[3]!), path: pstack, line: i + 1, entries });
-  }
   const ids = result.flatMap(r => r.entries);
-  if (result.length !== 286 || ids.length !== 313 || new Set(ids).size !== 313) throw new Error("Expected 286 authored clauses and 313 distinct source entries.");
-  for (const [prefix, count] of [["FH", 100], ["SE", 100], ["PS", 113]] as const) {
+  if (result.length !== 200 || new Set(ids).size !== 200) throw new Error("Expected 200 distinct authored clauses.");
+  for (const [prefix, count] of [["FH", 100], ["SE", 100]] as const) {
     const expected = Array.from({ length: count }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
     if (expected.some(id => !ids.includes(id))) throw new Error(`Missing ${prefix} source entry.`);
   }
@@ -69,7 +58,7 @@ if (import.meta.main) {
     }
     const key = `${r.ns}/${r.method}`, invariants = methods.get(key) ?? [];
     invariants.push({ id: r.id, check, defaults: { verifier: r.id }, severity: "deny",
-      source: { work: r.ns === "maintainability" ? "User-requested future-human and software-engineering invariant catalog" : "User-requested pstack and installed-workflow invariant catalog",
+      source: { work: "User-requested future-human and software-engineering invariant catalog",
         locator: `${r.path}:${r.line}; ${r.entries.join(", ")}`, paraphrase: r.statement }, why: r.statement,
       fixHint: `Bind ${r.id} to a reviewed project assertion with applicability, scope, evidence source, owner and freshness in its rationale. Test a violating control. Run pregate fitness run ${r.id}; repair failed evidence or propose a bounded adaptation that preserves the requirement.`,
       avoid: `This is a project evidence obligation, not a universal syntax detector or semantic certification. A receipt proves only the reviewed assertion ran on current inputs. Missing proof stays unverified; an adopted assertion with failed or stale proof blocks enforcing checks. Conditional workflow rules need explicit applicability and observed task evidence; selecting a rule does not run a skill or authorize an action. ${r.entries.length > 1 ? `The source groups ${r.entries.join(", ")} in one clause; one assertion must cover the complete group, not one selected sentence. ` : ""}Existing syntax references are partial controls, not proof of this full statement. Fixtures test receipt admission, not the project's semantics. Packs provide no executable commands.`,
@@ -86,8 +75,8 @@ if (import.meta.main) {
     const path = join(root, `packs/${ns}/source.json`);
     return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { version: string }).version : "1.0.0";
   };
-  for (const ns of ["maintainability", "pstack"]) emit(`packs/${ns}/source.json`, {
-    $schema: "../../schema/source.v1.json", ns, category: ns === "maintainability" ? "practice" : "process", version: versionOf(ns) });
+  for (const ns of ["maintainability"]) emit(`packs/${ns}/source.json`, {
+    $schema: "../../schema/source.v1.json", ns, category: "practice", version: versionOf(ns) });
   if (dirty.length) { console.error(`Source invariant packs are stale:\n${dirty.join("\n")}\nRun bun scripts/source-invariants.ts.`); process.exitCode = 1; }
-  else console.log(`${checking ? "Verified" : "Generated"} 286 optional evidence obligations in six methodologies: 200 maintainability clauses and 86 pstack clauses preserve all 313 ledger entries; 1,430 receipt fixtures. Project semantics require reviewed assertions.`);
+  else console.log(`${checking ? "Verified" : "Generated"} 200 optional evidence obligations in two methodologies; 1,000 receipt fixtures. Project semantics require reviewed assertions.`);
 }

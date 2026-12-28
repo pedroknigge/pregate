@@ -37,6 +37,19 @@ Read the result with these limits:
 - **The last changes came after the verdicts.** `SR-BRACE-001` reports one-line guards again, and seed, example and agent tool files became exempt in some rules. The table applies the same verdicts to the final rules. The judged candidate itself had 11.0% and 17.6% removed correct notices in the second test.
 - Each rule has at most 12 removed and 8 kept sites in a sample, so a number for one rule is a rough estimate.
 
+### Blind test of `MAINT-WORK-001`, 0.0.37
+
+The rule reports a comment that admits a workaround or a temporary fix and links no issue. Its words were chosen on 7 repositories. Then the rule was frozen and run on 19 public repositories that its author had not read for this purpose: 246 findings in 30,809 files. A twentieth, `pnpm`, did not finish in the time limit of the scan and is not in the sample.
+
+Codex and Grok judged 101 findings, at most 8 for each repository, from the rule text and the code only. They agreed on 97. No person reviewed the verdicts.
+
+| Judge | Correct | False | Correct, weighted by the findings of each repository |
+| --- | ---: | ---: | ---: |
+| Codex | 76 | 25 | 77.4% |
+| Grok | 74 | 27 | 76.1% |
+
+So about one notice in four is false: most often a comment that only says how something behaves "for now". The rule warns and does not block by default. In the same 19 repositories, `PS-COMMENT-001` gives the same 1,335 findings with and without its former exemption for the word "workaround".
+
 ### Pack status
 
 One bar decides the status. A pack is **validated** when it has at least 6 labeled findings and its sample precision, correct / (correct + false-positive), is at least 70%. A pack with no finding on the corpus, or no label for one, is **unmeasured**.
@@ -118,7 +131,7 @@ After that round `pstack` was 2/6 with default severity `warn`, and no other pac
 
 This run audited 51 packs on 8 pinned trees (238 source files) and recorded **3052 findings**. Sample precision is shown for 12 labeled packs. Every other pack is unmeasured.
 
-The 0.0.36 engine, core 0.0.1.
+The 0.0.37 engine, core 0.0.1.
 
 Labeled sample: 106 true-positive, 0 false-positive, 1 uncertain. Packs that do not appear in that sample are unmeasured.
 

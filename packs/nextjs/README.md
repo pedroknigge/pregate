@@ -72,7 +72,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.5.1`. 22 distinct check IDs.
+Category: **library**. Version: `1.5.1`. 22 static checks.
 
 Methodologies: `nextjs/rendering` (preview), `nextjs/routing` (preview).
 

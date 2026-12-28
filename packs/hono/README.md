@@ -38,7 +38,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.0.0`. 4 distinct check IDs.
+Category: **library**. Version: `1.0.0`. 4 static checks.
 
 Methodologies: `hono/middleware` (preview), `hono/routing` (preview).
 

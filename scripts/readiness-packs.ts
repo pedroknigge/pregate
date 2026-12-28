@@ -9,7 +9,6 @@ const packs = [
   { ns: "consumer-saas", prefix: "CONSUMER", count: 39, category: "invariants" },
   { ns: "next-website", prefix: "NEXT-WEBSITE", count: 54, category: "library" },
   { ns: "vercel", prefix: "VERCEL", count: 15, category: "library" },
-  { ns: "agent-practices", prefix: "PRACTICE", count: 22, category: "practice" },
   { ns: "design-invariants", prefix: "DESIGN", count: 48, category: "invariants" },
 ] as const;
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -31,12 +30,6 @@ const vercelSources: Record<string, string> = {
   cron: "https://vercel.com/docs/cron-jobs/manage-cron-jobs",
   functions: "https://vercel.com/docs/functions",
   recovery: "https://vercel.com/docs/instant-rollback",
-};
-const practiceSources: Record<string, string> = {
-  "launch-safety": "User-supplied launch-risk post, qualified by the authoritative sources and selected privacy policies in the feature document",
-  "security-review": "Google Mantis README and reproduce/patch skills at 2b3bbdcbb8d259d1777b89dcfa3c8e87615ccc80; https://github.com/google/mantis/tree/2b3bbdcbb8d259d1777b89dcfa3c8e87615ccc80",
-  "domain-ownership": "User-supplied AGENTS.md design post, hard invariants 10–12 and refactor-first workflow",
-  "behavior-testing": "User-supplied testing-strategy post, adapted to behavioral verification and applicable test scope",
 };
 for (const pack of packs) {
   const input = `docs/features/${pack.ns}-pack.md`;
@@ -69,8 +62,8 @@ for (const pack of packs) {
       emit(`${base}/fixtures/${fixture}/files/.pregate/preset.json.fixture`, { requirement: id });
     }
     const invariants = categories.get(area) ?? [];
-    const work = pack.ns === "agent-practices" ? practiceSources[area]! : pack.ns === "vercel" ? "Vercel official documentation and explicitly selected project policy" : pack.ns === "design-invariants" ? "User-supplied software design invariants" : "User-supplied product invariants";
-    invariants.push({ id, check, defaults: { verifier: id }, severity: "deny", source: { work, locator: pack.ns === "agent-practices" ? `${input}, rule ${sequence}; interpretation/provenance and evidence ledger; reviewed 2026-10-07` : pack.ns === "vercel" ? `${vercelSources[area]}; checked 2026-10-05; ${input}, rule ${sequence}` : `${input}, rule ${sequence}`, paraphrase: original }, why,
+    const work = pack.ns === "vercel" ? "Vercel official documentation and explicitly selected project policy" : pack.ns === "design-invariants" ? "User-supplied software design invariants" : "User-supplied product invariants";
+    invariants.push({ id, check, defaults: { verifier: id }, severity: "deny", source: { work, locator: pack.ns === "vercel" ? `${vercelSources[area]}; checked 2026-10-05; ${input}, rule ${sequence}` : `${input}, rule ${sequence}`, paraphrase: original }, why,
       fixHint: `Bind ${id} to a human-reviewed product assertion with scope, applicability, owner, evidence source and freshness controls in its rationale. Include a failing control. Run pregate fitness run ${id}; repair failed assertions. Review conditional applicability instead of returning an unexplained pass.`,
       avoid: "This is a project evidence gate, not a syntax detector or readiness certification. A receipt proves only the reviewed assertion ran on the current inputs. External legal, certification, deployment and performance evidence needs its own authenticity, scope and freshness checks inside that assertion. Missing evidence remains unverified. Pack fixtures test receipt admission, not the product requirement. Packs never supply executable commands.",
       examples: { pass: "pass/current-inputs", fail: "fail/no-evidence" } });
@@ -78,7 +71,7 @@ for (const pack of packs) {
   }
   if (sequence !== pack.count) throw new Error(`Expected ${pack.count} requirements in ${input}, found ${sequence}.`);
   emit(`packs/${pack.ns}/source.json`, { $schema: "../../schema/source.v1.json", ns: pack.ns, version: "1.0.0", category: pack.category });
-  const selections = pack.ns === "vercel" || pack.ns === "agent-practices" || pack.ns === "design-invariants" ? categories : new Map([["readiness", [...categories.values()].flat()]]);
+  const selections = pack.ns === "vercel" || pack.ns === "design-invariants" ? categories : new Map([["readiness", [...categories.values()].flat()]]);
   for (const [method, invariants] of selections) emit(`packs/${pack.ns}/methodologies/${method}.json`, { $schema: "../../../schema/methodology.v1.json", id: `${pack.ns}/${method}`, version: "1.0.0", status: "preview", conflicts: [], invariants });
   console.log(`${checking ? "Verified" : "Generated"} ${pack.ns}: ${sequence} requirements, ${categories.size} categories and ${sequence * 5} receipt fixtures. Product semantics require reviewed project assertions.`);
 }

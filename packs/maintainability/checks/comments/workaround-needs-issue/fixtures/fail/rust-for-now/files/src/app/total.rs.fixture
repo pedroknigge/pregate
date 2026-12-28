@@ -1,0 +1,2 @@
+// Return one for now.
+pub const TOTAL: u32 = 1;

@@ -36,7 +36,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.0.0`. 2 distinct check IDs.
+Category: **library**. Version: `1.0.0`. 2 static checks.
 
 Methodologies: `tanstack-query/client` (preview), `tanstack-query/keys` (preview).
 

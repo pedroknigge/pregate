@@ -1,0 +1,4 @@
+package app
+
+// Return one for now.
+const Total = 1

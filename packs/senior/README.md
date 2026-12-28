@@ -50,7 +50,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **practice**. Version: `1.3.0`. 13 distinct check IDs.
+Category: **practice**. Version: `1.3.0`. 13 static checks.
 
 Methodologies: `senior/fowler` (complete), `senior/style` (complete).
 

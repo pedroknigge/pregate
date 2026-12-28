@@ -41,7 +41,7 @@ const SILENCED = /@ts-(ignore|nocheck)\b/;
 const UNEXPLAINED = /@ts-(ignore|nocheck)[\s*:-]*(\/\s*)?$/;
 const ORDER = /^\/\/\s*do not (remove|delete|touch|edit|modify)\b/i;
 // A block, a citation, a license, a label, or a comment that gives a reason, a condition or an aside in parentheses.
-const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|workaround|why|must|never|always|only|unless|until|except|already|cannot|no-?op|intentional(ly)?|(special|edge|corner) case|see|c\.?f|e\.g|i\.e)\b|\s\([^()]*\w[^()]*\)/i;
+const EXPLAINS = /^\/\*|\bhttps?:\/\/|\blicen[sc]e|:\s*$|\b(because|since|so|otherwise|instead of|rather than|in order to|to avoid|to prevent|to ensure|due to|why|must|never|always|only|unless|until|except|already|cannot|no-?op|intentional(ly)?|(special|edge|corner) case|see|c\.?f|e\.g|i\.e)\b|\s\([^()]*\w[^()]*\)/i;
 // Code that is commented out, or a line of it. PS-COMMENTED-001 owns that shape.
 const CODE = /[;{(,<]\s*$|=>|^\/\/\s*(export|import|const|let|var|function|class|interface|type)\s[^=({<:;]*[=({<:;]|^\/\/\s*[\w$.]+(<|\??:\s|\(.*\)$)|^\/\/\s*[}\])<]/;
 // What the code does not do is not in its names.

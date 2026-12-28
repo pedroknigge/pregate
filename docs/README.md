@@ -1,8 +1,8 @@
 # PREGATE documentation
 
-Use this index for the current product contract. 0.0.36 is the published release.
+Use this index for the current product contract. 0.0.37 is the published release.
 [v0.0.1 release notes](releases/0.0.1.md) record the first public tag, and the
-[changelog](../CHANGELOG.md) records 0.0.36. Historical research is evidence for
+[changelog](../CHANGELOG.md) records 0.0.37. Historical research is evidence for
 its recorded candidate, not proof that a later candidate passes.
 
 ## Start and use the tool
@@ -30,7 +30,7 @@ its recorded candidate, not proof that a later candidate passes.
 - [Initialization and stack detection](features/initialization.md)
 - [Source coverage and combined onboarding plans](features/onboarding-scope.md)
 - [Pack discovery, pins and selective composition](features/pack-composition.md)
-- [Optional agent-practices pack](features/agent-practices-pack.md)
+- [Agent practices, as guidance](guides/agent-practices.md)
 - [Optional design-invariants pack](features/design-invariants-pack.md)
 - [Language analysis and resolution limits](features/language-analysis.md)
 - [Whole-project static audit](features/whole-project-audit.md)
@@ -100,7 +100,6 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 | [examples/dcouplr-utility/README.md](examples/dcouplr-utility/README.md) | Executable example |
 | [examples/docs-to-pack/README.md](examples/docs-to-pack/README.md) | Executable example |
 | [examples/readiness-verification/README.md](examples/readiness-verification/README.md) | Executable example |
-| [features/agent-practices-pack.md](features/agent-practices-pack.md) | Product/reference |
 | [features/agent-proposed-contract.md](features/agent-proposed-contract.md) | Product/reference |
 | [features/approval-in-harness.md](features/approval-in-harness.md) | Product/reference |
 | [features/consumer-saas-pack.md](features/consumer-saas-pack.md) | Product/reference |
@@ -127,6 +126,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 | [features/vercel-pack.md](features/vercel-pack.md) | Product/reference |
 | [features/whole-project-audit.md](features/whole-project-audit.md) | Product/reference |
 | [guarantees.md](guarantees.md) | Product/reference |
+| [guides/agent-practices.md](guides/agent-practices.md) | Product/reference |
 | [guides/core-verification-matrix.md](guides/core-verification-matrix.md) | Product/reference |
 | [guides/daily-use.md](guides/daily-use.md) | Product/reference |
 | [guides/demo.md](guides/demo.md) | Product/reference |
@@ -179,6 +179,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 | [releases/0.0.34.md](releases/0.0.34.md) | Product/reference |
 | [releases/0.0.35.md](releases/0.0.35.md) | Product/reference |
 | [releases/0.0.36.md](releases/0.0.36.md) | Product/reference |
+| [releases/0.0.37.md](releases/0.0.37.md) | Product/reference |
 | [releases/0.0.4.md](releases/0.0.4.md) | Product/reference |
 | [releases/0.0.5.md](releases/0.0.5.md) | Product/reference |
 | [releases/0.0.6.md](releases/0.0.6.md) | Product/reference |

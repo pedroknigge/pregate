@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "python",
+  "params": {},
+  "target": "src/app/total.py",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

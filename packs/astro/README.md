@@ -34,7 +34,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.0.0`. 7 distinct check IDs.
+Category: **library**. Version: `1.0.0`. 7 static checks.
 
 Methodologies: `astro/config` (preview), `astro/content` (preview), `astro/routing` (preview).
 

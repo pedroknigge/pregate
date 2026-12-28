@@ -8,7 +8,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **pattern**. Version: `1.1.0`. 3 distinct check IDs.
+Category: **pattern**. Version: `1.1.0`. 3 static checks.
 
 Methodologies: `ddd/ddd-tactical` (preview).
 

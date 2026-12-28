@@ -67,7 +67,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.2.1`. 14 distinct check IDs.
+Category: **library**. Version: `1.2.1`. 14 static checks.
 
 Methodologies: `react/components` (preview), `react/hooks` (preview).
 

@@ -42,7 +42,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **process**. Version: `1.0.1`. 5 distinct check IDs.
+Category: **process**. Version: `1.0.1`. 5 static checks.
 
 Methodologies: `musk/algorithm` (complete).
 

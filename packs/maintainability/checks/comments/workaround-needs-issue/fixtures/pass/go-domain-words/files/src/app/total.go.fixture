@@ -1,0 +1,4 @@
+package app
+
+// Write to a temporary file, then rename it.
+const Total = 1

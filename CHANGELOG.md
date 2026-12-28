@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.37] - 2026-12-28
+
+Patch release that turns a correction into a rule from the `/pregate` skill, and takes out of the catalog what checked nothing.
+
+### Breaking
+
+- **The `agent-practices` pack and four `pstack` methodologies left the catalog.** `pstack/principles`, `pstack/operations`, `pstack/playbooks` and `pstack/workspace` held 86 project obligations and `agent-practices` held 22. None of them checked anything until a project bound a command. A preset that names one of them now gives an error, and there is no migration: delete the `agent-practices` source, those methodologies, and each override, fitness binding or `resolve` entry for `agent-practices/*` and `pstack/PS-<number>`. The text stays as guidance in [agent practices](docs/guides/agent-practices.md) and [the pstack principles](packs/pstack/INVARIANTS.md). The pstack pack is 2.0.0 and keeps its 11 static checks.
+
+### Added
+
+- **The `/pregate` skill turns a correction into a rule.** When the user corrects the agent for something that a file can show, the agent fixes the code, offers the rule once, and prepares it with `pregate rules add` from the rejected and the corrected code. A human approves it. For a complete instruction file the skill names `pregate compile`.
+- **`MAINT-WORK-001`** in `maintainability/proxies` warns about a comment that admits a workaround or a temporary fix and links no issue, in TypeScript, JavaScript, Python, Go and Rust. In a blind test on 19 repositories two judges called 76% and 77% of its notices correct. The maintainability pack is 1.4.0.
+
+### Changed
+
+- **A project obligation is no longer counted as a check.** `pregate pack list` and `pack show`, the guide, `docs/packs.md` and the pack pages give two numbers. In `pack list --json`, `checks` counts static checks only and the new `obligations` counts the rest.
+- **`PS-COMMENT-001` no longer exempts a comment because it has the word "workaround".**
+
 ## [0.0.36] - 2026-12-27
 
 Patch release that makes each hook call faster, above all on a machine with many projects.

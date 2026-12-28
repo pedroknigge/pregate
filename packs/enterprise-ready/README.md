@@ -16,7 +16,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **invariants**. Version: `1.0.0`. 57 distinct check IDs.
+Category: **invariants**. Version: `1.0.0`. 0 static checks and 57 project obligations.
 
 Methodologies: `enterprise-ready/readiness` (preview).
 

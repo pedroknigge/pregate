@@ -1,0 +1,2 @@
+// Workaround, there is an issue for this.
+export const a = 1;

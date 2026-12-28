@@ -1,0 +1,2 @@
+// Workaround, there is an issue for this.
+pub const TOTAL: u32 = 1;

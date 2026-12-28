@@ -2,6 +2,8 @@
 
 This document integrates the complete 113 invariant rules converted from Lauren Tan's **pstack** principles, playbooks, operational skills, and installed workspace skills.
 
+This is guidance to read, not a set of rules. Pregate checks only the entries that name a rule in parentheses.
+
 ---
 
 ## Part A: pstack Principles (1–23)

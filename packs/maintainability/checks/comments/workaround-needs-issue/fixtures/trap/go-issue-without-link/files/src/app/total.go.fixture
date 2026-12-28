@@ -1,0 +1,4 @@
+package app
+
+// Workaround, there is an issue for this.
+const Total = 1

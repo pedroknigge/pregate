@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "rust",
+  "params": {},
+  "target": "src/app/total.rs",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}
