@@ -846,7 +846,8 @@ test("files that a killed launcher left under the same process number are not re
     // `exec` keeps the process number, so the launcher finds the names of its predecessor taken.
     for (const left of ["out", "in", "trace", "err"]) {
       answered(run([sh, "-c", `echo stale >"$0/$$.${left}"; exec "$@"`, dir, ...hook(sh, i, "pre", HARNESSES.codex)], text));
-      expect(where(), left).toBe("other");
+      // On Linux the name has a random part too, so it is never taken.
+      expect(where(), left).toBe(process.platform === "linux" ? "own" : "other");
       for (const name of readdirSync(dir)) rmSync(join(dir, name));
     }
     chmodSync(dir, 0o500);
@@ -1055,7 +1056,7 @@ test("a gathered file of other records does not hide an enabled project, nor doe
 test("hundreds of recorded projects below one checkout do not use the time of the call", () => {
   const top = join(TMP, "above"), i = install({ [VERSION]: "echo 'PREGATE DENY reached' >&2; exit 2" });
   mkdirSync(top); gitIn(top, "init", "-q"); enable(top, i.data);
-  for (let n = 0; n < 800; n++) writeFileSync(join(i.data, "consent", `${H(`below-${n}`)}.json`), `${JSON.stringify({ root: `${top}/proyecto-ñ-${n}`, common: `${top}/proyecto-ñ-${n}/.git` })}\n`);
+  for (let n = 0; n < 800; n++) writeFileSync(join(i.data, "consent", `${H(`below-${n}`)}.json`), `${JSON.stringify({ root: `${top}/below-\u00f1-${n}`, common: `${top}/below-\u00f1-${n}/.git` })}\n`);
   for (const together of [false, true]) {
     if (together) gather(i.data);
     for (const sh of SHELLS) {
