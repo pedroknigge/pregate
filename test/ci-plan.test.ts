@@ -98,8 +98,8 @@ test("the required checks always answer, and cover every job that blocks a merge
   for (const name of needs(jobs.test!)) expect(judged).toContain(`needs.${name}.result`);
 });
 
-const posix = process.platform === "win32" ? test.skip : test;
-posix("the required check passes only when each job has the result that the plan needs", () => {
+// The step runs on Linux only.
+test.skipIf(process.platform === "win32")("the required check passes only when each job has the result that the plan needs", () => {
   const { env, run } = workflow("ci.yml").test!.steps![0]!;
   const results = Object.keys(env!).filter((key) => key !== "MODE" && key !== "PLAN" && key !== "UNIT");
   expect(results).toHaveLength(7);

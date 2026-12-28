@@ -677,7 +677,7 @@ jobs:
           case "$ROUTES" in all|200) only+=(--only "200 lines, first touch" --only "200 lines, second touch") ;; esac
           case "$ROUTES" in all|2000) only+=(--only "2,000 lines, first touch" --only "2,000 lines, second touch") ;; esac
           bun scripts/bench.ts --runs 25 --repeat 3 --inform --gate bench/latency-baseline.json "${only[@]}"
-      # macOS merge gate. The absolute darwin baseline moves with the runner. This step builds
+      # macOS gate of the complete-run record. The absolute darwin baseline moves with the runner. This step builds
       # v0.0.12 in the job, interleaves its samples with this tree, and fails when a route's p95
       # exceeds 1.31× the reference. A fetch, install, or build that does not produce a measurement
       # fails the step. There is no continue-on-error.
@@ -699,7 +699,7 @@ jobs:
             --only "2,000 lines, second touch"
       # Informational on Linux. The absolute gate above compares with a fixed number. This step
       # times the last release's engine and this one in turn on the same runner and reports the
-      # ratio. It cannot fail the job. macOS uses that ratio as its merge gate, above. Windows
+      # ratio. It cannot fail the job. macOS uses that ratio as its gate, above. Windows
       # does not run it: the Linux number answers the same question, and the Windows reference
       # build added about eight minutes to a job whose fixed baseline is the gate.
       - name: Latency against the last release (informational)
