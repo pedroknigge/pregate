@@ -94,6 +94,12 @@ export function pruneReviews(data = dataHome()): void {
       if (stat?.isFile() && Date.now() - stat.mtimeMs > PENDING_MS) rmSync(path, { force: true });
     }
   }
+  // The files of a call whose launcher was killed. No call lasts an hour.
+  const run = join(data, "run");
+  for (const name of existsSync(run) ? readdirSync(run) : []) {
+    const path = join(run, name), stat = statSync(path, { throwIfNoEntry: false });
+    if (stat?.isFile() && Date.now() - stat.mtimeMs > 3_600_000) rmSync(path, { force: true });
+  }
 }
 
 // Initial review has no preset or consent. Keep this lookup independent of the compiler/catalog.

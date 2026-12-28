@@ -1,9 +1,9 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ENGINE_VERSION, REDIRECT } from "../src/gate.ts";
-import { disable, disableProject, enable } from "../src/consent.ts";
+import { disable, disableProject, enable, gatherRecords } from "../src/consent.ts";
 import { H } from "../src/state.ts";
 import type { HarnessId } from "../src/types.ts";
 import { DATA as FIXTURE_DATA, HOOK_COMMAND } from "./fixtures/hook-command.ts";
@@ -804,9 +804,58 @@ test("the launcher leaves no temporary directory behind", async () => {
     notedPre(pre(sh, fails));
     deniedPre(pre(sh, fails, {}, HARNESSES.codex, CLOSED));
   }
-  const leftovers = () => readdirSync(SCRATCH).filter((name) => name !== "xcrun_db"); // /usr/bin/git creates this macOS cache.
+  const own = [passes, fails].map((i) => join(i.data, "run"));
+  const leftovers = () => [SCRATCH, ...own].flatMap((dir) => readdirSync(dir)).filter((name) => name !== "xcrun_db"); // /usr/bin/git creates this macOS cache.
   for (let t = 0; t < 100 && leftovers().length > 0; t++) await Bun.sleep(10);
   expect(leftovers()).toEqual([]);
+});
+
+// What the engine does after a clean answer (main.ts, settle), by a double.
+const SETTLED = 'rm -f "${PREGATE_SCRATCH}trace"; for f in out err; do [ -s "$PREGATE_SCRATCH$f" ] || rm -f "$PREGATE_SCRATCH$f"; done;';
+
+test("an answer that the engine checked passes as it is, and a deny without a reason is still a failure", () => {
+  const silent = install({ [VERSION]: `/bin/cat >/dev/null; ${SETTLED} exit 0` });
+  const advice = install({ [VERSION]: `/bin/cat >/dev/null; printf '{"additionalContext":"w"}'; printf 'note' >&2; ${SETTLED} exit 0` });
+  const deny = install({ [VERSION]: `/bin/cat >/dev/null; printf 'PREGATE DENY x\\nmore\\n' >&2; ${SETTLED} exit 2` });
+  const mute = install({ [VERSION]: `/bin/cat >/dev/null; ${SETTLED} exit 2` });
+  const crash = install({ [VERSION]: `/bin/cat >/dev/null; ${SETTLED} exit 1` });
+  for (const sh of SHELLS) {
+    neutral(pre(sh, silent));
+    expect(pre(sh, advice)).toMatchObject({ code: 0, stdout: '{"additionalContext":"w"}', stderr: "note" });
+    expect(pre(sh, deny)).toMatchObject({ code: 2, stdout: "", stderr: "PREGATE DENY x\nmore\n" });
+    failedPre(sh, mute, "the engine denied without a reason");
+    failedPre(sh, crash, "the engine failed (exit 1)");
+  }
+  const elsewhere = join(TMP, "..");
+  for (const sh of SHELLS) {
+    for (const event of ["stop", "session-start"]) neutral(run(hook(sh, silent, event, HARNESSES.codex), payload(HARNESSES.codex.stop)));
+    neutral(run(hook(sh, silent, "pre", HARNESSES.codex), JSON.stringify({ hook_event_name: "PreToolUse", cwd: elsewhere, tool_input: { file_path: join(TMP, "x.ts") } }), {}, elsewhere));
+  }
+  for (const i of [silent, advice, deny, mute, crash]) expect(readdirSync(join(i.data, "run"))).toEqual([]);
+});
+
+test("files that a killed launcher left under the same process number are not read, and a folder that cannot be written is not needed", () => {
+  const i = install({ [VERSION]: `/bin/cat >"$0.stdin"; case $PREGATE_SCRATCH in */run/*) echo own ;; *) echo other ;; esac >"$0.where"; echo 'PREGATE DENY x' >&2; exit 2` });
+  const where = (): string => readFileSync(`${i.engine(VERSION)}.where`, "utf8").trim();
+  const dir = join(i.data, "run"), text = payload(HARNESSES.codex.pre);
+  const answered = (o: Out): void => { expect(o).toMatchObject({ code: 2, stdout: "", stderr: "PREGATE DENY x\n" }); expect(recorded(i, VERSION, "stdin")).toBe(text); };
+  mkdirSync(dir);
+  for (const sh of SHELLS) {
+    answered(pre(sh, i));
+    expect(where()).toBe("own");
+    // `exec` keeps the process number, so the launcher finds the names of its predecessor taken.
+    for (const left of ["out", "in", "trace", "err"]) {
+      answered(run([sh, "-c", `echo stale >"$0/$$.${left}"; exec "$@"`, dir, ...hook(sh, i, "pre", HARNESSES.codex)], text));
+      expect(where(), left).toBe("other");
+      for (const name of readdirSync(dir)) rmSync(join(dir, name));
+    }
+    chmodSync(dir, 0o500);
+    try {
+      answered(pre(sh, i));
+      if (process.getuid!() !== 0) expect(where()).toBe("other");
+    } finally { chmodSync(dir, 0o700); }
+  }
+  expect(readdirSync(SCRATCH).filter((name) => name.startsWith("pregate."))).toEqual([]);
 });
 
 test("D28: a cloned committed preset remains inert with a broken or missing launcher", () => {
@@ -925,8 +974,15 @@ test("among many records an enabled project keeps its failure protection: root, 
   enable(off, i.data); disable(off, i.data);
   enable(offProject, i.data); disableProject(offProject, i.data);
   review(i.data, pending);
+  // A folder of an enabled project with a record of its own, and a disabled project whose review waits.
+  const apart = join(main, "src/deep");
+  disable(apart, reached.data);
+  const waits = closed(join(area, "waits"));
+  disableProject(waits, reached.data); review(reached.data, waits);
   const outside = join(TMP, "..");
-  for (const sh of SHELLS) {
+  // With a file for each record, and with all of them in one file.
+  for (const together of [false, true]) for (const sh of SHELLS) {
+    if (together) for (const { data } of [i, reached]) gather(data);
     const call = (cwd: string, file: string, on = i): Out => run([sh, on.launcher, "hook", "pre", "--harness", "claude-code"],
       JSON.stringify({ hook_event_name: "PreToolUse", session_id: "s", cwd, tool_name: "Write", tool_input: { file_path: file, content: "x" } }), {}, cwd);
     for (const root of [main, quoted, linked, pending]) {
@@ -934,8 +990,36 @@ test("among many records an enabled project keeps its failure protection: root, 
     }
     // A session elsewhere that writes into the enabled project.
     expect(call(realpathSync(outside), join(main, "src/new/x.ts"), reached), sh).toMatchObject({ code: 2, stdout: "", stderr: "PREGATE DENY reached\n" });
+    expect(call(join(main, "src"), join(main, "src/x.ts"), reached), sh).toMatchObject({ code: 2 });
+    expect(call(apart, join(apart, "x.ts"), reached), sh).toMatchObject({ code: 0, stdout: "", stderr: "" });
+    expect(call(waits, join(waits, "x.ts"), reached), sh).toMatchObject({ code: 2 });
     for (const root of [off, offProject, offLinked, never, neverLinked]) {
       for (const cwd of [root, join(root, "src/deep")]) expect(call(cwd, join(cwd, "x.ts")), `${sh} ${cwd}`).toMatchObject({ code: 0, stdout: "", stderr: "" });
     }
   }
 }, 120_000);
+
+// The consent directory has been quiet, and a session starts.
+function gather(data: string): void {
+  const quiet = Date.now() / 1000 - 60;
+  utimesSync(join(data, "consent"), quiet, quiet);
+  gatherRecords(data);
+  expect(statSync(join(data, "consent.list")).mtimeMs).toBeGreaterThan(statSync(join(data, "consent")).mtimeMs);
+}
+
+test("the records in one file answer alone, and a record that changes later counts at once", () => {
+  const repo = (name: string): string => { const dir = join(TMP, "gathered", name); mkdirSync(dir, { recursive: true }); gitIn(dir, "init", "-q"); return dir; };
+  const on = repo("on"), later = repo("later"), i = install({ [VERSION]: "echo 'PREGATE DENY reached' >&2; exit 2" });
+  strangers(i.data, 60, 0);
+  const call = (sh: string, cwd: string): number | null => run([sh, i.launcher, "hook", "pre", "--harness", "codex"], JSON.stringify({ hook_event_name: "PreToolUse", cwd }), {}, cwd).code;
+  for (const sh of SHELLS) {
+    enable(on, i.data); disable(later, i.data); gather(i.data);
+    const files = readdirSync(join(i.data, "consent")).map((name) => join(i.data, "consent", name));
+    // The records themselves cannot be read: only the gathered file can answer.
+    for (const file of files) chmodSync(file, 0);
+    try { if (process.getuid!() !== 0) expect([call(sh, on), call(sh, later)], sh).toEqual([2, 0]); }
+    finally { for (const file of files) chmodSync(file, 0o600); }
+    enable(later, i.data); disable(on, i.data);
+    expect([call(sh, on), call(sh, later)], sh).toEqual([0, 2]);
+  }
+});

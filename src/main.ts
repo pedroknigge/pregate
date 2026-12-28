@@ -1,11 +1,11 @@
-import { readFileSync } from "node:fs";
+import { fstatSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writeAll } from "./write-all.ts";
 import { eventOf } from "./harness/claude.ts";
 import { nativePreAllow } from "./harness/cursor.ts";
 import { HARNESSES, profile, subagentEvent } from "./harness/profile.ts";
 import { hookJsonObject, wireOf, type Place } from "./harness/wire.ts";
-import { enforcedHere } from "./consent.ts";
+import { enforcedHere, gatherRecords } from "./consent.ts";
 import { pendingRoot } from "./proposal.ts";
 import { literalPaths } from "./shell.ts";
 import type { Decision, Emission, HarnessId, HookEnv, HookEvent, HookKind, Rejected } from "./types.ts";
@@ -232,6 +232,8 @@ function dispatch(e: HookEvent, gate: Gate): Decision | Promise<Decision> {
 // other unforeseen failure: the launcher lets the call pass with a note, or denies if uncertainty is "closed".
 // agy 1.5.25 fails open on that non-zero exit, so an agy Pre answers on stdout instead.
 main(process.argv.slice(2)).then((code) => {
+  if (process.argv[2] === "hook" && (process.argv[3] === "session-start" || process.argv[3] === "stop")) gather();
+  if (code === 0 || code === 2) settle(code);
   process.exit(code);
 }, (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
@@ -247,6 +249,39 @@ main(process.argv.slice(2)).then((code) => {
   writeAll(2, `pregate: ${message}\n`);
   process.exit(1);
 });
+
+function gather(): void {
+  try {
+    gatherRecords();
+  } catch {
+    // fail-closed: without the gathered file, every reader opens the records themselves.
+  }
+}
+
+// The launcher keeps this process's output in files (PREGATE_SCRATCH is the start of their names). It
+// checks that stdout is empty or one JSON object and that a deny has a reason, and removes progress
+// lines from stderr. This process knows all that: progress has its own file here. So it checks, and
+// says so by removing the empty files and then the progress file, whose absence the launcher reads.
+// That saves the processes of the check and, after a clean answer, of the removal. Only the files this
+// process writes to count.
+function settle(code: number): void {
+  const scratch = process.env.PREGATE_SCRATCH;
+  if (scratch === undefined || process.env.PREGATE_PROGRESS_FD !== "5") return;
+  try {
+    const [out, err, trace] = ([["out", 1], ["err", 2], ["trace", 5]] as const).map(([name, fd]) => {
+      const path = scratch + name, named = statSync(path), open = fstatSync(fd);
+      if (!open.isFile() || named.ino !== open.ino || named.dev !== open.dev) throw new Error(`${path} is not this process's file`);
+      return { path, size: open.size };
+    }) as [{ path: string; size: number }, { path: string; size: number }, { path: string; size: number }];
+    if (out.size > 0 && !hookJsonObject(readFileSync(out.path, "utf8"))) return;
+    if (code === 2 && readFileSync(err.path, "utf8").trim() === "") return;
+    if (out.size === 0) unlinkSync(out.path);
+    if (err.size === 0) unlinkSync(err.path);
+    unlinkSync(trace.path);
+  } catch {
+    // fail-closed: with its files in place, the launcher checks the answer and removes them itself.
+  }
+}
 
 function agyPreArgv(): boolean {
   const args = process.argv;

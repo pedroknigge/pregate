@@ -560,6 +560,12 @@ async function engineFailureInShells(command: string, raw: string, reason: strin
   for (const denied of await withCleanupAsync(() => inShells(command, raw), closedPreset())) failedClosed(denied, reason);
 }
 
+// The launcher has other awk programs; this one separates progress from stderr.
+function withoutProgressParser(launcher: string): string {
+  expect(launcher.split("LC_ALL=C awk -v mode=")).toHaveLength(2);
+  return launcher.replace("LC_ALL=C awk -v mode=", "LC_ALL=C false -v mode=");
+}
+
 if (!WINDOWS) {
   test("registered POSIX NUL stderr preserves original bytes and EOF", async () => {
     const command = registeredPosixHook(), original = readFileSync(engine);
@@ -621,7 +627,7 @@ if (!WINDOWS) {
     const originalEngine = readFileSync(engine);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
     await withCleanupAsync(async () => {
-      writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
+      writeFileSync(launcher, withoutProgressParser(originalLauncher.toString()));
       for (const markers of ["", "PREGATE-CHECKPOINT input\\nPREGATE-CHECKPOINT admission\\nPREGATE-CHECKPOINT parse\\nPREGATE-CHECKPOINT rules\\nPREGATE-CHECKPOINT dependency-review\\nPREGATE-CHECKPOINT stop-inventory\\n"]) {
         writeFileSync(engine, `#!/bin/sh\nprintf '%b' '${markers}' >&2\nexit 0\n`);
         expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: "" }));
@@ -638,7 +644,7 @@ if (!WINDOWS) {
     const valid = ["none", "none,more=1", "pack/ABC,another/id/leaf,more=12", ids, maximum];
     const invalid = ["", "Pack/ABC", "pack/1ABC", "pack/ABC/Leaf", "pack/ABC/leaf/extra", "pack/ABC,", "none,pack/ABC", "pack/ABC,more=0", "pack/ABC,more=01", "pack/ABC,more=x", "pack/é"];
     await withCleanupAsync(async () => {
-      writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
+      writeFileSync(launcher, withoutProgressParser(originalLauncher.toString()));
       for (const rules of valid) {
         progressEngine(`PREGATE-CHECKPOINT dependency-review\nPREGATE-IMPORT-REVIEW rules=${rules}\nPREGATE-IMPORT-REVIEW completed=12.3ms\n`, 0);
         expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: "" }));
@@ -649,7 +655,7 @@ if (!WINDOWS) {
         writeFileSync(launcher, originalLauncher);
         progressEngine(text, 0);
         expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: malformed.includes(text) || text.includes("\0") ? text : "" }));
-        writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
+        writeFileSync(launcher, withoutProgressParser(originalLauncher.toString()));
         await engineFailureInShells(command, raw, "engine progress could not be read");
       }
     }, () => { writeFileSync(launcher, originalLauncher); writeFileSync(engine, original); });
@@ -671,7 +677,7 @@ if (!WINDOWS) {
         answer(markers, 0);
         const expected = markers === "PREGATE-CHECKPOINT input" ? "" : markers.startsWith("PREGATE-CHECKPOINT rules") ? "notice é" : markers.includes("\\r") ? "notice\r\n" : markers.replaceAll("\\n", "\n");
         expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: expected }));
-        writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
+        writeFileSync(launcher, withoutProgressParser(originalLauncher.toString()));
         await engineFailureInShells(command, raw, "engine progress could not be read");
       }
       for (const nul of ["PREGATE-CHECKPOINT input\\000suffix\\n", "PREGATE-CHECKPOINT input\\000"]) {

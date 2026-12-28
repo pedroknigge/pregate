@@ -47,16 +47,31 @@ uncertainty_open() {
 
 nl='
 '
-# Whether a review waits for this directory. A proposal file is named after its root: the first 12
-# hex digits of the SHA-256 of the path. One lookup answers, so the reviews of other projects, about
-# 1 MB each, are never read. Without a hash tool the content decides, as before.
-pr_any=
+# Whether a review waits for this directory. A review starts with its root, so the first 4 KB of a few
+# reviews name them all: one read for the whole call, and the 1 MB of each is never read. With more
+# than 20, or a root that is not found there, the file name answers, one process for each directory:
+# the first 12 hex digits of the SHA-256 of the path. Without a hash tool the content decides.
+pr_any= pr_roots=
 proposed() {
   if [ -z "$pr_any" ]; then
-    pr_any=no
-    [ -d "$data/proposals" ] && for pr_file in "$data/proposals/"*.json; do [ -f "$pr_file" ] && pr_any=yes; break; done
+    pr_any=no pr_n=0
+    [ -d "$data/proposals" ] && for pr_file in "$data/proposals/"*.json; do
+      [ -f "$pr_file" ] || break
+      pr_any=yes
+      case $pr_file in */batch.json) ;; *) pr_n=$((pr_n + 1)) ;; esac
+      [ "$pr_n" -le 20 ] || break
+    done
+    if [ "$pr_any" = yes ] && [ "$pr_n" -le 20 ]; then
+      pr_roots=$(LC_ALL=C head -c 4096 "$data/proposals/"*.json 2>/dev/null | LC_ALL=C awk '
+        index($0, "{\"root\":\"") == 1 { r = substr($0, 10); i = index(r, "\""); r = substr(r, 1, i - 1); if (i && !index(r, "\\")) { print r; n++ } }
+        END { print n + 0 }')
+      [ "${pr_roots##*"$nl"}" = "$pr_n" ] && pr_any=listed
+    fi
   fi
-  [ "$pr_any" = yes ] || return 1
+  case $pr_any in
+    no) return 1 ;;
+    listed) case $nl$pr_roots in *"$nl$1$nl"*) return 0 ;; *) return 1 ;; esac ;;
+  esac
   pr_key=
   if [ -x /sbin/sha256sum ]; then pr_key=$(printf '%s' "$1" | /sbin/sha256sum 2>/dev/null)
   elif [ -x /usr/bin/sha256sum ]; then pr_key=$(printf '%s' "$1" | /usr/bin/sha256sum 2>/dev/null)
@@ -70,15 +85,27 @@ proposed() {
   grep -qF "\"root\":\"$pr_root\"," "$data/proposals/"*.json 2>/dev/null
 }
 
+# The consent records: in one file when the engine gathered them (consent.ts, gatherRecords) and none
+# changed since, else in a file each. Opening hundreds of files costs more than the engine does.
+gathered=
+[ -d "$data/consent" ] && [ "$data/consent.list" -nt "$data/consent" ] && gathered=$data/consent.list
+among() {
+  # By bytes: a path in another encoding must not make the file "binary", which hides its lines.
+  if [ -n "$gathered" ]; then LC_ALL=C grep "$@" "$gathered" 2>/dev/null; else LC_ALL=C grep "$@" "$data/consent/"*.json 2>/dev/null; fi
+}
+
 # Whether no record can concern this canonical directory: no review and no consent record names it, a
 # parent up to the checkout, or the checkout's repository. One grep over the consent records and no
 # git. Anything unusual (a quoted path, Git overrides, an unreadable pointer) is not settled here.
-settled=
+# `barren` holds the settled directories that no record names anything below: a directory inside one,
+# of the same checkout, needs no search.
+settled= barren=
 unrecorded() {
   case $nl$settled in *"$nl$1$nl"*) return 0 ;; esac
   [ -z "${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] || return 1
-  un_d=$1 un_list=
+  un_d=$1 un_list= un_known=
   while [ "${un_d#/}" != "$un_d" ]; do
+    case $nl$settled in *"$nl$un_d$nl"*) un_known=$un_d; break ;; esac
     case $un_d in *\\*|*\"*|*"$nl"*) return 1 ;; esac
     proposed "$un_d" && return 1
     un_list="$un_list${un_list:+$nl}\"root\":\"$un_d\""
@@ -103,7 +130,12 @@ unrecorded() {
     un_d=${un_d%/*}
   done
   [ -n "$un_list" ] || return 1
-  grep -qF "$un_list" "$data/consent/"*.json 2>/dev/null && return 1
+  if [ -n "$un_known" ]; then
+    case $nl$barren in *"$nl$un_known$nl"*) settled=$settled$1$nl barren=$barren$1$nl; return 0 ;; esac
+  fi
+  un_hit=$(among -hF "$un_list$nl\"root\":\"${1%/}/")
+  if [ $? -gt 1 ]; then for un_file in "$data/consent/"*.json; do [ -f "$un_file" ] && return 1; break; done; fi
+  if [ -z "$un_hit" ]; then barren=$barren$1$nl; else among -qF "$un_list" && return 1; fi
   settled=$settled$1$nl
   return 0
 }
@@ -112,59 +144,46 @@ unrecorded() {
 ce_take() {
   case $1 in
     *"\"root\":\"$ce_d\""*)
+      ce_seen=1
       case $1 in *'"disabled":true'*) ce_root_off=1 ;; esac
       case $1 in *"\"common\":\"$ce_g\""*) ce_root_on=1 ;; esac
       ;;
   esac
   case $1 in
     *"\"repo\":\"$ce_g\""*)
+      ce_seen=1
       case $1 in *'"disabled":true'*) ce_project_off=1 ;; *) ce_repo_on=1 ;; esac
       ;;
   esac
 }
 
 # A handful of records is read in the shell: that is the timed hook, and it starts no process.
-# A long directory (the e2e suite enables a repo per test) is one awk. Under bash that starts at 40
-# records: below that, its own reads of those files are cheaper than a process. Opening each file from dash, or walking
-# the lines in bash, costs more than the supervision budget.
+# Gathered records and a long directory (the e2e suite enables a repo per test) are one search. Under
+# bash a directory is long from 40 records: below that, its own reads of those files are cheaper than a
+# process. Opening each file from dash costs more than the supervision budget.
 ce_scan() {
   [ -d "$1" ] || return 0
   ce_n=0
-  for ce_record in "$1"/*.json; do
+  [ -n "$gathered" ] || for ce_record in "$1"/*.json; do
     [ -f "$ce_record" ] || return 0
     ce_n=$((ce_n + 1))
     [ "$ce_n" -gt 40 ] && break
   done
-  # A machine with many projects: one search settles a directory that nobody enabled.
-  [ "$ce_n" -gt 40 ] && unrecorded "$ce_d" && return 0
-  if [ "$ce_n" -gt 40 ] || { [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; }; then
-    # One process, and the last line counts even without a newline. A disable record that
-    # sorts last must still win, or a crash there blocks.
-    ce_flags=$(awk -v d="$ce_d" -v g="$ce_g" '
-      {
-        line = $0
-        if (index(line, "\"root\":\"" d "\"")) {
-          if (index(line, "\"disabled\":true")) roff = 1
-          if (index(line, "\"common\":\"" g "\"")) ron = 1
-        }
-        if (index(line, "\"repo\":\"" g "\"")) {
-          if (index(line, "\"disabled\":true")) poff = 1
-          else pon = 1
-        }
-      }
-      END { printf "%d %d %d %d\n", roff+0, poff+0, ron+0, pon+0 }
-    ' "$1"/*.json) || return 0
-    ce_roff=${ce_flags%% *}
-    ce_rest=${ce_flags#* }
-    ce_poff=${ce_rest%% *}
-    ce_rest=${ce_rest#* }
-    ce_ron=${ce_rest%% *}
-    ce_rest=${ce_rest#* }
-    ce_pon=${ce_rest%% *}
-    [ "$ce_roff" = 1 ] && ce_root_off=1
-    [ "$ce_poff" = 1 ] && ce_project_off=1
-    [ "$ce_ron" = 1 ] && ce_root_on=1
-    [ "$ce_pon" = 1 ] && ce_repo_on=1
+  if [ -n "$gathered" ] || [ "$ce_n" -gt 40 ] || { [ "$ce_n" -gt 4 ] && [ -z "${BASH_VERSION:-}" ]; }; then
+    # Every record that names this checkout or something below it, also one without a final newline. A
+    # disable record that sorts last must still win, or a crash there blocks.
+    ce_lines=$(among -hF "\"root\":\"$ce_d\"$nl\"repo\":\"$ce_g\"$nl\"root\":\"$ce_d/")
+    [ $? -le 1 ] || return 0
+    ce_seen= ce_rest=$ce_lines
+    while [ -n "$ce_rest" ]; do
+      ce_take "${ce_rest%%"$nl"*}"
+      case $ce_rest in *"$nl"*) ce_rest=${ce_rest#*"$nl"} ;; *) ce_rest= ;; esac
+    done
+    # This is the whole answer for a checkout that nobody enabled.
+    if [ -z "$ce_seen${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] && ! proposed "$ce_d"; then
+      settled=$settled$ce_d$nl
+      [ -n "$ce_lines" ] || barren=$barren$ce_d$nl
+    fi
     return 0
   fi
   for ce_record in "$1"/*.json; do
@@ -176,14 +195,23 @@ ce_scan() {
 
 # 0 = enforced, 1 = not enforced, 2 = unsure (the caller uses consented, which starts git).
 # A real directory `.git` whose path needs no JSON escaping is answered in the shell: no git,
-# grep, or sed, while the directory stays small. That is the timed hook. A worktree, a parent
-# walk, a quoted path, and an unknown git stay with consented(). A settled "no" does not.
+# grep, or sed, while the directory stays small. That is the timed hook. For a directory below it, a
+# "yes" of the checkout counts when no record names a directory between them. A worktree, any other
+# answer below a checkout, a quoted path, and an unknown git stay with consented(). A settled "no" of
+# the checkout itself does not.
 checkout_enforced() {
+  ce_below=
   if [ "$1" = "$PWD" ] && [ -d "$PWD/.git" ] && [ ! -L "$PWD" ] && [ ! -L "$PWD/.git" ]; then
     ce_d=$PWD
     ce_g=$PWD/.git
   else
     ce_d=$(cd "$1" 2>/dev/null && pwd -P) || return 2
+    while [ ! -e "$ce_d/.git" ] && [ ! -L "$ce_d/.git" ]; do
+      case $ce_d in *\\*|*\"*|*"$nl"*) return 2 ;; esac
+      ce_below="$ce_below${ce_below:+$nl}\"root\":\"$ce_d\""
+      ce_d=${ce_d%/*}
+      [ -n "$ce_d" ] || return 2
+    done
     [ -d "$ce_d/.git" ] && [ ! -L "$ce_d/.git" ] || return 2
     ce_g=$(cd "$ce_d/.git" 2>/dev/null && pwd -P) || return 2
   fi
@@ -191,9 +219,16 @@ checkout_enforced() {
   case $ce_g in *\\*|*\"*) return 2 ;; esac
   # zsh aborts a script when a glob matches nothing. An absent proposals directory is that case.
   [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
-  case $nl$settled in *"$nl$ce_d$nl"*) return 1 ;; esac
+  case $nl$settled in *"$nl$ce_d$nl"*) [ -n "$ce_below" ] && return 2; return 1 ;; esac
   ce_root_off=; ce_project_off=; ce_root_on=; ce_repo_on=
   ce_scan "$data/consent"
+  if [ -n "$ce_below" ]; then
+    [ -z "${GIT_DIR:-}${GIT_COMMON_DIR:-}${GIT_WORK_TREE:-}" ] || return 2
+    [ -z "$ce_project_off$ce_root_off" ] && [ -n "$ce_root_on$ce_repo_on" ] || return 2
+    among -qF "$ce_below"
+    [ $? -eq 1 ] && return 0
+    return 2
+  fi
   if [ -n "$ce_project_off" ] || [ -n "$ce_root_off" ]; then return 1; fi
   if [ -n "$ce_root_on" ] || [ -n "$ce_repo_on" ]; then return 0; fi
   return 2
@@ -222,13 +257,13 @@ consented() {
     fi
     r=$(printf '%s' "$d" | sed 's/\\/\\\\/g;s/"/\\"/g')
     g=$(printf '%s' "$g" | sed 's/\\/\\\\/g;s/"/\\"/g')
-    records=$(grep -hF "\"root\":\"$r\"," "$data/consent/"*.json 2>/dev/null)
+    records=$(among -hF "\"root\":\"$r\",")
     if [ -n "$records" ]; then
       printf '%s' "$records" | grep -qF '"disabled":true' && return 1
-      grep -hF "\"repo\":\"$g\"" "$data/consent/"*.json 2>/dev/null | grep -qF '"disabled":true' && return 1
+      among -hF "\"repo\":\"$g\"" | grep -qF '"disabled":true' && return 1
       { [ -n "$unknown" ] || printf '%s' "$records" | grep -qF "\"common\":\"$g\""; } && return 0
     fi
-    [ -z "$unknown" ] && [ -e "$d/.git" ] && [ "$g" != "$r" ] && grep -qF "{\"repo\":\"$g\"}" "$data/consent/"*.json 2>/dev/null && return 0
+    [ -z "$unknown" ] && [ -e "$d/.git" ] && [ "$g" != "$r" ] && among -qF "{\"repo\":\"$g\"}" && return 0
     proposed "$d" && return 0
     [ -e "$d/.git" ] && return 1
     d=${d%/*}
@@ -290,12 +325,23 @@ if [ "$hook_event" = pre ]; then
     pre_in=$(mktemp 2>/dev/null) || exit 0
     cat > "$pre_in" || { rm -f "$pre_in"; exit 0; }
     pre_candidates=$(mktemp 2>/dev/null) || { rm -f "$pre_in"; exit 0; }
-    pre_flat=$(mktemp 2>/dev/null) || { rm -f "$pre_in" "$pre_candidates"; exit 0; }
-    tr '\n\r' '  ' <"$pre_in" >"$pre_flat" || { rm -f "$pre_in" "$pre_candidates" "$pre_flat"; exit 0; }
-    workspace=$(sed -n 's/.*"workspacePaths"[[:space:]]*:[[:space:]]*\[[[:space:]]*"\([^"\\]*\)".*/\1/p' "$pre_flat") || workspace=
-    [ -n "$workspace" ] && printf '%s\n' "$workspace" >>"$pre_candidates"
-    grep -oE '"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[[:space:]]*:[[:space:]]*"[^"\\]*"' "$pre_flat" 2>/dev/null \
-      | sed -n 's/.*"\([^"\\]*\)"$/\1/p' >>"$pre_candidates"
+    # The workspace first, then every path that a known name carries. The payload can span lines.
+    LC_ALL=C awk '
+      function value(text) { sub(/"$/, "", text); sub(/^.*"/, "", text); return text }
+      # JSON holds no raw control character but white space, so the payload is one record.
+      BEGIN { RS = "\001" }
+      NR == 1 {
+        all = $0; gsub(/[\r\n]/, " ", all)
+        rest = all; workspace = ""
+        while (match(rest, /"workspacePaths"[ \t]*:[ \t]*\[[ \t]*"[^"\\]*"/)) { workspace = value(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH) }
+        if (workspace != "") print workspace
+        rest = all
+        while (match(rest, /"(cwd|workspaceRoot|workspace_root|file_path|filePath|TargetFile|Path|Cwd)"[ \t]*:[ \t]*"[^"\\]*"/)) {
+          path = value(substr(rest, RSTART, RLENGTH)); rest = substr(rest, RSTART + RLENGTH)
+          if (!(path in seen)) print path
+          seen[path] = 1
+        }
+      }' "$pre_in" >"$pre_candidates" || { rm -f "$pre_in" "$pre_candidates"; exit 0; }
     # An edit names a file, which may not exist yet: its nearest existing folder decides.
     while IFS= read -r candidate; do
       while [ -n "$candidate" ] && [ ! -d "$candidate" ]; do
@@ -303,7 +349,7 @@ if [ "$hook_event" = pre ]; then
       done
       [ -n "$candidate" ] && consent_enforced "$candidate" && enforced=1 && break
     done <"$pre_candidates"
-    rm -f "$pre_candidates" "$pre_flat"
+    rm -f "$pre_candidates"
     if [ -z "$enforced" ]; then
       rm -f "$pre_in"
       # Cursor's native preToolUse treats empty stdout as a failure when failClosed is set.

@@ -1256,6 +1256,8 @@ for (const shell of ["sh", "bash", "dash"]) {
     const median = (xs: number[]): number => xs.sort((x, y) => x - y)[xs.length >> 1]!;
     console.log(JSON.stringify({ launcherOverhead: { shell, samples, medianMs: median([...overhead]) } }));
     expect(median(overhead)).toBeLessThan(20);
+    // The engine removed the files of these clean calls: the launcher did not have to.
+    expect(readdirSync(join(realpathSync(LAUNCHER), "../../run"))).toEqual([]);
   });
 }
 
