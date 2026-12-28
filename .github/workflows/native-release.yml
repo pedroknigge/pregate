@@ -4,9 +4,9 @@ on:
   workflow_call:
 jobs:
   native:
-    # The check context stays "native (macos-15, darwin-arm64)" so the required
-    # status name does not change. The job runs on macos-26, the fixed arm64
-    # image GitHub assigns. macos-latest tracks that image and can move.
+    # The check name stays "native (macos-15, darwin-arm64)", as in earlier runs. The job
+    # runs on macos-26, the fixed arm64 image GitHub assigns. macos-latest tracks that image
+    # and can move.
     name: native (${{ matrix.check }}, ${{ matrix.target }})
     strategy:
       fail-fast: false

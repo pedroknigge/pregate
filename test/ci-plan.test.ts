@@ -38,8 +38,8 @@ test("macOS measures latency only when the engine, the launcher or the measureme
   for (const path of ["src/gate.ts", "assets/launcher.sh", "packs/node/source.json", "catalog/source.json", "package.json", "scripts/bench.ts", "bench/latency-baseline.json"]) expect(affectsLatency(path), path).toBe(true);
   for (const path of ["test/compiled-engine.ts", ".github/workflows/ci.yml", "scripts/site-check.ts", "docs/a.md"]) expect(affectsLatency(path), path).toBe(false);
   const names = (macosLatency: boolean) => (JSON.parse(outputs({ mode: "full", reason: "", linux: [], windows: [], macosLatency }, "t").latency!) as { os: string }[]).map(({ os }) => os);
-  expect(names(true)).toEqual(["ubuntu-latest", "windows-latest", "windows-latest", "macos-latest"]);
-  expect(names(false)).toEqual(["ubuntu-latest", "windows-latest", "windows-latest"]);
+  expect(names(true)).toEqual(["windows-latest", "windows-latest", "macos-latest"]);
+  expect(names(false)).toEqual(["windows-latest", "windows-latest"]);
 });
 
 test("a reused result runs nothing, and a full one runs every shard", () => {
@@ -66,7 +66,7 @@ test("only a complete run of this repository on the same tree counts as an earli
   expect(await passedBefore("aaa", "me/repo", async () => { throw new Error("offline"); })).toBe(false);
 });
 
-interface Job { needs?: string | string[]; if?: string; steps?: { name?: string; if?: string; run?: string }[] }
+interface Job { needs?: string | string[]; if?: string; name?: string; outputs?: Record<string, string>; steps?: { name?: string; if?: string; run?: string; env?: Record<string, string> }[] }
 const workflow = (name: string) => (Bun.YAML.parse(readFileSync(join(import.meta.dir, "../.github/workflows", name), "utf8")) as { jobs: Record<string, Job> }).jobs;
 const needs = (job: Job): string[] => [job.needs ?? []].flat();
 
@@ -81,6 +81,40 @@ test("the record of a complete run depends on every job of the workflow", () => 
   expect(Object.keys(jobs).filter((name) => !reached.has(name)).sort()).toEqual(["hygiene", "record"]);
   expect(jobs.record!.if).toBe("needs.plan.outputs.mode == 'full'");
   expect(jobs.hygiene!.if).toBe("github.event_name != 'pull_request'");
+});
+
+// The ruleset of main requires `test` and `windows` alone, so what must block a merge has to reach them.
+test("the required checks always answer, and cover every job that blocks a merge", () => {
+  const jobs = workflow("ci.yml");
+  for (const name of ["test", "windows"]) {
+    expect(jobs[name]!.if, name).toBe("${{ always() }}");
+    expect(jobs[name]!.name, name).toBeUndefined();
+  }
+  const covered = [...needs(jobs.test!), ...needs(jobs.windows!)];
+  const free = Object.keys(jobs).filter((name) => !covered.includes(name)).sort();
+  expect(free).toEqual(["hygiene", "latency", "record", "test", "windows", "windows-bootstrap"]);
+  // Each needed job is judged, not only waited for.
+  const judged = Object.values(jobs.test!.steps![0]!.env!).join(" ");
+  for (const name of needs(jobs.test!)) expect(judged).toContain(`needs.${name}.result`);
+});
+
+const posix = process.platform === "win32" ? test.skip : test;
+posix("the required check passes only when each job has the result that the plan needs", () => {
+  const { env, run } = workflow("ci.yml").test!.steps![0]!;
+  const results = Object.keys(env!).filter((key) => key !== "MODE" && key !== "PLAN" && key !== "UNIT");
+  expect(results).toHaveLength(7);
+  const passes = (mode: string, unit: string, rest: string, change: Record<string, string> = {}): boolean =>
+    // GitHub runs a step without a named shell as `bash -e`.
+    Bun.spawnSync(["bash", "-e", "-c", run!], { stdout: "ignore", stderr: "ignore",
+      env: { PATH: process.env.PATH, MODE: mode, PLAN: "success", UNIT: unit, ...Object.fromEntries(results.map((key) => [key, rest])), ...change } }).exitCode === 0;
+  expect(passes("full", "success", "success")).toBe(true);
+  expect(passes("partial", "success", "skipped")).toBe(true);
+  expect(passes("reuse", "skipped", "skipped")).toBe(true);
+  for (const result of ["failure", "cancelled", "skipped", ""]) {
+    for (const key of ["PLAN", "UNIT", ...results]) expect(passes("full", "success", "success", { [key]: result }), `full ${key} ${result}`).toBe(false);
+  }
+  for (const key of ["PLAN", "UNIT", ...results]) expect(passes("partial", "success", "skipped", { [key]: "failure" }), `partial ${key}`).toBe(false);
+  for (const mode of ["", "other", "none"]) for (const result of ["success", "skipped", ""]) expect(passes(mode, result, result), `${mode} ${result}`).toBe(false);
 });
 
 test("a release skips its tests only for a reused result, and always builds, checks and installs its own files", () => {

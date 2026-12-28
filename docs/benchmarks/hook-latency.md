@@ -1,6 +1,6 @@
 # Hook latency
 
-`scripts/bench.ts` times the compiled binary behind the registered Pre hook. CI runs that command on `ubuntu-latest`, `macos-latest`, and `windows-latest` for four TypeScript routes: 200 lines and 2,000 lines, first touch and second touch. Each job takes 25 samples and repeats that three times. The required check is named `bench` and is the `ubuntu-latest` job.
+`scripts/bench.ts` times the compiled binary behind the registered Pre hook. CI runs that command on `ubuntu-latest`, `macos-latest`, and `windows-latest` for four TypeScript routes: 200 lines and 2,000 lines, first touch and second touch. Each job takes 25 samples and repeats that three times. The `ubuntu-latest` job is named `bench`; it blocks a merge through the required check `test`.
 
 Linux and Windows keep the median of the three p95 values and compare it with the committed baseline below. macOS interleaves those samples with v0.0.12 built in the same job and compares each route's p95 with that reference. The limits are in the gate section below.
 
