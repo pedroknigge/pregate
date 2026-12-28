@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { removeTree } from "./remove-tree.ts";
 import type { Lock } from "../src/types.ts";
+
+const binary = sharedEngine();
 
 // Release binary: a code on a pipe applies the contract, the explicit layer map and the
 // compiled instruction rules together. A bare approve still refuses.
@@ -47,8 +48,6 @@ test("one terminal approval activates a new repo with layers and compiled projec
     git("config", "commit.gpgsign", "false");
     git("add", "-A");
     git("commit", "-qm", "base");
-    const binary = join(area, ENGINE_FILE);
-    engineAt(binary, false);
     const data = join(area, "data");
     const env: Record<string, string | undefined> = {
       ...process.env, HOME: join(area, "home"), XDG_DATA_HOME: data, XDG_STATE_HOME: join(area, "state"),

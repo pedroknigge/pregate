@@ -1,0 +1,7 @@
+import type { Context } from "./trpc";
+
+export async function findUser(ctx: Context, id: string) {
+  const user = await ctx.db.user(id);
+  if (!user) throw new Error("no such user");
+  return user;
+}

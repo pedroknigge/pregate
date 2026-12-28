@@ -1,39 +1,36 @@
+import { unpack } from "./disk.ts";
 import { compareVersions, ENGINE_VERSION } from "./product.ts";
 import type { Files, LibrarySource } from "./types.ts";
 
-let full: Files | undefined;
-let data: Files | undefined;
 const packs = new Map<string, Files | null>();
 let versions: LibrarySource[] | undefined;
 
-function flat(fixtures: boolean): Files {
-  const cached = fixtures ? full : data;
-  if (cached) return cached;
-  const assets = require("./library-assets.ts") as typeof import("./library-assets.ts");
-  const files = fixtures ? assets.libraryFixtures() : assets.libraryPolicy();
-  if (fixtures) full = files; else data = files;
+export function librarySource(ns: string, fixtures = false): Files | null {
+  const key = `${fixtures ? "f" : "p"}:${ns}`;
+  const known = packs.get(key);
+  if (known !== undefined) return known;
+  const files = fixtures ? withFixtures(ns) : bundled<string>(policyPacks().libraryPolicy(), ns);
+  packs.set(key, files);
   return files;
 }
 
-export function librarySource(ns: string, fixtures = false): Files | null {
-  const key = `${fixtures ? "f" : "p"}:${ns}`;
-  if (packs.has(key)) return packs.get(key)!;
-  const files = flat(fixtures), prefix = `${ns}/`, pack: Files = {};
-  for (const [path, text] of Object.entries(files)) if (path.startsWith(prefix)) pack[path.slice(prefix.length)] = text;
-  const result = pack["source.json"] === undefined ? null : pack;
-  packs.set(key, result);
-  return result;
+function policyPacks(): typeof import("./library-assets.ts") {
+  return require("./library-assets.ts") as typeof import("./library-assets.ts");
+}
+
+function bundled<T extends string | null>(all: Record<string, string>, ns: string): Record<string, T> | null {
+  return Object.hasOwn(all, ns) ? unpack<T>(all[ns]!) : null;
+}
+
+// A fixture pack names each policy file as null; its text is in the policy pack.
+function withFixtures(ns: string): Files | null {
+  const { libraryFixtures } = require("./fixture-replay.ts") as typeof import("./fixture-replay.ts");
+  const files = bundled<string | null>(libraryFixtures(), ns), policy = librarySource(ns);
+  return files && policy && Object.fromEntries(Object.entries(files).map(([path, text]) => [path, text ?? policy[path]!]));
 }
 
 export function librarySources(): LibrarySource[] {
-  if (versions) return versions;
-  const files = flat(false), list: LibrarySource[] = [];
-  for (const [path, text] of Object.entries(files)) {
-    if (!path.endsWith("/source.json") || path.indexOf("/") !== path.length - "source.json".length - 1) continue;
-    list.push({ ns: path.slice(0, path.indexOf("/")), kind: "library", version: (JSON.parse(text) as { version: string }).version });
-  }
-  versions = list.sort((a, b) => a.ns.localeCompare(b.ns));
-  return versions;
+  return versions ??= policyPacks().libraryVersions().sort((a, b) => a.ns.localeCompare(b.ns));
 }
 
 // A project pin newer than the bundled pack this engine carries is never proposed as a downgrade:

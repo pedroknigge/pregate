@@ -1,0 +1,8 @@
+import DOMPurify from "dompurify";
+
+export const Color = ({ color }: Props) => <style dangerouslySetInnerHTML={{ __html: `p { color: ${color} }` }} />;
+export const Spread = (props: Props) => <div dangerouslySetInnerHTML={{ __html: "", ...props }} />;
+export const Named = ({ html }: Props) => <div dangerouslySetInnerHTML={{ __html: sanitize(html) }} />;
+export const Code = ({ html }: Props) => <script dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />;
+export const Css = ({ html }: Props) => <style dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />;
+export const Data = ({ data }: Props) => <script dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />;

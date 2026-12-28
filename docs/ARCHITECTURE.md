@@ -4,7 +4,7 @@
 
 > **Note, as of 0.0.14.** A local hook blocks only on a rule the project set to enforce and on the control causes (`protected-path`, `request-invalid`, `shell-admin`, `hook-switch`, `approval`). Every other cause is a one-line note and the call goes through. An engine crash or a timeout also lets the call through unless the preset sets `"uncertainty": "closed"`. See [what blocks locally](guarantees.md#what-blocks-locally). Sections below that describe fail-closed admission in a hook, the redirect to a pinned engine (MH-19, MH-20), and Stop comparing the session-start contract with the current one describe the earlier design. `pregate check` in CI is still strict.
 
-**Current source: published engine 0.0.34, core 0.0.1:** 68 default rules (64 project fitness requirements and four
+**Current source: published engine 0.0.35, core 0.0.1:** 68 default rules (64 project fitness requirements and four
 general change guards); language/practice/pattern policies are optional packs.
 Human-reviewed off overrides are supported. The pure evidence gate is
 [fitness.ts](../src/fitness.ts); execution and file fingerprints live in
@@ -27,7 +27,7 @@ The [command reference](CLI.md), the [pack inventory](packs.md), and the
 
 **Current limits:** prior evaluation depends on reconstructing a write from a supported tool. The shell guard is heuristic; dynamic writes can reach the Stop check, and some harnesses do not show all of their warnings. The audit lists static debt and pending coverage; it does not certify total quality or runtime behavior. Prose invariant catalogs are not executable checks. Automated protocol validation does not replace human interaction tests on each harness or native execution on each platform.
 
-The incremental audit is opt-in: `audit-command.ts` keeps full validation of the contract, coverage, and fitness; `audit-cache.ts` stores static results per file and atomic checkpoints. The evaluator fingerprint is fixed at compile time, with sources, schemas, executable parsers, and the Bun version. Reuse checks content and dependency/configuration inputs, including absent files. Hooks and `check` do not read that cache. See
+The audit reuses its results: `audit-command.ts` keeps full validation of the contract, coverage, and fitness; `audit-cache.ts` stores static results per file and atomic checkpoints, for `audit` and `check --all`. The evaluator fingerprint is fixed at compile time, with sources, schemas, executable parsers, and the Bun version. Reuse checks content and dependency/configuration inputs, including absent files. Hooks do not read that cache. See
 [budgets, invalidation, and recovery](features/whole-project-audit.md#incremental-audits-and-checkpoint-resume).
 
 On reaching the Stop limit, the turn can end without approving compliance. The event keeps `stopIncomplete`, the cause, the notice, and findings for the selected root. `pregate report` highlights those terminations; its JSON keeps every recorded location even if the harness discards the notice. They are historical observations: after repairing, run `pregate check --all` and consult `audit` coverage. See the
@@ -55,7 +55,7 @@ automatic session expiration.
 
 | # | Decision | Discarded alternative | Why |
 |---|---|---|---|
-| A1 | **One `bun build --compile --bytecode` binary per platform, plus a global POSIX launcher** (MH-18/28) | Node + bundle; Rust | Zero runtime dependencies (D17); Rust remains conditional on latency (D15.7, §13.3) |
+| A1 | **One binary per platform, compiled by Bun to machine code (`compile: { aot, trim }`, since Bun 1.5.0), plus a global POSIX launcher** (MH-18/28) | Node + bundle; Rust | Zero runtime dependencies (D17); Rust remains conditional on latency (D15.7, §13.3) |
 | A2 | **Parser: web-tree-sitter (WASM) + vendored TS/TSX grammars** (3.2 MB embedded; the grammar carries the O18 patch, recorded in ORIGIN and limited to what the pilot needed) | TypeScript 6.0.3 API (+32 MB, frozen); Babel; a custom scanner; native `.node` | It is the only option that meets U6/§13.3 (tree-sitter), D17 (zero dependencies, no natives), and the pilot pack's rule format at the same time. Its known failure mode is a false **deny**, the safe direction (§5.3) |
 | A3 | **In-house pattern engine** (a subset of ast-grep rules over tree-sitter nodes) with a **differential oracle** against `@ast-grep/napi`, dev only | `@ast-grep/napi` at runtime | An embedded `.node` costs 295 ms per call; placing it beside the binary breaks "single binary". The oracle watches semantic drift, which is the main risk |
 | A4 | **Rules in the ast-grep dialect over tree-sitter *kinds*** | A dialect over `ts.SyntaxKind`; no patterns | The `amarilla/` pack runs as data without porting it, the rules survive the migration to `ast-grep-core` (§13.3), and §18.1 requires patterns in `path` sources |
@@ -112,9 +112,9 @@ A7 (fuel per rule) and A8 (one child process per check in `rules test`) were rem
 ```
 pregate/
 ├─ package.json                 version (= ENGINE); build/test/typecheck/bench scripts; "dependencies": {} ;
-│                               exact devDependencies: typescript (typecheck), @types/bun, @ast-grep/napi (oracle)
+│                               exact devDependencies: @types/bun, @ast-grep/napi (oracle), fast-check (property tests)
 ├─ bun.lock                     devDependency integrity
-├─ .bun-version                 1.4.4
+├─ .bun-version                 1.5.0
 ├─ tsconfig.json                strict, noUncheckedIndexedAccess, noEmit
 ├─ bunfig.toml                  [test] root = "test": `bun test` does not enter the pilot's `*.test.ts` fixtures
 ├─ LICENSE                    **[Δ wave 3] pending (user decision, SPEC P19)**: without it `build.ts` warns and the tar is emitted without it (O28)
@@ -124,7 +124,7 @@ pregate/
 ├─ .github/workflows/ci.yml     typecheck · bun test · build 2 targets · e2e · dogfooding;
 │                               `scripts/ci-plan.ts` picks a complete, partial or reused run;
 │                               separate job: bench (does not break the suite on noise)
-├─ .gitignore                   node_modules · dist · `*.bun-build` (bun 1.4.4 leaves a ~63 MB copy per `--compile`)
+├─ .gitignore                   node_modules · dist · `*.bun-build` (bun leaves a ~63 MB copy per `--compile`)
 ├─ .claude/settings.json        dogfooding: hooks written by `pregate install` **[Δ wave 3] pending (requires the user's sign-off)**
 ├─ .pregate/                     dogfooding: preset.json (pinned in W0), pregate.lock.json (wave 3); bin/pregate and git-hooks/pre-commit pending
 ├─ vendor/
@@ -360,7 +360,7 @@ The launcher watchdog is 45 s and the hook `timeout` is 60 s.
 | Item | What for |
 |---|---|
 | Bun 1.3.14 | Compile to a single binary, `bun test`, macros to embed `catalog/` and the `.wasm` (verified) |
-| `typescript` + `@types/bun` | `tsc --noEmit` |
+| `@types/bun` | `bun check`, the type checker of Bun, needs the types of its own APIs |
 | `@ast-grep/napi` 0.51.4 | Differential oracle for `match.ts` |
 | `tree-sitter` CLI 0.24.4 + emsdk 3.1.64 (Docker) | Regenerate the grammar with `grammar.patch` (O18). Without the patch it reproduces the published WASM byte for byte; the recipe is in ORIGIN |
 
@@ -394,9 +394,9 @@ Cold start of the compiled binary plus a parse of 2,000 lines:
 
 ### 5.4 Distribution
 
-- `bun build --compile --minify --bytecode` for `darwin-arm64` and `linux-x64` ("macOS and Linux", §18.1; another target is added when someone asks for it): about 66 MB each. No top-level await, because `--bytecode` requires it; `main` is async because of `Parser.init()`.
+- `scripts/build.ts` builds one engine for each of `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64` and `windows-x64`. Bun compiles to machine code (`aot`) only for the system it runs on, so the release builds each target on its own runner. The only engine built on another system is `darwin-x64`; it has bytecode and the JIT, and gives the same answers with more CPU. `trim` leaves out the parts of Bun that the engine does not use. No top-level await, because bytecode requires it; `main` is async because of `Parser.init()`.
 - Release assets: platform tar (binary, LICENSE, THIRD_PARTY_NOTICES), `install.sh`, and one `SHA256SUMS` covering all assets (MH-32); private downloads use `gh`.
-- With `--no-compile-autoload-bunfig --no-compile-autoload-dotenv` (O32): the binary does not read `bunfig.toml` or `.env` from the directory it runs in, which is the repo it judges.
+- With `autoloadBunfig: false` and `autoloadDotenv: false` (O32): the binary does not read `bunfig.toml` or `.env` from the directory it runs in, which is the repo it judges.
 - `setup` installs and warms the engine, then writes global launcher/registrations: Claude/Cursor/Grok share `~/.claude/settings.json`, Cursor additionally uses its native Stop dispatcher in `~/.cursor/hooks.json`, Codex uses trusted `~/.codex/hooks.json`, and agy uses the `pregate-global` plugin. Shared commands defer shell-local expansion for Grok; Cursor Stop followups share the cap across generation IDs (MULTI-HARNESS §6.4). `install` only manages repo pre-commit/CI and still removes a 0.1.0 handler. It leaves the project launcher in place. `pregate project setup` merges repository-owned Claude hooks that run that launcher. `update` retains pinned engines; `uninstall` removes owned entries and restores unchanged foreign configs' original bytes (MH-22–28).
 - The CI template downloads the pinned version, verifies the sha256, and sets `timeout-minutes` (a catastrophic regex in a `path` source ends there, §6.1). The Vercel build recipe does the same install for linux-x64 and runs the gate before the framework build. Providers are aggregated in `src/ci/`; a required status that is missing or failing does not pass.
 
@@ -420,7 +420,7 @@ Cold start of the compiled binary plus a parse of 2,000 lines:
 
 **Macro `@layers` and `@layers:<kind>`** in `params.paths` **[Δ A21]**. `compile` expands it to the preset's layer globs. `@layers` with no layers ⇒ `[]` (the rule applies to no file; `[]` never means "everything"). `@layers:<kind>` with no layers of that kind is a compilation error.
 
-**Catastrophic regex (O27).** JS regex backtracks and `(a+)+` passes compilation. It is not rejected by form: the pilot pack uses legitimate nested quantifiers (`^((\w+|getKernel\(\))\.)*(emit|…)$`). JavaScriptCore does not hang on a **repeated group**: it gives up and answers "does not match", without throwing. `match.ts` does not take that "does not match" from a regex with a repeated group if it took more than 50 ms (injected clock) or if the text exceeds 64 KB: the search ends in `regex-limit` (deny + halt + notice to the human, also in `shadow`). A regex with a repeated group and more than 16 groups does not compile: its memory would be exhausted before 64 KB. A regex without a repeated group never gives up and never reads the clock; if it hangs, the three faces block the same way: the hook denies by watchdog, pre-commit does not finish, and CI cuts it off with `timeout-minutes`.
+**Catastrophic regex (O27).** JS regex backtracks and `(a+)+` passes compilation. It is not rejected by form: the pilot pack uses legitimate nested quantifiers (`^((\w+|getKernel\(\))\.)*(emit|…)$`). JavaScriptCore before Bun 1.5.0 did not hang on a **repeated group**: it gave up and answered "does not match", without throwing. From Bun 1.5.0 the answer is right, but it can come late. `match.ts` does not take that "does not match" from a regex with a repeated group if it took more than 50 ms (injected clock) or if the text exceeds 64 KB: the search ends in `regex-limit` (deny + halt + notice to the human, also in `shadow`). A regex with a repeated group and more than 16 groups does not compile: its memory would be exhausted before 64 KB. A regex without a repeated group never gives up and never reads the clock. The engine that is compiled to machine code answers each regex in linear time; in an engine for another system such a regex can hang, and so can a rule with nested relations over a long list. Then the three faces block the same way: the hook denies by watchdog, pre-commit does not finish, and CI cuts it off with `timeout-minutes`.
 
 ### 6.2 Map of the 18 invariants
 

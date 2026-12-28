@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "vibe-proof/security/unvalidated-body",
-  "version": "1.0.0",
+  "version": "1.1.2",
   "area": "security",
   "cardinality": "singleton",
   "dimension": "security.unvalidated-body",
@@ -20,17 +20,445 @@
               "regex": "^(request|req)\\.json$"
             },
             "not": {
-              "inside": {
-                "stopBy": "end",
-                "kind": "statement_block",
-                "has": {
-                  "stopBy": "end",
-                  "kind": "call_expression",
-                  "has": {
-                    "field": "function",
-                    "regex": "safeParse$"
+              "any": [
+                {
+                  "inside": {
+                    "stopBy": "end",
+                    "kind": "statement_block",
+                    "has": {
+                      "stopBy": "end",
+                      "kind": "call_expression",
+                      "has": {
+                        "field": "function",
+                        "regex": "safeParse(Async)?$"
+                      }
+                    }
                   }
+                },
+                {
+                  "inside": {
+                    "stopBy": {
+                      "any": [
+                        {
+                          "kind": "@fn"
+                        },
+                        {
+                          "kind": "arguments"
+                        }
+                      ]
+                    },
+                    "kind": "arguments",
+                    "inside": {
+                      "matches": "schema-parse"
+                    }
+                  }
+                },
+                {
+                  "all": [
+                    {
+                      "inside": {
+                        "stopBy": {
+                          "any": [
+                            {
+                              "kind": "@fn"
+                            },
+                            {
+                              "kind": "arguments"
+                            }
+                          ]
+                        },
+                        "any": [
+                          {
+                            "kind": "variable_declarator",
+                            "has": {
+                              "field": "name",
+                              "kind": "identifier",
+                              "pattern": "$BODY"
+                            }
+                          },
+                          {
+                            "kind": "assignment_expression",
+                            "has": {
+                              "field": "left",
+                              "kind": "identifier",
+                              "pattern": "$BODY"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "any": [
+                        {
+                          "inside": {
+                            "stopBy": {
+                              "any": [
+                                {
+                                  "kind": "@fn"
+                                },
+                                {
+                                  "kind": "statement_block"
+                                }
+                              ]
+                            },
+                            "kind": "lexical_declaration",
+                            "inside": {
+                              "any": [
+                                {
+                                  "kind": "statement_block"
+                                },
+                                {
+                                  "kind": "switch_case"
+                                },
+                                {
+                                  "kind": "switch_default"
+                                }
+                              ],
+                              "has": {
+                                "stopBy": "end",
+                                "matches": "schema-parse",
+                                "all": [
+                                  {
+                                    "has": {
+                                      "field": "arguments",
+                                      "has": {
+                                        "kind": "identifier",
+                                        "pattern": "$BODY"
+                                      }
+                                    }
+                                  }
+                                ],
+                                "not": {
+                                  "inside": {
+                                    "any": [
+                                      {
+                                        "kind": "expression_statement"
+                                      },
+                                      {
+                                        "kind": "await_expression",
+                                        "inside": {
+                                          "kind": "expression_statement"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "all": [
+                                {
+                                  "not": {
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "identifier"
+                                        },
+                                        {
+                                          "kind": "shorthand_property_identifier"
+                                        }
+                                      ],
+                                      "pattern": "$BODY",
+                                      "not": {
+                                        "any": [
+                                          {
+                                            "inside": {
+                                              "kind": "arguments",
+                                              "inside": {
+                                                "matches": "schema-parse"
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "variable_declarator",
+                                              "field": "name"
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "assignment_expression",
+                                              "field": "left"
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "unary_expression"
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "binary_expression",
+                                              "has": {
+                                                "field": "operator",
+                                                "regex": "^[!=]==?$"
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "arguments",
+                                              "inside": {
+                                                "kind": "call_expression",
+                                                "has": {
+                                                  "field": "function",
+                                                  "regex": "^console\\."
+                                                }
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "parenthesized_expression",
+                                              "inside": {
+                                                "kind": "if_statement",
+                                                "field": "condition"
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "ternary_expression",
+                                              "field": "condition"
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "binary_expression",
+                                              "field": "left",
+                                              "has": {
+                                                "field": "operator",
+                                                "regex": "^&&$"
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "inside": {
+                                              "kind": "arguments",
+                                              "inside": {
+                                                "kind": "call_expression",
+                                                "has": {
+                                                  "field": "function",
+                                                  "regex": "^Array\\.isArray$"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "all": [
+                            {
+                              "not": {
+                                "inside": {
+                                  "stopBy": {
+                                    "any": [
+                                      {
+                                        "kind": "@fn"
+                                      },
+                                      {
+                                        "kind": "statement_block"
+                                      }
+                                    ]
+                                  },
+                                  "kind": "lexical_declaration"
+                                }
+                              }
+                            },
+                            {
+                              "inside": {
+                                "stopBy": {
+                                  "kind": "@fn"
+                                },
+                                "kind": "statement_block",
+                                "has": {
+                                  "stopBy": "end",
+                                  "matches": "schema-parse",
+                                  "all": [
+                                    {
+                                      "has": {
+                                        "field": "arguments",
+                                        "has": {
+                                          "kind": "identifier",
+                                          "pattern": "$BODY"
+                                        }
+                                      }
+                                    }
+                                  ],
+                                  "not": {
+                                    "inside": {
+                                      "any": [
+                                        {
+                                          "kind": "expression_statement"
+                                        },
+                                        {
+                                          "kind": "await_expression",
+                                          "inside": {
+                                            "kind": "expression_statement"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "all": [
+                                  {
+                                    "has": {
+                                      "stopBy": "end",
+                                      "kind": "variable_declarator",
+                                      "has": {
+                                        "field": "name",
+                                        "kind": "identifier",
+                                        "pattern": "$BODY"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "not": {
+                                      "has": {
+                                        "stopBy": "end",
+                                        "any": [
+                                          {
+                                            "kind": "identifier"
+                                          },
+                                          {
+                                            "kind": "shorthand_property_identifier"
+                                          }
+                                        ],
+                                        "pattern": "$BODY",
+                                        "not": {
+                                          "any": [
+                                            {
+                                              "inside": {
+                                                "kind": "arguments",
+                                                "inside": {
+                                                  "matches": "schema-parse"
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "variable_declarator",
+                                                "field": "name"
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "assignment_expression",
+                                                "field": "left"
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "unary_expression"
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "binary_expression",
+                                                "has": {
+                                                  "field": "operator",
+                                                  "regex": "^[!=]==?$"
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "arguments",
+                                                "inside": {
+                                                  "kind": "call_expression",
+                                                  "has": {
+                                                    "field": "function",
+                                                    "regex": "^console\\."
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "parenthesized_expression",
+                                                "inside": {
+                                                  "kind": "if_statement",
+                                                  "field": "condition"
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "ternary_expression",
+                                                "field": "condition"
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "binary_expression",
+                                                "field": "left",
+                                                "has": {
+                                                  "field": "operator",
+                                                  "regex": "^&&$"
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "inside": {
+                                                "kind": "arguments",
+                                                "inside": {
+                                                  "kind": "call_expression",
+                                                  "has": {
+                                                    "field": "function",
+                                                    "regex": "^Array\\.isArray$"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  }
+                                ],
+                                "inside": {
+                                  "kind": "@fn"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
+              ]
+            }
+          },
+          "utils": {
+            "schema-parse": {
+              "kind": "call_expression",
+              "has": {
+                "field": "function",
+                "kind": "member_expression",
+                "all": [
+                  {
+                    "has": {
+                      "field": "property",
+                      "regex": "^parse(Async)?$"
+                    }
+                  },
+                  {
+                    "not": {
+                      "has": {
+                        "field": "object",
+                        "regex": "\\b(JSON5?|superjson|devalue|flatted|Date|URL|path|url|qs|querystring|cookie|marked|Papa|YAML|yaml)\\)?$"
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -45,6 +473,6 @@
     "ci"
   ],
   "feedback": {
-    "message": "{symbol} reads request JSON and never calls safeParse in that function."
+    "message": "{symbol} reads request JSON and no schema parses it in that function."
   }
 }

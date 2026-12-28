@@ -357,7 +357,7 @@ describe("patch: the Codex grammar, plus OpenCode's environment header", () => {
     const text = `<<'EOF'\n${body(`*** Add File: ${A}`, "+a", "  *** Update File: ../other/b.ts ", "@@", "-b")}\nEOF`;
     expect(sent(text)).toEqual({
       cause: "cannot-reconstruct", kind: "pre-edit", reentry: false, session,
-      dirs: [PROJECT, `${PROJECT}/src`, "/home/user/other"],
+      dirs: [PROJECT, `${PROJECT}/src`, "/home/user/other"], files: [A, "/home/user/other/b.ts"],
     });
   });
 });

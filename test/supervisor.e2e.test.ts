@@ -11,6 +11,7 @@ import { windowsHook } from "../src/windows-command.ts";
 import type { HarnessId } from "../src/types.ts";
 import { pathWithoutHarnesses } from "./host-path.ts";
 import { policyFixture } from "./policy-fixtures.ts";
+import { runAsync } from "./run-async.ts";
 import { removeTree } from "./remove-tree.ts";
 
 setDefaultTimeout(120_000);
@@ -140,10 +141,14 @@ function noted(out: Out, reason: string): void {
 
 // The same failure both ways: the note by default, the deny where the preset says closed.
 function engineFailure(call: () => Out, reason: string): void {
-  const open = call();
+  failedOpen(call(), reason);
+  failedClosed(whereClosed(call), reason);
+}
+function failedOpen(open: Out, reason: string): void {
   noted(open, reason);
   expect(open.stdout).toBe("");
-  const denied = whereClosed(call);
+}
+function failedClosed(denied: Out, reason: string): void {
   expect(denied.code, denied.stdout + denied.stderr).toBe(2);
   expect(denied.stdout + denied.stderr).toContain("PREGATE could not evaluate: ");
   expect(denied.stdout + denied.stderr).toContain(reason);
@@ -239,7 +244,8 @@ test.each(["claude-code", "codex", "cursor", "grok", "agy"] as const)("unrecogni
   else if (h === "grok") payload.toolName = tool;
   else payload.tool_name = tool;
   const raw = JSON.stringify(payload);
-  for (const out of [run([binary, "hook", "pre", "--harness", h], raw), supervised(raw, "hook", "pre", "--harness", h)]) {
+  // The installed engine: an engine protects its own data folder, and beside the project that is the project.
+  for (const out of [run([engine, "hook", "pre", "--harness", h], raw), supervised(raw, "hook", "pre", "--harness", h)]) {
     unchecked(h, out);
     expect(out.stdout + out.stderr).not.toContain(secret);
     expect(out.stdout + out.stderr).not.toContain("\u001b");
@@ -491,6 +497,7 @@ test("watchdog cuts off a real blocked runtime and treats exit 2 without stderr 
   const runtime = join(data, "8.8.8", ENGINE_FILE);
   mkdirSync(join(data, "8.8.8"));
   copyFileSync(process.execPath, runtime);
+  expect(run([runtime, "--version"]).code).toBe(0);   // macOS scans a new program at its first run: not inside the deadline
   const raw = writePayload("codex", join(repo, ".pregate/canary.json"));
   const blocked = () => run([binary, "--supervise", data, "8.8.8", "-e", "process.stderr.write('PREGATE-CHECKPOINT dependency-review\\n'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0)"], raw);
   for (const closed of [false, true]) {
@@ -540,22 +547,33 @@ function progressEngine(markers: string, code: number): void {
   writeFileSync(engine, `#!/bin/sh\nprintf '%b' '${escaped}' >&2\nexit ${code}\n`);
 }
 
+// The registered command in the four shells at the same time. They only read the launcher, the engine and
+// the preset, so a test writes a case one time and compares the four answers.
+const SHELLS = ["sh", "bash", "dash", "zsh"];
+const inShells = (command: string, raw: string): Promise<Out[]> => Promise.all(SHELLS.map(async (shell) => {
+  const { code, stdout, stderr } = await runAsync([shell, "-c", command], { cwd: repo, env, timeout: 115_000, input: raw });
+  return { code: code!, stdout, stderr };
+}));
+const fourTimes = (out: Out): Out[] => SHELLS.map(() => out);
+async function engineFailureInShells(command: string, raw: string, reason: string): Promise<void> {
+  for (const open of await inShells(command, raw)) failedOpen(open, reason);
+  for (const denied of await withCleanupAsync(() => inShells(command, raw), closedPreset())) failedClosed(denied, reason);
+}
+
 if (!WINDOWS) {
-  test("registered POSIX NUL stderr preserves original bytes and EOF", () => {
+  test("registered POSIX NUL stderr preserves original bytes and EOF", async () => {
     const command = registeredPosixHook(), original = readFileSync(engine);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
     const markers = ["PREGATE-CHECKPOINT input\0suffix\n", "PREGATE-CHECKPOINT input\0", "PREGATE-IMPORT-REVIEW rules=pack/ABC\0suffix\n", "PREGATE-IMPORT-REVIEW completed=1.0ms\0", "notice\0secret\n", "notice\0secret", "\0", "notice é\0secret\r\n", "notice ?\\\0é"];
-    withCleanup(() => {
-      for (const shell of ["sh", "bash", "dash", "zsh"]) {
-        for (const text of markers) {
-          progressEngine("PREGATE-CHECKPOINT input\n" + text, 0);
-          expect(run([shell, "-c", command], raw)).toEqual({ code: 0, stdout: "", stderr: text });
-        }
+    await withCleanupAsync(async () => {
+      for (const text of markers) {
+        progressEngine("PREGATE-CHECKPOINT input\n" + text, 0);
+        expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: text }));
       }
     }, () => { writeFileSync(engine, original); });
   });
 
-  test("registered POSIX NUL markers cannot change nested attribution", () => {
+  test("registered POSIX NUL markers cannot change nested attribution", async () => {
     const command = registeredPosixHook(), original = readFileSync(engine);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
     const rule = "PREGATE-RULE started=pack/ACTUAL-001\n", resolution = "PREGATE-RESOLUTION started\n";
@@ -568,35 +586,32 @@ if (!WINDOWS) {
       [rule + resolution + "PREGATE-RESOLUTION completed=1.0ms\r\n", "; executing rule: pack/ACTUAL-001"],
       [rule + resolution + "PREGATE-RESOLUTION completed=1.0ms\nPREGATE-RULE completed=pack/ACTUAL-001 2.0ms\r\n", ""],
     ];
-    withCleanup(() => {
-      for (const shell of ["sh", "bash", "dash", "zsh"]) {
-        for (const [text, active] of cases) {
-          progressEngine("PREGATE-CHECKPOINT rules\n" + text, 1);
-          const why = `the engine failed (exit 1); last engine checkpoint: rules${active}`;
-          expect(run([shell, "-c", command], raw)).toEqual({ code: 0, stdout: "", stderr: `PREGATE NOTE engine-failure: ${why}. ${NOT_CHECKED}\n` });
-          expect(whereClosed(() => run([shell, "-c", command], raw))).toEqual({ code: 2, stdout: "", stderr: `PREGATE could not evaluate: ${why}; report it to the user\n` });
-        }
+    await withCleanupAsync(async () => {
+      for (const [text, active] of cases) {
+        progressEngine("PREGATE-CHECKPOINT rules\n" + text, 1);
+        const why = `the engine failed (exit 1); last engine checkpoint: rules${active}`;
+        expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: `PREGATE NOTE engine-failure: ${why}. ${NOT_CHECKED}\n` }));
+        expect(await withCleanupAsync(() => inShells(command, raw), closedPreset()))
+          .toEqual(fourTimes({ code: 2, stdout: "", stderr: `PREGATE could not evaluate: ${why}; report it to the user\n` }));
       }
     }, () => { writeFileSync(engine, original); });
   });
 
-  test("registered POSIX NUL fallback utility failures are engine failures", () => {
+  test("registered POSIX NUL fallback utility failures are engine failures", async () => {
     const command = registeredPosixHook(), original = readFileSync(engine);
     const launcher = join(data, "bin/pregate"), originalLauncher = readFileSync(launcher);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
-    withCleanup(() => {
+    await withCleanupAsync(async () => {
       progressEngine("notice\0secret", 0);
       for (const utility of ["LC_ALL=C tr", "LC_ALL=C sed -n -f", "tail -c"]) {
         expect(originalLauncher.toString()).toContain(utility);
         writeFileSync(launcher, originalLauncher.toString().replace(utility, utility.startsWith("tail") ? "false -c" : "LC_ALL=C false"));
-        for (const shell of ["sh", "bash", "dash", "zsh"]) {
-          engineFailure(() => run([shell, "-c", command], raw), "engine progress could not be read");
-        }
+        await engineFailureInShells(command, raw, "engine progress could not be read");
       }
     }, () => { writeFileSync(engine, original); writeFileSync(launcher, originalLauncher); });
   });
 
-  test("registered POSIX checkpoint-only success does not need the progress parser", () => {
+  test("registered POSIX checkpoint-only success does not need the progress parser", async () => {
     expect(cli("enable", "--yes").code).toBe(0);
     const settings = JSON.parse(readFileSync(join(home, ".claude/settings.json"), "utf8"));
     const command = settings.hooks.PreToolUse.flatMap((group: { hooks: { command: string }[] }) => group.hooks)
@@ -605,18 +620,16 @@ if (!WINDOWS) {
     const originalLauncher = readFileSync(launcher);
     const originalEngine = readFileSync(engine);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
-    withCleanup(() => {
+    await withCleanupAsync(async () => {
       writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
       for (const markers of ["", "PREGATE-CHECKPOINT input\\nPREGATE-CHECKPOINT admission\\nPREGATE-CHECKPOINT parse\\nPREGATE-CHECKPOINT rules\\nPREGATE-CHECKPOINT dependency-review\\nPREGATE-CHECKPOINT stop-inventory\\n"]) {
         writeFileSync(engine, `#!/bin/sh\nprintf '%b' '${markers}' >&2\nexit 0\n`);
-        for (const shell of ["sh", "dash", "bash", "zsh"]) {
-          expect(run([shell, "-c", command], raw)).toEqual({ code: 0, stdout: "", stderr: "" });
-        }
+        expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: "" }));
       }
     }, () => { writeFileSync(launcher, originalLauncher); writeFileSync(engine, originalEngine); });
   });
 
-  test("registered POSIX simple import metadata bypasses only the bounded clean parser path", () => {
+  test("registered POSIX simple import metadata bypasses only the bounded clean parser path", async () => {
     const command = registeredPosixHook(), original = readFileSync(engine);
     const launcher = join(data, "bin/pregate"), originalLauncher = readFileSync(launcher);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
@@ -624,28 +637,25 @@ if (!WINDOWS) {
     const maximum = `p/${"A".repeat(254)}`;
     const valid = ["none", "none,more=1", "pack/ABC,another/id/leaf,more=12", ids, maximum];
     const invalid = ["", "Pack/ABC", "pack/1ABC", "pack/ABC/Leaf", "pack/ABC/leaf/extra", "pack/ABC,", "none,pack/ABC", "pack/ABC,more=0", "pack/ABC,more=01", "pack/ABC,more=x", "pack/é"];
-    withCleanup(() => {
-      for (const shell of ["sh", "bash", "dash", "zsh"]) {
+    await withCleanupAsync(async () => {
+      writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
+      for (const rules of valid) {
+        progressEngine(`PREGATE-CHECKPOINT dependency-review\nPREGATE-IMPORT-REVIEW rules=${rules}\nPREGATE-IMPORT-REVIEW completed=12.3ms\n`, 0);
+        expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: "" }));
+      }
+      const malformed = [...invalid.map(rules => `PREGATE-IMPORT-REVIEW rules=${rules}\n`), ...["1ms", "1.23ms", "-1.0ms", "1.xms"].map(time => `PREGATE-IMPORT-REVIEW completed=${time}\n`)];
+      const fallback = [...malformed, `PREGATE-IMPORT-REVIEW rules=${ids},pack/NINTH\n`, `PREGATE-IMPORT-REVIEW rules=${maximum}A\n`, "PREGATE-IMPORT-REVIEW rules=pack/ABC\r\n", "PREGATE-IMPORT-REVIEW completed=1.0ms", "PREGATE-IMPORT-REVIEW rules=pack/ABC\0suffix\n"];
+      for (const text of fallback) {
+        writeFileSync(launcher, originalLauncher);
+        progressEngine(text, 0);
+        expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: malformed.includes(text) || text.includes("\0") ? text : "" }));
         writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
-        for (const rules of valid) {
-          progressEngine(`PREGATE-CHECKPOINT dependency-review\nPREGATE-IMPORT-REVIEW rules=${rules}\nPREGATE-IMPORT-REVIEW completed=12.3ms\n`, 0);
-          expect(run([shell, "-c", command], raw)).toEqual({ code: 0, stdout: "", stderr: "" });
-        }
-        const malformed = [...invalid.map(rules => `PREGATE-IMPORT-REVIEW rules=${rules}\n`), ...["1ms", "1.23ms", "-1.0ms", "1.xms"].map(time => `PREGATE-IMPORT-REVIEW completed=${time}\n`)];
-        const fallback = [...malformed, `PREGATE-IMPORT-REVIEW rules=${ids},pack/NINTH\n`, `PREGATE-IMPORT-REVIEW rules=${maximum}A\n`, "PREGATE-IMPORT-REVIEW rules=pack/ABC\r\n", "PREGATE-IMPORT-REVIEW completed=1.0ms", "PREGATE-IMPORT-REVIEW rules=pack/ABC\0suffix\n"];
-        for (const text of fallback) {
-          writeFileSync(launcher, originalLauncher);
-          progressEngine(text, 0);
-          const normal = run([shell, "-c", command], raw);
-          expect(normal).toEqual({ code: 0, stdout: "", stderr: malformed.includes(text) || text.includes("\0") ? text : "" });
-          writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
-          engineFailure(() => run([shell, "-c", command], raw), "engine progress could not be read");
-        }
+        await engineFailureInShells(command, raw, "engine progress could not be read");
       }
     }, () => { writeFileSync(launcher, originalLauncher); writeFileSync(engine, original); });
   });
 
-  test("registered POSIX checkpoint fallback preserves bytes and reports a failed parser as an engine failure", () => {
+  test("registered POSIX checkpoint fallback preserves bytes and reports a failed parser as an engine failure", async () => {
     expect(cli("enable", "--yes").code).toBe(0);
     const settings = JSON.parse(readFileSync(join(home, ".claude/settings.json"), "utf8"));
     const command = settings.hooks.PreToolUse.flatMap((group: { hooks: { command: string }[] }) => group.hooks)
@@ -654,26 +664,23 @@ if (!WINDOWS) {
     const originalLauncher = readFileSync(launcher);
     const originalEngine = readFileSync(engine);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
-    const execute = (markers: string, code: number, shell: string) => {
-      writeFileSync(engine, `#!/bin/sh\nprintf '%b' '${markers}' >&2\nexit ${code}\n`);
-      return run([shell, "-c", command], raw);
-    };
-    withCleanup(() => {
-      for (const shell of ["sh", "dash", "bash", "zsh"]) {
-        for (const markers of ["PREGATE-CHECKPOINT rules\\nnotice é", "PREGATE-CHECKPOINT input extra\\n", "PREGATE-CHECKPOINT input extra", "PREGATE-CHECKPOINT input", "PREGATE-CHECKPOINT input\\r\\nnotice\\r\\n"]) {
-          writeFileSync(launcher, originalLauncher);
-          const normal = execute(markers, 0, shell);
-          const expected = markers === "PREGATE-CHECKPOINT input" ? "" : markers.startsWith("PREGATE-CHECKPOINT rules") ? "notice é" : markers.includes("\\r") ? "notice\r\n" : markers.replaceAll("\\n", "\n");
-          expect(normal).toEqual({ code: 0, stdout: "", stderr: expected });
-          writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
-          engineFailure(() => execute(markers, 0, shell), "engine progress could not be read");
-        }
-        for (const nul of ["PREGATE-CHECKPOINT input\\000suffix\\n", "PREGATE-CHECKPOINT input\\000"]) {
-          engineFailure(() => execute(nul, 0, shell), "engine progress could not be read");
-        }
-        for (const markers of ["", "PREGATE-CHECKPOINT rules\\n"]) {
-          engineFailure(() => execute(markers, 2, shell), "the engine denied without a reason");
-        }
+    const answer = (markers: string, code: number) => writeFileSync(engine, `#!/bin/sh\nprintf '%b' '${markers}' >&2\nexit ${code}\n`);
+    await withCleanupAsync(async () => {
+      for (const markers of ["PREGATE-CHECKPOINT rules\\nnotice é", "PREGATE-CHECKPOINT input extra\\n", "PREGATE-CHECKPOINT input extra", "PREGATE-CHECKPOINT input", "PREGATE-CHECKPOINT input\\r\\nnotice\\r\\n"]) {
+        writeFileSync(launcher, originalLauncher);
+        answer(markers, 0);
+        const expected = markers === "PREGATE-CHECKPOINT input" ? "" : markers.startsWith("PREGATE-CHECKPOINT rules") ? "notice é" : markers.includes("\\r") ? "notice\r\n" : markers.replaceAll("\\n", "\n");
+        expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: expected }));
+        writeFileSync(launcher, originalLauncher.toString().replace("LC_ALL=C awk", "LC_ALL=C false"));
+        await engineFailureInShells(command, raw, "engine progress could not be read");
+      }
+      for (const nul of ["PREGATE-CHECKPOINT input\\000suffix\\n", "PREGATE-CHECKPOINT input\\000"]) {
+        answer(nul, 0);
+        await engineFailureInShells(command, raw, "engine progress could not be read");
+      }
+      for (const markers of ["", "PREGATE-CHECKPOINT rules\\n"]) {
+        answer(markers, 2);
+        await engineFailureInShells(command, raw, "the engine denied without a reason");
       }
     }, () => { writeFileSync(launcher, originalLauncher); writeFileSync(engine, originalEngine); });
   });
@@ -696,46 +703,44 @@ if (!WINDOWS) {
     }
   });
 
-  test("registered POSIX hook attributes nested active work and preserves malformed tags", () => {
-    expect(cli("enable", "--yes").code).toBe(0);
-    const settings = JSON.parse(readFileSync(join(home, ".claude/settings.json"), "utf8"));
-    const command = settings.hooks.PreToolUse.flatMap((group: { hooks: { command: string }[] }) => group.hooks)
-      .find((hook: { command: string }) => hook.command.includes("hook pre")).command;
+  test("registered POSIX hook attributes nested active work and preserves malformed tags", async () => {
+    const command = registeredPosixHook();
     const backup = join(area, "progress-original-engine");
     copyFileSync(engine, backup);
     const raw = writePayload("claude-code", join(repo, "src/progress-canary.ts"));
-    const execute = (markers: string, end: string, shell = "sh") => {
-      writeFileSync(engine, `#!/bin/sh\nprintf '%s' '${markers}' >&2\n${end}\n`);
-      return run([shell, "-c", command], raw);
-    };
-    withCleanup(() => {
-      const rule = "PREGATE-CHECKPOINT rules\nPREGATE-RULE started=pack/ACTUAL-001\n";
+    const rule = "PREGATE-CHECKPOINT rules\nPREGATE-RULE started=pack/ACTUAL-001\n";
+    // One engine that never answers, with the progress in its environment: the four deadlines run together.
+    const unfinished = async (progress: string, payload = raw, cwd = repo) => {
       const started = performance.now();
-      const unfinished = execute(rule, "exec /bin/sleep 60");
-      noted(unfinished, "the engine timed out after 5 s; last engine checkpoint: rules; executing rule: pack/ACTUAL-001");
-      expect(performance.now() - started).toBeGreaterThanOrEqual(4_900);
-      expect(performance.now() - started).toBeLessThan(8_000);
+      const { code, stdout, stderr } = await runAsync(["sh", "-c", command], { cwd, env: { ...env, TEST_PROGRESS: progress }, timeout: 115_000, input: payload });
+      const took = performance.now() - started;
+      expect(took).toBeGreaterThanOrEqual(4_900);
+      expect(took).toBeLessThan(8_000);
+      return { code: code!, stdout, stderr };
+    };
+    const closed = closedPayload("claude-code", "src/progress-canary.ts");
+    await withCleanupAsync(async () => {
+      writeFileSync(engine, `#!/bin/sh\nprintf '%s' "$TEST_PROGRESS" >&2\nexec /bin/sleep 60\n`);
+      const [open, denied, nested, completed] = await Promise.all([
+        unfinished(rule), unfinished(rule, closed, closedRepo), unfinished(rule + "PREGATE-RESOLUTION started\n"),
+        unfinished(rule + "PREGATE-RULE completed=pack/ACTUAL-001 2.0ms\n"),
+      ]);
+      noted(open, "the engine timed out after 5 s; last engine checkpoint: rules; executing rule: pack/ACTUAL-001");
       // Where the preset says closed the same timeout denies, inside the same bounds.
-      const closedAt = performance.now();
-      const denied = whereClosed(() => execute(rule, "exec /bin/sleep 60"));
       expect(denied.code).toBe(2);
       expect(denied.stderr).toBe("PREGATE could not evaluate: the engine timed out after 5 s; last engine checkpoint: rules; executing rule: pack/ACTUAL-001; report it to the user\n");
-      expect(performance.now() - closedAt).toBeGreaterThanOrEqual(4_900);
-      expect(performance.now() - closedAt).toBeLessThan(8_000);
-      const nested = execute(rule + "PREGATE-RESOLUTION started\n", "exec /bin/sleep 60");
       noted(nested, "executing shared dependency resolution");
       expect(nested.stderr).not.toContain("executing rule");
-      engineFailure(() => execute(rule + "PREGATE-RESOLUTION started\nPREGATE-RESOLUTION completed=1.0ms\n", "exit 1"),
-        "the engine failed (exit 1); last engine checkpoint: rules; executing rule: pack/ACTUAL-001");
-      const completed = execute(rule + "PREGATE-RULE completed=pack/ACTUAL-001 2.0ms\n", "exec /bin/sleep 60");
       noted(completed, "the engine timed out after 5 s"); expect(completed.stderr).not.toContain("executing rule");
       expect(completed.stderr).not.toContain("pack/ACTUAL-001");
+      progressEngine(rule + "PREGATE-RESOLUTION started\nPREGATE-RESOLUTION completed=1.0ms\n", 1);
+      engineFailure(() => run(["sh", "-c", command], raw),
+        "the engine failed (exit 1); last engine checkpoint: rules; executing rule: pack/ACTUAL-001");
       const forged = `PREGATE-RULE started=pack/${"A".repeat(257)}\r\nPREGATE-RULE completed=pack/BAD badms\nPREGATE-RESOLUTION started /private/source\nnotice é`;
-      for (const shell of ["sh", "dash", "bash", "zsh"]) {
-        const normal = execute(rule + "PREGATE-RESOLUTION started\r\nPREGATE-RESOLUTION completed=1.0ms\r\nPREGATE-RULE completed=pack/ACTUAL-001 2.0ms\n" + forged, "exit 0", shell);
-        expect(normal).toEqual({ code: 0, stdout: "", stderr: forged });
-        engineFailure(() => execute(rule + "PREGATE-RULE completed=pack/ACTUAL-001 2.0ms\n", "exit 2", shell), "the engine denied without a reason");
-      }
+      progressEngine(rule + "PREGATE-RESOLUTION started\r\nPREGATE-RESOLUTION completed=1.0ms\r\nPREGATE-RULE completed=pack/ACTUAL-001 2.0ms\n" + forged, 0);
+      expect(await inShells(command, raw)).toEqual(fourTimes({ code: 0, stdout: "", stderr: forged }));
+      progressEngine(rule + "PREGATE-RULE completed=pack/ACTUAL-001 2.0ms\n", 2);
+      await engineFailureInShells(command, raw, "the engine denied without a reason");
     }, () => { copyFileSync(backup, engine); rmSync(backup); });
   });
 }

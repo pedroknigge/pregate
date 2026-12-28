@@ -1,11 +1,11 @@
-import { beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Lang, parse as oracleParse, type SgRoot } from "@ast-grep/napi";
 import { setUpGrammars } from "../src/assets.ts";
 import { clock } from "../src/gate.ts";
 import { compilePattern, findAll } from "../src/match.ts";
-import { grammarOf, type Parsed, parse } from "../src/ts.ts";
+import { grammarOf, type Parsed, parse, SourceTree } from "../src/ts.ts";
 import type { Check, Clock, Grammar, PatternConfig } from "../src/types.ts";
 import { slash } from "../src/paths.ts";
 
@@ -14,12 +14,30 @@ beforeAll(setUpGrammars);
 type Config = Omit<PatternConfig, "id">;
 type Row = [name: string, config: Config, source: string, expected: string[]];
 
+// One value per config object and grammar: the differential asks for each pattern on hundreds of files.
+function once<T>(make: (c: Config, g: Grammar) => T): (c: Config, g: Grammar) => T {
+  const kept = new Map<Grammar, WeakMap<Config, T>>();
+  return (c, g) => {
+    let of = kept.get(g);
+    if (of === undefined) kept.set(g, of = new WeakMap());
+    let value = of.get(c);
+    if (value === undefined) of.set(c, value = make(c, g));
+    return value;
+  };
+}
+const compiled = once((c, g) => compilePattern({ id: "t", ...c }, g));
+const metavariables = once((c) => {
+  const text = JSON.stringify(c);
+  const names = (re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[1]!))].filter((n) => !n.startsWith("_"));
+  return [names(/(?<!\$)\$\$?([A-Z_][A-Z0-9_]*)/g), names(/\$\$\$([A-Z_][A-Z0-9_]*)/g)] as const;
+});
+
 // Every match as "start-end kind" plus its metavariables, so both engines print the same shape. The
 // differential also prints where each bound node starts: a binding to an equal text elsewhere differs.
 function ours(c: Config, source: string | Parsed, g: Grammar): string[] {
   const at = typeof source === "string" ? () => "" : (n: { startIndex: number }) => `@${n.startIndex}`;
   const p = typeof source === "string" ? parse(g === "tsx" ? "a.tsx" : "a.ts", source) : source;
-  const found = findAll(p, compilePattern({ id: "t", ...c }, g), clock);
+  const found = findAll(p, compiled(c, g), clock);
   if (!Array.isArray(found)) throw new Error(`${found.cause} at line ${found.line}`);
   return found.map((m) => {
     const bound = Object.entries(m.env).filter(([, v]) => !Array.isArray(v) || v.length);   // napi shows no empty list
@@ -29,9 +47,7 @@ function ours(c: Config, source: string | Parsed, g: Grammar): string[] {
 }
 
 function oracle(c: Config, source: string | SgRoot, g: Grammar): string[] {
-  const text = JSON.stringify(c);
-  const names = (re: RegExp) => [...new Set([...text.matchAll(re)].map((m) => m[1]!))].filter((n) => !n.startsWith("_"));
-  const [single, multi] = [names(/(?<!\$)\$\$?([A-Z_][A-Z0-9_]*)/g), names(/\$\$\$([A-Z_][A-Z0-9_]*)/g)];
+  const [single, multi] = metavariables(c, g);
   const root = typeof source === "string" ? oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source) : source;
   const at = typeof source === "string" ? () => "" : (n: { range(): { start: { index: number } } }) => `@${n.range().start.index}`;
   return root.root().findAll({ rule: c.rule, utils: c.utils, constraints: c.constraints } as never).map((m) => {
@@ -101,7 +117,7 @@ test("pattern trees do not materialize native nodes for a rejected kind", () => 
   expect(oracle(config, source, "typescript")).toEqual([]);
 });
 
-test("pattern trees allocate field caches only for field queries and retain native verdicts", () => {
+test("field queries read the columns of the tree without a cache and retain native verdicts", () => {
   const source = Array.from({ length: 200 }, (_, i) => `const item${i} = holder${i}.value;`).join("\n");
   const field: Config = { rule: { kind: "member_expression", has: { field: "property", pattern: "$PROPERTY" } } };
   const absent: Config = { rule: { kind: "member_expression", has: { field: "name", kind: "identifier" } } };
@@ -125,9 +141,7 @@ test("pattern trees allocate field caches only for field queries and retain nati
       ].join(" ")));
     }
   }, () => { globalThis.Map = NativeMap; });
-  expect(counts[0]).toBe(0);
-  expect(counts[1]).toBeGreaterThan(0);
-  expect(counts.slice(2)).toEqual([0, 0, 0]);
+  expect(counts).toEqual([0, 0, 0, 0, 0]);
   for (const [i, config] of configs.entries()) expect(results[i]).toEqual(oracle(config, source, "typescript"));
 });
 
@@ -188,8 +202,85 @@ test("a bounded has asks one node once and still stops at each function and loop
   expect(asked[1]!).toBeLessThan(asked[0]! * 12);   // linear in the loop body; one scan per await is a hundredfold
 });
 
+// Relations to the end of a block, asked by every identifier for every enclosing block. The search
+// changes to the nodes that can match once the direct search has read as many nodes as the file has.
+const NAME = { kind: "identifier", pattern: "$NAME" };
+const DECLARED: Config["utils"] = {
+  value: { any: [{ kind: "identifier", regex: "^evil$" }, { kind: "parenthesized_expression", has: { matches: "value" } }] },
+  declarator: { kind: "variable_declarator", all: [{ has: { field: "name", ...NAME } }, { has: { field: "value", matches: "value" } }] },
+  declaration: { kind: "lexical_declaration", has: { matches: "declarator" } },
+  other: { kind: "variable_declarator", all: [{ has: { field: "name", ...NAME } }, { not: { has: { field: "value", matches: "value" } } }] },
+};
+const callee = (enclosing: Record<string, unknown>): Config => ({ utils: DECLARED,
+  rule: { ...NAME, inside: { kind: "call_expression", field: "function" }, all: [{ inside: { stopBy: "end", ...enclosing } }] } });
+const MANY: Record<string, Config> = {
+  follows: callee({ follows: { stopBy: "end", matches: "declaration" } }),
+  precedes: callee({ precedes: { stopBy: "end", matches: "declaration" } }),
+  "has to the end": callee({ has: { stopBy: "end", matches: "declarator" } }),
+  "has to the end of a field": callee({ kind: "arrow_function", has: { field: "body", stopBy: "end", matches: "declarator" } }),
+  "has up to a function": callee({ has: { stopBy: { kind: "arrow_function" }, matches: "declarator" } }),
+  "has with not": callee({ has: { stopBy: "end", matches: "other" } }),
+  "has with a list": callee({ has: { stopBy: "end", pattern: "$NAME($$$ARGS, evil)" } }),
+  "has with a position": callee({ has: { stopBy: "end", ...NAME, nthChild: { position: 2, ofRule: { kind: "identifier" } } } }),
+  "has only a not": callee({ has: { stopBy: "end", kind: "variable_declarator", all: [{ not: { has: { field: "value", matches: "value" } } }, { has: { field: "name", ...NAME } }] } }),
+};
+const nested = (n: number) => Array.from({ length: n }, (_, i) =>
+  `const a${i} = ${i % 4 ? `b${i}` : "((evil))"}; const f${i} = () => { a${i}(1, evil); const c${i} = evil; [1].map(() => { c${i}(a${(i * 7) % n}); d${i}(c${i}, a${i}); }); const d${i} = evil; a${(i * 3) % n}(); };`).join("\n");
+
+test.each(Object.entries(MANY))("%s: the nodes that can match give the verdict of the direct search", (_name, config) => {
+  const source = nested(24), found = ours(config, source, "typescript");
+  expect(found).toEqual(oracle(config, source, "typescript"));
+  expect(found.length).toBeGreaterThan(0);
+});
+
+// As in a minified bundle: the same short names in every block, and one declaration that can match.
+const bundle = (n: number) => ["const z = evil;", ...Array.from({ length: n }, () => "const e = 1, t = (n) => { e(t); t(n); const r = e; r(n); };"), "const y = evil;"].join("\n");
+
+test.each(["follows", "precedes", "has to the end", "has up to a function"])("%s: many calls in many blocks cost in line with the file", (name) => {
+  const reads = [40, 400].map((n) => {
+    const parsed = parse("x.ts", bundle(n)), rule = compilePattern({ id: name, ...MANY[name]! }, "typescript");
+    parsed.root.tree.walked();
+    const read = spyOn(SourceTree.prototype, "textOf");
+    try { withTree(parsed, () => { findAll(parsed, rule, clock); }); return read.mock.calls.length; } finally { read.mockRestore(); }
+  });
+  expect(reads[1]!).toBeLessThan(reads[0]! * 15);   // the same relation asked of every statement is a hundredfold
+});
+
+// The utility asks for the list of the relation that is making that list.
+const ITSELF = (relation: "has" | "follows", stopBy: unknown, kind: string): Config => ({
+  utils: { tainted: { any: [{ kind: "identifier", regex: "^evil$" }, { kind, [relation]: { stopBy, matches: "tainted" } }, { kind: "lexical_declaration", regex: "= evil" }] } },
+  rule: { kind: "expression_statement", [relation]: { stopBy, matches: "tainted" } } });
+test.each([["to the end", ITSELF("has", "end", "call_expression")], ["up to a function", ITSELF("has", { kind: "arrow_function" }, "call_expression")],
+  ["among the siblings", ITSELF("follows", "end", "expression_statement")]] as const)("a utility that contains itself, %s, gives the verdict of the direct search", (_name, config) => {
+  const source = "const a = evil;\n" + Array.from({ length: 40 }, (_, i) => `f${i}(g(h(a${i}), () => b));${i % 5 ? "" : " k(m(evil));"}${i % 9 ? "" : " { const c = 1; g(); g(); const d = evil; g(); g(); }"}`).join("\n");
+  const found = ours(config, source, "typescript");
+  expect(found).toEqual(oracle(config, source, "typescript"));
+  expect(found.length).toBeGreaterThan(0);
+});
+
+test("two utilities that ask each other without end do not stop a rule that never asks them there", () => {
+  const config: Config = { utils: { outer: { kind: "parenthesized_expression", has: { matches: "inner" } }, inner: { any: [{ regex: "^evil$" }, { kind: "call_expression", inside: { matches: "outer" } }] } },
+    rule: { kind: "return_statement", has: { stopBy: "end", matches: "outer" } } };
+  const deep = (n: number, core: string): string => n === 0 ? core : `return () => { ${deep(n - 1, core)} };`;
+  const source = `(f());\nfunction a() { ${deep(30, "return 1;")} }\nfunction b() { ${deep(3, "return (evil);")} }`;
+  expect(ours(config, source, "typescript")).toHaveLength(4);
+  const follows: Config = { utils: { first: { kind: "expression_statement", precedes: { stopBy: "end", matches: "second" } }, second: { any: [{ regex: "^evil;$" }, { kind: "expression_statement", follows: { stopBy: "end", matches: "first" } }] } },
+    rule: { kind: "return_statement", follows: { stopBy: "end", kind: "expression_statement", regex: "^evil;$", not: { matches: "second", regex: "^good" } } } };
+  expect(ours(follows, `function a() { evil; ${"g(); return 1; ".repeat(20)} }`, "typescript")).toHaveLength(20);
+});
+
+test("a relation up to a rule asks each enclosing node once, also in a long chain of operators", () => {
+  const n = 100, parsed = parse("x.ts", `const x = ${Array.from({ length: n }, (_, i) => `t("k${i}", 1)`).join(" + ")};`);
+  const rule = compilePattern({ id: "chain", rule: { kind: "binary_expression", has: { stopBy: { regex: "^=>" }, kind: "call_expression", not: { regex: "^t" } } } }, "typescript");
+  const read = spyOn(SourceTree.prototype, "textOf");
+  try {
+    withTree(parsed, () => { expect(findAll(parsed, rule, clock)).toEqual([]); });
+    expect(read.mock.calls.length).toBeLessThan(3 * n * n);   // each operator asks the terms under it; a climb from each term is n times more
+  } finally { read.mockRestore(); }
+});
+
 test("utility kind candidates resolve forward references without changing captures or recursive relations", () => {
-  const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } }";
+  const source = "const x = f(1); g(x); f((2)); class Item { value() { return f(x); } } // ab";
   const parsed = parse("x.ts", source);
   const configs: Config[] = [
     { utils: { alias: { matches: "target" }, target: { pattern: "f($A)" } }, rule: { matches: "alias" } },
@@ -355,47 +446,66 @@ test("compilePattern rejects what it cannot evaluate exactly", () => {
   expect(() => findAll(parse("a.tsx", "x"), compilePattern({ id: "t", rule: { kind: "identifier" } }, "typescript"), clock)).toThrow("compiled for typescript");
 });
 
-// O27: JavaScriptCore gives up on a regex with a repeated group and answers "no match" without
-// throwing. The engine takes that answer for none: the search ends in a regex-limit form.
+// O27: JavaScriptCore before Bun 1.5.0 gave up on a regex with a repeated group and answered "no
+// match" without throwing. The engine takes such a late answer for none: the search ends in a
+// regex-limit form.
 describe("a regex that may have given up never reads as no match", () => {
   const search = (rule: Config["rule"], source: string, now: Clock = clock) =>
     findAll(parse("a.ts", source), compilePattern({ id: "t", rule }, "typescript"), now);
-  // `(a+)+b` backtracks over the run of a until JavaScriptCore gives up, before it reaches the "ab".
+  // `(a+)+b` backtracks over the run of a before it reaches the "ab".
   const RUN = `${"a".repeat(40)}Xab`;
   const quoted = (body: string): string => `const s = "${body}";`;
 
-  test("JavaScriptCore's answer: a wrong false, after more than twice SLOW_MS, without throwing", () => {
-    const t = performance.now();
-    expect(/(a+)+b/.test(RUN)).toBe(false);
-    expect(performance.now() - t).toBeGreaterThan(100);
-    expect(oracle({ rule: { kind: "identifier", regex: "(a+)+b" } }, `const ${RUN} = 1;`, "typescript")).toHaveLength(1);
+  test("the pinned runtime finds the match that lies behind a catastrophic run", () => {
+    expect(/(a+)+b/.test(RUN)).toBe(true);
+    const rule = { kind: "identifier", regex: "(a+)+b" }, source = `const ${RUN} = 1;`;
+    expect(oracle({ rule }, source, "typescript")).toHaveLength(1);
+    expect(search(rule, source)).toHaveLength(1);
   });
 
   test("pinned runtime regex controls: long noncapturing match, capture-memory exhaustion and safe-length matches", () => {
-    // Far past LONG the runtime's answer to a valid match varies: the pinned Bun 1.4.4 matches,
+    // Far past LONG the runtime's answer to a valid match varies: the pinned Bun 1.5.0 matches,
     // Bun 1.3.14 gives up and answers false. Either way the engine never reads it as no match.
     const answered = /^(?:ab)*$/.test("ab".repeat(1_400_000));
     if (Bun.version === readFileSync(join(import.meta.dir, "../.bun-version"), "utf8").trim()) expect(answered).toBe(true);
     const found = search({ kind: "string", regex: '^"(?:ab)*"$' }, quoted("ab".repeat(1_400_000)));
     if (answered) expect(found).toHaveLength(1);
     else expect(found).toEqual({ cause: "regex-limit", line: 1 });
-    expect(new RegExp(`^(?:${"(a)|".repeat(200)}b)*$`).test("a".repeat(30_000))).toBe(false);
+    expect(new RegExp(`^(?:${"(a)|".repeat(200)}b)*$`).test("a".repeat(30_000))).toBe(true);
     expect(new RegExp(`^${"(".repeat(16)}a${")*".repeat(16)}$`).test("a".repeat(65_536))).toBe(true);
     expect(new RegExp(`^(?:${"(a)|".repeat(15)}b)*$`).test("a".repeat(65_536))).toBe(true);
     expect(/^[ab]*$/.test("ab".repeat(4_000_000))).toBe(true);
   });
 
-  test("a regex that gives up ends the search in regex-limit, even under not", () => {
-    expect(search({ kind: "identifier", regex: "(a+)+b" }, `x;\nconst ${RUN} = 1;`)).toEqual({ cause: "regex-limit", line: 2 });
-    expect(search({ kind: "identifier", not: { regex: "(a+)+b" } }, `const ${RUN} = 1;`)).toEqual({ cause: "regex-limit", line: 1 });
+  test("a late no match ends the search in regex-limit, even under not", () => {
+    let t = 0;
+    const slow: Clock = () => (t += 1_000);
+    const source = `x;\nconst ${"a".repeat(40)}Xb = 1;`;
+    expect(search({ kind: "identifier", regex: "^a", all: [{ regex: "(a+)+b" }] }, source, slow)).toEqual({ cause: "regex-limit", line: 2 });
+    expect(search({ kind: "identifier", regex: "^a", not: { regex: "(a+)+b" } }, source, slow)).toEqual({ cause: "regex-limit", line: 2 });
   });
 
   test("past LONG a repeated group's match counts and its no match gives up; other regexes answer", () => {
-    const long = quoted("ab".repeat(40_000));
+    const long = `${quoted("ab".repeat(40_000))} // c"`;   // the file holds the word that the string lacks
     expect(search({ kind: "string", regex: '^"(?:ab)*"$' }, long)).toHaveLength(1);
     expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, long)).toEqual({ cause: "regex-limit", line: 1 });
     expect(search({ kind: "string", regex: '^"[ab]*c"$' }, long)).toEqual([]);
-    expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, quoted("ab".repeat(30_000)))).toEqual([]);
+    expect(search({ kind: "string", regex: '^"(?:ab)*c"$' }, `${quoted("ab".repeat(30_000))} // c"`)).toEqual([]);
+  });
+
+  test("a file without a word that every match needs is answered before the regex can give up", () => {
+    const token = { kind: "string", regex: "AKIA[0-9A-Z]{16}|-----BEGIN (?:[A-Z]+ )*KEY-----" };
+    expect(search(token, quoted("ab".repeat(40_000)))).toEqual([]);
+    expect(search(token, `${quoted("ab".repeat(40_000))} // AKIA`)).toEqual({ cause: "regex-limit", line: 1 });
+    expect(search({ kind: "identifier", not: token }, "ab;")).toHaveLength(1);   // a denied regex needs no word
+  });
+
+  test("the required words come from outside every optional part, count and class", () => {
+    const requires = (regex: string) => compilePattern({ id: "words", rule: { regex } }, "typescript").requires;
+    expect(requires("^foo(?:bar|baz)?x+qux{2}$")).toEqual([["foo"], ["qu"]]);
+    expect(requires("[ab]{10,20}(?<name>one|two)")).toEqual([["one", "two"]]);
+    expect(requires("a\\.b|(?:c|d)ef")).toEqual([["a.b", "ef"]]);
+    for (const regex of ["(?i)abc", "(?:abc)?", "abc|d", "[abc]]", "abc|", "x"]) expect(requires(regex)).toBeUndefined();
   });
 
   test("the injected clock is read only around a repeated group's no match", () => {
@@ -501,39 +611,61 @@ test("bound queries retain an unrelated branch's regex-limit form", () => {
 
 // ARCHITECTURE §8: every pattern of the catalog, pilot packs (0.3.0/MVP) and Solana
 // against every fixture file, in its grammar: same accept/reject, same nodes, same metavariables.
-test("differential against @ast-grep/napi over catalog, TypeScript, React and Solana", () => {
-  const walk = (dir: string): string[] =>
-    readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [slash(join(dir, n))]));
-  const sources = [...walk("catalog/checks"), ...walk("packs/typescript/checks"), ...walk("packs/react/checks"), ...walk("packs/nextjs/checks"), ...walk("packs/solana/checks")];
-  const configs = sources.filter((f) => /\/(check|rule)\.json$/.test(f)).flatMap((f) => {
+// Each pattern of these sources against each TypeScript fixture of each of them, one source of fixtures per
+// test: 66,000 comparisons do not fit in the time limit of one test on a loaded computer.
+const COMPARED = ["catalog/checks", "packs/typescript/checks", "packs/react/checks", "packs/nextjs/checks", "packs/solana/checks"];
+function comparedFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? comparedFiles(join(dir, e.name)) : [slash(join(dir, e.name))]));
+}
+interface Comparison { files: string[][]; configs: { where: string; config: Config; plain: Config }[] }
+let made: Comparison | undefined;
+function comparison(): Comparison {
+  if (made !== undefined) return made;
+  const sources = COMPARED.map(comparedFiles);
+  const configs = sources.flat().filter((f) => /\/(check|rule)\.json$/.test(f)).flatMap((f) => {
     const impl = JSON.parse(readFileSync(f, "utf8")).impl;
     const list: PatternConfig[] = impl.kind === "pattern" ? impl.patterns.typescript ?? [] : impl.count?.pattern ? [impl.count.pattern] : [];
-    return list.map((c) => ({ where: `${f}#${c.id}`, config: { rule: c.rule, utils: c.utils, constraints: c.constraints } }));
+    return list.map((c) => {
+      const config = { rule: c.rule, utils: c.utils, constraints: c.constraints };
+      return { where: `${f}#${c.id}`, config, plain: spelledOut(config) };
+    });
   });
-  const files = sources.filter((f) => f.includes("/fixtures/") && ["typescript", "tsx"].includes(grammarOf(f.replace(/\.fixture$/, "")) ?? ""));
+  const files = sources.map((source) => source.filter((f) => f.includes("/fixtures/") && ["typescript", "tsx"].includes(grammarOf(f.replace(/\.fixture$/, "")) ?? "")));
+  return made = { files, configs };
+}
+const oracleGrammar = (g: Grammar): Lang => (g === "tsx" ? Lang.Tsx : Lang.TypeScript);
+
+test("ast-grep and this engine accept the same patterns of the catalog, TypeScript, React and Solana", () => {
+  const { files, configs } = comparison();
   expect(configs.length).toBeGreaterThan(40);
-  expect(files.length).toBeGreaterThan(350);
-  const differences: string[] = [];
-  let compared = 0;
-  const accepted = (["typescript", "tsx"] as const).map((g) => configs.filter(({ where, config }) => {
-    const mine = attempt(() => compilePattern({ id: "t", ...config }, g));
-    const theirs = attempt(() => oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, "").root().findAll(config as never));
-    if (mine !== theirs) differences.push(`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`);
-    return mine && theirs;
+  expect(files.flat().length).toBeGreaterThan(350);
+  expect(configs.length * files.flat().length).toBeGreaterThan(15_000);
+  const differences = (["typescript", "tsx"] as const).flatMap((g) => configs.flatMap(({ where, config, plain }) => {
+    const mine = attempt(() => compiled(config, g));
+    const theirs = attempt(() => oracleParse(oracleGrammar(g), "").root().findAll(plain as never));
+    return mine === theirs ? [] : [`${where} ${g}: accepted by ${mine ? "ours" : "ast-grep"} only`];
   }));
-  for (const file of files) {
+  expect(differences).toEqual([]);
+});
+
+test.each(COMPARED)("differential against @ast-grep/napi over the fixtures of %s", (dir) => {
+  const { files, configs } = comparison();
+  const differences: string[] = [];
+  const accepted = new Map<Grammar, typeof configs>();
+  for (const file of files[COMPARED.indexOf(dir)]!) {
     const rel = file.replace(/\.fixture$/, "");
     const g = grammarOf(rel)!;
+    // The test above fails when only one of the two accepts a pattern.
+    if (!accepted.has(g)) accepted.set(g, configs.filter(({ config }) => attempt(() => compiled(config, g))));
     const source = readFileSync(file, "utf8");
-    const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(g === "tsx" ? Lang.Tsx : Lang.TypeScript, source)];
-    for (const { where, config } of accepted[g === "tsx" ? 1 : 0]!) {
-      const [a, b] = [ours(config, mineRoot, g), oracle(config, theirRoot, g)];
-      compared++;
+    const [mineRoot, theirRoot] = [parse(rel, source), oracleParse(oracleGrammar(g), source)];
+    for (const { where, config, plain } of accepted.get(g)!) {
+      const [a, b] = [ours(config, mineRoot, g), oracle(plain, theirRoot, g)];
       if (JSON.stringify(a) !== JSON.stringify(b)) differences.push(`${where} on ${file}:\n  ours ${a.join("; ")}\n  ast-grep ${b.join("; ")}`);
     }
   }
+  expect(accepted.size).toBeGreaterThan(0);
   expect(differences).toEqual([]);
-  expect(compared).toBeGreaterThan(15_000);
 }, 120_000);
 
 test("dcouplr source patterns agree with ast-grep on their fixtures", () => {
@@ -556,6 +688,16 @@ test("dcouplr source patterns agree with ast-grep on their fixtures", () => {
   expect(fixtures).toBeGreaterThanOrEqual(140);
   expect(compared).toBeGreaterThanOrEqual(fixtures);
 }, 30_000);
+
+// ast-grep does not know the alias @fn, so it gets the kinds that the alias names.
+function spelledOut<T>(config: T): T {
+  const kinds = ["function_declaration", "generator_function_declaration", "function_expression", "generator_function", "arrow_function", "method_definition"].map((kind) => ({ kind }));
+  return JSON.parse(JSON.stringify(config), (_, rule) => {
+    if (rule?.kind !== "@fn") return rule;
+    const { kind: _alias, all = [], ...rest } = rule;
+    return { ...rest, all: [{ any: kinds }, ...all] };
+  });
+}
 
 function attempt(f: () => unknown): boolean {
   try {

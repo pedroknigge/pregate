@@ -68,7 +68,7 @@ function errors(s: Schema, v: unknown, at: string): string[] {
     fail(`must be of type ${s.type}`);
     return out;
   }
-  if (typeof v === "string" && typeof s.pattern === "string" && !new RegExp(s.pattern, "u").test(v)) {
+  if (typeof v === "string" && typeof s.pattern === "string" && !regex(s.pattern).test(v)) {
     fail(`must match ${s.pattern}`);
   }
   if (typeof v === "number" && typeof s.minimum === "number" && v < s.minimum) fail(`must be >= ${s.minimum}`);
@@ -95,7 +95,15 @@ function objectErrors(s: Schema, v: Record<string, unknown>, at: string): string
   return out;
 }
 
-function pointer(key: string): string { return key.replaceAll("~", "~0").replaceAll("/", "~1"); }
+function pointer(key: string): string { return /[~/]/.test(key) ? key.replaceAll("~", "~0").replaceAll("/", "~1") : key; }
+
+// The same few patterns run on every value of a pack: each is compiled once.
+const REGEXES = new Map<string, RegExp>();
+function regex(pattern: string): RegExp {
+  let compiled = REGEXES.get(pattern);
+  if (compiled === undefined) REGEXES.set(pattern, compiled = new RegExp(pattern, "u"));
+  return compiled;
+}
 
 function isType(v: unknown, type: string): boolean {
   switch (type) {

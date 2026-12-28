@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,6 +13,7 @@ import { ENGINE_FILE } from "../src/platform.ts";
 import { REPO } from "../src/product.ts";
 import { key, record } from "../src/state.ts";
 import { removeTree } from "./remove-tree.ts";
+import { type Ran, runAsync } from "./run-async.ts";
 
 const repository = join(import.meta.dir, "..");
 const area = canonical(mkdtempSync(join(tmpdir(), "pregate-issue-transport-")));
@@ -56,6 +57,10 @@ if (action === "list") {
   expect(built.exitCode, built.stderr.toString()).toBe(0);
   rmSync(scratch, { recursive: true, force: true });
   engineAt(engine);
+  // macOS scans a new executable for seconds before its first run. That time is not part of a deadline.
+  for (const command of [[join(bin, "gh"), "issue", "warm"], [engine, "--version"]]) {
+    Bun.spawnSync(command, { env: { ...process.env, PREGATE_GH_CALLS: join(area, "warm"), PREGATE_GH_PID: join(area, "warm") }, stdout: "ignore", stderr: "ignore" });
+  }
   writeFileSync(worker, `import { run } from ${JSON.stringify(join(repository, "src/cli.ts"))};
 process.chdir(process.argv[2]!);
 process.exit(await run(process.argv.slice(3)));
@@ -89,7 +94,12 @@ function underStateHome(home: string, saved: string | undefined, work: () => voi
   }
 }
 
-function project(kind: "source" | "compiled", scenario: string) {
+function ended(child: Ran): { code: number | null; text: string } {
+  expect(child.signal, child.stderr).toBeNull();
+  return { code: child.code, text: child.stdout + child.stderr };
+}
+
+async function project(kind: "source" | "compiled", scenario: string) {
   const root = canonical(join(area, String(++sequence), "repo"));
   const local = join(root, "local");
   mkdirSync(join(root, ".pregate"), { recursive: true });
@@ -109,16 +119,10 @@ function project(kind: "source" | "compiled", scenario: string) {
         kind: "pre-edit", root, path: join(root, "src/a.ts"), verdict: "deny", halted: false,
         form: "syntax", shadowed: false, violations: [], afterSha: null, astHash: null }, null);
   });
-  const invoke = (args: string[], mode = scenario) => {
-    const child = spawnSync(kind === "source" ? process.execPath : engine,
-      kind === "source" ? [worker, root, ...args] : args,
-      { cwd: kind === "source" ? repository : root, env: { ...env, PREGATE_GH_CASE: mode },
-        stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", timeout: 25_000, killSignal: "SIGKILL", maxBuffer: 1024 * 1024 });
-    expect(child.error, child.stderr).toBeUndefined();
-    expect(child.signal, child.stderr).toBeNull();
-    return { code: child.status, text: child.stdout + child.stderr };
-  };
-  const drafted = invoke(["issue", "draft", "--last"]);
+  const invoke = async (args: string[], mode = scenario) => ended(await runAsync(
+    kind === "source" ? [process.execPath, worker, root, ...args] : [engine, ...args],
+    { cwd: kind === "source" ? repository : root, env: { ...env, PREGATE_GH_CASE: mode }, timeout: 25_000, killSignal: "SIGKILL" }));
+  const drafted = await invoke(["issue", "draft", "--last"]);
   expect(drafted.code, drafted.text).toBe(0);
   const id = /^Digest: ([0-9a-f]{64})$/m.exec(drafted.text)![1]!;
   const data = join(env.XDG_DATA_HOME, "pregate/issues");
@@ -133,9 +137,10 @@ function project(kind: "source" | "compiled", scenario: string) {
 
 function calls(path: string): string[] { return readFileSync(path, "utf8").trim().split("\n"); }
 
-test.each(["source", "compiled"] as const)("%s issue transport boundary: deadline rejects late success and reconciles without a second create", (kind) => {
-  const p = project(kind, "deadline");
-  const submitted = p.invoke(["issue", "submit", p.id, "--yes"]);
+// These three wait for the 15 s transport deadline, so they wait together.
+test.concurrent.each(["source", "compiled"] as const)("%s issue transport boundary: deadline rejects late success and reconciles without a second create", async (kind) => {
+  const p = await project(kind, "deadline");
+  const submitted = await p.invoke(["issue", "submit", p.id, "--yes"]);
   // The 15 s deadline is on the transport call, so the bound is on how long that `gh` lived: from
   // its first line to the return of the command, 3 s past the deadline at most. Engine start and
   // the earlier `gh` call are not part of it. A `gh` that reached its own exit leaves `.finished`.
@@ -151,20 +156,45 @@ test.each(["source", "compiled"] as const)("%s issue transport boundary: deadlin
   expect(existsSync(p.receipt)).toBe(false);
   expect(existsSync(p.draftFile)).toBe(true);
   expect(submissionOwner(p.pending)).toMatchObject({ phase: "creating", state: "dead" });
-  expect(p.invoke(["issue", "submit", p.id, "--yes"], "uncertain").code).toBe(1);
+  expect((await p.invoke(["issue", "submit", p.id, "--yes"], "uncertain")).code).toBe(1);
   expect(submissionOwner(p.pending)).toMatchObject({ phase: "creating", state: "dead" });
-  expect(p.invoke(["issue", "submit", p.id, "--yes"], "reconcile").text).toContain("Already reported:");
+  expect((await p.invoke(["issue", "submit", p.id, "--yes"], "reconcile")).text).toContain("Already reported:");
   expect(readFileSync(p.receipt, "utf8").trim()).toBe(`https://github.com/${REPO}/issues/42`);
   expect(submissionOwner(p.pending)).toBeNull();
-  expect(p.invoke(["issue", "submit", p.id, "--yes"]).code).toBe(0);
+  expect((await p.invoke(["issue", "submit", p.id, "--yes"])).code).toBe(0);
   expect(calls(p.env.PREGATE_GH_CALLS)).toEqual(["list", "create", "list", "list"]);
 }, 30_000);
 
+test.concurrent("issue transport boundary: actual creation-phase mutation exposes duplicate effects", async () => {
+  const p = await project("source", "deadline");
+  // The change is made when the source engine loads the module. A bundle of the whole engine took
+  // longer than the rest of this test.
+  const mutate = join(area, "mutate.ts"), changed = join(area, "mutated");
+  writeFileSync(mutate, `import { readFileSync, writeFileSync } from "node:fs";
+Bun.plugin({ name: "lost-creation-phase", setup(build) {
+  build.onLoad({ filter: /[\\\\/]issue-submission\\.ts$/ }, ({ path }) => {
+    const source = readFileSync(path, "utf8"), next = source.replace('phase: "creating"', 'phase: "checking"');
+    if (next === source) throw new Error("Expected the actual creation transition");
+    writeFileSync(${JSON.stringify(changed)}, path);
+    return { contents: next, loader: "ts" };
+  });
+} });
+`);
+  const first = ended(await runAsync([process.execPath, "--preload", mutate, worker, p.root, "issue", "submit", p.id, "--yes"],
+    { cwd: repository, env: p.env, timeout: 25_000, killSignal: "SIGKILL" }));
+  expect(existsSync(changed)).toBe(true);
+  expect(first.code, first.text).toBe(1);
+  expect(first.text).toContain("15000 ms");
+  expect(submissionOwner(p.pending)).toMatchObject({ phase: "checking", state: "dead" });
+  expect((await p.invoke(["issue", "submit", p.id, "--yes"], "uncertain")).code).toBe(0);
+  expect(calls(p.env.PREGATE_GH_CALLS)).toEqual(["list", "create", "list", "create"]);
+}, 30_000);
+
 test.each([["source", "stdout"], ["source", "stderr"], ["compiled", "stdout"], ["compiled", "stderr"]] as const)(
-  "%s issue transport boundary: excessive %s terminates lookup and cannot create an issue", (kind, channel) => {
-    const p = project(kind, channel);
+  "%s issue transport boundary: excessive %s terminates lookup and cannot create an issue", async (kind, channel) => {
+    const p = await project(kind, channel);
     const began = performance.now();
-    const submitted = p.invoke(["issue", "submit", p.id, "--yes"]);
+    const submitted = await p.invoke(["issue", "submit", p.id, "--yes"]);
     expect(submitted.code, submitted.text).toBe(1);
     expect(submitted.text).toContain("output budget");
     expect(performance.now() - began).toBeLessThan(5000);
@@ -175,9 +205,9 @@ test.each([["source", "stdout"], ["source", "stderr"], ["compiled", "stdout"], [
     expect(calls(p.env.PREGATE_GH_CALLS)).toEqual(["list"]);
   }, 15_000);
 
-test.each(["source", "compiled"] as const)("%s issue transport boundary: exact independent stdout and stderr budgets remain valid", (kind) => {
-  const p = project(kind, "exact");
-  const submitted = p.invoke(["issue", "submit", p.id, "--yes"]);
+test.each(["source", "compiled"] as const)("%s issue transport boundary: exact independent stdout and stderr budgets remain valid", async (kind) => {
+  const p = await project(kind, "exact");
+  const submitted = await p.invoke(["issue", "submit", p.id, "--yes"]);
   expect(submitted.code, submitted.text).toBe(0);
   expect(readFileSync(p.receipt, "utf8").trim()).toBe(`https://github.com/${REPO}/issues/42`);
   expect(submissionOwner(p.pending)).toBeNull();
@@ -185,7 +215,7 @@ test.each(["source", "compiled"] as const)("%s issue transport boundary: exact i
 }, 15_000);
 
 test.each(["source", "compiled"] as const)("%s issue transport boundary: killed publishing CLI reconciles the same effect without recreating", async (kind) => {
-  const p = project(kind, "deadline"), child = p.start(), exited = once(child, "exit");
+  const p = await project(kind, "deadline"), child = p.start(), exited = once(child, "exit");
   const began = performance.now();
   let ghPid: number | undefined;
   await killedWithGh(child, exited, () => ghPid, async () => {
@@ -198,36 +228,11 @@ test.each(["source", "compiled"] as const)("%s issue transport boundary: killed 
   });
   expect(existsSync(p.receipt)).toBe(false);
   expect(submissionOwner(p.pending)).toMatchObject({ phase: "creating", state: "dead" });
-  expect(p.invoke(["issue", "submit", p.id, "--yes"], "uncertain").code).toBe(1);
+  expect((await p.invoke(["issue", "submit", p.id, "--yes"], "uncertain")).code).toBe(1);
   expect(submissionOwner(p.pending)).toMatchObject({ phase: "creating", state: "dead" });
-  expect(p.invoke(["issue", "submit", p.id, "--yes"], "reconcile").code).toBe(0);
+  expect((await p.invoke(["issue", "submit", p.id, "--yes"], "reconcile")).code).toBe(0);
   expect(readFileSync(p.receipt, "utf8").trim()).toBe(`https://github.com/${REPO}/issues/42`);
   expect(submissionOwner(p.pending)).toBeNull();
   expect(calls(p.env.PREGATE_GH_CALLS)).toEqual(["list", "create", "list", "list"]);
   expect(() => process.kill(ghPid!, 0)).toThrow();
 }, 15_000);
-
-test("issue transport boundary: actual creation-phase mutation exposes duplicate effects", async () => {
-  const p = project("source", "deadline");
-  let changes = 0;
-  const mutated = await Bun.build({ entrypoints: [worker], target: "bun", outdir: join(area, "mutation"), naming: "worker.js",
-    plugins: [{ name: "lost-creation-phase", setup(build) {
-      build.onLoad({ filter: /[\\/\\\\]issue-submission\.ts$/ }, ({ path }) => {
-        const source = readFileSync(path, "utf8"), next = source.replace('phase: "creating"', 'phase: "checking"');
-        if (next === source) throw new Error("Expected the actual creation transition");
-        changes++;
-        return { contents: next, loader: "ts" };
-      });
-    } }] });
-  expect(mutated.success, JSON.stringify(mutated.logs)).toBe(true);
-  expect(changes).toBe(1);
-  const first = spawnSync(process.execPath, [join(area, "mutation/worker.js"), p.root, "issue", "submit", p.id, "--yes"],
-    { cwd: repository, env: p.env, stdio: ["ignore", "pipe", "pipe"], timeout: 25_000, killSignal: "SIGKILL", maxBuffer: 1024 * 1024 });
-  expect(first.error).toBeUndefined();
-  expect(first.signal).toBeNull();
-  expect(first.status).toBe(1);
-  expect(first.stdout.toString()).toContain("15000 ms");
-  expect(submissionOwner(p.pending)).toMatchObject({ phase: "checking", state: "dead" });
-  expect(p.invoke(["issue", "submit", p.id, "--yes"], "uncertain").code).toBe(0);
-  expect(calls(p.env.PREGATE_GH_CALLS)).toEqual(["list", "create", "list", "create"]);
-}, 30_000);

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/app/api/sample/route.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      },
+      {
+        "line": 9
+      },
+      {
+        "line": 13
+      }
+    ]
+  },
+  "trap": {
+    "family": "promise-inside-plain-helper",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A plain params helper does not hide the Promise that an inner function, an alias or the handler reads."
+  }
+}

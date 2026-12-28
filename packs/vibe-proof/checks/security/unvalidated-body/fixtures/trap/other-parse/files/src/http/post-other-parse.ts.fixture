@@ -1,0 +1,32 @@
+export async function decoded(request: Request): Promise<void> {
+  await save(JSON.parse(await request.json()));
+}
+
+export async function unrelated(request: Request, params: unknown): Promise<void> {
+  const query = Query.parse(params);
+  const body = await request.json();
+  await save(body, query);
+}
+
+export async function oneField(request: Request): Promise<void> {
+  const body = await request.json();
+  const id = Id.parse(body.id);
+  await save(body, id);
+}
+
+export async function discarded(request: Request): Promise<void> {
+  const body = await request.json();
+  Body.parse(body);
+  await save(body);
+}
+
+export function routes(app: App): void {
+  app.post("/raw", async (request: Request) => {
+    const body = await request.json();
+    await save(body);
+  });
+  app.post("/parsed", async (request: Request) => {
+    const body = await request.json();
+    await save(Body.parse(body));
+  });
+}

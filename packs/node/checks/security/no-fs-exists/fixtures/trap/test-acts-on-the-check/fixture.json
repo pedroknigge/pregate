@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/icon.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      },
+      {
+        "line": 9
+      }
+    ]
+  },
+  "trap": {
+    "family": "test-acts-on-the-check",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A test that acts on the check, or reads the file inside expect, still has the second operation."
+  }
+}

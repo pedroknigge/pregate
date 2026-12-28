@@ -75,14 +75,14 @@ function hook(root: string, file: string, version = "2.4.0") {
   return run(root, ["hook", "pre", "--harness", "opencode"], body(root, file, version));
 }
 
-function denied(out: { code: number; stdout: string; stderr: string }, cause: string) {
+function denied(out: { code: number | null; stdout: string; stderr: string }, cause: string) {
   const text = `${out.stdout}\n${out.stderr}`;
   expect(out.code, text).toBe(2);
   expect(out.stdout, text).toBe("");
   expect(out.stderr, text).toContain(`PREGATE DENY ${cause}`);
 }
 
-function noted(out: { code: number; stdout: string; stderr: string }, cause: string) {
+function noted(out: { code: number | null; stdout: string; stderr: string }, cause: string) {
   const text = `${out.stdout}\n${out.stderr}`;
   expect(out.code, text).toBe(0);
   expect(text).toContain(`PREGATE NOTE ${cause}`);
@@ -90,7 +90,7 @@ function noted(out: { code: number; stdout: string; stderr: string }, cause: str
   expect(text).not.toContain("PREGATE DENY");
 }
 
-function allowed(out: { code: number; stdout: string; stderr: string }) {
+function allowed(out: { code: number | null; stdout: string; stderr: string }) {
   const text = `${out.stdout}\n${out.stderr}`;
   expect(out.code, text).toBe(0);
   expect(out.stderr, text).toBe("");

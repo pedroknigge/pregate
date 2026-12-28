@@ -1,0 +1,11 @@
+import React from "react";
+import { inferRouterOutputs, type AnyRouter } from "@trpc/server";
+import { observable } from "@trpc/server/observable";
+import { trpc } from "./trpc";
+
+export type Outputs<T extends AnyRouter> = inferRouterOutputs<T>;
+export const link = () => observable(() => {});
+export function Orders({ id }: { id?: string }) {
+  if (!id) throw new Error("Orders needs an id");
+  return <p>{trpc.order.get.useQuery({ id }).data?.name}</p>;
+}

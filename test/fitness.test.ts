@@ -1,12 +1,11 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { compile } from "../src/compile.ts";
 import { canonical as canonicalPath, readTree } from "../src/disk.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
 import { fitnessResult } from "../src/fitness.ts";
 import { fitnessFingerprint } from "../src/fitness-command.ts";
 import { LOCK, PRESET, VERSIONS } from "../src/gate.ts";
@@ -16,9 +15,7 @@ import type { FitnessBinding, FitnessReceipt, Preset } from "../src/types.ts";
 import { removeTree } from "./remove-tree.ts";
 
 const area = mkdtempSync(join(tmpdir(), "pregate-fitness-"));
-const binary = join(area, "engine", "version", ENGINE_FILE);
-// Compiling the engine takes longer than bun's 5 s hook default on Windows runners.
-beforeAll(() => engineAt(binary, true), 120_000);
+const binary = sharedEngine(true);
 afterAll(() => removeTree(area));
 
 test("fitness bind prepares one reviewed binding without executing or changing active policy", () => {

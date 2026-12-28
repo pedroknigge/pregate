@@ -952,12 +952,12 @@ function observePolicyTypes(scratch: string, bytes: Map<string, Buffer>) {
     writeFileSync(join(dir, `${name}.mts`), header + lines.join("\n") + "\n");
     const config = join(dir, `${name}.json`);
     writeFileSync(config, JSON.stringify({ compilerOptions: { noEmit: true, strict: true, skipLibCheck: true, types: [], target: "ES2022", module: "NodeNext" }, files: [`${name}.mts`] }));
-    const checked = Bun.spawnSync([process.execPath, join(import.meta.dir, "../node_modules/typescript/bin/tsc"), "--project", config, "--pretty", "false"],
+    const checked = Bun.spawnSync([process.execPath, "check", "--project", config, "--no-pretty", "--all"],
       { cwd: dir, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30_000, killSignal: "SIGKILL", env: { ...process.env } });
     strictEqual(checked.exitedDueToTimeout, false, `${name}: policy type check deadline`);
     const diagnostics = checked.stdout.toString() + checked.stderr.toString();
     const errors = [...diagnostics.matchAll(/invalid\.mts\((\d+),\d+\): error TS(\d+):/g)].map(found => ({ line: Number(found[1]), code: Number(found[2]) }));
-    if (name === "valid") { strictEqual(checked.exitCode, 0, diagnostics); strictEqual(diagnostics.trim(), "", diagnostics); }
+    if (name === "valid") { strictEqual(checked.exitCode, 0, diagnostics); strictEqual(/^✓ No type errors in \d+ files? \[[^\n]*$/.test(diagnostics.trim()), true, diagnostics); }
     else {
       strictEqual(checked.exitCode, 1, diagnostics);
       deepStrictEqual(errors, INVALID_POLICY_TYPES.map((text, index) => ({ line: index + 2,

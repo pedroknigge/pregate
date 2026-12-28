@@ -1,0 +1,5 @@
+import { z } from "#zod";
+import { now } from "#clock";
+import { store } from "#store";
+
+export const parts = [z, now, store];

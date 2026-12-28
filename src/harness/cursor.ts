@@ -1,5 +1,5 @@
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, ProposedChange, Rejected, Session } from "../types.ts";
-import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
+import { absolute, absoluteLocation, deliver, isObject, keys, namedFiles, type Payload, parse, type WireDecision } from "./wire.ts";
 
 // The Cursor (cursor-agent) adapter. On Grok Build 2.0.15, `cursor-agent` and `agent` are the same
 // binary as `grok` (f5c6f2a85b5a, public 1.0.106). Cursor runs the hooks of ~/.claude/settings.json
@@ -82,7 +82,7 @@ function mcp(p: Payload, session: Session, env: HookEnv): HookEvent | Rejected |
   if (typeof p.tool_use_id !== "string" || !isObject(input)) return refuse("pre", p, env);
   const named = [...new Set(locations(input, 0))];
   if (named.length === 0) return null;
-  if (!named.every(absolute)) return { cause: "cannot-reconstruct", kind: "pre-edit", reentry: false, session, dirs: named };
+  if (!named.every(absolute)) return { cause: "cannot-reconstruct", kind: "pre-edit", reentry: false, session, dirs: named, files: named };
   const base: Omit<ProposedChange, "path" | "edit" | "from"> = { session, callId: p.tool_use_id, tool: p.tool_name as string };
   return { kind: "pre-edit", changes: named.map((path) => ({ ...base, path, edit: { form: "unknown", cause: base.tool }, from: null })) };
 }
@@ -106,5 +106,6 @@ function refuse(event: HookKind, p: Payload | null, env: HookEnv): Rejected {
   return {
     cause: BAD, kind: event === "pre" ? "pre-edit" : event, reentry: typeof loops === "number" && loops > 0,
     session: p === null ? null : sessionOf(p), dirs,
+    ...(p?.tool_name === "Write" || p?.tool_name === "Delete" ? namedFiles(p.cwd || roots[0], [input.file_path]) : {}),
   };
 }

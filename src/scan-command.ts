@@ -1,7 +1,7 @@
 import { canonical, findRoot } from "./disk.ts";
 import { visible } from "./contract.ts";
 import { repoFiles } from "./init.ts";
-import { deadGlobLines, deriveLayers, detectedScope, detectLayers, detectStack, DEV_DEPENDENCY_FRAMEWORKS, emptyLayerLines, layerEvidence, layerEvidenceLines, newBreak, initialScope as newProjectScope, onboardingPreset, scopeCoverage, scopeCoverageText, sourceRole } from "./onboard.ts";
+import { deadGlobLines, deriveLayers, detectedScope, detectLayers, detectStack, DEV_DEPENDENCY_FRAMEWORKS, emptyLayerLines, layerEvidence, layerEvidenceLines, newBreak, initialScope as newProjectScope, lazily, onboardingPreset, scopeCoverage, scopeCoverageText, sourceRole } from "./onboard.ts";
 import { imports, parse } from "./ts.ts";
 import { clock, readText, PRESET, sourcesOf, VERSIONS } from "./gate.ts";
 import { applyPreset } from "./approval-command.ts";
@@ -97,13 +97,14 @@ export function recommendPacks(files: Files, languages: string[], base: string[]
   // A caller-supplied language with no file evidence stays (Cargo.toml may be known outside this map).
   // Evidence that exists only in a docs site, examples tree, fixtures folder, website, CI workflow, or tiny scripts/ folder does not.
   const peripheral = peripheralPackPath(files);
-  const primary = Object.fromEntries(Object.entries(files).filter(([path]) => !peripheral(path)));
+  const primary: Files = {};
+  for (const path of Object.keys(files)) if (!peripheral(path)) lazily(primary, path, () => files[path]!);
   if (languages.includes("TypeScript") && !peripheralLanguageOnly("TypeScript", files, peripheral)) add("typescript", ["typescript/strict-types", "typescript/anti-evasion"], "TypeScript source or tsconfig detected");
   if (languages.includes("JavaScript") && !peripheralLanguageOnly("JavaScript", files, peripheral)) add("javascript", ["javascript/safety"], "JavaScript source detected");
   if (languages.includes("Python") && !peripheralLanguageOnly("Python", files, peripheral)) add("python", ["python/quality"], "Python source or project metadata detected");
   if (languages.includes("Go") && !peripheralLanguageOnly("Go", files, peripheral)) add("go", ["go/quality"], "Go source or module metadata detected");
   if (languages.includes("Rust") && !peripheralLanguageOnly("Rust", files, peripheral)) add("rust", ["rust/quality"], "Rust source or Cargo metadata detected; source AST only, no macro expansion or compiler proof");
-  const manifests = Object.entries(files).filter(([path]) => /(^|\/)package\.json$/.test(path)).sort(([a], [b]) => a.localeCompare(b));
+  const manifests = Object.keys(files).filter((path) => /(^|\/)package\.json$/.test(path)).sort((a, b) => a.localeCompare(b)).map((path): [string, string] => [path, files[path]!]);
   manifestRecommendations(add, manifests, peripheral);
   svelteSourceRecommendations(add, files, peripheral);
   vueSourceRecommendations(add, files, peripheral);

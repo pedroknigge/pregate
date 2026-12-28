@@ -100,7 +100,7 @@ function installPreset(root: string): void {
 
 function timeAudits(root: string, home: string, binary: string) {
   const env = { ...process.env, HOME: join(home, "home"), XDG_DATA_HOME: join(home, "data"), XDG_STATE_HOME: join(home, "state"), CI: "1", PREGATE_UNATTENDED_APPROVAL: "1" };
-  const labels = ["cold", "populate", "warm-1", "warm-2", "fresh"];
+  const labels = ["cold", "warm-1", "warm-2", "fresh"];
   const samples = [];
   let reference = "";
   for (const label of labels) {
@@ -113,7 +113,7 @@ function timeAudits(root: string, home: string, binary: string) {
 
 function oneAudit(root: string, env: Record<string, string | undefined>, binary: string, label: string, reference: string) {
   const started = performance.now();
-  const flags = label === "cold" ? [] : label === "fresh" ? ["--fresh"] : ["--incremental"];
+  const flags = label === "cold" || label === "fresh" ? ["--fresh"] : [];
   const result = Bun.spawnSync([binary, "audit", "--json", ...flags], { cwd: root, env, stdout: "pipe", stderr: "pipe", timeout: 120000 });
   const wallMs = Math.round((performance.now() - started) * 10) / 10;
   const report = JSON.parse(result.stdout.toString()) as AuditReport;

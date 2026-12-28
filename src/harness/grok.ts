@@ -1,5 +1,5 @@
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, Rejected, Session } from "../types.ts";
-import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
+import { absolute, absoluteLocation, deliver, isObject, keys, namedFiles, type Payload, parse, type WireDecision } from "./wire.ts";
 
 // The Grok Build adapter (MULTI-HARNESS MH-05, MH-12, MH-14). Grok runs the shared registration in
 // ~/.claude/settings.json with its own payload: camelCase keys (the snake twins are ignored), native
@@ -44,7 +44,7 @@ export function decode(event: HookKind, raw: string, env: HookEnv): HookEvent | 
   }
   if (typeof p.toolName !== "string" || typeof p.toolUseId !== "string") return refuse(event, p, env);
   // Checked before the tool: a truncated input hides part of what runs or gets written (MH-12).
-  if (p.toolInputTruncated !== false || UNCAPTURED.has(p.toolName)) return nowhere(p.toolName, session);
+  if (p.toolInputTruncated !== false || UNCAPTURED.has(p.toolName)) return nowhere(p.toolName, session, p);
   // Execute and spawn_subagent write nothing themselves. host.write, host.run and the child
   // agent's write each arrive as their own PreToolUse. A workflow is Execute with background.
   if (isObject(p.toolInput) && passthrough(p.toolName, p.toolInput)) return null;
@@ -76,8 +76,10 @@ function refuse(event: HookKind, p: Payload | null, env: HookEnv): Rejected {
 // A call whose target the payload does not pin down: no directory of the envelope tells whether it
 // reaches a root, so the process directory and the session's roots decide (MH-06). The agent
 // can always resend it whole and absolute.
-function nowhere(name: string, session: Session): Rejected {
-  return { cause: "cannot-reconstruct", kind: name === COMMAND || name === "bash" ? "pre-command" : "pre-edit", reentry: false, session, dirs: [] };
+function nowhere(name: string, session: Session, p: Payload): Rejected {
+  const command = name === COMMAND || name === "bash";
+  const file = !command && isObject(p.toolInput) ? p.toolInput.file_path : undefined;
+  return { cause: "cannot-reconstruct", kind: command ? "pre-command" : "pre-edit", reentry: false, session, dirs: [], ...namedFiles(p.cwd, [file]) };
 }
 
 // A known non-writing tool. Extra keys stay unrecognized: they may hide a write this shape does not name.
@@ -105,7 +107,7 @@ function tool(p: Payload, name: string, callId: string, session: Session, cwd: s
     return { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit, from: null }] };
   }
   if (!(name === "write" || name === "search_replace" || name === "hashline_edit") || typeof input.file_path !== "string") return null;
-  if (!absolute(input.file_path)) return nowhere(name, session);
+  if (!absolute(input.file_path)) return nowhere(name, session, p);
   return { kind: "pre-edit", changes: [{ ...base, path: input.file_path, edit: editOf(name, input), from: null }] };
 }
 

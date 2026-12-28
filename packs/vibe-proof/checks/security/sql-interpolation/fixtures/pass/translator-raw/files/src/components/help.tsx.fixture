@@ -1,0 +1,7 @@
+"use client";
+import { useTranslations } from "next-intl";
+
+export function Help({ topic }: { topic: string }) {
+  const t = useTranslations("help");
+  return <p>{String(t.raw(`topics.${topic}.steps`))}</p>;
+}

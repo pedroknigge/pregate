@@ -2,11 +2,13 @@ import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { approvalText } from "../src/contract.ts";
-import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
+import { WINDOWS } from "../src/platform.ts";
 import { canonical } from "../src/disk.ts";
 import { removeTree } from "./remove-tree.ts";
+
+const binary = sharedEngine(true);
 
 test("approval text preserves complete multiline Unicode, quotes and percent signs without terminal escapes", () => {
   const summary = 'Tightens core/example.\nQuoted "name", percent %s, apostrophe \' and →.\n' + "abcdefghij".repeat(2000);
@@ -22,8 +24,6 @@ test("compiled approval defaults No, refuses piped stdin and preserves the exact
     expect(Bun.spawnSync(["git", "init", "-q", root]).exitCode).toBe(0);
     mkdirSync(join(root, ".pregate"));
     writeFileSync(join(root, ".pregate/preset.json"), readFileSync("catalog/presets/legacy-safe.json", "utf8"));
-    const binary = join(area, ENGINE_FILE);
-    engineAt(binary, true);
     const env = { ...process.env, HOME: join(area, "home"), XDG_DATA_HOME: join(area, "data"), XDG_STATE_HOME: join(area, "state"),
       TMPDIR: area, CODEX_HOME: join(area, "codex"), GROK_HOME: join(area, "grok") };
     const tty = (answer: string, ...args: string[]) => {

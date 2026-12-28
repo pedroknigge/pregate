@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 const sha256 = (path: string): string => createHash("sha256").update(readFileSync(path)).digest("hex");
 const notices = readFileSync("THIRD_PARTY_NOTICES", "utf8");
 
-for (const dir of readdirSync("vendor")) {
+for (const { name: dir } of readdirSync("vendor", { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
   const origin = readFileSync(`vendor/${dir}/ORIGIN`, "utf8");
   const field = (key: string): string => new RegExp(`^${key}: (.+)$`, "m").exec(origin)?.[1] ?? "";
   const listed = [...origin.matchAll(/^([0-9a-f]{64}) {2}(\S+)$/gm)].map(([, hash, file]) => ({ hash, file }));
@@ -32,15 +32,15 @@ test("THIRD_PARTY_NOTICES carries the pinned Bun runtime and the JavaScriptCore 
   expect(notices).toContain("Version 2.1, February 1999");
   expect(notices).toContain("successor of the GNU Library Public License, version 2");
   expect(notices.match(/END OF TERMS AND CONDITIONS/g)).toHaveLength(2);
-  expect(notices).toContain("d6375c72affe0f70222cdcb45012b10f0bf3a9d5");
-  expect(notices).toContain("https://github.com/oven-sh/bun/tree/bun-v1.4.4");
-  expect(notices).toContain("https://github.com/oven-sh/bun/archive/refs/tags/bun-v1.4.4.tar.gz");
-  expect(notices).toContain("https://github.com/oven-sh/WebKit/tree/d6375c72affe0f70222cdcb45012b10f0bf3a9d5");
-  expect(notices).toContain("https://github.com/oven-sh/WebKit/archive/d6375c72affe0f70222cdcb45012b10f0bf3a9d5.tar.gz");
+  expect(notices).toContain("98ba5155977261a0fdb17431816ab17b7fff031b");
+  expect(notices).toContain("https://github.com/oven-sh/bun/tree/bun-v1.5.0");
+  expect(notices).toContain("https://github.com/oven-sh/bun/archive/refs/tags/bun-v1.5.0.tar.gz");
+  expect(notices).toContain("https://github.com/oven-sh/WebKit/tree/98ba5155977261a0fdb17431816ab17b7fff031b");
+  expect(notices).toContain("https://github.com/oven-sh/WebKit/archive/98ba5155977261a0fdb17431816ab17b7fff031b.tar.gz");
   expect(notices).toContain("05f0fafaa3be31e31d7b4b5c17dc60f62c991171");
   expect(notices).toContain("https://github.com/oven-sh/tinycc/tree/05f0fafaa3be31e31d7b4b5c17dc60f62c991171");
   expect(notices).toContain("https://github.com/oven-sh/tinycc/archive/05f0fafaa3be31e31d7b4b5c17dc60f62c991171.tar.gz");
-  expect(notices).toContain("https://github.com/oven-sh/bun/blob/bun-v1.4.4/patches/tinycc/tcc.h.patch");
+  expect(notices).toContain("https://github.com/oven-sh/bun/blob/bun-v1.5.0/patches/tinycc/tcc.h.patch");
   expect(notices).toContain("bun sync-webkit-source");
   expect(notices.match(/written offer/gi)).toHaveLength(2);
   expect(notices).not.toContain("will give any recipient");

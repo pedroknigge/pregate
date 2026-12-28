@@ -104,13 +104,13 @@ function hook(cwd: string, h: HarnessId, raw: string) {
   return run(cwd, ["hook", "pre", "--harness", h], raw);
 }
 
-function notDenied(out: { code: number; stdout: string; stderr: string }) {
+function notDenied(out: { code: number | null; stdout: string; stderr: string }) {
   const text = `${out.stdout}${out.stderr}`;
   expect(out.code, text).toBe(0);
   expect(text).not.toMatch(DENY);
 }
 
-function denied(h: HarnessId, out: { code: number; stdout: string; stderr: string }, cause: string) {
+function denied(h: HarnessId, out: { code: number | null; stdout: string; stderr: string }, cause: string) {
   const text = `${out.stdout}${out.stderr}`;
   expect(text, text).toContain(cause);
   expect(text).toMatch(DENY);

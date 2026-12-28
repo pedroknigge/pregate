@@ -1,0 +1,10 @@
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { afterEach, expect, it } from "vitest";
+
+afterEach(() => {
+  if (existsSync("out/icon.png")) rmSync("out/icon.png");
+});
+
+it("ships", () => {
+  expect(existsSync("public/icon.png") ? readFileSync("public/icon.png") : null).not.toBeNull();
+});

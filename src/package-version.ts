@@ -96,6 +96,7 @@ function normalizeSpec(spec: string): string | null {
   if (text.startsWith("workspace:")) text = text.slice("workspace:".length).trim();
   const aliased = /^npm:[^@]+@(.+)$/.exec(text);
   if (aliased) text = aliased[1]!.trim();
+  text = text.replace(/([<>=^~])\s+(?=[\dvxX*])/g, "$1");   // npm accepts a space after an operator
   if (text === "" || text.includes(":") || text.includes("/") || /^(latest|next|canary|\*|x)$/i.test(text)) return null;
   return text;
 }
@@ -121,63 +122,49 @@ function alternativeInterval(text: string): Interval | null {
 function tokenInterval(token: string): Interval | null {
   if (token.startsWith("^")) return caret(token.slice(1));
   if (token.startsWith("~")) return tilde(token.slice(1));
-  const operator = /^(>=|<=|>|<|=)\s*(\S+)$/.exec(token);
+  const operator = /^(>=|<=|>|<|=)(\S+)$/.exec(token);
   if (operator) return comparator(operator[1]!, operator[2]!);
   return bare(token);
 }
 
+// `^16`, `^16.x` and `^16.0.0` are one range: a missing or `x` part is free, and it does not count as zero.
 function caret(text: string): Interval | null {
-  const version = numbers(text);
+  const version = parts(text);
   if (version === null) return null;
   const [major, minor, patch] = version;
-  const upper = major > 0 ? { major: major + 1, minor: 0, patch: 0 }
-    : minor > 0 ? { major: 0, minor: minor + 1, patch: 0 }
-    : { major: 0, minor: 0, patch: patch + 1 };
-  return { lower: { major, minor, patch, exclusive: false }, upper: { ...upper, exclusive: true } };
+  return { lower: floorOf(version), upper: major > 0 || minor === null ? before(major + 1) : minor > 0 || patch === null ? before(0, minor + 1) : before(0, 0, patch + 1) };
 }
 
 function tilde(text: string): Interval | null {
-  const version = numbers(text);
-  if (version === null) return null;
-  const [major, minor, patch] = version;
-  const parts = stripBuild(text).split(".");
-  const upper = parts.length < 2 ? { major: major + 1, minor: 0, patch: 0 } : { major, minor: minor + 1, patch: 0 };
-  return { lower: { major, minor, patch, exclusive: false }, upper: { ...upper, exclusive: true } };
+  const version = parts(text);
+  return version === null ? null : { lower: floorOf(version), upper: version[1] === null ? before(version[0] + 1) : before(version[0], version[1] + 1) };
 }
 
+// `>15` starts at 16.0.0 and `<=15` ends before it: the operator applies to the whole partial range.
 function comparator(op: string, text: string): Interval | null {
-  const version = numbers(text);
-  if (version === null || /[xX*]/.test(stripBuild(text))) return null;
-  const [major, minor, patch] = version;
-  const bound = { major, minor, patch, exclusive: op === ">" || op === "<" };
-  if (op === ">" || op === ">=") return { lower: bound, upper: null };
-  if (op === "<" || op === "<=") return { lower: null, upper: bound };
-  return { lower: { major, minor, patch, exclusive: false }, upper: { major, minor, patch, exclusive: false } };
+  const range = bare(text), version = parts(text);
+  if (range === null || version === null) return null;
+  const lower = floorOf(version), whole = version[2] !== null;
+  if (op === ">=") return { lower, upper: null };
+  if (op === "<") return { lower: null, upper: { ...lower, exclusive: true } };
+  if (op === ">") return { lower: { ...range.upper!, exclusive: whole }, upper: null };
+  if (op === "<=") return { lower: null, upper: range.upper };
+  return range;
 }
 
 function bare(text: string): Interval | null {
-  if (/[xX*]/.test(text)) return xRange(text);
-  const version = numbers(text);
+  const version = parts(text);
   if (version === null) return null;
-  const [major, minor, patch] = version;
-  const parts = stripBuild(text).split(".");
-  if (parts.length >= 3) return { lower: { major, minor, patch, exclusive: false }, upper: { major, minor, patch, exclusive: false } };
-  if (parts.length === 2) return { lower: { major, minor, patch: 0, exclusive: false }, upper: { major, minor: minor + 1, patch: 0, exclusive: true } };
-  return { lower: { major, minor: 0, patch: 0, exclusive: false }, upper: { major: major + 1, minor: 0, patch: 0, exclusive: true } };
+  const [major, minor, patch] = version, lower = floorOf(version);
+  return { lower, upper: patch !== null ? lower : minor !== null ? before(major, minor + 1) : before(major + 1) };
 }
 
-function xRange(text: string): Interval | null {
-  const parts = stripBuild(text).split(".");
-  if (parts.length === 0 || parts.length > 3) return null;
-  const parsed = parts.map((part) => /^[xX*]$/.test(part) ? null : /^(0|[1-9]\d*)$/.test(part) ? Number(part) : undefined);
-  if (parsed.some((part) => part === undefined)) return null;
-  const major = parsed[0];
-  const minor = parsed[1];
-  const patch = parsed[2];
-  if (major == null) return null;
-  if (minor == null) return { lower: { major, minor: 0, patch: 0, exclusive: false }, upper: { major: major + 1, minor: 0, patch: 0, exclusive: true } };
-  if (patch == null) return { lower: { major, minor, patch: 0, exclusive: false }, upper: { major, minor: minor + 1, patch: 0, exclusive: true } };
-  return { lower: { major, minor, patch, exclusive: false }, upper: { major, minor, patch, exclusive: false } };
+function before(major: number, minor = 0, patch = 0): Bound {
+  return { major, minor, patch, exclusive: true };
+}
+
+function floorOf([major, minor, patch]: [number, number | null, number | null]): Bound {
+  return { major, minor: minor ?? 0, patch: patch ?? 0, exclusive: false };
 }
 
 function partialBound(text: string, side: "lower" | "upper"): Bound | null {
@@ -186,14 +173,19 @@ function partialBound(text: string, side: "lower" | "upper"): Bound | null {
   return side === "lower" ? interval.lower : interval.upper;
 }
 
-function numbers(text: string): [number, number, number] | null {
+// Major, minor and patch; null from the first part that is missing or a wildcard.
+function parts(text: string): [number, number | null, number | null] | null {
   const match = VERSION.exec(text.trim());
-  if (!match || [match[1], match[2], match[3]].some((value) => value !== undefined && /[xX*]/.test(value))) return null;
-  return [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)];
+  const number = (part: string | undefined): number | null => part === undefined || /[xX*]/.test(part) ? null : Number(part);
+  const major = match ? number(match[1]) : null;
+  if (major === null) return null;
+  const minor = number(match![2]);
+  return [major, minor, minor === null ? null : number(match![3])];
 }
 
-function stripBuild(text: string): string {
-  return text.trim().replace(/^v/, "").replace(/\+.*$/, "");
+function numbers(text: string): [number, number, number] | null {
+  const version = /[xX*]/.test(text.replace(/[-+].*$/, "")) ? null : parts(text);
+  return version && [version[0], version[1] ?? 0, version[2] ?? 0];
 }
 
 function intersect(left: Interval, right: Interval): Interval | null {
@@ -364,8 +356,14 @@ function versionOnKey(key: string, name: string): string | null {
 }
 
 function versionInToken(token: string, name: string): string | null {
-  const match = new RegExp(`(?:^|[\\s/'"])${escapeRegExp(name)}@(?:npm:)?(\\d+\\.\\d+\\.\\d+)(?![\\d.])`).exec(token);
+  const match = resolvedToken(name).exec(token);
   return match ? match[1]! : null;
+}
+
+// `name@1.2.3` in a lockfile. pnpm 6 to 8 write a slash before the name (`/next@15.0.0`, or
+// `registry.example.com/next@15.0.0`); a slash that ends a scope is part of another name (`@example/next`).
+function resolvedToken(name: string): RegExp {
+  return new RegExp(`(?:^|[\\s'"]|(?<!(?:^|[\\s/'"])@[^\\s/'"]+)/)${escapeRegExp(name)}@(?:npm:)?(\\d+\\.\\d+\\.\\d+)(?![\\d.])`);
 }
 
 function coreOf(version: string): string | null {
@@ -409,13 +407,14 @@ function blockEnd(lines: string[], start: number): number {
 function lineScan(text: string, name: string, introduced: Bound, fixed: Bound): number | null {
   const lines = text.split("\n");
   const escaped = escapeRegExp(name);
-  const direct = new RegExp(`(?:^|[\\s/'"])${escaped}@(?:npm:)?(\\d+\\.\\d+\\.\\d+)(?![\\d.])`);
+  const direct = resolvedToken(name);
   const slash = new RegExp(`(?:^|[\\s'"])/${escaped}/(\\d+\\.\\d+\\.\\d+)(?![\\d.])`);
   for (let i = 0; i < lines.length; i++) {
     const match = direct.exec(lines[i]!) ?? slash.exec(lines[i]!);
     if (match && exactCore(match[1]!, introduced, fixed)) return i + 1;
   }
-  const header = new RegExp(`(?:^|\\s)${escaped}(?:@[^\\s]*)?:\\s*$`);
+  // yarn quotes a scoped name, a range with spaces and every berry key, and joins the ranges of one entry with commas.
+  const header = new RegExp(`(?:^|[\\s"'])${escaped}(?:@[^"',]*)?["']?(?:,.*)?:\\s*$`);
   for (let i = 0; i < lines.length; i++) {
     if (!header.test(lines[i]!)) continue;
     const indent = leading(lines[i]!);

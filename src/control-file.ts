@@ -27,6 +27,7 @@ export function readScriptFile(path: string): ScriptRead {
     const size = fstatSync(fd).size;
     const head = Buffer.alloc(Math.min(size, SNIFF));
     const n = readSync(fd, head, 0, head.length, 0);
+    if (size === 0) return { kind: "text", text: "" };
     if (n === 0) return { kind: "unreadable" };
     if (native(head.subarray(0, n))) return { kind: "native" };
     if (size > MAX_FILE) return { kind: "admin" };

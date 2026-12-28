@@ -34,6 +34,12 @@ const LAYER_ROLES: Record<string, { kind: Layer["kind"]; may: string[] }> = {
 const APP_SHELL = { kind: "adapter" as const, may: ["domain", "core", "application", "ports"] };
 const WEB_IMPORT = /(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(?\s*)["'](?:express|fastify|hono|koa|next(?:\/[\w./-]+)?|@hapi\/hapi|@nestjs\/[\w-]+)["']|^\s*(?:from|import)\s+(?:flask|fastapi|django|starlette)\b/m;
 
+// Most questions about a project need its paths, not its texts: a text is read when it is first asked for.
+export function lazily(files: Files, path: string, read: () => string): void {
+  let text: string | undefined;
+  Object.defineProperty(files, path, { enumerable: true, configurable: true, get: () => text ??= read() });
+}
+
 export function onboardingFile(path: string): boolean {
   return /(^|\/)(go\.(mod|work)|Cargo\.(toml|lock)|pyproject\.toml|requirements\.txt|Pipfile)$/.test(path) || path.toLowerCase().endsWith(".json") || Object.hasOwn(LANGUAGES, path.split(".").pop()!.toLowerCase());
 }
@@ -123,10 +129,7 @@ function importEdges(files: Files): string[] {
   const read = (p: string) => files[p] ?? null;
   const ts = loadTsPaths(read);
   const edges = new Set<string>();
-  for (const [path, text] of Object.entries(files).sort()) {
-    if (grammarOf(path) === null) continue;
-    addLayerEdges(parse(path, text), ts, read, edges);
-  }
+  for (const path of Object.keys(files)) if (grammarOf(path) !== null && layerOf(path) !== undefined) addLayerEdges(parse(path, files[path]!), ts, read, edges);
   return [...edges].sort();
 }
 
@@ -203,9 +206,14 @@ const UNRESOLVED = "a module that cannot be resolved", OUTSIDE = "code outside e
 
 export function layerEvidence(files: Files, layers: Record<string, Layer>): LayerEvidence {
   const lock = { layers } as Lock, paths = productionPaths(files);
-  const edges = importsOf(files, paths);
+  const folderOf = unplacedFolder(lock);
+  // Only a file that some line of the evidence can name is parsed.
+  const edges = importsOf(files, paths.filter(path => {
+    const name = layerIn(lock, path);
+    return name === null ? folderOf(path) !== null : !layers[name]!.mayImport.includes("*");
+  }));
   return { layers: Object.keys(layers).sort().map(name => ({ name, files: paths.filter(path => layerIn(lock, path) === name).length, broken: brokenEdges(lock, name, edges) })),
-    unplaced: unplacedFolders(lock, paths, edges) };
+    unplaced: unplacedFolders(lock, paths, edges, folderOf) };
 }
 
 function brokenEdges(lock: Lock, name: string, edges: LayerEdge[]): LayerEvidence["layers"][number]["broken"] {
@@ -223,17 +231,21 @@ function brokenEdges(lock: Lock, name: string, edges: LayerEdge[]): LayerEvidenc
   return [...broken.values()].sort((a, b) => b.count - a.count || a.to.localeCompare(b.to));
 }
 
-// A production folder beside a layer folder that no layer glob covers. Its imports are unrestricted,
-// so the reviewer sees which code the map says nothing about and what that code reaches.
-function unplacedFolders(lock: Lock, paths: string[], edges: LayerEdge[]): LayerEvidence["unplaced"] {
+// The folder beside a layer folder that holds this file, when no layer glob covers it.
+function unplacedFolder(lock: Lock): (path: string) => string | null {
   const parents = [...new Set(Object.values(lock.layers).flatMap(layer => layer.paths.map(layerParent)))].sort((a, b) => b.length - a.length);
-  const folderOf = (path: string): string | null => {
+  return (path) => {
     if (layerIn(lock, path) !== null) return null;
     const parent = parents.find(dir => dir === "" || path.startsWith(`${dir}/`));
     if (parent === undefined) return null;
     const rest = path.slice(parent === "" ? 0 : parent.length + 1).split("/");
     return rest.length === 1 ? `${parent || "."}/*` : `${parent === "" ? "" : `${parent}/`}${rest[0]}`;
   };
+}
+
+// The imports of an unplaced folder are unrestricted, so the reviewer sees which code the map says
+// nothing about and what that code reaches.
+function unplacedFolders(lock: Lock, paths: string[], edges: LayerEdge[], folderOf: (path: string) => string | null): LayerEvidence["unplaced"] {
   const found = new Map<string, { files: number; imports: Set<string> }>();
   for (const path of paths) {
     const dir = folderOf(path);
@@ -422,18 +434,21 @@ function acceptedPolicy(lock: Lock): string[] {
     ...(overrides.length ? ["Per-rule overrides:", ...overrides.map((r) => `  ${r.id} (${r.severity}, ${enforcementOf(lock, r)}): ${r.text.why}`)] : [])];
 }
 
+const CARD_EXAMPLES = 5;
+
 export function onboardingCard(stack: Stack, lock: Lock, files: Files, now: Clock): string {
-  const matches = Object.entries(files).sort().flatMap(([path, text]) => {
-    if (grammarOf(path) === null) return [];
-    return policyMatches(lock, parse(path, text), files, now);
-  });
+  const matches: string[] = [];
+  for (const path of Object.keys(files).sort()) {
+    if (matches.length >= CARD_EXAMPLES) break;
+    if (grammarOf(path) !== null) matches.push(...policyMatches(lock, parse(path, files[path]!), files, now));
+  }
   return [
     `Recommended: ${stack.recommended}. Selected: ${lock.preset.name}.`,
     ...scopeCoverageText(scopeCoverage(files, lock.scope)),
     `Languages: ${stack.languages.join(", ") || "none detected"}. Frameworks: ${stack.frameworks.join(", ") || "none detected"}.`,
     `Candidate layers: ${stack.layers.join(", ") || "none"}.`, ...emptyLayerLines(lock.layers, Object.keys(files)), ...stack.edges,
     ...acceptedPolicy(lock),
-    ...(matches.length ? matches.slice(0, 5).map((m) => `Example from your repo: ${m}`) : ["No existing matches found in the analyzed files."]),
+    ...(matches.length ? matches.slice(0, CARD_EXAMPLES).map((m) => `Example from your repo: ${m}`) : ["No existing matches found in the analyzed files."]),
     `Optional-pack enforcement: ${lock.enforcement}; per-rule overrides take precedence. All core requirements activate and enforce by default; a human can explicitly disable them.`,
     "Optional later: bind project checks of your own with pregate fitness plan.",
     "Parsers cover JS/TS, Python, Go and Rust source AST. Language-specific starters select bundled quality policies. Architecture/effects require declared layers and explicit selection; Rust macros and compiler/type resolution need separate evidence.",

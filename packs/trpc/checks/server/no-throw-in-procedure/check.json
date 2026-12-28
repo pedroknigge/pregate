@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "trpc/server/no-throw-in-procedure",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "area": "server",
   "cardinality": "singleton",
   "dimension": "trpc.procedure-error",
@@ -32,7 +32,119 @@
                     "inside": {
                       "stopBy": "end",
                       "kind": "program",
-                      "regex": "(?i)(\\bfrom\\s*|\\brequire\\s*\\(\\s*|\\bimport\\s*\\(\\s*)[\"'][^\"'\\n]*trpc[^\"'\\n]*[\"']"
+                      "regex": "(?i)(\\bfrom\\s*|\\brequire\\s*\\(\\s*|\\bimport\\s*\\(\\s*)[\"'][^\"'\\n]*trpc[^\"'\\n]*[\"']",
+                      "not": {
+                        "any": [
+                          {
+                            "has": {
+                              "kind": "expression_statement",
+                              "regex": "^[\"']use client[\"']"
+                            }
+                          },
+                          {
+                            "all": [
+                              {
+                                "has": {
+                                  "kind": "import_statement",
+                                  "has": {
+                                    "field": "source",
+                                    "regex": "^[\"'](react|@trpc/(client|react-query|tanstack-react-query)|[^\"']*trpc/react)[\"']$"
+                                  }
+                                }
+                              },
+                              {
+                                "not": {
+                                  "any": [
+                                    {
+                                      "has": {
+                                        "kind": "import_statement",
+                                        "has": {
+                                          "field": "source",
+                                          "regex": "^[\"']server-only[\"']$"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "has": {
+                                        "kind": "import_statement",
+                                        "has": {
+                                          "field": "source",
+                                          "regex": "^[\"']react[\"']$"
+                                        },
+                                        "all": [
+                                          {
+                                            "has": {
+                                              "stopBy": "end",
+                                              "kind": "import_specifier",
+                                              "has": {
+                                                "field": "name",
+                                                "regex": "^cache(Signal)?$"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "has": {
+                                        "stopBy": "end",
+                                        "kind": "member_expression",
+                                        "regex": "^React\\.cache(Signal)?$"
+                                      }
+                                    },
+                                    {
+                                      "has": {
+                                        "kind": "import_statement",
+                                        "has": {
+                                          "field": "source",
+                                          "regex": "^[\"']@trpc/server(/adapters/[^\"']*)?[\"']$"
+                                        },
+                                        "not": {
+                                          "regex": "^import\\s+type\\b"
+                                        },
+                                        "all": [
+                                          {
+                                            "has": {
+                                              "stopBy": "end",
+                                              "any": [
+                                                {
+                                                  "kind": "namespace_import"
+                                                },
+                                                {
+                                                  "kind": "import_specifier",
+                                                  "not": {
+                                                    "regex": "^type\\s"
+                                                  },
+                                                  "all": [
+                                                    {
+                                                      "has": {
+                                                        "field": "name",
+                                                        "regex": "^[a-z]|Error$"
+                                                      }
+                                                    },
+                                                    {
+                                                      "not": {
+                                                        "has": {
+                                                          "field": "name",
+                                                          "regex": "^infer"
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
                     }
                   },
                   {
@@ -62,7 +174,11 @@
                 ]
               }
             ]
-          }
+          },
+          "ignores": [
+            "**/__tests__/**",
+            "**/*.{test,spec}.*"
+          ]
         }
       ]
     }

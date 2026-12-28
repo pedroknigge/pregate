@@ -6,7 +6,7 @@ import pythonPath from "../vendor/tree-sitter-python/tree-sitter-python.wasm" wi
 import goPath from "../vendor/tree-sitter-go/tree-sitter-go.wasm" with { type: "file" };
 import rustPath from "../vendor/tree-sitter-rust/tree-sitter-rust.wasm" with { type: "file" };
 import type { Files, Grammar } from "./types.ts";
-import { setGrammars } from "./ts.ts";
+import { setGrammars, type TreeCalls } from "./ts.ts";
 
 function lazyFiles(load: () => Files): Files {
   let cached: Files | undefined;
@@ -34,10 +34,14 @@ export function grammarWasm(g: Grammar): Uint8Array {
   return readFileSync({ typescript: typescriptPath, tsx: tsxPath, python: pythonPath, go: goPath, rust: rustPath }[g]);
 }
 
+// The parser runtime starts once per process and leaves its WASM exports on this object.
+const parserModule: { wasmBinary?: Uint8Array } & Partial<TreeCalls> = {};
+
 // Runtime loading and initialization are shell effects. Core receives the initialized collaborator;
 // grammar reads and compilation stay lazy so a file pays only for its own language.
 export async function setUpGrammars(): Promise<void> {
   const runtime = require("../vendor/web-tree-sitter/web-tree-sitter.js") as typeof import("web-tree-sitter");
-  await runtime.Parser.init({ wasmBinary: parserWasm() });
-  setGrammars(runtime, grammarWasm);
+  parserModule.wasmBinary ??= parserWasm();
+  await runtime.Parser.init(parserModule);
+  setGrammars(runtime, grammarWasm, parserModule as TreeCalls);
 }

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, spyOn, test } from "bun:test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { canonical } from "../src/disk.ts";
@@ -8,9 +8,10 @@ import { slash } from "../src/paths.ts";
 import { catFileBatch, git, indexFiles } from "../src/git.ts";
 import * as gitHost from "../src/git.ts";
 import {
-  EVENT_READ_CAP, H, beforeText, beforeTexts, ensureSnapshot, eventFiles, eventName, eventWindow, firstContact, history, key, record, roots, sessionDir, sha256, snapshot, sourcesOk, stateDir, stopBlocks, turnDenials,
+  EVENT_READ_CAP, H, agentEdits, beforeText, beforeTexts, drainPostInvocation, editedPaths, ensureSnapshot, eventFiles, eventName, eventWindow, firstContact, hasPostInvocation, history, key, queuePostInvocation, record, roots, sessionDir, sha256, snapshot, sourcesOk, stateDir, stopBlocks, turnDenials, turnPaths,
 } from "../src/state.ts";
-import type { CallEvent, Snapshot } from "../src/types.ts";
+import type { CallEvent, Decision, Snapshot } from "../src/types.ts";
+import { reader } from "../src/workspace.ts";
 import { removeTree } from "./remove-tree.ts";
 
 function withCleanup<T>(work: () => T, cleanup: () => void): T {
@@ -151,6 +152,11 @@ describe("events", () => {
     expect(history(sid, H("sub"), a).map((e) => e.callId)).toEqual(["c4"]);
     expect(history(sid, "-", H("src/none.ts"))).toEqual([]);
     expect(history("s-never", "-", a)).toEqual([]);
+  });
+
+  test("a judgement and the note of the same call in one millisecond stay in that order", () => {
+    for (const form of ["snapshot-missing", null] as const) expect(record("s-tie", event({ at: 500, callId: "one", verdict: "none", form }), null)).toBeUndefined();
+    expect(history("s-tie", "-", a).map((e) => e.form)).toEqual([null, "snapshot-missing"]);
   });
 
   test("turn denials count the agent's denies in the turn, form denies included, Stop blocks not (O17)", () => {
@@ -389,6 +395,20 @@ describe("git", () => {
     expect(indexFiles(root, "nothing-here")).toEqual({});
   });
 
+  test("a staged read gives the index text of every path, also where the disk differs", () => {
+    writeFileSync(`${root}/src/half.ts`, "export const staged = 1;\n");
+    sh(root, "add", "src/half.ts");
+    writeFileSync(`${root}/src/half.ts`, "export const unstaged = 1;\n");
+    const paths = ["src/clean.ts", "src/half.ts", "src/edited.ts", "src/deleted.ts", "src/untracked.ts", "src/nope.ts", "src", "src/in head.ts", "src/renamed.ts", "src/../docs/readme.md", "../outside.ts", "docs/readme.md/x"];
+    const expected = paths.map((rel) => catFileBatch(root, [`:./${rel}`])![0] ?? null);
+    withCleanup(() => {
+      const read = reader(root, true);
+      expect(paths.map(read)).toEqual(expected);
+      expect(expected[1]).toBe("export const staged = 1;\n");
+      expect(expected[2]).toBe("export const v = 1;\n");
+    }, () => { sh(root, "rm", "-qf", "--cached", "src/half.ts"); unlinkSync(`${root}/src/half.ts`); });
+  });
+
   test("Git reads the caller's alternate index without changing the normal index", () => {
     const alternate = `${base}/alternate-index`;
     const index = sh(repo, "rev-parse", "--git-path", "index").trim();
@@ -442,6 +462,34 @@ test("a session at the event cap reports nothing omitted, and past it keeps the 
   expect(stored.find((e) => e.callId === "oldest")?.omittedEvents).toBe(1);
 });
 
+test("past the cap, the list of event times gives the same window as the event files", () => {
+  const sid = "s-times", at = Date.parse("2026-06-02T12:00:00Z"), dir = sessionDir(sid), list = `${dir}/event-times`;
+  const put = (callId: string, time: number) => record(sid, event({ callId, at: time, path: "src/a.ts" }), null);
+  for (let i = 0; i < EVENT_READ_CAP; i++) put(`c${i}`, at + i);
+  expect(fs.existsSync(list)).toBe(false);
+  put("d0", at - 5);
+  put("d1", at - 6);
+  const day = `${dir}/events/2026-06-02`;
+  expect(readFileSync(list, "utf8").trimEnd().split("\n")).toHaveLength(readdirSync(day).length);
+  // One of the kept events comes back with an older time, and one of the omitted ones with a newer.
+  put("c7", at - 7);
+  put("d0", at + 5000);
+  const fromList = eventWindow(dir);
+  // A line that a crash cut in two names no event.
+  writeFileSync(list, `${readFileSync(list, "utf8")}${"2026-06-02/x.json 17"}`);
+  expect(eventWindow(dir)).toEqual(fromList);
+  // The times come from the list, not from a file that it names.
+  const kept = fromList.files.at(-1)!, text = readFileSync(kept, "utf8");
+  writeFileSync(kept, "{");
+  expect(eventWindow(dir)).toEqual(fromList);
+  writeFileSync(kept, text);
+  fs.rmSync(list);
+  expect(eventWindow(dir)).toEqual(fromList);
+  const calls = history(sid, "-", H("src/a.ts")).map((e) => e.callId);
+  expect(calls).not.toContain("c7");
+  expect(calls.at(-1)).toBe("d0");
+});
+
 test("an unreadable tree is not published when git status fails", () => {
   const mini = `${base}/unreadable`;
   put(`${mini}/src/kept.ts`, "export const kept = 1;\n");
@@ -483,4 +531,88 @@ test("a completed walk still publishes when git status fails", () => {
   } finally {
     status.mockRestore();
   }
+});
+
+// A power loss can leave a zero-length or cut file behind a completed rename. Every hook of the
+// session reads these files, so one of them must not turn each later hook into an engine failure.
+describe("a damaged state file", () => {
+  const sid = "claude-code:damaged";
+  const eventsDir = () => `${sessionDir(sid)}/events/${new Date(1).toISOString().slice(0, 10)}`;
+
+  test("one damaged event is skipped and the others still count", () => {
+    record(sid, event({ callId: "whole", agentId: "a1" }), null);
+    for (const [i, text] of ["", '{"at":1,"pa', "null"].entries()) {
+      record(sid, event({ callId: `cut${i}`, agentId: "a1" }), null);
+      writeFileSync(`${eventsDir()}/${eventName(event({ callId: `cut${i}`, agentId: "a1" }))}`, text);
+    }
+    expect(history(sid, H("a1"), H("src/a.ts")).map((e) => e.callId)).toEqual(["whole"]);
+    expect([...editedPaths(sid)]).toEqual(["src/a.ts"]);
+    expect(turnPaths(sid, H("t1"))).toEqual(["src/a.ts"]);
+    expect([...agentEdits(sid).get(H("a1"))!.paths]).toEqual(["src/a.ts"]);
+    expect(turnDenials(sid, H("t1"), H("a1"))).toBe(4);
+  });
+
+  test("a damaged snapshot is missing, and the next contact writes it again from HEAD", () => {
+    const own = "claude-code:damaged-snapshot";
+    ensureSnapshot(own, root, null);
+    for (const text of ["", '{"root":', "null"]) {
+      writeFileSync(`${sessionDir(own)}/${H(root)}/snapshot.json`, text);
+      expect(snapshot(own, root)).toBe("missing");
+      expect(roots(own)).toEqual([]);
+      expect(firstContact(own)).toBeNull();
+      expect(ensureSnapshot(own, root, null)).toMatchObject({ root, head, dirty: {} });
+      expect(roots(own)).toEqual([root]);
+    }
+  });
+
+  test("damaged caches are read again from their source", () => {
+    const own = "claude-code:damaged-cache";
+    const snap = ensureSnapshot(own, root, null) as Snapshot;
+    const cache = `${sessionDir(own)}/${H(root)}`;
+    expect(beforeText(own, snap, "src/clean.ts")).toBe("export const clean = 1;\n");
+    writeFileSync(`${cache}/head/${H("src/clean.ts")}.json`, "");
+    expect(beforeText(own, snap, "src/clean.ts")).toBe("export const clean = 1;\n");
+    expect(readFileSync(`${cache}/head/${H("src/clean.ts")}.json`, "utf8")).toContain("clean");
+    writeFileSync(`${cache}/sources.json`, '{"lockH');
+    expect(sourcesOk(own, root, "lock", () => true)).toBe(true);
+  });
+
+  test("a damaged after-invocation message is removed and the others are delivered", () => {
+    const own = "agy:damaged-post";
+    queuePostInvocation(own, { verdict: "none", halt: false, full: "told" } as Decision);
+    writeFileSync(`${sessionDir(own)}/post-invocation/000-0-x.json`, "");
+    expect(drainPostInvocation(own)).toEqual({ halt: null, warnings: ["told"] });
+    expect(hasPostInvocation(own)).toBe(false);
+  });
+});
+
+test("a state folder on a disk without hard links still keeps the text of an edit", () => {
+  const links = spyOn(fs, "linkSync").mockImplementation(() => { throw Object.assign(new Error("ENOTSUP"), { code: "ENOTSUP" }); });
+  withCleanup(() => {
+    const after = "export const kept = 1;\n";
+    expect(record("no-links", event({ afterSha: sha256(after) }), after)).toBeUndefined();
+    expect(readdirSync(`${sessionDir("no-links")}/blobs`)).toEqual([sha256(after)]);
+  }, () => links.mockRestore());
+});
+
+test("an edit is still compared with its commit when the state folder cannot keep a copy", () => {
+  const snap = ensureSnapshot("no-copy", root, null) as Snapshot;
+  const full = spyOn(fs, "linkSync").mockImplementation(() => { throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }); });
+  withCleanup(() => {
+    expect(beforeTexts("no-copy", snap, ["src/clean.ts"])).toEqual({ "src/clean.ts": "export const clean = 1;\n" });
+    expect(readdirSync(`${sessionDir("no-copy")}/${H(root)}/head`)).toEqual([]);
+  }, () => full.mockRestore());
+});
+
+test.skipIf(WINDOWS || process.getuid?.() === 0)("one file the user cannot read does not cost the session its baseline", () => {
+  const mini = `${base}/locked`;
+  put(`${mini}/src/kept.ts`, "export const kept = 1;\n");
+  sh(mini, "init", "-q");
+  sh(mini, "add", ".");
+  sh(mini, "commit", "-qm", "init");
+  put(`${mini}/src/kept.ts`, "export const kept = 2;\n");
+  put(`${mini}/src/owned.ts`, "export const owned = 1;\n");
+  chmodSync(`${mini}/src/owned.ts`, 0o000);
+  const snap = ensureSnapshot("locked", mini, () => true) as Snapshot;
+  expect(Object.keys(snap.dirty)).toEqual(["src/kept.ts"]);
 });

@@ -11,6 +11,11 @@ export function usesPrimitive(lock: Lock, primitive: string): boolean {
   return lock.rules.some((rule) => rule.impl.kind === "primitive" && rule.impl.primitive === primitive);
 }
 
+// Its result for one file depends on every file that its imports reach.
+export function measuresCycles(lock: Lock): boolean {
+  return lock.rules.some(({ impl }) => impl.kind === "primitive" && impl.primitive === "diff" && impl.count === "import-cycles");
+}
+
 const MODULE = "<module>";
 
 export function nonBlankLines(text: string): number {

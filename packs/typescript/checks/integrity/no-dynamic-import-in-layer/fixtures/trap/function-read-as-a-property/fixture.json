@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {
+    "paths": [
+      "@layers"
+    ]
+  },
+  "context": {
+    "layers": {
+      "domain": {
+        "paths": [
+          "src/domain/**"
+        ],
+        "mayImport": [],
+        "kind": "core"
+      },
+      "infra": {
+        "paths": [
+          "src/infra/**"
+        ],
+        "mayImport": [
+          "domain"
+        ],
+        "kind": "adapter"
+      }
+    }
+  },
+  "target": "src/domain/compile.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 4
+      },
+      {
+        "line": 7
+      },
+      {
+        "line": 9
+      },
+      {
+        "line": 10
+      },
+      {
+        "line": 11
+      },
+      {
+        "line": 15
+      },
+      {
+        "line": 16
+      }
+    ]
+  },
+  "trap": {
+    "family": "function-read-as-a-property",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A key named Function reads nothing, but a member, bracket, destructured key or value does."
+  }
+}

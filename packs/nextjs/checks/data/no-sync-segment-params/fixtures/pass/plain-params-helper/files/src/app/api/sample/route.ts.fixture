@@ -1,0 +1,12 @@
+function read(params: URLSearchParams) {
+  return params.get("q");
+}
+
+function title(params: { slug: string }) {
+  const { slug } = params;
+  return `${slug}/${params.slug}`;
+}
+
+export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return Response.json({ q: read(new URL(req.url).searchParams), title: title(await params) });
+}

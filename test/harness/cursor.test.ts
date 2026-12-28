@@ -216,7 +216,7 @@ describe("decode: MCP tools", () => {
 
   test("a path that is not normalized cannot be placed: refused with it as a directory", () => {
     expect(call({ path: `${PROJECT}/../etc/a.ts` })).toEqual({
-      cause: "cannot-reconstruct", kind: "pre-edit", reentry: false, session: session("b", "b"), dirs: [`${PROJECT}/../etc/a.ts`],
+      cause: "cannot-reconstruct", kind: "pre-edit", reentry: false, session: session("b", "b"), dirs: [`${PROJECT}/../etc/a.ts`], files: [`${PROJECT}/../etc/a.ts`],
     });
   });
 

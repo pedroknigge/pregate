@@ -20,7 +20,8 @@ const RELEVANT_FILE = /^(?:events\/|blobs\/)|(?:\/snapshot\.json$)/;
 function sessions(): string[] {
   const dir = join(stateDir(), "sessions");
   if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).map((entry) => {
+  // Finder leaves .DS_Store files. No session name starts with a dot.
+  return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() || !entry.name.startsWith(".")).map((entry) => {
     if (!entry.isDirectory()) throw new Error("Unexpected session storage entry: " + entry.name);
     const sid = WINDOWS ? entry.name.replaceAll("~", ":") : entry.name;
     sessionDir(sid); // Validate before using a disk-provided identifier.

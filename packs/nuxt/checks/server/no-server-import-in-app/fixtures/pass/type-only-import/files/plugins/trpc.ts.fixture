@@ -1,0 +1,4 @@
+import type { AppRouter } from "~/server/api/trpc/[trpc]";
+export type { Order } from "~/server/db";
+
+export type Client = AppRouter["client"];

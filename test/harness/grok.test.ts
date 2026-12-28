@@ -143,7 +143,8 @@ describe("decode: captured payloads", () => {
 });
 
 describe("decode: a target the payload does not pin down denies anywhere", () => {
-  const nowhere = (kind: HookEvent["kind"], n: number): Rejected => ({ cause: "cannot-reconstruct", kind, reentry: false, session: session(n), dirs: [] });
+  // `file`: the one a refused edit names, so that it is no way around a protected file.
+  const nowhere = (kind: HookEvent["kind"], n: number, file?: string): Rejected => ({ cause: "cannot-reconstruct", kind, reentry: false, session: session(n), dirs: [], ...(file === undefined || kind === "pre-command" ? {} : { files: [file] }) });
   const FILES: [string, HookEvent["kind"], number][] = [
     ["pre-write.json", "pre-edit", 1], ["pre-search-replace.json", "pre-edit", 1],
     ["pre-hashline-edit.json", "pre-edit", 6], ["pre-run-terminal-command.json", "pre-command", 1],
@@ -153,7 +154,7 @@ describe("decode: a target the payload does not pin down denies anywhere", () =>
   for (const [file, kind, n] of FILES) {
     test.each([true, undefined, "false", 0, null])(`${file}: toolInputTruncated %p`, (truncated) => {
       const p = { ...json(file), toolInputTruncated: truncated };
-      expect(decode("pre", raw(p), PRE)).toEqual(nowhere(kind, n));
+      expect(decode("pre", raw(p), PRE)).toEqual(nowhere(kind, n, (json(file).toolInput as { file_path?: string }).file_path));
     });
     test(`${file}: truncated to a string`, () => {
       const p = { ...json(file), toolInput: '{"file_path":"/home/user/project/a.ts","content":"export', toolInputTruncated: true };
@@ -163,7 +164,7 @@ describe("decode: a target the payload does not pin down denies anywhere", () =>
 
   test.each([["apply_patch", "pre-edit"], ["edit", "pre-edit"], ["bash", "pre-command"]])("uncaptured %s", (tool, kind) => {
     const p = { ...json("pre-write.json"), toolName: tool, toolInput: { file_path: `${PROJECT}/a.ts`, content: "x" } };
-    expect(decode("pre", raw(p), PRE)).toEqual(nowhere(kind as HookEvent["kind"], 1));
+    expect(decode("pre", raw(p), PRE)).toEqual(nowhere(kind as HookEvent["kind"], 1, `${PROJECT}/a.ts`));
   });
 
   test.each([

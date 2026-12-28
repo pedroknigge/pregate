@@ -51,24 +51,21 @@ function isolateEnvironment(): void {
     process.env.APPDATA = join(root, "config");
   }
   delete process.env.GIT_CONFIG_GLOBAL;
-  const file = join(home, ".gitconfig");
-  const set = (key: string, value: string): void => {
-    const out = Bun.spawnSync(["git", "config", "--file", file, key, value], { stdout: "pipe", stderr: "pipe", timeout: 2000 });
-    if (out.exitCode !== 0) throw new Error(out.stderr.toString());
-  };
-  if (identity.name !== "") set("user.name", identity.name);
-  if (identity.email !== "") set("user.email", identity.email);
-  set("commit.gpgsign", "false");
+  // Written here and not by `git config`: this runs for each test file.
+  const entry = (key: string, value: string): string => value === "" ? "" : `\t${key} = "${value.replace(/["\\]/g, "\\$&")}"\n`;
+  fs.writeFileSync(join(home, ".gitconfig"), `[user]\n${entry("name", identity.name)}${entry("email", identity.email)}[commit]\n\tgpgsign = false\n`);
 }
 
 function gitIdentity(): { name: string; email: string } {
-  const read = (key: string): string => {
-    const out = Bun.spawnSync(["git", "-c", "core.fsmonitor=", "-c", "core.hooksPath=", "config", "--global", "--get", key], {
-      stdout: "pipe", stderr: "pipe", timeout: 2000,
-    });
-    const value = out.exitCode === 0 ? out.stdout.toString().trim() : "";
-    return /^[^\r\n]+$/.test(value) ? value : "";
-  };
+  const out = Bun.spawnSync(["git", "-c", "core.fsmonitor=", "-c", "core.hooksPath=", "config", "--global", "-z", "--get-regexp", "^user\\.(name|email)$"], {
+    stdout: "pipe", stderr: "pipe", timeout: 2000,
+  });
+  // Each entry is "key\nvalue\0", and the last one of a key wins.
+  const found = new Map((out.exitCode === 0 ? out.stdout.toString() : "").split("\0").filter(Boolean).map((line) => {
+    const at = line.indexOf("\n");
+    return [line.slice(0, at), line.slice(at + 1).trim()] as const;
+  }));
+  const read = (key: string): string => /^[^\r\n]+$/.test(found.get(key) ?? "") ? found.get(key)! : "";
   return { name: read("user.name"), email: read("user.email") };
 }
 

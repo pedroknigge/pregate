@@ -9,6 +9,7 @@ export interface CodeImport { spec: string; line: number; kind: "static" | "type
 export type Read = (rel: string) => string | null;              // rel to the root; null = does not exist
 export type BaselineRead = Read & { prime?: (rels: string[]) => Cause | void };
 export interface ImportFacts { imports: CodeImport[]; hasError: boolean; resolutionKey?: string }
+export interface ImportEdge { to: string; line: number; spec: string }   // `to`: a file of the project
 export type ImportsOf = (rel: string, text: string) => ImportFacts;
 export type Files = Record<string, string>;                     // sources and fixtures in memory
 export type Reconstruction = "exact" | "tool-will-fail" | "unknown";
@@ -16,6 +17,7 @@ export type Clock = () => number;                               // monotonic ms;
 export interface Host {
   read: Read; now: Clock; hash?: boolean; importsOf?: ImportsOf;
   list?: () => readonly string[]; // project paths for a graph primitive; absent: the file under review only
+  graph?: Map<string, { text: string; edges: ImportEdge[] }>; // a graph primitive's work, kept by a run that reads one state of the project
   ruleProgress?: <T>(rule: string, run: () => T) => T;
   resolutionProgress?: <T>(run: () => T) => T;
   // Commits that touch this path. null: Git could not answer, so a churn gate stays quiet.
@@ -88,7 +90,7 @@ export type HookEvent =
   | { kind: "stop"; session: Session; cwd: string; reentry: boolean };
 // A call the adapter cannot turn into a HookEvent. `kind` and `reentry` pick the channel of the
 // refusal; `dirs` are the envelope's directories, which tell whether the call reaches a root (MH-06).
-export interface Rejected { cause: Cause; kind: HookEvent["kind"]; reentry: boolean; session: Session | null; dirs: string[] }
+export interface Rejected { cause: Cause; kind: HookEvent["kind"]; reentry: boolean; session: Session | null; dirs: string[]; files?: string[] }   // files: what a refused edit names
 export type Edit =
   | { form: "full"; content: string }
   | { form: "append"; text: string }

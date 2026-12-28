@@ -1,5 +1,7 @@
 $env:PSModulePath = $PSHOME + '\Modules;' + $env:PSModulePath
 $ErrorActionPreference = 'Stop'
+# These are for the Bun programs of the person who sets them. PREGATE is one too: it would stop on them.
+$env:BUN_OPTIONS = $env:BUN_INSPECT = $env:BUN_INSPECT_CONNECT_TO = $null
 # Project launcher: resolves the lock's engine in <DATA>/<version>/ and never falls back to the
 # global PATH launcher. Mirrors project-launcher.sh: a hook call that cannot reach the pinned
 # engine fails closed (one stderr line, exit 2); any other call prints the reason and exits 1.
@@ -40,6 +42,8 @@ function Fail([string]$why) {
         exit 0
     }
     [Console]::Error.WriteLine($line.Substring(0, [Math]::Min(256, $line.Length)))
+    # Only a write can be denied here. Exit 2 on each Stop would never let the session end.
+    if ($argv.Count -ge 2 -and @('stop', 'session-start', 'post-invocation') -contains $argv[1]) { exit 0 }
     exit 2
 }
 # An error this script does not expect must not end a hook with exit 1, which a harness reads as allow.

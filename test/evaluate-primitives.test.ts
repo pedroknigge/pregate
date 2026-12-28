@@ -57,3 +57,26 @@ test("analyze does not throw for a primitive in the closed vocabulary", () => {
     expect(() => analyze(lock, "pre", "src/a.ts", source, host), impl.kind === "primitive" ? impl.primitive : impl.kind).not.toThrow();
   }
 });
+
+test("import-cycles measures the component of the file and reads only what the file reaches", () => {
+  const check: Check = { id: "x/evaluate-primitives", version: "1.0.0", area: "evaluate", cardinality: "singleton", dimension: "evaluate.primitives",
+    minSeverity: null, params: {}, impl: { kind: "primitive", primitive: "diff", op: "no-increase", count: "import-cycles" }, phase: ["ci"], feedback: { message: "" } };
+  const lock = fixtureLock(check, { paths: ["src/**"] }, {}), rule = lock.rules[0]!.id;
+  const files: Record<string, string> = {
+    "src/a.ts": 'import { b } from "./b";\nimport type { T } from "./type-only";\nimport { leaf } from "./leaf";\n',
+    "src/b.ts": 'export * from "./c";\n', "src/c.ts": 'const a = require("./a");\n', "src/leaf.ts": "export const leaf = 1;\n",
+    "src/type-only.ts": 'import { a } from "./a";\n', "src/self.ts": 'import "./self";\n', "src/far.ts": 'import { a } from "./a";\n',
+  };
+  const list = Object.keys(files), read = new Set<string>();
+  const cycle = (rel: string) => {
+    read.clear();
+    const result = analyze(lock, "ci", rel, files[rel]!, { read: (path) => { read.add(path); return files[path] ?? null; }, now: () => 0, hash: false, list: () => list });
+    if ("cause" in result) throw new Error(result.cause);
+    return { size: result.counts[rule], lines: result.markerSites?.[rule]?.map((site) => site.line) };
+  };
+  expect(cycle("src/a.ts")).toEqual({ size: 3, lines: [1] });
+  expect(read.has("src/far.ts")).toBe(false);
+  expect(cycle("src/leaf.ts")).toEqual({ size: 0, lines: [] });
+  expect(cycle("src/far.ts")).toEqual({ size: 0, lines: [] });
+  expect(cycle("src/self.ts")).toEqual({ size: 1, lines: [1] });
+});

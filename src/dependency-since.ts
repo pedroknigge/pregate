@@ -8,7 +8,7 @@ import type { Read } from "./types.ts";
 interface DependencySince { dependencies: string[]; version: string }
 
 const FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const;
-const COMPARATOR = /^(<=|>=|<|>|\^|~|==|=)?\s*(v?\d+(?:\.\d+){0,2}(?:-[0-9A-Za-z.]+)?)$/;
+const COMPARATOR = /^(<=|>=|<|>|\^|~|==|=)?\s*(v?\d+(?:\.(?:\d+|[xX*])){0,2}(?:-[0-9A-Za-z.]+)?)$/;
 
 export function dependencySatisfies(read: Read, rel: string, since: DependencySince): boolean {
   const floor = canonical(since.version);
@@ -119,13 +119,13 @@ function lowerBound(spec: string): string | null {
     if (parts.some((part) => part === null)) return null;
     return parts.reduce((min, part) => compareVersions(min!, part!) <= 0 ? min : part);
   }
-  if (text.includes(" - ")) return null;
+  if (text.includes(" - ")) text = text.slice(0, text.indexOf(" - "));   // the left side is the floor
   let bound: string | null = null;
-  for (const token of text.split(/\s+/)) {
+  for (const token of text.replace(/([<>=^~])\s+/g, "$1").split(/\s+/)) {
     const match = COMPARATOR.exec(token);
     if (!match) return null;
     const op = match[1] ?? "=";
-    const version = canonical(match[2]!);
+    const version = canonical(match[2]!.replace(/\.[xX*].*$/, ""));
     if (version === null) return null;
     // An upper bound does not raise the floor. `>6.0.0` still installs 6.x, so its bound stays
     // 6.0.0 and the caller rejects it. `>7.0.0` cannot install 6, and 7.0.0 meets a 7.0.0 floor.

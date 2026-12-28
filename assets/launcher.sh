@@ -9,6 +9,8 @@ version=@ENGINE_VERSION@
 # caller's, since it runs git, which may live in /opt/homebrew/bin.
 path=$PATH
 PATH=/usr/bin:/bin
+# These are for the Bun programs of the person who sets them. PREGATE is one too: it would stop on them.
+unset BUN_OPTIONS BUN_INSPECT BUN_INSPECT_CONNECT_TO
 # The engines sit next to the launcher, in <DATA>/<v>/pregate, and not where the environment of the
 # moment says (MH-18). The CLI on the PATH, ~/.local/bin/pregate, is a symlink to the launcher.
 self=$0
@@ -454,13 +456,26 @@ arm() {
 run() {
   e=$data/$1/pregate
   shift
-  PREGATE_LAUNCHER_PID=$$ PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PATH=$path "$e" "$@" <&3 >"$tmp/out" 2>"$tmp/err" 5>"$tmp/trace" 3<&- 4>&- &
+  # A hook ends before the last compiler tiers (FTL, and OMG for WebAssembly) pay back their CPU and
+  # memory, so only a function that runs far longer than usual gets them. These names belong to one Bun
+  # release, and Bun stops on a name it does not know: only the engine of this same version gets them.
+  if [ "$e" = "$data/$version/pregate" ]; then
+    export BUN_JSC_thresholdForFTLOptimizeAfterWarmUp=1000000 BUN_JSC_thresholdForOMGOptimizeAfterWarmUp=1000000
+    unset PREGATE_LAUNCHER_PID
+  else
+    # An older engine asks for more time with USR2 to this process, not with a line on fd 5.
+    unset BUN_JSC_thresholdForFTLOptimizeAfterWarmUp BUN_JSC_thresholdForOMGOptimizeAfterWarmUp
+    export PREGATE_LAUNCHER_PID=$$
+  fi
+  PREGATE_PROGRESS=1 PREGATE_PROGRESS_FD=5 PATH=$path "$e" "$@" <&3 >"$tmp/out" 2>"$tmp/err" 5>"$tmp/trace" 3<&- 4>&- &
   pid=$!
+  # An older engine asks for more time (USR2) and can end at once. A status over 128 is a `wait` that
+  # a signal interrupted; any other one is the answer, and a second `wait` for it gives 127 in dash.
   while :; do
     extended=
     wait $pid
     rc=$?
-    [ -n "$extended" ] || break
+    [ -n "$extended" ] && [ $rc -gt 128 ] || break
   done
 }
 
@@ -472,7 +487,20 @@ trap '[ -z "$timer" ] || kill "$timer"; [ -z "$tmp" ] || rm -rf "$tmp" </dev/nul
 # Cancelled by the harness: kill the engine and take the failure path all the same, with a reason:
 # Codex lets the tool run on an exit 2 without stderr.
 trap 'kill -s KILL $pid; fail_closed "the harness cancelled it" "the harness cancelled it"' TERM HUP
-trap 'timer=; kill -s KILL $pid; timed_out' USR1
+# The engine asks for more time with a line in the trace, which is read here. A signal of its own could
+# arrive while it ends: dash then loses its status, and bash can wait for ever.
+granted=
+expired() {
+  timer=
+  if [ -z "$granted" ] && [ -n "$tmp" ] && grep -q '^PREGATE-DEADLINE$' "$tmp/trace"; then
+    granted=1 extended=1
+    arm 90
+  else
+    kill -s KILL $pid
+    timed_out
+  fi
+}
+trap expired USR1
 trap 'extended=1; arm 95' USR2
 # Pre: 5 s (O30). The deadline is wall time, and parallel calls on a machine with few cores share
 # its CPU; the registered timeouts (120 s, 60 s, 15 s) only cover a launcher that is slow to start.

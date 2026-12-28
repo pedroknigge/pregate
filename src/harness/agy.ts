@@ -1,5 +1,5 @@
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, Rejected, Session } from "../types.ts";
-import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
+import { absolute, absoluteLocation, deliver, isObject, keys, namedFiles, type Payload, parse, type WireDecision } from "./wire.ts";
 
 // The Antigravity (agy) adapter (MULTI-HARNESS MH-05, MH-11, MH-14). An empty stdout leaves a Pre
 // call to agy's own permission flow, so it is the only neutral: "allow" would skip that flow.
@@ -183,7 +183,7 @@ function refuse(event: HookKind, p: Payload | null, session: Session | null, cau
   const file = target === null ? null : target.slice(0, target.lastIndexOf("/"));
   const dirs = [...(Array.isArray(p?.workspacePaths) ? p.workspacePaths : []), a.Cwd, p?.cwd, file].filter(absoluteLocation);
   const reentry = event === "stop" && (typeof p?.continuationActive === "boolean" ? p.continuationActive : count(p?.executionNum) && p.executionNum > 0);
-  return { cause, kind: event === "pre" ? "pre-edit" : event, reentry, session, dirs };
+  return { cause, kind: event === "pre" ? "pre-edit" : event, reentry, session, dirs, ...namedFiles(p?.cwd, [target]) };
 }
 
 function count(v: unknown): v is number {

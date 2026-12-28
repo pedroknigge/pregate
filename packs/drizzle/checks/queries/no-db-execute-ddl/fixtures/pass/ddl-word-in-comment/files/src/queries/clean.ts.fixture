@@ -1,0 +1,4 @@
+await db.execute(sql`
+  -- a nightly create would refuse this
+  DELETE FROM items WHERE stale
+`);

@@ -3,7 +3,7 @@
 import { compilePattern, type Compiled, findAll } from "./match.ts";
 import { declaredNodeMajor } from "./node-target.ts";
 import { inScope, layerOf, matches, REQUESTS, ruleApplies as applies } from "./paths.ts";
-import { type Edge, loadTsPaths, reexportTargets, resolve } from "./resolve.ts";
+import { type Edge, importEdges, loadTsPaths, reexportTargets } from "./resolve.ts";
 import { heritageDepths } from "./heritage.ts";
 import { importCycles } from "./import-cycles.ts";
 import { astHash, classes, fileMeasure, functions, grammarOf, imports, nestings, type Node, type Parsed, parse, publicExports, suggestFunctionSplit, suggestNestingFix, symbolBodies, symbolOf, symbols } from "./ts.ts";
@@ -79,7 +79,7 @@ export function analyze(lock: Lock, phase: Phase, rel: string, state: string | P
         } else if (p) for (const node of typescriptFactNodes(impl.fact, p)) report(r, node.startPosition.row + 1, symbolOf(node));
       } else if (impl.primitive === "diff") {
         if (impl.count === "import-cycles") {
-          const cycles = text === null || grammarOf(rel) === null ? { size: 0, sites: [] } : importCycles(lock, r, rel, text, host);
+          const cycles = p ? importCycles(lock, r, p, host) : { size: 0, sites: [] };
           counts[r.id] = cycles.size;
           markerSites[r.id] = cycles.sites;
         } else {
@@ -387,15 +387,10 @@ function checkImports(lock: Lock, p: Parsed, rules: LockRule[], host: Host, repo
   const found = all.filter((x) => x.literal);
   const ts = found.length && (grammar === "typescript" || grammar === "tsx") ? resolutionProgress(host, () => loadTsPaths(read, rel)) : null;
   for (const i of found) {
-    const to = resolutionProgress(host, () => resolve(rel, i.spec, ts, read, i.base));
-    const followed = resolutionProgress(host, () => typeof to === "object" ? reexportTargets(to.rel, ts, read, host.importsOf) : []);
-    // A workspace package was external before, with no chain at all: a barrel past the caps, or with
-    // a re-export that does not resolve, keeps the edges that are known and is not an unresolvable import.
-    const chain = typeof to === "object" && to.workspace ? (followed === "too-deep" ? [] : followed.filter((e) => e.to !== "unresolved")) : followed;
-    const reached: Edge[] = [{ spec: i.spec, to }, ...(chain === "too-deep" ? [] : chain)];
+    const { reached, tooDeep } = reachedEdges(host, rel, i, ts, lock);
     const lost = reached.find((e) => e.to === "unresolved");
     const byTsconfig = ts === "invalid" && lost !== undefined && !/^\.\.?(\/|$)|[?\\]|.#/.test(lost.spec);
-    if (restricted && (chain === "too-deep" || lost)) return { cause: "unresolvable-import", line: i.line, ...(byTsconfig ? { detail: TSCONFIG_INVALID } : {}) };
+    if (restricted && (tooDeep || lost)) return { cause: "unresolvable-import", line: i.line, ...(byTsconfig ? { detail: TSCONFIG_INVALID } : {}) };
     for (const r of bannedRules) {
       ruleProgress(host, r, () => {
         const normalize = ["python", "go", "rust"].includes(grammar!) ? (name: string) => grammar === "rust" ? name.replace(/^::/, "").replaceAll("r#", "") : name : bare;
@@ -408,12 +403,38 @@ function checkImports(lock: Lock, p: Parsed, rules: LockRule[], host: Host, repo
     }
     for (const r of edgeRules) {
       ruleProgress(host, r, () => {
-        const bad = reached.find((e) => typeof e.to === "object" && !allowed(lock, layer!, e.to.rel))?.to;
+        const bad = reached.find((e) => typeof e.to === "object" && !allowed(lock, layer!, e.to.rel) && !(e.condition && layerOf(lock, e.to.rel) === null))?.to;
         if (typeof bad === "object") report(r, i.line, MODULE).edge = { from: layer!, to: layerOf(lock, bad.rel), spec: i.spec };
       });
     }
   }
   return null;
+}
+
+// Every edge of one import: what it names, then what those modules re-export.
+function reachedEdges(host: Host, rel: string, i: { spec: string; base?: string }, ts: ReturnType<typeof loadTsPaths>, lock: Lock): { reached: Edge[]; tooDeep: boolean } {
+  const direct = sourceEdges(resolutionProgress(host, () => importEdges(rel, i, ts, host.read)), lock);
+  const reached = [...direct], seen = new Set<string>();
+  let tooDeep = false;
+  for (const { to, condition } of direct) {
+    if (typeof to !== "object" || condition || seen.has(to.rel)) continue;
+    seen.add(to.rel);
+    const chain = resolutionProgress(host, () => reexportTargets(to.rel, ts, host.read, host.importsOf));
+    // A workspace package was external before, with no chain at all: a barrel past the caps, or with
+    // a re-export that does not resolve, keeps the edges that are known and is not an unresolvable import.
+    if (chain !== "too-deep") reached.push(...(to.workspace ? chain.filter((e) => e.to !== "unresolved") : chain));
+    else if (!to.workspace) tooDeep = true;
+  }
+  return { reached, tooDeep };
+}
+
+// A `#name` can give the source to one condition and the build output to the others. A file in no layer is
+// then that output, and it must not matter whether the project is built: the first source file is the module.
+function sourceEdges(edges: Edge[], lock: Lock): Edge[] {
+  const layered = (e: Edge): boolean => typeof e.to === "object" && layerOf(lock, e.to.rel) !== null;
+  const first = edges.length > 1 ? edges.find(layered) : undefined;
+  if (first === undefined || !edges[0]!.spec.startsWith("#") || typeof edges[0]!.to !== "object" || layered(edges[0]!)) return edges;
+  return edges.flatMap((e) => e === first ? [{ spec: e.spec, to: e.to }] : typeof e.to === "object" && !layered(e) ? [] : [e]);
 }
 
 // fs ≡ node:fs: Node's builtins answer to both names.

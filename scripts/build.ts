@@ -2,13 +2,15 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
-import { librarySources } from "../src/library.ts";
+import * as disk from "../src/disk.ts";
 import { PS_MODULES } from "../src/windows-command.ts";
 
 // The release (MULTI-HARNESS MH-32): the catalog must pass `rules test`, then one binary per target,
 // each in a tar with its notices, plus install.sh and one SHA256SUMS that covers all of them: the
 // release's only checksum file.
-// Usage: bun run scripts/build.ts [target…]   (default: every target)
+// Usage: bun run scripts/build.ts [target…]              (default: every target)
+//        bun run scripts/build.ts --archives <target…>   the archives only, on the system of the target
+//        bun run scripts/build.ts --finish               the checks, and SHA256SUMS of archives built elsewhere
 
 const TARGETS = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64", "windows-x64"] as const;
 export type Target = (typeof TARGETS)[number];
@@ -22,21 +24,72 @@ const isTarget = (t: string): t is Target => (TARGETS as readonly string[]).incl
 // ~88 MB `.hash-*.bun-build` scratch file it never removes, with the cache entry's old mtime.
 // Building in a disposable directory keeps the repo root clean regardless of fence timing; the
 // bundler resolves sources, tsconfig and the embedded catalog from their file paths, not the cwd.
-// Every target carries bytecode. Windows had none while Bun 1.3.14 crashed there (O67); with Bun
-// 1.4.4 it works, and each hook on windows-latest takes about 200 ms less.
-// With bytecode, Bun writes `import.meta.url` of each module as text at build time. The parser runtime
-// turns it into a path, and Windows refuses the path of a Linux build host. The runtime gets its WASM
-// bytes from Pregate and never reads that path, so the Windows build uses a fixed one.
 export function compileBinary(target: Target, outfile: string, testApproval = false): void {
   const scratch = join(DIST, `.compile-${process.pid}-${target}`);
   rmSync(scratch, { recursive: true, force: true });
   mkdirSync(scratch, { recursive: true });
   try {
-    run([process.execPath, "build", join(ROOT, "src/entry.ts"), "--compile", "--minify", "--bytecode", "--no-compile-autoload-bunfig",
-      "--no-compile-autoload-dotenv", ...(target === "windows-x64" ? ['--define=import.meta.url="file:///C:/pregate/engine.js"'] : []), `--define=PREGATE_TEST_BUILD=${testApproval}`, `--target=bun-${target}`, `--outfile=${resolve(outfile)}`], {}, scratch);
+    run([process.execPath, import.meta.path, "--engine", target, resolve(outfile), String(testApproval)], {}, scratch);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+// Bun compiles to machine code only for the system it runs on, so the release builds each target on
+// its own system. An engine for another system gets bytecode and the JIT: the same answers, with
+// about three times the CPU for the check of one edit. `trim` leaves out the parts of Bun that the
+// engine does not use, such as the package manager.
+async function compileEngine(target: Target, outfile: string, testApproval: boolean): Promise<void> {
+  const pinned = readFileSync(join(ROOT, ".bun-version"), "utf8").trim();
+  if (Bun.semver.order(Bun.version, pinned) < 0) throw new Error(`Bun ${Bun.version} is older than ${pinned} in .bun-version, and it ignores options of this build`);
+  const aot = target === hostTarget();
+  const built = await Bun.build({
+    entrypoints: [join(ROOT, "src/entry.ts")], minify: true, bytecode: !aot,
+    define: { PREGATE_TEST_BUILD: String(testApproval), PREGATE_COMPILED: "true" },
+    compile: { target: `bun-${target}`, outfile, autoloadBunfig: false, autoloadDotenv: false, trim: true, ...(aot ? { aot, functionSource: false } : {}) },
+    plugins: [{ name: "embed", setup(build) {
+      build.onLoad({ filter: /[\\/]src[\\/](?:embedded|library-assets|fixture-replay)\.ts$/ }, ({ path }) => ({ loader: "ts", contents: inlineMacros(readFileSync(path, "utf8")) }));
+      build.onLoad({ filter: /[\\/]web-tree-sitter\.js$/ }, ({ path }) => ({ loader: "js", contents: embeddedParser(readFileSync(path, "utf8")) }));
+    } }],
+  });
+  if (!built.success) throw new Error(built.logs.map(String).join("\n"));
+}
+
+// `aot` refuses macros, so the build runs them itself. Each call has the form `return name(…);`
+// with a literal argument or none; a call of another form stops the build.
+export function inlineMacros(source: string): string {
+  const calls = new Map<string, (...args: unknown[]) => unknown>();
+  const text = source.replace(/^import \{ (.+) \} from "\.\/disk\.ts" with \{ type: "macro" \};$/gm, (_, names: string) => {
+    for (const name of names.split(", ")) {
+      const [exported, local = exported] = name.split(" as ") as [keyof typeof disk, string?];
+      calls.set(local, disk[exported] as (...args: unknown[]) => unknown);
+    }
+    return "";
+  });
+  const called = new Set<string>();
+  const inlined = text.replace(/\breturn (\w+)\((\w*)\);/g, (call, name: string, arg: string) => {
+    if (!calls.has(name)) return call;
+    called.add(name);
+    return `return ${JSON.stringify(calls.get(name)!(...(arg === "" ? [] : [JSON.parse(arg)])))};`;
+  });
+  const missed = [...calls.keys()].filter((name) => !called.has(name));
+  if (missed.length > 0) throw new Error(`macro calls that the build cannot read: ${missed.join(", ")}`);
+  return inlined;
+}
+
+// The engine gives the parser runtime its bytes. The code of that runtime for Node.js, which finds
+// the file itself, and its `eval` for C programs with inline JavaScript never run here, and with
+// them `trim` must keep the module loader and the interpreter.
+export function embeddedParser(source: string): string {
+  const unused = [
+    ['typeof process == "object" && process.versions?.node && process.type != "renderer"', "false"],
+    ["ASM_CONSTS[start] = eval(func);", 'throw new Error("EM_ASM is not supported");'],
+    ["moduleExports[name] = eval(func);", 'throw new Error("EM_JS is not supported");'],
+  ] as const;
+  return unused.reduce((text, [code, replacement]) => {
+    if (text.split(code).length !== 2) throw new Error(`web-tree-sitter.js does not have this code one time: ${code}`);
+    return text.replace(code, replacement);
+  }, source);
 }
 
 export function hostTarget(): Target {
@@ -46,7 +99,9 @@ export function hostTarget(): Target {
 }
 
 // dist/pregate-<version>-<target>.tar.gz: the name install.sh and the CI template download.
-function release(target: Target): string {
+const archiveOf = (target: Target): string => `pregate-${pkg.version}-${target}.${target === "windows-x64" ? "zip" : "tar.gz"}`;
+
+function release(target: Target): void {
   const name = `pregate-${pkg.version}-${target}`;
   const dir = join(DIST, name);
   rmSync(dir, { recursive: true, force: true });
@@ -58,7 +113,7 @@ function release(target: Target): string {
   mkdirSync(join(dir, "skills/pregate"), { recursive: true });
   writeFileSync(join(dir, "skills/pregate/SKILL.md"), readFileSync(join(ROOT, "assets/pregate/SKILL.md"), "utf8").replaceAll("@ENGINE_VERSION@", pkg.version));
   files.push("skills/pregate/SKILL.md");
-  const tar = `${name}.${windows ? "zip" : "tar.gz"}`;
+  const tar = archiveOf(target);
   // COPYFILE_DISABLE: macOS tar would otherwise add AppleDouble (._*) entries. tar runs inside the
   // folder with relative names: Git for Windows' GNU tar reads "C:\..." as a remote host.
   if (windows && process.platform === "win32") {
@@ -66,8 +121,12 @@ function release(target: Target): string {
   } else if (windows) {
     rmSync(join(DIST, tar), { force: true });
     run(["zip", "-q", join(DIST, tar), ...files], {}, dir);
-  } else run(["tar", "-czf", `../${tar}`, ...files], { COPYFILE_DISABLE: "1" }, dir);
-  return tar;
+  } else {
+    // Bun's strongest gzip makes the download about 6 % smaller than `tar -z`.
+    run(["tar", "-cf", `../${name}.tar`, ...files], { COPYFILE_DISABLE: "1" }, dir);
+    writeFileSync(join(DIST, tar), Bun.gzipSync(readFileSync(join(DIST, `${name}.tar`)), { library: "libdeflate", level: 12 }));
+    rmSync(join(DIST, `${name}.tar`));
+  }
 }
 
 function run(cmd: string[], env: Record<string, string> = {}, cwd = ROOT): void {
@@ -99,13 +158,7 @@ function pruneOtherDistReleases(version: string): void {
   }
 }
 
-if (import.meta.main) {
-  const asked = process.argv.slice(2);
-  const unknown = asked.filter((t) => !isTarget(t));
-  if (unknown.length > 0) throw new Error(`unknown target ${unknown.join(", ")}; known: ${TARGETS.join(", ")}`);
-  assertReleaseVersions();
-  mkdirSync(DIST, { recursive: true });
-  pruneOtherDistReleases(pkg.version);
+function checkSources(): void {
   run([process.execPath, "scripts/core-invariants.ts", "--check"]);
   run([process.execPath, "scripts/readiness-packs.ts", "--check"]);
   run([process.execPath, "scripts/dcouplr-delivery-rules.ts", "--check"]);
@@ -113,12 +166,32 @@ if (import.meta.main) {
   run([process.execPath, "scripts/invariant-coverage.ts", "--check"]);
   run([process.execPath, "scripts/docs-reference.ts", "--check"]);
   run([process.execPath, "src/main.ts", "rules", "test", "catalog"]);
-  for (const source of librarySources()) run([process.execPath, "src/main.ts", "rules", "test", "--library", source.ns]);
-  const targets = asked.length > 0 ? (asked as Target[]) : TARGETS;
-  const assets = [...targets.map(release), "install.sh", "install.ps1"];
+  run([process.execPath, "scripts/test-library.ts"]);
+}
+
+// The installers, and the checksums of them and of the archive of each target. A missing archive stops here.
+function finish(targets: readonly Target[]): void {
+  const assets = [...targets.map(archiveOf), "install.sh", "install.ps1"];
   copyFileSync(join(ROOT, "install.sh"), join(DIST, "install.sh"));
   copyFileSync(join(ROOT, "install.ps1"), join(DIST, "install.ps1"));
   const sum = (f: string): string => createHash("sha256").update(readFileSync(join(DIST, f))).digest("hex");
   writeFileSync(join(DIST, "SHA256SUMS"), assets.map((f) => `${sum(f)}  ${f}\n`).join(""));
   for (const f of [...assets, "SHA256SUMS"]) console.log(`dist/${f}`);
+}
+
+if (import.meta.main && process.argv[2] === "--engine") {
+  const [target, outfile, testApproval] = process.argv.slice(3) as [Target, string, string];
+  await compileEngine(target, outfile, testApproval === "true");
+} else if (import.meta.main) {
+  const mode = ["--archives", "--finish"].find((flag) => flag === process.argv[2]);
+  const asked = process.argv.slice(mode ? 3 : 2);
+  const unknown = asked.filter((t) => !isTarget(t));
+  if (unknown.length > 0) throw new Error(`unknown target ${unknown.join(", ")}; known: ${TARGETS.join(", ")}`);
+  const targets = asked.length > 0 ? (asked as Target[]) : TARGETS;
+  assertReleaseVersions();
+  mkdirSync(DIST, { recursive: true });
+  pruneOtherDistReleases(pkg.version);
+  if (mode !== "--archives") checkSources();
+  if (mode !== "--finish") targets.forEach(release);
+  if (mode !== "--archives") finish(targets);
 }

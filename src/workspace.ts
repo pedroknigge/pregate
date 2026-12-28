@@ -1,8 +1,8 @@
-import { existsSync, lstatSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, lstatSync, readdirSync, statSync, type Dirent, type Stats } from "node:fs";
+import { dirname, join, posix, resolve } from "node:path";
 import { enabled } from "./consent.ts";
 import { canonical, findRoot } from "./disk.ts";
-import { catFileBatch, git, gitFailure, gitInput, repositoryFailure } from "./git.ts";
+import { blobText, catFileBatch, git, gitFailure, gitInput, indexBlobs, repositoryFailure } from "./git.ts";
 import { isCause, PRESET, readText } from "./admission.ts";
 import { grammarOf } from "./languages.ts";
 import { pathKey } from "./paths.ts";
@@ -43,17 +43,16 @@ export function listedPaths(root: string): string[] | null {
   catch { return null; }
 }
 
-export function workspaceRegularFile(root: string, rel: string): boolean {
-  return regularPath(root, rel.split("/"));
-}
-
-function regularPath(root: string, parts: string[]): boolean {
+// `real` keeps the folders already seen to be no link, for a caller that asks about a whole tree.
+export function workspaceRegularFile(root: string, rel: string, real = new Set<string>()): boolean {
   try {
-    for (let i = 1; i <= parts.length; i++) {
-      const stat = lstatSync(join(root, ...parts.slice(0, i)));
-      if (i === parts.length ? !stat.isFile() : !stat.isDirectory()) return false;
+    for (let end = rel.indexOf("/"); end >= 0; end = rel.indexOf("/", end + 1)) {
+      const dir = rel.slice(0, end);
+      if (real.has(dir)) continue;
+      if (!lstatSync(join(root, dir)).isDirectory()) return false;
+      real.add(dir);
     }
-    return true;
+    return lstatSync(join(root, rel)).isFile();
   } catch (e) {
     if (["ENOENT", "ENOTDIR"].includes((e as NodeJS.ErrnoException).code ?? "")) return false;
     throw e;
@@ -73,11 +72,79 @@ export function contextFile(rel: string): boolean {
   return grammarOf(rel) !== null || rel.endsWith(".json") || /(^|\/)(go\.(mod|work)|Cargo\.toml|\.cargo\/config(?:\.toml)?)$/.test(rel);
 }
 
-export function workspacePaths(root: string, keep: (rel: string) => boolean = contextFile, skipDir?: (rel: string) => boolean): string[] {
+// What the project's folders held when one command listed them, relative to the root. Every walk and
+// probe of that command shares it, so a folder is read once.
+export interface Folders {
+  entries(rel: string): Dirent[];
+  // True when a listed folder proves that no regular file is at `rel`; false says nothing.
+  absent(rel: string): boolean;
+  // Whether every listed folder still holds what was listed.
+  same(): boolean;
+}
+
+// `watched`: the caller asks `same` at the end, so each folder's mark is taken as it is listed.
+export function projectFolders(root: string, watched = false): Folders {
+  const listed = new Map<string, { entries: Dirent[]; mark: string | null }>(), names = new Map<string, Map<string, Dirent> | null>();
+  const pathOf = (rel: string): string => rel === "" ? root : `${root}/${rel}`;
+  const entries = (rel: string): Dirent[] => {
+    const known = listed.get(rel);
+    if (known) return known.entries;
+    // The mark comes first: a change between the two calls then shows as a difference.
+    const mark = watched ? markOf(statSync(pathOf(rel)), Date.now()) : null, found = readdirSync(pathOf(rel), { withFileTypes: true });
+    listed.set(rel, { entries: found, mark });
+    return found;
+  };
+  const namesIn = (rel: string): Map<string, Dirent> | null => {
+    const known = names.get(rel);
+    if (known !== undefined) return known;
+    const found = listed.get(rel)?.entries;
+    const map = found?.every((entry) => PLAIN_NAME.test(entry.name)) ? new Map(found.map((entry) => [entry.name.toLowerCase(), entry])) : null;
+    if (found) names.set(rel, map);
+    return map;
+  };
+  return {
+    entries,
+    absent: (rel) => {
+      for (let start = 0; ;) {
+        const end = rel.indexOf("/", start), last = end < 0, name = last ? rel.slice(start) : rel.slice(start, end);
+        const folder = namesIn(start === 0 ? "" : rel.slice(0, start - 1));
+        if (folder === null || !PLAIN_NAME.test(name)) return false;
+        const entry = folder.get(name.toLowerCase());
+        if (entry === undefined) return true;
+        // Another spelling of a listed name is a file on some file systems: the disk answers.
+        if (entry.name !== name) return false;
+        if (last) return entry.isDirectory();
+        if (entry.isFile()) return true;
+        start = end + 1;
+      }
+    },
+    same: () => [...listed].every(([rel, { entries, mark }]) => {
+      try {
+        if (mark !== null) return markOf(statSync(pathOf(rel)), Infinity) === mark;
+        const kinds = (list: Dirent[]): string => JSON.stringify(list.map((entry) => [entry.name, entry.isFile(), entry.isDirectory()]).sort());
+        return kinds(readdirSync(pathOf(rel), { withFileTypes: true })) === kinds(entries);
+      } catch { return false; /* fail-closed: a folder that cannot be read again is not the same */ }
+    }),
+  };
+}
+
+// Names every file system compares as they are written, except for ASCII case. Windows also opens a
+// file by a short name with `~`, and drops a final dot or space.
+const PLAIN_NAME = /^[\w@$()[\]{}+,=#%&!^'; .-]*[\w@$()[\]{}+,=#%&!^';-]$/;
+
+// What a file or folder looked like at `at`. Every write moves its change time, which no tool can set
+// back, so the same mark later is the same content. null when the last change was too recent: a second
+// one in the same clock tick would leave the same mark, so the caller compares the content itself.
+const SETTLED_MS = 3000;
+export function markOf(stat: Stats, at: number): string | null {
+  return stat.ctimeMs > at - SETTLED_MS ? null : `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}`;
+}
+
+export function workspacePaths(root: string, keep: (rel: string) => boolean = contextFile, skipDir?: (rel: string) => boolean, folders = projectFolders(root)): string[] {
   const paths: string[] = [];
   let hasBuild = false;
   const walk = (rel: string): void => {
-    for (const entry of readdirSync(join(root, rel), { withFileTypes: true })) {
+    for (const entry of readable(root, rel, folders)) {
       if (entry.name === "target" && entry.isDirectory() && existsSync(join(root, rel, "Cargo.toml"))) continue;
       if (SKIP.has(entry.name)) {
         hasBuild ||= entry.name === "build" && entry.isDirectory();
@@ -91,6 +158,15 @@ export function workspacePaths(root: string, keep: (rel: string) => boolean = co
   walk("");
   const tracked = hasBuild ? trackedWorkspacePaths(root).filter(rel => rel.split("/").includes("build") && keep(rel) && workspaceRegularFile(root, rel)) : [];
   return [...new Set([...paths, ...tracked])].sort();
+}
+
+// A data folder of another user, such as a container volume, holds no source when Git ignores it.
+function readable(root: string, rel: string, folders: Folders): Dirent[] {
+  try { return folders.entries(rel); }
+  catch (e) {
+    if (rel !== "" && ["EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? "") && git(root, ["check-ignore", "-q", "--", rel]) !== null) return [];
+    throw e;
+  }
 }
 
 // Candidates: changed since the snapshot's HEAD, untracked, and dirty at session start. Their
@@ -107,19 +183,22 @@ export function stopFiles(sid: string, snap: Snapshot): FileState[] | Cause {
     }
     return files;
   }
-  const trackedPaths = snap.head === null ? ["ls-files", "-z", "--", "."] : ["diff", "--name-only", "--relative", "--no-renames", "-z", snap.head, "--", "."];
-  const listed = changed(root, trackedPaths);
+  const diff = snap.head === null ? null : changed(root, ["diff", "--name-status", "--relative", "--no-renames", "-z", snap.head, "--", "."]);
+  const listed = snap.head === null ? changed(root, ["ls-files", "-z", "--", "."]) : diff?.filter((_, i) => i % 2 === 1) ?? null;
   const fresh = changed(root, ["ls-files", "--others", "--exclude-standard", "-z", "--", "."]);
   if (listed === null || fresh === null) return gitFailure();
+  const candidates = owned(root, [...new Set([...listed, ...fresh, ...Object.keys(snap.dirty)])].sort(), accepted(sid));
+  if (candidates.length === 0) return [];   // a turn that changed nothing: no more Git processes
   const arrived = arrivedWithHead(sid, snap);
-  const rels = owned(root, [...new Set([...listed, ...fresh, ...Object.keys(snap.dirty)])].sort(), accepted(sid)).filter((rel) => !arrived.has(rel));
+  const rels = candidates.filter((rel) => !arrived.has(rel));
   const fromHead = rels.filter((rel) => !Object.hasOwn(snap.dirty, rel));
   const heads = snap.head === null ? fromHead.map(() => null) : catFileBatch(root, fromHead.map((rel) => `${snap.head}:./${rel}`));
   if (heads === null) return gitFailure();
   // A rename's absent source is not a deleted file (issue #61). The destination
   // keeps that baseline, so assertion counts compare the moved test with itself.
   // A source that still exists is a new file at the old path and stays in review.
-  const moved = renamedSince(snap);
+  // Git pairs an added path with a deleted one: without both there is no rename to ask for.
+  const moved = diff?.includes("A") && diff.includes("D") ? renamedSince(snap) : new Map<string, string>();
   const reviewed = new Set(rels);
   const renamedAway = new Set([...moved].filter(([dest]) => reviewed.has(dest)).map(([, source]) => source));
   const files: FileState[] = [];
@@ -143,12 +222,12 @@ export function stopFiles(sid: string, snap: Snapshot): FileState[] | Cause {
 // mid-session is still charged whole.
 export function arrivedWithHead(sid: string, snap: Snapshot): Set<string> {
   const root = snap.root;
-  const head = git(root, ["rev-parse", "--verify", "-q", "HEAD"])?.trim() ?? null;
-  if (snap.head === null || snap.tips === undefined || head === null) return new Set();
-  const incoming = mergeHead(root);
+  if (snap.head === null || snap.tips === undefined) return new Set();
+  const [prefix, merging, head] = git(root, ["rev-parse", "--show-prefix", "--git-path", "MERGE_HEAD", "--verify", "-q", "HEAD"])?.split("\n") ?? [];
+  if (prefix === undefined || !merging || !head) return new Set();
+  const incoming = mergeHead(root, merging);
   const still = head === snap.head;
-  const prefix = still && incoming === null ? null : git(root, ["rev-parse", "--show-prefix"])?.trim();
-  if (prefix === null || prefix === undefined) return new Set();
+  if (still && incoming === null) return new Set();
   const repo: History = { root, prefix, tips: snap.tips };
   const moved = still ? [] : names(root, snap.head, head);
   const dirty = names(root, "HEAD");
@@ -250,9 +329,8 @@ function sideArrivals(root: string, ours: string, theirs: string, result: string
 
 // The commit a merge in progress brings: the first id in the MERGE_HEAD pseudoref file. A branch
 // named MERGE_HEAD is not a merge in progress, so rev-parse of the name is not used.
-function mergeHead(root: string): string | null {
-  const path = git(root, ["rev-parse", "--git-path", "MERGE_HEAD"])?.trim();
-  const id = path ? readText(resolve(root, path))?.split("\n")[0]?.trim() : undefined;
+function mergeHead(root: string, path: string): string | null {
+  const id = readText(resolve(root, path))?.split("\n")[0]?.trim();
   if (id === undefined || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(id)) return null;
   return git(root, ["rev-parse", "-q", "--verify", `${id}^{commit}`])?.trim() || null;
 }
@@ -294,13 +372,30 @@ export function changes(root: string, m: StagedOrBaseMode): FileState[] | Cause 
 }
 
 // §4.1 step 4: a file below a nested accepted root is that root's, and only its lock judges it.
-export function owned(root: string, rels: string[], isAccepted: (dir: string) => boolean): string[] {
+// `folders`: a listing that already read each folder of `rels`. A nested project shows there, so a path
+// with none of the two names above it asks the disk nothing.
+export function owned(root: string, rels: string[], isAccepted: (dir: string) => boolean, folders?: Folders): string[] {
   const seen = new Map<string, boolean>();
   const ok = (d: string): boolean => {
     if (!seen.has(d)) seen.set(d, d === root || isAccepted(d));
     return seen.get(d)!;
   };
-  return rels.filter((rel) => findRoot(dirname(join(root, rel)), ok) === root);
+  const nested = new Map<string, boolean>([["", false]]);
+  const inNested = (dir: string): boolean => {
+    let found = nested.get(dir);
+    if (found === undefined) nested.set(dir, found = folders === undefined || folders.entries(dir).some(({ name }) => /^\.(?:git|pregate)$/i.test(name))
+      || inNested(dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : ""));
+    return found;
+  };
+  const homes = new Map<string, boolean>([[root, true]]);   // by folder: its files have one answer
+  return rels.filter((rel) => {
+    const at = rel.lastIndexOf("/"), dir = at < 0 ? "" : rel.slice(0, at);
+    if (folders !== undefined && !inNested(dir)) return true;
+    const folder = dirname(join(root, rel));
+    let home = homes.get(folder);
+    if (home === undefined) homes.set(folder, home = findRoot(folder, ok) === root);
+    return home;
+  });
 }
 
 // Windows file times can sit a little ahead of Date.now(). Only the first contact, which has no
@@ -339,12 +434,21 @@ export function changed(root: string, args: string[]): string[] | null {
 }
 
 // pre-commit resolves imports against the index, the tree being committed; the rest against disk.
-export function reader(root: string, staged = false): Read {
-  if (!staged) return (rel) => readText(join(root, rel));
+export function reader(root: string, fromIndex = false): Read {
+  if (!fromIndex) return (rel) => readText(join(root, rel));
   const seen = new Map<string, string | null>();
+  // One listing answers for the many paths that are probed and absent (a package.json or .nvmrc of
+  // each folder). Git reads a path this list cannot name.
+  let blobs: Map<string, string> | null | undefined;
+  const staged = (rel: string): string | null => {
+    if (blobs === undefined) blobs = indexBlobs(root);
+    if (blobs === null || rel.startsWith("../") || posix.normalize(rel) !== rel) return catFileBatch(root, [`:./${rel}`])?.[0] ?? null;
+    const sha = blobs.get(rel);
+    return sha === undefined ? null : blobText(root, sha, join(root, rel));
+  };
   return (rel) => {
     // Installed packages are not in the index; tsconfig presets are read from them on disk.
-    if (!seen.has(rel)) seen.set(rel, catFileBatch(root, [`:./${rel}`])?.[0] ?? (/(^|\/)node_modules\//.test(rel) ? readText(join(root, rel)) : null));
+    if (!seen.has(rel)) seen.set(rel, staged(rel) ?? (/(^|\/)node_modules\//.test(rel) ? readText(join(root, rel)) : null));
     return seen.get(rel)!;
   };
 }
@@ -366,8 +470,9 @@ export function revisionReader(root: string, revision: string | null): BaselineR
   return read;
 }
 
-export function snapshotReader(sid: string, snap: Snapshot): BaselineRead {
-  const seen = new Map<string, string | null>();
+// `known`: the changed files that stopFiles already read, with the baseline text it gave them.
+export function snapshotReader(sid: string, snap: Snapshot, known: readonly FileState[] = []): BaselineRead {
+  const seen = new Map<string, string | null>(known.map(({ rel, before }) => [rel, before]));
   let moved: Map<string, string> | null = null;
   const read: BaselineRead = (rel) => {
     if (rel.startsWith("node_modules/")) return readText(join(snap.root, rel));

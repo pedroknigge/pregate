@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.35] - 2026-12-27
+
+Patch release that makes the end of a turn and the whole-tree commands faster, and corrects the false findings of issues #198 to #202.
+
+### Fixed
+
+- **Private keys with a label are found.** `VP-SECRET-001` knew only the `BEGIN PRIVATE KEY` header. It now also finds RSA, EC, DSA, OPENSSH, ENCRYPTED and PGP keys, when the start of the key body is in the same literal or comment. A header alone, as in code that strips it, is not a finding. The output of a failed fitness command is stored without the complete key block; before, only the plain header was removed and the key stayed. The Python, Go and Rust rule of `cyber-hardening` finds the same labels. (#199)
+- **Two forms of valid TypeScript parse.** `flag?.5:.25`, and a line that starts with a name such as `in_stock` or `in2` after a line without a semicolon, gave a parse failure, so no rule read the file. (#198)
+- **`vibe-proof` false positives.** `VP-INPUT-001` accepts `schema.parse` when the raw body has no other use in the complete function. `VP-HTML-001` and `VP-HTML-002` accept `DOMPurify.sanitize(value)` with its default options, but not in `script` or `style`; `VP-HTML-001` also accepts literals. `VP-SECRET-001` accepts a password that a URL template takes from a variable, but not a literal fallback such as `${process.env.DB_PASSWORD || "hunter2"}`. `VP-SQL-001` does not read `t.raw` of a `next-intl` translator as SQL. `VP-STACK-001` does not read standard error as a response. (#200)
+- **`drizzle` false positives.** `DRIZ-MIG-001` reads a DDL word only where a SQL statement can start, not in a comment or a quoted value. DDL that SQL builds from pieces before `EXECUTE` is no longer seen. `DRIZ-SQL-001` reads the value of the first argument, so a string that is only compared passes, and a raw string in parentheses or a cast is now found. (#201)
+- **Other false positives.** `TRPC-ERR-001` does not read browser files, and `TS-ENTRY-001` ignores a test folder that is above `app` or `pages`. `NEXT-PIN-001` does not read `@scope/next` as `next`; the pins of `mongodb`, `nuxt` and `trpc` have the same correction. `NEXT-SEGMENT-001` and `NEXT-PARAMS-001` accept a parameter with its own type, such as `URLSearchParams`. `EVA-DYN-001` accepts `Function` as a declared name, and now finds `{ Function }`. `PS-PARTIAL-001` accepts a map that is only read by a variable key. `NODE-EXISTS-001` accepts a test assertion. (#202)
+- **`guide --preview` ends on a project that keeps a minified bundle.** One rule asked each call of a 3 MB file about each statement before it. On a part of cal.com with its Yarn release, the preview did not end in 100 s; now it takes 8 s of CPU.
+- **More valid code parses.** 14 other forms of TypeScript (raw escapes in tagged templates, `using`, import attributes on re-exports, `static accessor`, `import defer`, static index signatures and others) and `new(expression)` of Go 1.26 gave a parse failure, so no rule read those files.
+- **Fewer false findings.** `NODE-EXISTS-001`, `NODE-UNCAUGHT-001`, `SR-EQ-001`, `TS-ENTRY-001`, `NEST-INJ-001`, `VP-SECRET-001` and other blocking rules had 13 more false forms, found in trpc, cal.com and django. One loose comparison is now one finding.
+- **Imports and versions are read as the tools read them.** `paths` that fall back to packages, `${configDir}`, a shared config behind `exports`, `jsconfig.json`, `#name` imports and a `replace` block of `go.mod` without a space now resolve. A `#name` import counts under each target that `package.json` gives it, a package included. A range such as `>= 16.0.0` or `^16.x`, and a quoted `yarn.lock` entry, now have the correct answer: before, a vulnerable pin in a yarn lockfile was not found.
+- **The contract has fewer ways around it.** `git checkout <rev> -- .`, `git restore --source=<rev> .`, `git cherry-pick -S`, `git stash pop <n>`, a rename in the index, and a path with `..` or a double slash could write `.pregate/` without a denial. The other spellings that Git accepts for a revision, an option or a list of paths are judged too, and `git checkout -p <rev>`, `git checkout -f` and `git clean -i`.
+- **Fewer commands are denied.** An `echo` or an issue text that names `.pregate`, readers such as `sort`, `awk` and `git grep`, and commands that leave the folder out (`find -not -path`, `find … -prune`, `tar --exclude`) now run, when no action of the command can reach the folder.
+- **A damaged local file no longer stops each hook.** An empty or cut event, snapshot, cache or review is read as absent. A state folder without hard links, a file that cannot be read and a temporary folder that fails no longer stop an edit, a session start or a Stop.
+- **A file has one layer.** When two layers tie, a new compile and a hook that read the lock could choose different ones.
+- **A denied edit of the contract no longer passes on some Linux systems.** Where `sh` is dash (Debian, Ubuntu), the launcher sometimes lost the answer of the engine to an edit of `.pregate/`, took it for an engine failure and let the edit pass with a note. In a test on Ubuntu, 0.0.34 did this in 10 of 7,500 calls. With bash 5.3 as `sh`, such a call could also hang.
+- **A variable for your own Bun programs does not turn Pregate off.** The launchers remove `BUN_OPTIONS`, `BUN_INSPECT` and `BUN_INSPECT_CONNECT_TO` before they start the engine. An engine file that you start directly still reads them, and it can stop with an error.
+- **An ignored folder that you cannot read, such as a database volume, does not stop a check.**
+- **A new import cycle is reported at its own import**, also when the edit moves older lines.
+
+### Changed
+
+- **The end of a turn is faster.** A Stop judged again each file that changed since the session began, in each worktree the session reached. On one machine the median was 10 to 30 s in large projects, and some worktrees got no answer in the time limit. Pregate now keeps the results of a Stop in a signed local file, and uses one again only while each text it was made from is the same. With 60 changed files in trpc, a repeated Stop used 0.2 s of CPU and 36 MB, not 1.0 s and 160 MB.
+- **`audit` uses its saved results by default.** `--fresh` evaluates each file again. On cal.com the first audit used 9 s of CPU and 275 MB, not 24 s and 631 MB, and the next one 1.0 s, not 23.5 s. `scan` went from 10.3 s and 832 MB to 0.6 s and 91 MB, and `layers` from 8.2 s to 1.3 s.
+- **The engine is smaller and starts with less work.** It is machine code, built on its own system, with compressed packs: 73 MB, not 127 MB, on macOS. An engine for `darwin-x64` keeps bytecode.
+- **An approval runs the fixtures of your rules only.** The release already runs those of the bundled packs.
+- **Dependencies.** Bun 1.5.0 and `@types/bun` 1.5.0. `bun check` replaces the `typescript` package, so the development install has 34 MB less.
+- **Worktrees of one repository share the results of `audit` and `check --all`.** The first audit of a new worktree evaluates only the files that are different. In a worktree of cal.com it used 2.6 s of CPU and 132 MB, not 14.4 s and 587 MB. Each result is compared with the files of the worktree before it counts; each worktree keeps its own verdict and contract. [Parallel agents](docs/features/parallel-agents.md)
+- **`NODE-EXISTS-001`** went from `deny` to `warn`. The syntax does not show whether the file is used after the check.
+
 ## [0.0.34] - 2026-12-26
 
 Patch release that gives a project with older rules of its own a way to update. No catalog rule changed.

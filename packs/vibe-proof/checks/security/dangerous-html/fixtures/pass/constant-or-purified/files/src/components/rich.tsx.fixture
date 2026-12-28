@@ -1,0 +1,5 @@
+import DOMPurify from "dompurify";
+
+export const Style = () => <style dangerouslySetInnerHTML={{ __html: "p { margin: 0 }" }} />;
+export const Theme = () => <script dangerouslySetInnerHTML={{ __html: `document.documentElement.dataset.js = "1"` }} />;
+export const Rich = ({ html }: { html: string }) => <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />;

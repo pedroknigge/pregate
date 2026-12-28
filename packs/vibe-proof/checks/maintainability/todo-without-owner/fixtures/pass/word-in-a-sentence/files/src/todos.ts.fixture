@@ -1,0 +1,5 @@
+// Loads every todo of the user, newest first.
+export function load(rows: string[]): string[] {
+  // The sort is a hack for old rows, which have no date.
+  return [...rows].reverse();
+}

@@ -568,6 +568,8 @@ test("a hook that dies after a checkpoint passes with a note, publishes no allow
   mkdirSync(stub, { recursive: true });
   copyFileSync(process.execPath, join(stub, ENGINE_FILE));
   chmodSync(join(stub, ENGINE_FILE), 0o755);
+  // Its first run, which macOS scans, is not inside the deadline of the hook.
+  expect(run([join(stub, ENGINE_FILE), "--version"], r.dir, r.env).code).toBe(0);
   const script = `process.stderr.write("PREGATE-CHECKPOINT rules\\n"); process.stdout.write(${JSON.stringify(JSON.stringify({ hookSpecificOutput: { permissionDecision: "allow" } }) + "\n")}); process.exit(1);`;
   const payload = claudePayload(r.dir, randomUUID(), {
     tool_name: "Write", tool_use_id: "toolu_midway", tool_input: { file_path: join(r.dir, "src/domain/note.ts"), content: "export const note = 1;\n" },

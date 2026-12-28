@@ -53,7 +53,9 @@ export function compile(presetText: string, filesOf: (s: Preset["sources"][numbe
     ...(preset.fitness ? { fitness: preset.fitness } : {}),
     ...settings(preset), ...rules,
   };
-  return { lock, text: canonical(lock) };
+  // The lock in key order, as a reader of the file gets it: layerOf breaks a tie by that order.
+  const sorted = sortKeys(lock) as Lock;
+  return { lock: sorted, text: `${JSON.stringify(sorted, null, 2)}\n` };
 }
 
 // What a preset (or a fixture's context) sets for the whole lock, with the defaults of what it leaves out.

@@ -1,0 +1,2 @@
+await db.execute(sql`${sql.raw("DROP TABLE items")}`);
+await db.execute(sql.raw("SELECT 1; " + `TRUNCATE ${name}`));

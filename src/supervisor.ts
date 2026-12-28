@@ -1,6 +1,6 @@
 import { closeSync, existsSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { canonical, STDIN_TIMEOUT } from "./disk.ts";
 import { enabled } from "./consent.ts";
 import { pendingRoot } from "./proposal.ts";
@@ -11,6 +11,7 @@ import { nativePreAllow } from "./harness/cursor.ts";
 import { HARNESSES, profile } from "./harness/profile.ts";
 import type { Decision, Emission, HarnessId } from "./types.ts";
 import { ENGINE_FILE } from "./platform.ts";
+import { VERSIONS } from "./versions.ts";
 import { progressOutput } from "./progress.ts";
 import { uncertaintyAllows } from "./uncertainty.ts";
 
@@ -21,7 +22,7 @@ interface Entry { startedAt?: number; inputTimeout?: boolean; invalid?: boolean 
 const STARTUP_CHECKPOINT = /^PREGATE-CHECKPOINT (?:input|admission)\r?$/m;
 interface EngineRun {
   data: string; version: string; argv: string[]; input: string | Buffer; raw: string; kind: string;
-  harness: HarnessId; dir: string; watch: Watch; inputTimeout?: boolean;
+  harness: HarnessId; deadline: number; budget: number; inputTimeout?: boolean;
 }
 
 export function launcherFailure(kind: string, claude: boolean, raw: string, why: string, harness: HarnessId = claude ? "claude-code" : "codex", native = false): Emission {
@@ -112,10 +113,15 @@ async function child(engine: string, argv: string[], raw: string | Buffer, dir: 
   return { code, stdout: readFileSync(out, "utf8"), stderr: readFileSync(err, "utf8") };
 }
 
+// A hook ends before the last compiler tiers (FTL, and OMG for WebAssembly) pay back their CPU and
+// memory, so only a function that runs far longer than usual gets them. These names belong to one Bun
+// release, and Bun stops on a name it does not know: only the engine of this same version gets them.
+const LATE_TIERS = { BUN_JSC_thresholdForFTLOptimizeAfterWarmUp: "1000000", BUN_JSC_thresholdForOMGOptimizeAfterWarmUp: "1000000" };
+
 function spawnEngine(engine: string, argv: string[], raw: string | Buffer, fds: number[], watch: Watch): ReturnType<typeof Bun.spawn> {
   try {
     return Bun.spawn([engine, ...argv], { stdin: Buffer.from(raw), stdout: fds[0]!, stderr: fds[1]!,
-      env: { ...process.env, PREGATE_APPROVAL_DEADLINE: watch.extension, PREGATE_PROGRESS: "1" } });
+      env: { ...process.env, PREGATE_APPROVAL_DEADLINE: watch.extension, PREGATE_PROGRESS: "1", ...(basename(dirname(engine)) === VERSIONS.engine ? LATE_TIERS : {}) } });
   } finally {
     fds.forEach(closeSync);
   }
@@ -164,24 +170,26 @@ export async function supervise(data: string, version: string, args: string[], i
     // No consent allows. A native preToolUse still prints permission allow, or failClosed would block it.
     return cursorNativePre(argv) ? nativePreAllow() : { exit: 0, stdout: "", stderr: "" };
   }
-  const dir = mkdtempSync(join(tmpdir(), "pregate-supervisor-"));
   const budget = kind === "stop" ? 45_000 : kind === "session-start" ? 10_000 : 5_000;
-  const watch = { end: (entry.startedAt ?? performance.now()) + budget, budget, extension: join(dir, "approval"), executing: false };
-  return await engineEmission({ data, version, argv, input, raw, kind, harness, dir, watch, inputTimeout: entry.inputTimeout });
+  return await engineEmission({ data, version, argv, input, raw, kind, harness, budget,
+    deadline: (entry.startedAt ?? performance.now()) + budget, inputTimeout: entry.inputTimeout });
 }
 
 async function engineEmission(run: EngineRun): Promise<Emission> {
   // An engine redirects only for a root with an approved lock, so a failure after a redirect is a
   // project's call even when the session started in a folder above that root.
   let routed = false;
-  const local = projectEngine(run.data, run.version);
+  let dir: string | null = null;
   try {
+    const local = projectEngine(run.data, run.version);
     if (run.inputTimeout) throw new Error(STDIN_TIMEOUT);
-    let r = await child(installed(run.data, run.version, local), run.argv, run.input, run.dir, run.watch);
+    dir = mkdtempSync(join(tmpdir(), "pregate-supervisor-"));
+    const watch: Watch = { end: run.deadline, budget: run.budget, extension: join(dir, "approval"), executing: false };
+    let r = await child(installed(run.data, run.version, local), run.argv, run.input, dir, watch);
     if (r.code === 3) {
       routed = true;
       const v = r.stdout.split("\n")[0] ?? "";
-      r = await child(installed(run.data, v), run.argv, run.input, run.dir, run.watch);
+      r = await child(installed(run.data, v), run.argv, run.input, dir, watch);
     }
     const progress = progressOutput(r.stderr);
     r.stderr = progress.stderr;
@@ -202,6 +210,16 @@ async function engineEmission(run: EngineRun): Promise<Emission> {
     }
     return launcherFailure(run.kind, run.harness === "claude-code", run.raw, (e as Error).message, run.harness, cursorNativePre(run.argv));
   } finally {
-    rmSync(run.dir, { recursive: true, force: true });
+    if (dir !== null) removeQuietly(dir);
+  }
+}
+
+// Windows refuses to remove a file that a surviving grandchild still holds. The engine has already
+// answered: a folder left in the temporary directory must not replace that answer with a failure.
+function removeQuietly(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch (error) {
+    if (typeof (error as NodeJS.ErrnoException).code !== "string") throw error;
   }
 }

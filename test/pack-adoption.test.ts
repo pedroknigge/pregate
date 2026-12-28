@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, truncateSync, writeFileSync } from "node:fs";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, truncateSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
+import { engineAt, sharedEngine } from "./compiled-engine.ts";
 import { ENGINE_FILE } from "../src/platform.ts";
 import { packTemplate } from "../src/pack-template.ts";
 import { VERSIONS } from "../src/versions.ts";
@@ -20,9 +20,7 @@ import type { Preset } from "../src/types.ts";
 setDefaultTimeout(60_000);
 
 const area = mkdtempSync(join(tmpdir(), "pregate-adoption-"));
-const binary = join(area, ENGINE_FILE);
-// Compiling the engine takes longer than bun's 5 s hook default on Windows runners.
-beforeAll(() => engineAt(binary, true), 120_000);
+const binary = sharedEngine(true);
 afterAll(() => removeTree(area));
 
 function project(name: string) {
@@ -417,7 +415,7 @@ test("cross-project activation denies agent commands even from an inactive cwd w
   const outside = join(area, "inactive cwd"); mkdirSync(outside);
   const before = p.contract();
   const installed = join(p.env.XDG_DATA_HOME, "pregate", VERSIONS.engine, ENGINE_FILE);
-  mkdirSync(dirname(installed), { recursive: true }); copyFileSync(binary, installed);
+  engineAt(installed, true);
   const hook = (command: string) => Bun.spawnSync([installed, "hook", "pre", "--harness", "claude-code"], {
     cwd: outside, env: p.env, stdout: "pipe", stderr: "pipe", timeout: 5000,
     stdin: Buffer.from(JSON.stringify({ hook_event_name: "PreToolUse", session_id: "neutral-upgrade", tool_use_id: "bulk-update", cwd: outside, tool_name: "Bash", tool_input: { command } })),
@@ -479,8 +477,7 @@ test("compiled agy recovery is answered by the current engine when the lock name
     expect(p.contract()).toEqual(before);
   }
   const installed = join(p.env.XDG_DATA_HOME, "pregate", VERSIONS.engine, ENGINE_FILE);
-  mkdirSync(dirname(installed), { recursive: true });
-  copyFileSync(binary, installed);
+  engineAt(installed, true);
   const hook = (command: string) => Bun.spawnSync([installed, "hook", "pre", "--harness", "agy"], {
     cwd: p.root, env: p.env, stdout: "pipe", stderr: "pipe", timeout: 5000,
     stdin: Buffer.from(JSON.stringify({ conversationId: "upgrade-replay", workspacePaths: [p.root], stepIdx: 1,

@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/components/unproved.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 5
+      },
+      {
+        "line": 6
+      },
+      {
+        "line": 7
+      },
+      {
+        "line": 8
+      },
+      {
+        "line": 9
+      }
+    ]
+  },
+  "trap": {
+    "family": "sanitizer-name",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A function called sanitize is not proof. Neither is DOMPurify with changed options or its output joined to other text."
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/http/post-other-parse.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 2
+      },
+      {
+        "line": 7
+      },
+      {
+        "line": 12
+      },
+      {
+        "line": 18
+      },
+      {
+        "line": 25
+      }
+    ]
+  },
+  "trap": {
+    "family": "unrelated-parse",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "JSON.parse is not a schema, and a schema for another value, for one field, with a discarded result or in another handler does not validate this body."
+  }
+}

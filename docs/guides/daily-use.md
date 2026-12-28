@@ -163,7 +163,7 @@ The command `audit --plan --json` ranks repairs by live policy and observed
 matches, labels rule families and suggests test levels. It preserves missing
 ownership, test commands and coverage instead of inventing them. Review its
 priorities against your business risks; it does not certify maintainability.
-Use `audit --incremental --plan --json` while repeating audits during refactoring.
+Use `audit --plan --json` while repeating audits during refactoring.
 It rehashes retained inputs and reports reused/evaluated files. Rerun the same
 command after interruption to resume valid checkpoints. Use `audit --fresh` for
 a cold comparison; coverage gaps and fitness evidence are reported either way.
@@ -304,7 +304,7 @@ The source dependency checkpoint reuses authenticated resolver reads only after
 rehashing the importer and every recorded input, including missing candidates,
 and checking path identity, effective contract and phase. Creating a previously
 missing module, changing an alias/barrel/schema input or retargeting a path can
-invalidate it. A missing, invalid or unavailable checkpoint falls back to fresh
+invalidate it. A new worktree starts from the last checkpoint of its repository. A missing, invalid or unavailable checkpoint falls back to fresh
 resolution. It caches no verdicts: affected unchanged importers are evaluated
 again. The local state owner who controls both the checkpoint and its separate
 authentication key remains trusted. A benchmark on an earlier runtime does not

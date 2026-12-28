@@ -1,0 +1,1 @@
+export const url = `postgres://app:${process.env.PGPASSWORD ?? "password"}@localhost/app`;

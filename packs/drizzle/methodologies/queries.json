@@ -35,7 +35,7 @@
       },
       "why": "A string argument to where is spliced into the statement. A template literal with ${} looks parameterized but is still a raw string in this position.",
       "fixHint": "Replace the string with eq/and/or over columns, or pass a parameterized sql`` fragment.",
-      "avoid": "A where whose first argument is a helper passes even when a later argument is a string literal, as in eq(name, \"x\"). Only a leading string or template is the raw-string shape this rule sees.",
+      "avoid": "A where whose first argument is a helper passes even when a later argument is a string literal, as in eq(name, \"x\"). The value of the first argument must be a string: a string that is only compared, as in \"code\" in by ? eq(a, b) : eq(c, d), passes.",
       "examples": {
         "pass": "pass/eq-where",
         "fail": "fail/where-string"
@@ -89,7 +89,7 @@
       },
       "why": "Runtime DDL changes the schema outside the migration history. Two deploys disagree about the tables, and there is no down path.",
       "fixHint": "Move the statement into a drizzle-kit migration and run it through the migrator.",
-      "avoid": "The keyword match is case-insensitive and reads string and template arguments; SELECT, INSERT, UPDATE, and DELETE pass. DDL hidden behind a variable instead of a literal is a hole this rule does not see.",
+      "avoid": "The match is case-insensitive and reads the literals of the first argument. A DDL word counts where a statement can start; in a SQL comment, a quoted value, an identifier or a bound parameter it passes. A comment or a value that puts the word directly after ; or at a line start is still reported. DDL that SQL builds from pieces before EXECUTE, DDL after a T-SQL IF condition on the same line, and DDL hidden behind a variable are holes this rule does not see.",
       "examples": {
         "pass": "pass/select-one",
         "fail": "fail/drop-table"

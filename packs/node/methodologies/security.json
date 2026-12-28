@@ -89,15 +89,15 @@
       "id": "NODE-EXISTS-001",
       "check": "node/security/no-fs-exists",
       "defaults": {},
-      "severity": "deny",
+      "severity": "warn",
       "source": {
         "work": "Node.js File System Documentation",
-        "locator": "DEP0007 / fs.exists",
+        "locator": "DEP0034 / fs.exists",
         "paraphrase": "fs.exists() is an anti-pattern because it introduces a time-of-check to time-of-use vulnerability."
       },
       "why": "Checking for file existence before opening or reading introduces a TOCTOU race condition where another process can delete or swap the file.",
       "fixHint": "Open, read, or write the file directly and handle errors (e.g. ENOENT) in the catch block or error callback.",
-      "avoid": "Do not call fs.exists or fs.existsSync before fs.readFile or fs.open, including via destructured existsSync.",
+      "avoid": "Do not call fs.exists or fs.existsSync before fs.readFile or fs.open, including via destructured existsSync. The rule does not follow the result, so a call with no second operation is also reported. An existsSync call that is the argument of expect(...).matcher, or of assert in a file that imports a test runner, is not reported. The operand of yield* is the exists of an Effect FileSystem, not of Node, and is not reported.",
       "examples": {
         "pass": "pass/direct-read",
         "fail": "fail/exists-check"

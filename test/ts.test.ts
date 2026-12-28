@@ -75,6 +75,39 @@ test("parse: the patched constructs get the tree their plain forms get; what tsc
   expect(errorIn(parse("a.ts", "class K {\n  a = 1\n  in?: B\n}"), null)).not.toBeNull();
 });
 
+// Issue #198. Each reported form must get the tree of its plain spelling; operators keep theirs.
+test("parse: `?.` before a digit is a conditional, and a line that starts with a name such as in_stock is a new member", () => {
+  for (const rel of ["a.ts", "a.tsx", "a.js"]) {
+    const tree = (text: string): string => {
+      const parsed = parse(rel, text);
+      try { return `${errorIn(parsed, null)} ${parsed.root.toString()}`; } finally { parsed.root.tree.delete(); }
+    };
+    const same: [string, string][] = [
+      ["const v = flag?.5:.25", "const v = flag ? .5 : .25"],
+      ["const v = a?.5e1:b?.6:c?.d", "const v = a ? .5e1 : b ? .6 : c?.d"],
+      ["const v = a.b()?.5:1", "const v = a.b() ? .5 : 1"],
+      ...["in_stock", "in2", "in$", "instanceof_x", "instanceof2"].flatMap((name): [string, string][] => [
+        [`const a = b\n${name}()`, `const a = b;\n${name}()`],
+        [`class R {\n  a = 1\n  ${name} = 2\n}`, `class R {\n  a = 1;\n  ${name} = 2\n}`],
+        ...(rel === "a.js" ? [] : [
+          [`interface R {\n  a: number\n  ${name}: number\n}`, `interface R {\n  a: number;\n  ${name}: number\n}`],
+          [`type R = {\n  a: number\n  ${name}?: number\n}`, `type R = {\n  a: number;\n  ${name}?: number\n}`],
+        ] as [string, string][]),
+      ]),
+      ["const a = b\nin c", "const a = b in c"],
+      ["const a = b\nin(c)", "const a = b in (c)"],
+      ["const a = b\ninstanceof C", "const a = b instanceof C"],
+    ];
+    for (const [text, plain] of same) {
+      expect(tree(plain)).toStartWith("null ");
+      expect(`${rel} ${text} ${tree(text)}`).toBe(`${rel} ${text} ${tree(plain)}`);
+    }
+    for (const text of ["a?.b", "a?.[0]"]) expect(tree(text)).toContain("(optional_chain)");
+    expect(tree("a?.(1)")).toStartWith("null (program (expression_statement (call_expression ");
+    for (const text of ["const v = a?.b:c", "const v = a?.\n5:1"]) expect(tree(text)).not.toStartWith("null ");
+  }
+});
+
 test("parse: rejects a file without grammar", () => {
   expect(() => parse("a.swift", "func main() {} ")).toThrow("no grammar");
 });

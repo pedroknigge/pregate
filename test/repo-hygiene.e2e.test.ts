@@ -69,8 +69,7 @@ test.skipIf(process.env.PREGATE_HYGIENE_FULL !== "1")("a fresh clone installs, t
     expect(problems.notLink).toEqual([]);
 
     run(["bun", "install"], dest);
-    const tsc = join(dest, "node_modules", ".bin", process.platform === "win32" ? "tsc.cmd" : "tsc");
-    run([tsc], dest);
+    run(["bun", "check"], dest);
     const os = process.platform === "darwin" ? "darwin" : process.platform === "win32" ? "windows" : "linux";
     const arch = process.arch === "arm64" ? "arm64" : "x64";
     const target = `${os}-${arch}`;

@@ -61,7 +61,7 @@
       },
       "why": "An ownerless TODO is a broken path with no one named to finish it. Six months later it still says later.",
       "fixHint": "Write TODO(name): the blocked behavior and the next action, or delete the marker and fix the path.",
-      "avoid": "TODO: ada will fix does not put the owner in parentheses. TODO(t) is too short to be a handle. A fake owner satisfies the syntax and is a social hole, not a structural one.",
+      "avoid": "TODO: ada will fix does not put the owner in parentheses. TODO(t) is too short to be a handle. The words todo and hack in lower case inside a sentence are not a marker; at the start of a line or with a colon they are. A fake owner satisfies the syntax and is a social hole, not a structural one.",
       "examples": {
         "pass": "pass/owned-todo",
         "fail": "fail/bare-todo"

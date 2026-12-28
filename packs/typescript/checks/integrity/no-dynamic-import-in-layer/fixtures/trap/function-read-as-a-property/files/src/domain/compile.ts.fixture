@@ -1,0 +1,16 @@
+export const labels = { Function: "Function" };
+
+const g = globalThis;
+const { Function: F } = globalThis;
+
+export function compile(body: string): unknown[] {
+  const boxed = { Function: Function };
+  const viaKey = new F(body);
+  const viaGlobal = new globalThis.Function(body);
+  const viaAlias = new g.Function(body);
+  const viaBracket = new g["Function"](body);
+  return [boxed, viaKey, viaGlobal, viaAlias, viaBracket];
+}
+
+export const shorthand = { Function };
+export const { "Function": quoted } = globalThis;

@@ -1,0 +1,16 @@
+{
+  "name": "app",
+  "imports": {
+    "#clock": {
+      "development": "./src/domain/clock.ts",
+      "default": "./dist/clock.js"
+    },
+    "#store": {
+      "types": "./src/domain/store.ts",
+      "default": "./lib/store.js"
+    },
+    "#zod": {
+      "node": "zod"
+    }
+  }
+}

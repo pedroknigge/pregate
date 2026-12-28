@@ -2,7 +2,7 @@
   "core": "0.0.1",
   "coreHash": "83979bb48995543946f8f497237bf7c800c67381c450981b459811a8dcc91ed1",
   "enforcement": "enforce",
-  "engine": "0.0.34",
+  "engine": "0.0.35",
   "generatedMarkers": [],
   "layers": {
     "core": {
@@ -182,7 +182,7 @@
     "name": "pregate",
     "version": "0.1.0"
   },
-  "presetHash": "ff8eddef140a9fd14b980fd92d94e31937f0db7054c9be054f75e8e67d9f3d6e",
+  "presetHash": "5a39a49e44d3105a87b396258a53019c24489f0f17e86abb53106eabb34b1cf7",
   "ratchet": "no-new",
   "rules": [
     {
@@ -6107,7 +6107,7 @@
       "aliases": [
         "typescript/EVA-DYN-001"
       ],
-      "check": "typescript/integrity/no-dynamic-import-in-layer@1.1.1",
+      "check": "typescript/integrity/no-dynamic-import-in-layer@1.1.2",
       "enforcement": "enforce",
       "id": "typescript/EVA-DYN-001",
       "impl": {
@@ -6150,6 +6150,28 @@
                     "regex": "^(createRequire|eval|Function)$"
                   },
                   {
+                    "kind": "shorthand_property_identifier",
+                    "regex": "^(createRequire|eval|require|Function)$"
+                  },
+                  {
+                    "inside": {
+                      "field": "key",
+                      "kind": "pair_pattern"
+                    },
+                    "kind": "string",
+                    "regex": "^[\"'](createRequire|Function)[\"']$"
+                  },
+                  {
+                    "inside": {
+                      "any": [
+                        {
+                          "kind": "member_expression"
+                        },
+                        {
+                          "kind": "pair_pattern"
+                        }
+                      ]
+                    },
                     "kind": "property_identifier",
                     "regex": "^(createRequire|Function)$"
                   },
@@ -6281,7 +6303,7 @@
                   "kind": "arguments"
                 }
               },
-              "x-note": "A module that is not a literal cannot be resolved, so no layer or package rule can see it. require is allowed only as the callee of a literal call; any other reference (alias, require.call) is a loader in disguise, as are eval, Function and createRequire under any name. require and eval as properties count only on the global object or module (also cast, parenthesized or chained, as in (globalThis as any).eval or globalThis.window.eval), by member, bracket or destructuring (O35): a method of another object named require, or an object key eval:, is not a loader. The object counts when it names the global object, one of its window aliases (top, parent, frames, document.defaultView), module, process.mainModule or import.meta anywhere in its text, so (0, globalThis), (<any>globalThis) and Object(globalThis) count too; a false deny is the safe direction. Residual: an alias of the global object in a local (const g = globalThis; g.eval(x)) is not followed."
+              "x-note": "A module that is not a literal cannot be resolved, so no layer or package rule can see it. require is allowed only as the callee of a literal call; any other reference (alias, require.call) is a loader in disguise, as are eval, Function and createRequire under any name. require and eval as properties count only on the global object or module (also cast, parenthesized or chained, as in (globalThis as any).eval or globalThis.window.eval), by member, bracket or destructuring (O35): a method of another object named require, or an object key eval:, is not a loader. Function and createRequire as properties count when they are read, by member, bracket or destructuring, from any object, and a shorthand { Function } reads the global; a name that is only declared (an object key, an enum member, a class or interface member) reads nothing. The object counts when it names the global object, one of its window aliases (top, parent, frames, document.defaultView), module, process.mainModule or import.meta anywhere in its text, so (0, globalThis), (<any>globalThis) and Object(globalThis) count too; a false deny is the safe direction. Residual: an alias of the global object in a local (const g = globalThis; g.eval(x)) is not followed."
             }
           ]
         }
@@ -6519,5 +6541,5 @@
     ]
   },
   "sourceDirs": [],
-  "sourcesHash": "0fb6dd2a176dc36a8ac05a853c763b1ecf27385270f2b38ed34eebc532ec88d3"
+  "sourcesHash": "b2449001e05b475fbbd5930e03e7e5d4bf85daeff112980f7f29316011a179c6"
 }

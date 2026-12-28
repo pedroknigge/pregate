@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { engineAt } from "./compiled-engine.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { confirmOnTerminal } from "../scripts/confirm-terminal.ts";
-import { canonical } from "../src/disk.ts";
-import { ENGINE_FILE } from "../src/platform.ts";
 import { removeTree } from "./remove-tree.ts";
+
+const binary = sharedEngine();
 
 // The release binary, not the test build: PREGATE_TEST_ANSWER cannot answer it.
 // The bench and the language smoke use this same terminal helper.
@@ -17,8 +17,6 @@ test.skipIf(process.platform === "win32")("a release binary asks for y on the te
     mkdirSync(join(root, ".pregate"), { recursive: true });
     writeFileSync(join(root, ".pregate/preset.json"), readFileSync("catalog/presets/legacy-safe.json", "utf8"));
     expect(Bun.spawnSync(["git", "init", "-q", "-b", "main", root]).exitCode).toBe(0);
-    const binary = join(area, ENGINE_FILE);
-    engineAt(binary, false);
     const env: Record<string, string | undefined> = {
       ...process.env, HOME: join(area, "home"), XDG_DATA_HOME: join(area, "data"), XDG_STATE_HOME: join(area, "state"),
       TMPDIR: area, CI: "1", PREGATE_UNATTENDED_APPROVAL: "1", PREGATE_TESTING: "1", PREGATE_TEST_ANSWER: "y",
@@ -72,8 +70,6 @@ test("a reviewed init proposal applies from a pipe when it carries --yes, and a 
     const root = join(area, "starter");
     mkdirSync(join(root, "src"), { recursive: true });
     writeFileSync(join(root, "src/a.ts"), "export const value = 1;\n");
-    const binary = join(area, ENGINE_FILE);
-    engineAt(binary, false);
     const data = join(area, "data");
     const env: Record<string, string | undefined> = {
       ...process.env, HOME: join(area, "home"), XDG_DATA_HOME: data, XDG_STATE_HOME: join(area, "state"),

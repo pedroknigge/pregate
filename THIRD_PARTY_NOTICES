@@ -6,7 +6,8 @@ vendor/<component>/ORIGIN.
 --------------------------------------------------------------------------------
 web-tree-sitter 0.27.3
 https://github.com/tree-sitter/tree-sitter (lib/binding_web)
-Embedded: web-tree-sitter.js, web-tree-sitter.wasm (unmodified)
+Embedded: web-tree-sitter.js, web-tree-sitter.wasm (unmodified, except that the build of the
+binary disables the Node.js file loader and two eval calls of web-tree-sitter.js)
 License: MIT
 
 The MIT License (MIT)
@@ -64,14 +65,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Bun runtime 1.4.4
-https://github.com/oven-sh/bun/tree/bun-v1.4.4
+Bun runtime 1.5.0
+https://github.com/oven-sh/bun/tree/bun-v1.5.0
 Embedded: the runtime that `bun build --compile` links into the binary
 License: MIT for Bun itself. JavaScriptCore and parts of WebKit, which that runtime
 links statically, are under the GNU Library General Public License, version 2
 (June 1991; also called LGPL-2.0). The license text is copied below. Bun's own list
 of statically linked libraries is
-https://github.com/oven-sh/bun/blob/bun-v1.4.4/LICENSE.md
+https://github.com/oven-sh/bun/blob/bun-v1.5.0/LICENSE.md
 
 JavaScriptCore / WebKit
 
@@ -82,16 +83,16 @@ and that use is covered by the GNU Library General Public License, version 2, be
 Corresponding source for this exact build ships with the binary as these permanent
 links. Each URL is the tag or commit the binary was built from.
 
-- Bun 1.4.4, the runtime `bun build --compile` embeds. The pin is the tag named in
+- Bun 1.5.0, the runtime `bun build --compile` embeds. The pin is the tag named in
   .bun-version:
-  https://github.com/oven-sh/bun/tree/bun-v1.4.4
-  https://github.com/oven-sh/bun/archive/refs/tags/bun-v1.4.4.tar.gz
+  https://github.com/oven-sh/bun/tree/bun-v1.5.0
+  https://github.com/oven-sh/bun/archive/refs/tags/bun-v1.5.0.tar.gz
 - The patched WebKit (JavaScriptCore) that tag builds against. WEBKIT_VERSION in
-  scripts/build/deps/webkit.ts at bun-v1.4.4 is
-  d6375c72affe0f70222cdcb45012b10f0bf3a9d5
-  https://github.com/oven-sh/WebKit/tree/d6375c72affe0f70222cdcb45012b10f0bf3a9d5
-  https://github.com/oven-sh/WebKit/archive/d6375c72affe0f70222cdcb45012b10f0bf3a9d5.tar.gz
-- tinycc, which Bun 1.4.4 also links statically. TINYCC_COMMIT in
+  scripts/build/deps/webkit.ts at bun-v1.5.0 is
+  98ba5155977261a0fdb17431816ab17b7fff031b
+  https://github.com/oven-sh/WebKit/tree/98ba5155977261a0fdb17431816ab17b7fff031b
+  https://github.com/oven-sh/WebKit/archive/98ba5155977261a0fdb17431816ab17b7fff031b.tar.gz
+- tinycc, which Bun 1.5.0 also links statically. TINYCC_COMMIT in
   scripts/build/deps/tinycc.ts at that tag is
   05f0fafaa3be31e31d7b4b5c17dc60f62c991171
   on https://github.com/oven-sh/tinycc (the upstream project is
@@ -99,11 +100,11 @@ links. Each URL is the tag or commit the binary was built from.
   https://github.com/oven-sh/tinycc/tree/05f0fafaa3be31e31d7b4b5c17dc60f62c991171
   https://github.com/oven-sh/tinycc/archive/05f0fafaa3be31e31d7b4b5c17dc60f62c991171.tar.gz
   That Bun tag also applies patches/tinycc/tcc.h.patch:
-  https://github.com/oven-sh/bun/blob/bun-v1.4.4/patches/tinycc/tcc.h.patch
+  https://github.com/oven-sh/bun/blob/bun-v1.5.0/patches/tinycc/tcc.h.patch
 - Pregate itself: https://github.com/pedroknigge/pregate
   The release tag that published a given binary is the revision of that source.
 
-Relinking and replacement. Bun's LICENSE.md for bun-v1.4.4 says how to relink Bun
+Relinking and replacement. Bun's LICENSE.md for bun-v1.5.0 says how to relink Bun
 against a modified JavaScriptCore: clone https://github.com/oven-sh/WebKit, run
 `bun sync-webkit-source` (it checks out the pinned WEBKIT_VERSION), then
 `bun run build:local`. That produces a Bun binary linked to your JavaScriptCore.
@@ -115,7 +116,7 @@ pregate executable, so this archive is not a link-editor kit for swapping
 JavaScriptCore or tinycc without rebuilding Bun. The rebuild above is the
 replacement route.
 
-Bun's LICENSE.md at bun-v1.4.4 identifies tinycc as LGPL-2.1. The GNU Lesser
+Bun's LICENSE.md at bun-v1.5.0 identifies tinycc as LGPL-2.1. The GNU Lesser
 General Public License, version 2.1, is copied in full below, after the
 JavaScriptCore license.
 
@@ -564,7 +565,7 @@ DAMAGES.
 --------------------------------------------------------------------------------
 tinycc
 https://github.com/tinycc/tinycc
-Embedded: statically linked into the Bun 1.4.4 runtime that `bun build --compile` puts in the binary
+Embedded: statically linked into the Bun 1.5.0 runtime that `bun build --compile` puts in the binary
 License: GNU Lesser General Public License, version 2.1 (February 1999). The text below is copied from tinycc's COPYING.
 
 GNU LESSER GENERAL PUBLIC LICENSE
@@ -1129,7 +1130,7 @@ SOFTWARE.
 --------------------------------------------------------------------------------
 tree-sitter-go 0.25.0
 https://github.com/tree-sitter/tree-sitter-go
-Embedded: tree-sitter-go.wasm, unmodified from the pinned npm tarball
+Embedded: tree-sitter-go.wasm (built from the pinned npm tarball with a grammar patch; see vendor/tree-sitter-go/ORIGIN)
 License: MIT
 
 The MIT License (MIT)

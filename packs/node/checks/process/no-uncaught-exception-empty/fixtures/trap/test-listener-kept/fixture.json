@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/setup.test.ts",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  },
+  "trap": {
+    "family": "test-listener-kept",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A listener that the test file never removes hides the crashes of every later test."
+  }
+}

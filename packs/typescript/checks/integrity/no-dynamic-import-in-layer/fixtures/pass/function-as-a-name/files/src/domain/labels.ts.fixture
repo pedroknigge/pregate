@@ -1,0 +1,14 @@
+export const labels = {
+  Function: "Function",
+  Type: "Type",
+};
+
+export enum Kind {
+  Function,
+  Type,
+}
+
+export interface Counts {
+  Function: number;
+  createRequire: boolean;
+}

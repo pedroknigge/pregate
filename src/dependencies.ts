@@ -1,8 +1,8 @@
 import { analyze, isImportRule } from "./evaluate.ts";
 import { inScope, ruleApplies } from "./paths.ts";
 import { introduced } from "./ratchet.ts";
-import { loadTsPaths, reexportTargets, resolve } from "./resolve.ts";
-import { astHash, grammarOf, imports, parse, type Parsed } from "./ts.ts";
+import { importEdges, loadTsPaths, reexportTargets } from "./resolve.ts";
+import { astHash, grammarOf, imports, parse, type Parsed, textHash } from "./ts.ts";
 import { enforcementOf } from "./enforcement.ts";
 import { languageApplies } from "./languages.ts";
 import { rustResolutionKey } from "./rust-facts.ts";
@@ -18,6 +18,8 @@ export interface DependencyGraph {
 }
 interface DependencyContext { lock: Lock; phase: Phase; changed: Set<string>; read: Read; before: BaselineRead; now: Clock; importsOf?: ImportsOf; identity?: (rel: string) => string;
   cache?: DependencyGraph; inputHash?: (rel: string) => string | null; cacheContext?: string;
+  // Keeps an answer that two texts of one file decide, for a later review of the same texts.
+  fact?: (rel: string, texts: (string | null)[], make: () => boolean) => boolean;
   ruleProgress?: <T>(rule: string, run: () => T) => T; resolutionProgress?: <T>(run: () => T) => T }
 
 // Shadow/warn importer observations belong to audit/commit/CI, not a global
@@ -85,7 +87,9 @@ export function dependencyReviews(paths: string[] | (() => string[]), context: D
     return hash;
   };
   const relevant = (rel: string): boolean => inScope(lock, rel) || dependencyChangeRelevant(lock, rel, shared.read(rel), shared.before(rel));
-  shared.changed = new Set([...changed].filter(rel => relevant(rel) && changesResolution(rel, shared)));
+  const resolutionChanged = (rel: string): boolean => context.fact === undefined ? changesResolution(rel, shared)
+    : context.fact(rel, [shared.read(rel), shared.before(rel)], () => changesResolution(rel, shared));
+  shared.changed = new Set([...changed].filter(rel => relevant(rel) && resolutionChanged(rel)));
   if (!shared.changed.size) return [];
   const inventory = typeof paths === "function" ? paths() : paths;
   const selected = inventory.filter((rel) => !changed.has(rel) && inScope(lock, rel) && grammarOf(rel) !== null && imports.rules.some(rule => ruleApplies(rule, rel) && languageApplies(rule, rel)));
@@ -133,28 +137,31 @@ function changesResolution(rel: string, context: DependencyContext): boolean {
 
 // One operation owns these facts. Current and baseline bytes share a parsed fact
 // only when grammar and complete text agree; no tree or verdict is retained.
+// onDemand: remember() only lends the parsed file until its tree is deleted, and the facts are read
+// from it when a rule asks. Without it they are read at once, for a review that comes after the tree.
 export type ImportMemo = ImportsOf & { remember(parsed: Parsed): void };
-export function memoizedImports(): ImportMemo {
-  const facts = new Map<string, ImportFacts>();
-  let bytes = 0;
+export function memoizedImports(onDemand = false): ImportMemo {
+  const facts = new Map<string, ImportFacts>();   // by the hash of the text, which is not kept
+  let lent: Parsed | null = null;
   const keyOf = (rel: string, text: string): string => {
     const g = grammarOf(rel);
     const scope = g === "rust" ? rel : g === "python" && /(^|\/)__init__\.py$/i.test(rel) ? "python:init" : g ?? rel;
-    return `${scope}\0${text}`;
+    return textHash(`${scope}\0${text}`);
   };
   const remember = (parsed: Parsed): ImportFacts => {
     const key = keyOf(parsed.rel, parsed.text), old = facts.get(key);
     if (old) return old;
     const found: ImportFacts = { hasError: parsed.root.hasError, imports: imports(parsed), ...(grammarOf(parsed.rel) === "rust" ? { resolutionKey: rustResolutionKey(parsed) } : {}) };
-    if (facts.size < 8192 && bytes + key.length * 2 <= 32 * 1024 * 1024) { facts.set(key, found); bytes += key.length * 2; }
+    if (facts.size < 8192) facts.set(key, found);
     return found;
   };
   return Object.assign((rel: string, text: string): ImportFacts => {
     const key = keyOf(rel, text);
     const old = facts.get(key);
     if (old) return old;
+    if (lent?.text === text && lent.root.tree.alive && keyOf(lent.rel, text) === key) return remember(lent);
     return withTree(parse(rel, text), remember);
-  }, { remember });
+  }, { remember: onDemand ? (parsed: Parsed) => { lent = parsed; } : remember });
 }
 
 function withTree<T>(parsed: Parsed, use: (parsed: Parsed) => T): T {
@@ -215,8 +222,9 @@ function dependencyAffected(rel: string, text: string, context: DependencyContex
       : /\b(import|require|__import__)\b|importlib\.import_module\b/.test(text) || (/\bexport\b/.test(text) && /\bfrom\b/.test(text))) {
       const ts = grammar === "typescript" || grammar === "tsx" ? loadTsPaths(current, rel) : null;
       for (const imp of importsOf!(rel, text).imports.filter((i) => i.literal)) {
-        const target = resolve(rel, imp.spec, ts, current, imp.base);
-        if (typeof target === "object") reexportTargets(target.rel, ts, current, importsOf);
+        for (const { to } of importEdges(rel, imp, ts, current)) {
+          if (typeof to === "object") reexportTargets(to.rel, ts, current, importsOf);
+        }
       }
     }
     // Schema analysis can read additional imported definitions. Capture those

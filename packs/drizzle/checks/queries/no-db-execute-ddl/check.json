@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "drizzle/queries/no-db-execute-ddl",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "queries",
   "cardinality": "singleton",
   "dimension": "drizzle.execute-ddl",
@@ -13,13 +13,23 @@
       "typescript": [
         {
           "id": "execute-ddl",
+          "x-note": "A DDL word is a statement only where a statement can start: at the start of the literal, after ; ) } or a line break, after a comment, in a $$ body, after BEGIN, THEN, ELSE, LOOP, NULL or ANALYZE, or in the text given to EXECUTE. In a comment, a quoted value or an identifier it is a word. A string in a sql template substitution is a bound value, unless sql.raw or another sql template makes it SQL.",
           "rule": {
             "all": [
               {
                 "kind": "call_expression",
                 "all": [
                   { "has": { "field": "function", "regex": "\\.execute$" } },
-                  { "has": { "field": "arguments", "regex": "(?i)\\b(CREATE|DROP|ALTER|TRUNCATE)\\b" } }
+                  {
+                    "has": {
+                      "field": "arguments",
+                      "kind": "arguments",
+                      "has": {
+                        "nthChild": { "position": 1, "ofRule": { "not": { "kind": "comment" } } },
+                        "any": [{ "matches": "ddl-text" }, { "has": { "matches": "ddl-text", "stopBy": "end" } }]
+                      }
+                    }
+                  }
                 ]
               },
               {
@@ -29,6 +39,19 @@
                 ]
               }
             ]
+          },
+          "utils": {
+            "ddl-text": {
+              "any": [{ "kind": "string" }, { "kind": "template_string" }],
+              "regex": "(?i)(^[\"'`]|[;)}\\n]|\\\\[nrt]|\\*/|/\\*!\\d*|\\$\\w*\\$|\\b(BEGIN|THEN|ELSE|LOOP|NULL|ANALYZE|EXPLAIN)\\s|\\bEXEC(UTE)?\\b[^;']*'|:=\\s*'|\\bPREPARE\\s+\\w+\\s+FROM\\s+'|\\b(dblink_exec|dblink|cron\\.schedule)\\s*\\([^;]*')\\s*((CREATE|DROP|ALTER)\\b|TRUNCATE\\b\\s*[^\\s(]|TRUNCATE\\s*$)",
+              "not": {
+                "inside": {
+                  "kind": "template_substitution",
+                  "stopBy": { "kind": "call_expression", "has": { "field": "function", "regex": "(^|\\.)(sql|raw)$" } },
+                  "inside": { "kind": "template_string", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "(^|\\.)sql$" } } }
+                }
+              }
+            }
           }
         }
       ]

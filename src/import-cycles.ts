@@ -4,27 +4,35 @@
 // increase the count.
 import { inScope, ruleApplies } from "./paths.ts";
 import { loadTsPaths, resolve } from "./resolve.ts";
-import { cycleImports, grammarOf, parse } from "./ts.ts";
-import type { Host, Lock, LockRule } from "./types.ts";
+import { cycleImports, grammarOf, parse, type Parsed } from "./ts.ts";
+import type { Host, ImportEdge as Edge, Lock, LockRule } from "./types.ts";
 
 const SCRIPT = new Set(["typescript", "tsx"]);
 
-export function importCycles(lock: Lock, rule: LockRule, rel: string, text: string, host: Host): { size: number; sites: { line: number; key: string }[] } {
-  const selected = new Set<string>();
-  for (const path of host.list?.() ?? []) if (scriptFile(lock, rule, path)) selected.add(path);
-  if (grammarOf(rel) !== null && SCRIPT.has(grammarOf(rel)!)) selected.add(rel);
-  const adj = new Map<string, { to: string; line: number; spec: string }[]>();
-  for (const path of selected) {
-    const body = path === rel ? text : host.read(path);
-    if (body === null) continue;
-    adj.set(path, edgesOf(path, body, loadTsPaths(host.read, path), host.read, selected));
-  }
-  const component = componentOf(rel, adj);
-  const self = (adj.get(rel) ?? []).some((edge) => edge.to === rel);
-  if (component.length < 2 && !self) return { size: 0, sites: [] };
+export function importCycles(lock: Lock, rule: LockRule, parsed: Parsed, host: Host): { size: number; sites: { line: number; key: string }[] } {
+  const { rel } = parsed, listed = host.list ? pathsOf(host.list()) : null, known = new Map<string, Edge[]>();
+  const selected = (path: string): boolean => path === rel ? SCRIPT.has(grammarOf(rel)!) : listed?.has(path) === true && scriptFile(lock, rule, path);
+  // Read only when the walk reaches the file: the rest of the project cannot be in its component.
+  const edges = (path: string): Edge[] => {
+    let found = known.get(path);
+    if (!found) known.set(path, found = edgesOf(path, path === rel ? parsed : null, host).filter((edge) => selected(edge.to)));
+    return found;
+  };
+  const own = selected(rel) ? edges(rel) : [];
+  if (own.length === 0) return { size: 0, sites: [] };
+  const component = componentOf(rel, edges);
+  if (component.length < 2 && !own.some((edge) => edge.to === rel)) return { size: 0, sites: [] };
   const members = new Set(component);
-  const sites = (adj.get(rel) ?? []).filter((edge) => members.has(edge.to)).map((edge) => ({ line: edge.line, key: `${edge.line}\0${edge.spec}` }));
-  return { size: Math.max(component.length, 1), sites };
+  const sites = own.filter((edge) => members.has(edge.to)).map((edge) => ({ line: edge.line, key: edge.spec }));   // no line in the key: an edit above moves it
+  return { size: component.length, sites };
+}
+
+// One operation lists the project once, and every file it judges asks about the same paths.
+const PATHS = new WeakMap<readonly string[], ReadonlySet<string>>();
+function pathsOf(list: readonly string[]): ReadonlySet<string> {
+  let paths = PATHS.get(list);
+  if (!paths) PATHS.set(list, paths = new Set(list));
+  return paths;
 }
 
 function scriptFile(lock: Lock, rule: LockRule, path: string): boolean {
@@ -32,20 +40,29 @@ function scriptFile(lock: Lock, rule: LockRule, path: string): boolean {
   return grammar !== null && SCRIPT.has(grammar) && inScope(lock, path) && ruleApplies(rule, path);
 }
 
-function edgesOf(path: string, text: string, ts: ReturnType<typeof loadTsPaths>, read: Host["read"], selected: Set<string>): { to: string; line: number; spec: string }[] {
-  const parsed = parse(path, text);
+// The imports of one file. A whole-tree check asks about every file, and its host keeps the graph, so
+// each file is parsed once. `own`: the reviewed file, whose text can differ from the project's.
+function edgesOf(path: string, own: Parsed | null, { read, graph }: Host): Edge[] {
+  const known = graph?.get(path);
+  if (known && (own === null || known.text === own.text)) return known.edges;
+  const body = own === null ? read(path) : null;
+  if (own === null && body === null) return [];
+  const parsed = own ?? parse(path, body!);
   try {
-    return cycleImports(parsed).flatMap((edge) => {
-      const to = resolve(path, edge.spec, ts, read);
-      return typeof to === "object" && selected.has(to.rel) ? [{ to: to.rel, line: edge.line, spec: edge.spec }] : [];
+    const imports = cycleImports(parsed), ts = imports.length > 0 ? loadTsPaths(read, path) : null;
+    const edges = imports.flatMap((edge) => {
+      const to = resolve(path, edge.spec, ts!, read);
+      return typeof to === "object" ? [{ to: to.rel, line: edge.line, spec: edge.spec }] : [];
     });
+    if (!known) graph?.set(path, { text: parsed.text, edges });
+    return edges;
   } finally {
-    parsed.root.tree.delete();
+    if (own === null) parsed.root.tree.delete();
   }
 }
 
 // Tarjan from `start`. Only nodes `start` can reach are visited; its component is still complete.
-function componentOf(start: string, adj: Map<string, { to: string }[]>): string[] {
+function componentOf(start: string, edges: (path: string) => Edge[]): string[] {
   let index = 0;
   const indices = new Map<string, number>();
   const low = new Map<string, number>();
@@ -58,7 +75,7 @@ function componentOf(start: string, adj: Map<string, { to: string }[]>): string[
     index += 1;
     stack.push(v);
     on.add(v);
-    for (const edge of adj.get(v) ?? []) {
+    for (const edge of edges(v)) {
       const w = edge.to;
       if (!indices.has(w)) {
         visit(w);

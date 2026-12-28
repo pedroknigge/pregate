@@ -1,0 +1,4 @@
+export function url(user: string, password: string, host: string): string {
+  return `postgres://${user}:${encodeURIComponent(password)}@${host}/invoices`;
+}
+export const basic = (key: string) => `https://api:${key}@api.example/v1`;

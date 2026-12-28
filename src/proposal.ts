@@ -4,7 +4,8 @@ import { dataHome } from "./consent.ts";
 import { writeAtomic } from "./disk.ts";
 import { librarySources } from "./library.ts";
 import { slash } from "./paths.ts";
-import { H, sha256 } from "./state.ts";
+import { COMPILED } from "./platform.ts";
+import { H, jsonOrNull, sha256 } from "./state.ts";
 import { VERSIONS } from "./versions.ts";
 
 // A review stays approvable for a working day; staleness itself is checked against the exact
@@ -26,7 +27,7 @@ interface EngineStamp { version: string; packs: Record<string, string>; source: 
 
 export function engineStamp(): EngineStamp {
   return { version: VERSIONS.engine, packs: Object.fromEntries(librarySources().map((s) => [s.ns, s.version])),
-    source: !Bun.main.startsWith("/$bunfs/") && !Bun.main.includes("~BUN/") };
+    source: !COMPILED };
 }
 
 // How a stamp reads in a review: "0.0.17" or "0.0.17 (run from source)".
@@ -44,7 +45,7 @@ export function proposeContract(input: Omit<Proposal, "at" | "engine">, stable =
   const proposal = { ...input, root: slash(input.root), engine: engineStamp() };
   const file = proposalFile(proposal.root, dataHome());
   mkdirSync(dirname(file), { recursive: true });
-  pruneProposals(dataHome());
+  pruneReviews();
   const earlier = readProposal(proposal.root);
   // Stored paths use the same forward-slash form as the root on every platform.
   const writes = proposal.writes.map((w) => ({ ...w, path: slash(w.path) }));
@@ -63,25 +64,35 @@ function content(p: Omit<Proposal, "at">): string {
 export function readProposal(root: string, data = dataHome()): Proposal | null {
   const file = proposalFile(root, data);
   if (!existsSync(file)) return null;
-  const proposal = JSON.parse(readFileSync(file, "utf8")) as Proposal;
-  if (slash(proposal.root) === slash(root) && Date.now() - proposal.at <= PENDING_MS) return proposal;
+  const proposal = jsonOrNull<Proposal>(readFileSync(file, "utf8"));
+  if (proposal !== null && slash(proposal.root) === slash(root) && Date.now() - proposal.at <= PENDING_MS) return proposal;
   discardProposal(root, data);
   return null;
 }
 
 export function discardProposal(root: string, data = dataHome()): void { rmSync(proposalFile(root, data), { force: true }); }
 
-// Removes every review past its approval window, of any project: about 1 MB each, and nothing else
-// deletes the review of a project nobody opens again. A file is written after its `at`, so one whose
-// modification time is outside the window is expired without reading it.
-export function pruneProposals(data = dataHome()): void {
-  const directory = join(data, "proposals");
-  if (!existsSync(directory)) return;
-  for (const name of readdirSync(directory)) {
-    if (!name.endsWith(".json")) continue;
-    const path = join(directory, name);
-    const stat = statSync(path, { throwIfNoEntry: false });
-    if (stat?.isFile() && Date.now() - stat.mtimeMs > PENDING_MS) rmSync(path, { force: true });
+// Stores a review that a human applies by its digest, and returns that digest.
+export function storeDraft(folder: "session-drafts" | "storage-drafts", text: string): string {
+  const digest = sha256(text);
+  mkdirSync(join(dataHome(), folder), { recursive: true });
+  pruneReviews();
+  writeAtomic(join(dataHome(), folder, `${digest}.json`), text);
+  return digest;
+}
+
+// Removes every review past its approval window, of any project: about 1 MB each, some with source
+// text, and nothing else deletes the review of a project nobody opens again. A file is written after
+// its `at`, so one whose modification time is outside the window is expired without reading it.
+export function pruneReviews(data = dataHome()): void {
+  for (const directory of ["proposals", "session-drafts", "storage-drafts"].map((folder) => join(data, folder))) {
+    if (!existsSync(directory)) continue;
+    for (const name of readdirSync(directory)) {
+      if (!name.endsWith(".json")) continue;
+      const path = join(directory, name);
+      const stat = statSync(path, { throwIfNoEntry: false });
+      if (stat?.isFile() && Date.now() - stat.mtimeMs > PENDING_MS) rmSync(path, { force: true });
+    }
   }
 }
 
@@ -111,8 +122,8 @@ export function proposeBatch(items: Batch["items"], data = dataHome()): string {
 export function readBatch(data = dataHome()): Batch | null {
   const file = batchFile(data);
   if (!existsSync(file)) return null;
-  const batch = JSON.parse(readFileSync(file, "utf8")) as Omit<Batch, "digest">;
-  if (Date.now() - batch.at <= PENDING_MS) return { ...batch, digest: sha256(JSON.stringify(batch.items)) };
+  const batch = jsonOrNull<Omit<Batch, "digest">>(readFileSync(file, "utf8"));
+  if (batch !== null && Date.now() - batch.at <= PENDING_MS) return { ...batch, digest: sha256(JSON.stringify(batch.items)) };
   discardBatch(data);
   return null;
 }

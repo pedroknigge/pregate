@@ -1,0 +1,14 @@
+{
+  "name": "app",
+  "workspaces": [
+    "packages/*"
+  ],
+  "imports": {
+    "#db": "@acme/infra",
+    "#clock": {
+      "workerd": "./src/infra/clock.ts",
+      "default": "./src/domain/clock.ts"
+    },
+    "#own": "./src/domain/clock.ts"
+  }
+}

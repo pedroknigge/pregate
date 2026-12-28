@@ -1,0 +1,6 @@
+import { Effect, FileSystem } from "effect";
+
+export const page = Effect.fn(function* (file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return (yield* fs.exists(file)) ? file : null;
+});

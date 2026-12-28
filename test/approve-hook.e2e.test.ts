@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { confirmOnTerminal } from "../scripts/confirm-terminal.ts";
 import { LOCK, PRESET } from "../src/admission.ts";
-import { ENGINE_FILE, WINDOWS } from "../src/platform.ts";
-import { engineAt } from "./compiled-engine.ts";
+import { WINDOWS } from "../src/platform.ts";
+import { sharedEngine } from "./compiled-engine.ts";
 import { removeTree } from "./remove-tree.ts";
+
+const binary = sharedEngine(true);
 
 // A repository hook that exits 1. Git forwards these lines on its own stderr. The first three
 // sit above the ten lines pregate keeps; "pnpm install" is the reason a person needs to see.
@@ -31,8 +33,6 @@ test("approve shows a failing pre-commit hook and leaves the contract staged", (
   const area = mkdtempSync(join(tmpdir(), "pregate-approve-hook-"));
   try {
     const root = join(area, "repo");
-    const binary = join(area, ENGINE_FILE);
-    engineAt(binary, true);
     mkdirSync(join(area, "home"), { recursive: true });
     const env: Record<string, string | undefined> = {
       ...process.env, HOME: join(area, "home"), USERPROFILE: join(area, "home"),

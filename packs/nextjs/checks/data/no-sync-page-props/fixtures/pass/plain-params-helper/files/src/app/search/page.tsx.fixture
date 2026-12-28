@@ -1,0 +1,11 @@
+function read(searchParams: URLSearchParams) {
+  return searchParams.get("q");
+}
+
+function title(params: { slug: string }) {
+  return params.slug;
+}
+
+export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+  return <h1 title={read(new URLSearchParams("q=1")) ?? ""}>{title(await params)}</h1>;
+}

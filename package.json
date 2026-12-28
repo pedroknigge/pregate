@@ -1,6 +1,6 @@
 {
   "name": "pregate",
-  "version": "0.0.34",
+  "version": "0.0.35",
   "description": "Deterministic pre-tool gate, architectural boundary verifier, and static analyzer for AI coding agents (Claude Code, Codex, Cursor, Grok, Antigravity, OpenCode) and CI.",
   "license": "MIT",
   "author": "Pedro Knigge",
@@ -48,15 +48,17 @@
     "test:release": "bun run typecheck && bun test",
     "site:check": "bun scripts/site-check.ts",
     "deadcode": "bunx knip@5.88.1",
-    "typecheck": "tsc",
+    "typecheck": "bun check",
     "bench": "bun run scripts/bench.ts",
     "clean": "rm -rf dist *.bun-build .*.bun-build .bun-build"
   },
   "dependencies": {},
   "devDependencies": {
     "@ast-grep/napi": "0.51.4",
-    "@types/bun": "1.3.14",
-    "fast-check": "5.0.1",
-    "typescript": "7.0.2"
+    "@types/bun": "1.5.0",
+    "fast-check": "5.0.1"
+  },
+  "patchedDependencies": {
+    "@ast-grep/napi@0.51.4": "patches/@ast-grep%2Fnapi@0.51.4.patch"
   }
 }

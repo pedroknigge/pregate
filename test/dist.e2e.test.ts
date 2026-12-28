@@ -62,7 +62,7 @@ function path(without = ""): string {
   return dir;
 }
 
-interface Run { code: number; stderr: string; log: string[]; leftovers: string[] }
+interface Run { code: number | null; stderr: string; log: string[]; leftovers: string[] }
 
 // One isolated machine per call: its own HOME, TMPDIR and log.
 function machine(): { dir: string; env: Record<string, string> } {
@@ -370,9 +370,9 @@ describe("the built release", () => {
       "numbered 2 because it goes with version 2 of the ordinary GPL",
       "GNU LESSER GENERAL PUBLIC LICENSE", "Version 2.1, February 1999",
       "successor of the GNU Library Public License, version 2",
-      "d6375c72affe0f70222cdcb45012b10f0bf3a9d5",
-      "https://github.com/oven-sh/bun/archive/refs/tags/bun-v1.4.4.tar.gz",
-      "https://github.com/oven-sh/WebKit/archive/d6375c72affe0f70222cdcb45012b10f0bf3a9d5.tar.gz",
+      "98ba5155977261a0fdb17431816ab17b7fff031b",
+      "https://github.com/oven-sh/bun/archive/refs/tags/bun-v1.5.0.tar.gz",
+      "https://github.com/oven-sh/WebKit/archive/98ba5155977261a0fdb17431816ab17b7fff031b.tar.gz",
       "https://github.com/oven-sh/tinycc/archive/05f0fafaa3be31e31d7b4b5c17dc60f62c991171.tar.gz",
       "bun sync-webkit-source",
     ]) expect(text).toContain(phrase);

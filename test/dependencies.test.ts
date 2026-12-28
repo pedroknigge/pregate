@@ -10,7 +10,7 @@ import { analyze } from "../src/evaluate.ts";
 import { ruleApplies } from "../src/paths.ts";
 import { languageApplies } from "../src/languages.ts";
 import { introduced } from "../src/ratchet.ts";
-import { loadTsPaths, reexportTargets, resolve } from "../src/resolve.ts";
+import { importEdges, loadTsPaths, reexportTargets } from "../src/resolve.ts";
 import { grammarOf, imports, parse } from "../src/ts.ts";
 import { sha256 } from "../src/state.ts";
 import type { Analysis, Check, Files, Lock, Phase, Read } from "../src/types.ts";
@@ -40,8 +40,7 @@ function exhaustiveReview(file: ExhaustiveFile, current: Read, parsed: ReturnTyp
   try {
     const grammar = grammarOf(file.rel), ts = grammar === "typescript" || grammar === "tsx" ? loadTsPaths(current) : null;
     for (const imp of imports(parsed).filter(imp => imp.literal)) {
-      const target = resolve(file.rel, imp.spec, ts, current, imp.base);
-      if (typeof target === "object") reexportTargets(target.rel, ts, current);
+      for (const { to, condition } of importEdges(file.rel, imp, ts, current)) if (typeof to === "object" && !condition) reexportTargets(to.rel, ts, current);
     }
     if (!file.affected) return [];
     const found = analyze(file.selected, file.phase, file.rel, parsed, { read: current, now: performance.now, hash: false });
@@ -151,6 +150,14 @@ test.each([
   for (const [path, text] of Object.entries(changes)) if (text === null) delete after[path]; else after[path] = text;
   const changed = new Set(Object.keys(changes));
   expect(incremental(lock, base, after, changed)).toEqual(exhaustive(lock, base, after, changed));
+});
+
+test("a changed imports map of package.json is reviewed at each importer", () => {
+  const manifest = (value: string) => JSON.stringify({ imports: { "#value": { node: "zod", default: value } } });
+  const before = { ...base, "package.json": manifest("./src/domain/value.ts"), "src/domain/mapped.ts": 'export { value } from "#value";\n' };
+  const after = { ...before, "package.json": manifest("./src/infra/value.ts") };
+  expect(incremental(lock, before, after, new Set(["package.json"]))).toEqual(exhaustive(lock, before, after, new Set(["package.json"])));
+  expect(incremental(lock, before, after, new Set(["package.json"])).map(({ rel }) => rel)).toContain("src/domain/mapped.ts");
 });
 
 test("transitive configs with a code extension retain exhaustive commit and CI semantics", () => {

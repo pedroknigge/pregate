@@ -1,0 +1,17 @@
+import DOMPurify from "dompurify";
+
+export function theme(css: string): void {
+  let el;
+  el = document.createElement("style");
+  el.textContent = css;
+  document.head.append(el);
+}
+
+export function card(html: string): void {
+  const el = document.createElement("div");
+  el.innerHTML = DOMPurify.sanitize(html);
+}
+
+export function fill(el: HTMLElement, html: string): void {
+  el.innerHTML = DOMPurify.sanitize(html);
+}

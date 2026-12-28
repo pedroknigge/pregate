@@ -14,7 +14,8 @@
           "rule": {
             "all": [
               { "kind": "new_expression", "regex": "\\bnew\\s+\\w*(Service|Repository|Provider)\\s*\\(" },
-              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@nestjs/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } }
+              { "inside": { "stopBy": "end", "kind": "program", "has": { "stopBy": "end", "kind": "string_fragment", "regex": "^@nestjs/", "inside": { "kind": "string", "inside": { "any": [{ "kind": "import_statement" }, { "kind": "export_statement" }, { "kind": "import_require_clause" }, { "kind": "arguments", "inside": { "kind": "call_expression", "has": { "field": "function", "regex": "^(require|import)$" } } }] } } } } },
+              { "not": { "inside": { "stopBy": "end", "any": [{ "kind": "pair", "has": { "field": "key", "regex": "^useFactory$" } }, { "kind": "method_definition", "has": { "field": "name", "regex": "^useFactory$" } }] } } }
             ]
           },
           "ignores": ["**/*.{test,spec,e2e-spec,test-d}.*", "**/{test,tests,__tests__}/**"]
@@ -25,5 +26,5 @@
   "minSeverity": null,
   "params": {},
   "phase": ["pre", "stop", "commit", "ci"],
-  "version": "1.0.0"
+  "version": "1.0.1"
 }

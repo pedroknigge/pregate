@@ -9,7 +9,6 @@ import { findingContent, findings, type Finding } from "./recorded.ts";
 import type { CallEvent } from "./types.ts";
 import { sha256 } from "./state.ts";
 import { visible } from "./contract.ts";
-import { readFixture } from "./fixture-replay.ts";
 import { testFixture } from "./fixtures.ts";
 import { grammars } from "./contract-diagnostic.ts";
 import { clock, VERSIONS } from "./admission.ts";
@@ -114,6 +113,7 @@ function fingerprintOf(event: CallEvent | null, title: string | undefined, note:
 
 async function reproductionOf(repro: string | undefined): Promise<IssueReproduction | string | undefined> {
   if (repro === undefined) return undefined;
+  const { readFixture } = require("./fixture-replay.ts") as typeof import("./fixture-replay.ts");
   const files = readFixture(repro);
   await grammars();
   const tested = testFixture(files, clock);

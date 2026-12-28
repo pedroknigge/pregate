@@ -1,0 +1,9 @@
+lockfileVersion: '9.0'
+
+packages:
+
+  '@example/next@5.1.17':
+    resolution: {integrity: sha512-AAAA}
+
+  next@16.4.5:
+    resolution: {integrity: sha512-BBBB}

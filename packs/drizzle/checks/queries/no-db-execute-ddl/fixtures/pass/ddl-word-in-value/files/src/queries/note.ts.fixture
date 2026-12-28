@@ -1,0 +1,2 @@
+await db.execute(sql`UPDATE items SET note = 'please drop it', "create" = true`);
+await db.execute(sql`INSERT INTO audit (action, item) VALUES (${"create"}, ${create.id})`);

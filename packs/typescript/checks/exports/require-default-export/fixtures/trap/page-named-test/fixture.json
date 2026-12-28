@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "typescript",
+  "params": {},
+  "target": "src/pages/test.tsx",
+  "before": null,
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 1
+      }
+    ]
+  },
+  "trap": {
+    "family": "page-named-test",
+    "origin": "forge",
+    "discovered": "2026-12-27",
+    "note": "A route with the name test is still a page. Only test files are not."
+  }
+}

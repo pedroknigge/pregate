@@ -1,0 +1,5 @@
+await db.execute(sql`
+  SELECT id,
+    TRUNCATE(price, 2)
+  FROM items
+`);

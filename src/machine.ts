@@ -21,7 +21,7 @@ import { isObject, type Payload, parse } from "./harness/wire.ts";
 import { HARNESS_NAMES } from "./shell.ts";
 import { FAIL_CLOSED_SINCE } from "./harness/grok.ts";
 import { AGY_PLUGIN, AGY_PROJECT_HOOK, agyPlugin, codexPreOnFailure, codexProjectTrust, cursorStartOwned, cursorStopOwned, drift, exact, gated, hookCommand, type MachineFiles, merge, mergeOpencode, opencodeState, ownedCommand, projectSwitchesOff, registered, sharedPreFailClosed, type Target, unmerge, unmergeOpencode } from "./register.ts";
-import { ENGINE_FILE, homeDir, WINDOWS } from "./platform.ts";
+import { COMPILED, ENGINE_FILE, homeDir, WINDOWS } from "./platform.ts";
 import { powershellCommand, PS_MODULES, psQuote } from "./windows-command.ts";
 import { slash } from "./paths.ts";
 import { stateDir } from "./state.ts";
@@ -30,7 +30,7 @@ import type { HarnessId } from "./types.ts";
 import { latestRelease } from "./release-download.ts";
 import { verifiedEngineExtract } from "./release-install.ts";
 import { pinnedEngine } from "./project-updates.ts";
-import { pruneProposals } from "./proposal.ts";
+import { pruneReviews } from "./proposal.ts";
 import { PROJECT_AGY_HOOKS, PROJECT_CODEX_HOOKS, PROJECT_CURSOR_HOOKS, PROJECT_SETTINGS, projectLauncherState } from "./install.ts";
 import { projectLauncherRel, projectScope } from "./project-claude.ts";
 
@@ -63,13 +63,13 @@ const fail = (text: string): Line => ({ level: "fail", text });
 // The running engine into <DATA>/<v>/, then the launcher, the CLI link and every registration of
 // the harnesses found. The engine goes first: the launcher never names an engine that is not there.
 export async function setup(): Promise<Result> {
-  if (!Bun.main.startsWith("/$bunfs/") && !Bun.main.includes("~BUN/")) return { code: 1, text: "Run pregate setup from the compiled binary (bun run build)." };
+  if (!COMPILED) return { code: 1, text: "Run pregate setup from the compiled binary (bun run build)." };
   const p = paths();
   const failed = installEngine(p, process.execPath, VERSIONS.engine);
   if (failed !== null) return { code: 1, text: failed };
   const lines = [ok(`Engine ${VERSIONS.engine} installed at ${join(p.data, VERSIONS.engine)}.`), ...removeStaleCopies(p.data)];
   saveLauncher(p, VERSIONS.engine);
-  pruneProposals(p.data);
+  pruneReviews(p.data);
   lines.push(ok(`Launcher at ${p.launcher}.`), link(p));
   const found = detect(p);
   if (found.size === 0) lines.push(warn("No Claude Code, Codex, Cursor, Grok, agy or OpenCode found; no hooks registered. Install a harness and rerun pregate setup."));

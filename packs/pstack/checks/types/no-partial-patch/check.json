@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "pstack/types/no-partial-patch",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "area": "types",
   "cardinality": "singleton",
   "dimension": "domain.patch-bag",
@@ -23,6 +23,130 @@
                 "stopBy": "end",
                 "kind": "export_statement"
               }
+            },
+            "not": {
+              "all": [
+                {
+                  "regex": "^:\\s*(Readonly\\s*<\\s*Partial|Partial)\\s*<\\s*Record\\s*<",
+                  "has": {
+                    "kind": "generic_type"
+                  },
+                  "not": {
+                    "regex": "\\bkeyof\\b"
+                  }
+                },
+                {
+                  "inside": {
+                    "any": [
+                      {
+                        "kind": "required_parameter"
+                      },
+                      {
+                        "kind": "optional_parameter"
+                      }
+                    ],
+                    "all": [
+                      {
+                        "has": {
+                          "field": "pattern",
+                          "kind": "identifier",
+                          "pattern": "$MAP"
+                        }
+                      },
+                      {
+                        "inside": {
+                          "kind": "formal_parameters",
+                          "inside": {
+                            "kind": "@fn",
+                            "has": {
+                              "field": "body",
+                              "not": {
+                                "any": [
+                                  {
+                                    "matches": "changes-something"
+                                  },
+                                  {
+                                    "has": {
+                                      "stopBy": "end",
+                                      "matches": "changes-something"
+                                    }
+                                  },
+                                  {
+                                    "kind": "identifier",
+                                    "pattern": "$MAP"
+                                  },
+                                  {
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "identifier"
+                                        },
+                                        {
+                                          "kind": "shorthand_property_identifier"
+                                        }
+                                      ],
+                                      "pattern": "$MAP",
+                                      "not": {
+                                        "matches": "keyed-lookup"
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "utils": {
+            "keyed-lookup": {
+              "inside": {
+                "kind": "subscript_expression",
+                "field": "object",
+                "not": {
+                  "any": [
+                    {
+                      "has": {
+                        "field": "index",
+                        "regex": "^[\"'`(\\dA-Z]"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "kind": "unary_expression",
+                        "regex": "^delete\\b"
+                      }
+                    },
+                    {
+                      "inside": {
+                        "kind": "update_expression"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "changes-something": {
+              "any": [
+                {
+                  "kind": "assignment_expression"
+                },
+                {
+                  "kind": "augmented_assignment_expression"
+                },
+                {
+                  "kind": "spread_element"
+                },
+                {
+                  "kind": "computed_property_name"
+                }
+              ]
             }
           }
         }

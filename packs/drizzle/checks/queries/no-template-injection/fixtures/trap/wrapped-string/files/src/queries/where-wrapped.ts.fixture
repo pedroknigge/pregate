@@ -1,0 +1,4 @@
+export const a = db.select().from(items).where(("id = 1"));
+export const b = db.select().from(items).where("id = 1" as any);
+export const c = db.select().from(items).where("code" in by ? "id = 1" : eq(items.id, by.id));
+export const d = db.select().from(items).where("id = ".concat(id));

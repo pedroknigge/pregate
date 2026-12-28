@@ -1,0 +1,2 @@
+import { db, items } from "./db";
+export const a = db.select().from(items).where("id = 1;id = 2".split(";")[0]);

@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fixtureLock } from "../src/compile.ts";
+import { redactCredentialText } from "../src/credential-literal.ts";
 import { analyze } from "../src/evaluate.ts";
 import { clock, grammars } from "../src/gate.ts";
 import type { Check } from "../src/types.ts";
@@ -71,6 +72,35 @@ test.each([
   ["private key beside placeholder URL", "const fixture = 'postgresql://user:secret@db.invalid/example BEGIN PRIVATE KEY';"],
 ])("issue29 credentials retain findings in tests: %s", (_name, source) => {
   expect(findings("hardcoded-secret", source, "src/classify.test.ts").length).toBeGreaterThan(0);
+});
+
+const KEY_BODY = "MIIB" + "fake".repeat(15);
+test.each(["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY", "DSA PRIVATE KEY", "OPENSSH PRIVATE KEY", "ENCRYPTED PRIVATE KEY", "PGP PRIVATE KEY BLOCK"])("issue199 a %s block is a finding and is redacted whole", (label) => {
+  for (const gap of ["\n", "\\n", "\\r\\n", "\\n\\\n", "\nVersion: 1\n\n", "\\nVersion: 1\\n\\n"]) {
+    const block = `-----BEGIN ${label}-----${gap}${KEY_BODY}${gap}-----END ${label}-----`;
+    expect(findings("hardcoded-secret", `const value = \`${block}\`;`, "src/key.ts")).toHaveLength(1);
+    expect(redactCredentialText(`before ${block} after`)).toBe("before [redacted] after");
+    expect(redactCredentialText(`before ${block.slice(0, block.indexOf(KEY_BODY) + 40)}`)).toBe("before [redacted]");
+  }
+});
+
+test.each(["PUBLIC KEY", "RSA PUBLIC KEY", "CERTIFICATE", "PGP PUBLIC KEY BLOCK"])("issue199 a %s block stays public", (label) => {
+  const block = `-----BEGIN ${label}-----\n${KEY_BODY}\n-----END ${label}-----`;
+  expect(findings("hardcoded-secret", `const value = \`${block}\`;`, "src/key.ts")).toHaveLength(0);
+  expect(redactCredentialText(block)).toBe(block);
+});
+
+test.each([
+  "pem.replace('-----BEGIN RSA PRIVATE KEY-----', '');",
+  "pem.startsWith('-----BEGIN OPENSSH PRIVATE KEY-----');",
+  "const pem = `-----BEGIN EC PRIVATE KEY-----\n${body}\n-----END EC PRIVATE KEY-----`;",
+])("issue199 a labelled header without a body passes: %s", (source) => {
+  expect(findings("hardcoded-secret", source, "src/key.ts")).toHaveLength(0);
+});
+
+test("issue199 redaction keeps a message that only names a labelled header", () => {
+  const text = "expected -----BEGIN RSA PRIVATE KEY----- header\nat line 3";
+  expect(redactCredentialText(text)).toBe(text);
 });
 
 test.each([

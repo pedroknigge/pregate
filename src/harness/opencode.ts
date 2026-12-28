@@ -2,7 +2,7 @@ import { posix, win32 } from "node:path";
 import { pathKey, slash } from "../paths.ts";
 import { compareVersions } from "../product.ts";
 import type { Cause, Edit, HookEnv, HookEvent, HookKind, Hunk, ProposedChange, Rejected, Session } from "../types.ts";
-import { absolute, absoluteLocation, deliver, isObject, keys, type Payload, parse, type WireDecision } from "./wire.ts";
+import { absolute, absoluteLocation, deliver, isObject, keys, namedFiles, type Payload, parse, type WireDecision } from "./wire.ts";
 
 // The OpenCode adapter (MULTI-HARNESS MH-05, MH-08, MH-14). OpenCode has no hook process of its own:
 // the Pregate plugin (assets/opencode/pregate/index.ts) normalizes `execute.before` into the payload
@@ -81,6 +81,7 @@ function refuse(event: HookKind, p: Payload | null, env: HookEnv): Rejected {
   return {
     cause: BAD, kind: event === "pre" ? "pre-edit" : event, reentry: p?.stop_hook_active === true,
     session: p === null ? null : sessionOf(p), dirs,
+    ...(p?.tool_name === "write" || p?.tool_name === "edit" ? namedFiles(p.cwd, [input.filePath, input.path]) : {}),
   };
 }
 
@@ -176,8 +177,8 @@ function patched(p: Payload, base: { session: Session; callId: string; tool: str
   // The agent can resend the patch. Until then, the files it names locate the call.
   const r = refuse("pre", p, env);
   const paths = /^[a-z]:|^\/\//i.test(slash(cwd)) ? win32 : posix;
-  const files = [...text.matchAll(HEADER)].map((m) => slash(paths.dirname(paths.resolve(cwd, m[1]!.trim()))));
-  return { ...r, cause: "cannot-reconstruct", dirs: [...r.dirs, ...files] };
+  const files = [...text.matchAll(HEADER)].map((m) => slash(paths.resolve(cwd, m[1]!.trim())));
+  return { ...r, cause: "cannot-reconstruct", dirs: [...r.dirs, ...files.map((file) => paths.dirname(file))], files };
 }
 
 type Op = Pick<ProposedChange, "path" | "edit" | "from">;

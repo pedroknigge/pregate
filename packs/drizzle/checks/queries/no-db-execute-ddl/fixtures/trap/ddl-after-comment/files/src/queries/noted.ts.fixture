@@ -1,0 +1,5 @@
+await db.execute(sql`
+  -- a nightly create would refuse this
+  DROP TABLE items
+`);
+await db.execute(sql`/* note */ ALTER TABLE items ADD COLUMN a int`);

@@ -13,7 +13,7 @@ import { librarySource, librarySources } from "./library.ts";
 import { cachedSourcesMatch, loadCompiledLock, loadCompiledPreset, storeCompiledLock } from "./lock-cache.ts";
 import { briefing, formText, notice, violationMessage } from "./message.ts";
 import { cachedPack } from "./packs.ts";
-import { inScope, machineGlobs, pathKey, protectedGlobs, slash } from "./paths.ts";
+import { inScope, machineGlobs, matches, pathKey, protectedGlobs, protects, relativePath, REQUESTS, slash } from "./paths.ts";
 import { homeDir } from "./platform.ts";
 import { ruleEvaluationProgress, sharedResolutionProgress } from "./progress.ts";
 import { pendingRoot } from "./proposal.ts";
@@ -67,9 +67,11 @@ export function delegate(_dir: string, _argv: string[], _data = engineHome()): {
 export function rejected(r: Rejected): Decision {
   if (r.kind === "post-invocation" || !reaches(r)) return told(null);
   const call: Call = { session: NOBODY, kind: r.kind, callId: "", abs: null, root: null, rel: null, startedAt: clock() };
+  const sid = r.session === null ? null : state.key(r.session);
+  const guarded = r.kind === "pre-edit" && (r.files ?? []).some((file) => protectedFile(file, sid));
   const input: DecideInput = {
     lock: null, lockHash: null, launcher: launcher(), session: call.session,
-    event: call.kind, path: null, introduced: [], form: { cause: r.cause, line: null }, protectedPath: false,
+    event: call.kind, path: null, introduced: [], form: { cause: guarded ? "protected-path" : r.cause, line: null }, protectedPath: guarded,
     history: [], turnDenials: 0, astHash: null, stop: r.kind === "stop" ? { blocks: 0, reentry: r.reentry, approved: [] } : null,
   };
   const d = decide(input);
@@ -77,6 +79,22 @@ export function rejected(r: Rejected): Decision {
     state.queuePostInvocation(state.key(r.session), d);
   }
   return d;
+}
+
+// Both readings of `..`: before the links of the path are followed, and after. A file outside every
+// project is a machine file, or in a folder that a project of this session names.
+function protectedFile(file: string, sid: string | null): boolean {
+  return [resolve(file), file].some((path) => {
+    try {
+      const abs = canonical(path), root = findRoot(dirname(abs), enabled);
+      if (root !== null && matches(REQUESTS, relativePath(root, abs))) return false;
+      return protects(abs, root === null && sid === null ? machine() : globsOf(sid ?? "", root, null));
+    } catch (error) {
+      // A path the file system refuses is not written by the tool either.
+      if (typeof (error as { code?: unknown }).code === "string" || (error instanceof Error && error.message.endsWith(": too many symbolic links"))) return false;
+      throw error;
+    }
+  });
 }
 
 function reaches(r: Rejected): boolean {
@@ -216,10 +234,15 @@ export function contractState(root: string): { valid: boolean; errors: string[];
   try {
     const preset = readText(join(root, PRESET));
     if (preset === null) return { valid: false, errors: ["Preset missing."], lock: null, text: null };
+    // The lock file as this build compiled it from these sources. A lock read from a preset of other
+    // versions names another preset hash and takes the path below.
+    const file = readText(join(root, LOCK));
+    const known = file === null ? null : loadCompiledLock(root, preset, file);
+    if (known !== null && known.lock.presetHash === state.sha256(normalize(preset))) return { valid: true, errors: [], lock: known.lock, text: file!.replaceAll("\r\n", "\n") };
     const result = compileHere(preset, sourcesOf(root));
     if ("errors" in result) return { valid: false, errors: result.errors, lock: null, text: null };
     // A preset read with this engine's versions is not the committed contract byte for byte.
-    const same = !result.rebased && result.text === readText(join(root, LOCK))?.replaceAll("\r\n", "\n");
+    const same = !result.rebased && result.text === file?.replaceAll("\r\n", "\n");
     return { valid: true, errors: same ? [] : [STALE_LOCK], lock: result.lock, text: result.text };
   } catch (e) { return { valid: false, errors: [(e as Error).message], lock: null, text: null }; }
 }
@@ -250,12 +273,13 @@ function otherEngine(text: string | null): boolean {
   return typeof lock === "object" && lock !== null && (lock.engine !== VERSIONS.engine || lock.core !== VERSIONS.core);
 }
 
-// What compile reads for each source of the preset at `root`, from the working tree.
+// What compile reads for each source of the preset at `root`, from the working tree. A bundled pack
+// comes without its fixtures: validateContract does not run them.
 export function sourcesOf(root: string, withFixtures = false): (s: Preset["sources"][number]) => Files | null {
   return (s) => {
     if (s.kind === "builtin") return BUILTIN;
     if (s.kind === "git") return cachedPack(s);
-    if (s.kind === "library") return librarySource(s.ns, withFixtures);
+    if (s.kind === "library") return librarySource(s.ns);
     const dir = resolve(root, s.path);
     return existsSync(dir) ? readTree(dir, withFixtures) : null;
   };

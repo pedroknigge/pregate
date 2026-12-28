@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "nextjs/data/no-sync-page-props",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "area": "data",
   "cardinality": "singleton",
   "dimension": "nextjs.sync-page-props",
@@ -35,6 +35,246 @@
                   }
                 }
               ]
+            },
+            "binds-params": {
+              "kind": "@fn",
+              "any": [
+                {
+                  "has": {
+                    "field": "parameter",
+                    "regex": "^params$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "parameters",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "identifier"
+                        },
+                        {
+                          "kind": "shorthand_property_identifier_pattern"
+                        }
+                      ],
+                      "regex": "^params$"
+                    }
+                  }
+                }
+              ]
+            },
+            "plain-params": {
+              "kind": "@fn",
+              "has": {
+                "field": "parameters",
+                "has": {
+                  "any": [
+                    {
+                      "kind": "required_parameter"
+                    },
+                    {
+                      "kind": "optional_parameter"
+                    }
+                  ],
+                  "all": [
+                    {
+                      "has": {
+                        "field": "pattern",
+                        "kind": "identifier",
+                        "regex": "^params$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "type",
+                        "any": [
+                          {
+                            "regex": "^:\\s*Awaited\\s*<"
+                          },
+                          {
+                            "regex": "^:\\s*(\\{|Record\\b)",
+                            "not": {
+                              "any": [
+                                {
+                                  "regex": "\\b(Promise|params|searchParams)\\b"
+                                },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "property_signature",
+                                          "has": {
+                                            "field": "name",
+                                            "regex": "^(params|searchParams)$"
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "regex": "Promise"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "required_parameter",
+                                          "has": {
+                                            "field": "pattern",
+                                            "kind": "object_pattern",
+                                            "has": {
+                                              "stopBy": "end",
+                                              "kind": "shorthand_property_identifier_pattern",
+                                              "regex": "^(params|searchParams)$"
+                                            }
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "not": {
+                                                "regex": "^:\\s*any$"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "regex": "^:\\s*(ReadonlyURLSearchParams|URLSearchParams)\\b"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "binds-searchParams": {
+              "kind": "@fn",
+              "any": [
+                {
+                  "has": {
+                    "field": "parameter",
+                    "regex": "^searchParams$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "parameters",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "identifier"
+                        },
+                        {
+                          "kind": "shorthand_property_identifier_pattern"
+                        }
+                      ],
+                      "regex": "^searchParams$"
+                    }
+                  }
+                }
+              ]
+            },
+            "plain-searchParams": {
+              "kind": "@fn",
+              "has": {
+                "field": "parameters",
+                "has": {
+                  "any": [
+                    {
+                      "kind": "required_parameter"
+                    },
+                    {
+                      "kind": "optional_parameter"
+                    }
+                  ],
+                  "all": [
+                    {
+                      "has": {
+                        "field": "pattern",
+                        "kind": "identifier",
+                        "regex": "^searchParams$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "type",
+                        "any": [
+                          {
+                            "regex": "^:\\s*Awaited\\s*<"
+                          },
+                          {
+                            "regex": "^:\\s*(\\{|Record\\b)",
+                            "not": {
+                              "any": [
+                                {
+                                  "regex": "\\b(Promise|params|searchParams)\\b"
+                                },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "property_signature",
+                                          "has": {
+                                            "field": "name",
+                                            "regex": "^(params|searchParams)$"
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "regex": "Promise"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "required_parameter",
+                                          "has": {
+                                            "field": "pattern",
+                                            "kind": "object_pattern",
+                                            "has": {
+                                              "stopBy": "end",
+                                              "kind": "shorthand_property_identifier_pattern",
+                                              "regex": "^(params|searchParams)$"
+                                            }
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "not": {
+                                                "regex": "^:\\s*any$"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "regex": "^:\\s*(ReadonlyURLSearchParams|URLSearchParams)\\b"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
             }
           },
           "rule": {
@@ -55,9 +295,14 @@
                         "stopBy": "end",
                         "kind": "statement_block",
                         "has": {
-                          "stopBy": { "kind": "statement_block" },
+                          "stopBy": {
+                            "kind": "statement_block"
+                          },
                           "kind": "variable_declarator",
-                          "has": { "field": "name", "regex": "^params$" }
+                          "has": {
+                            "field": "name",
+                            "regex": "^params$"
+                          }
                         }
                       }
                     }
@@ -67,6 +312,16 @@
                       "inside": {
                         "stopBy": "end",
                         "matches": "image-metadata"
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-params"
+                        },
+                        "matches": "plain-params"
                       }
                     }
                   }
@@ -88,9 +343,14 @@
                         "stopBy": "end",
                         "kind": "statement_block",
                         "has": {
-                          "stopBy": { "kind": "statement_block" },
+                          "stopBy": {
+                            "kind": "statement_block"
+                          },
                           "kind": "variable_declarator",
-                          "has": { "field": "name", "regex": "^searchParams$" }
+                          "has": {
+                            "field": "name",
+                            "regex": "^searchParams$"
+                          }
                         }
                       }
                     }
@@ -100,6 +360,16 @@
                       "inside": {
                         "stopBy": "end",
                         "matches": "image-metadata"
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-searchParams"
+                        },
+                        "matches": "plain-searchParams"
                       }
                     }
                   }
@@ -121,9 +391,14 @@
                         "stopBy": "end",
                         "kind": "statement_block",
                         "has": {
-                          "stopBy": { "kind": "statement_block" },
+                          "stopBy": {
+                            "kind": "statement_block"
+                          },
                           "kind": "variable_declarator",
-                          "has": { "field": "name", "regex": "^params$" }
+                          "has": {
+                            "field": "name",
+                            "regex": "^params$"
+                          }
                         }
                       }
                     }
@@ -133,6 +408,16 @@
                       "inside": {
                         "stopBy": "end",
                         "matches": "image-metadata"
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-params"
+                        },
+                        "matches": "plain-params"
                       }
                     }
                   }
@@ -154,9 +439,14 @@
                         "stopBy": "end",
                         "kind": "statement_block",
                         "has": {
-                          "stopBy": { "kind": "statement_block" },
+                          "stopBy": {
+                            "kind": "statement_block"
+                          },
                           "kind": "variable_declarator",
-                          "has": { "field": "name", "regex": "^searchParams$" }
+                          "has": {
+                            "field": "name",
+                            "regex": "^searchParams$"
+                          }
                         }
                       }
                     }
@@ -166,6 +456,16 @@
                       "inside": {
                         "stopBy": "end",
                         "matches": "image-metadata"
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-searchParams"
+                        },
+                        "matches": "plain-searchParams"
                       }
                     }
                   }
@@ -198,6 +498,246 @@
                   }
                 }
               ]
+            },
+            "binds-params": {
+              "kind": "@fn",
+              "any": [
+                {
+                  "has": {
+                    "field": "parameter",
+                    "regex": "^params$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "parameters",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "identifier"
+                        },
+                        {
+                          "kind": "shorthand_property_identifier_pattern"
+                        }
+                      ],
+                      "regex": "^params$"
+                    }
+                  }
+                }
+              ]
+            },
+            "plain-params": {
+              "kind": "@fn",
+              "has": {
+                "field": "parameters",
+                "has": {
+                  "any": [
+                    {
+                      "kind": "required_parameter"
+                    },
+                    {
+                      "kind": "optional_parameter"
+                    }
+                  ],
+                  "all": [
+                    {
+                      "has": {
+                        "field": "pattern",
+                        "kind": "identifier",
+                        "regex": "^params$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "type",
+                        "any": [
+                          {
+                            "regex": "^:\\s*Awaited\\s*<"
+                          },
+                          {
+                            "regex": "^:\\s*(\\{|Record\\b)",
+                            "not": {
+                              "any": [
+                                {
+                                  "regex": "\\b(Promise|params|searchParams)\\b"
+                                },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "property_signature",
+                                          "has": {
+                                            "field": "name",
+                                            "regex": "^(params|searchParams)$"
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "regex": "Promise"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "required_parameter",
+                                          "has": {
+                                            "field": "pattern",
+                                            "kind": "object_pattern",
+                                            "has": {
+                                              "stopBy": "end",
+                                              "kind": "shorthand_property_identifier_pattern",
+                                              "regex": "^(params|searchParams)$"
+                                            }
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "not": {
+                                                "regex": "^:\\s*any$"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "regex": "^:\\s*(ReadonlyURLSearchParams|URLSearchParams)\\b"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "binds-searchParams": {
+              "kind": "@fn",
+              "any": [
+                {
+                  "has": {
+                    "field": "parameter",
+                    "regex": "^searchParams$"
+                  }
+                },
+                {
+                  "has": {
+                    "field": "parameters",
+                    "has": {
+                      "stopBy": "end",
+                      "any": [
+                        {
+                          "kind": "identifier"
+                        },
+                        {
+                          "kind": "shorthand_property_identifier_pattern"
+                        }
+                      ],
+                      "regex": "^searchParams$"
+                    }
+                  }
+                }
+              ]
+            },
+            "plain-searchParams": {
+              "kind": "@fn",
+              "has": {
+                "field": "parameters",
+                "has": {
+                  "any": [
+                    {
+                      "kind": "required_parameter"
+                    },
+                    {
+                      "kind": "optional_parameter"
+                    }
+                  ],
+                  "all": [
+                    {
+                      "has": {
+                        "field": "pattern",
+                        "kind": "identifier",
+                        "regex": "^searchParams$"
+                      }
+                    },
+                    {
+                      "has": {
+                        "field": "type",
+                        "any": [
+                          {
+                            "regex": "^:\\s*Awaited\\s*<"
+                          },
+                          {
+                            "regex": "^:\\s*(\\{|Record\\b)",
+                            "not": {
+                              "any": [
+                                {
+                                  "regex": "\\b(Promise|params|searchParams)\\b"
+                                },
+                                {
+                                  "inside": {
+                                    "stopBy": "end",
+                                    "kind": "program",
+                                    "has": {
+                                      "stopBy": "end",
+                                      "any": [
+                                        {
+                                          "kind": "property_signature",
+                                          "has": {
+                                            "field": "name",
+                                            "regex": "^(params|searchParams)$"
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "regex": "Promise"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "kind": "required_parameter",
+                                          "has": {
+                                            "field": "pattern",
+                                            "kind": "object_pattern",
+                                            "has": {
+                                              "stopBy": "end",
+                                              "kind": "shorthand_property_identifier_pattern",
+                                              "regex": "^(params|searchParams)$"
+                                            }
+                                          },
+                                          "not": {
+                                            "has": {
+                                              "field": "type",
+                                              "not": {
+                                                "regex": "^:\\s*any$"
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "regex": "^:\\s*(ReadonlyURLSearchParams|URLSearchParams)\\b"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
             }
           },
           "rule": {
@@ -222,9 +762,14 @@
                         "stopBy": "end",
                         "kind": "statement_block",
                         "has": {
-                          "stopBy": { "kind": "statement_block" },
+                          "stopBy": {
+                            "kind": "statement_block"
+                          },
                           "kind": "variable_declarator",
-                          "has": { "field": "name", "regex": "^params$" }
+                          "has": {
+                            "field": "name",
+                            "regex": "^params$"
+                          }
                         }
                       }
                     }
@@ -234,6 +779,16 @@
                       "inside": {
                         "stopBy": "end",
                         "matches": "image-metadata"
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-params"
+                        },
+                        "matches": "plain-params"
                       }
                     }
                   }
@@ -259,9 +814,14 @@
                         "stopBy": "end",
                         "kind": "statement_block",
                         "has": {
-                          "stopBy": { "kind": "statement_block" },
+                          "stopBy": {
+                            "kind": "statement_block"
+                          },
                           "kind": "variable_declarator",
-                          "has": { "field": "name", "regex": "^searchParams$" }
+                          "has": {
+                            "field": "name",
+                            "regex": "^searchParams$"
+                          }
                         }
                       }
                     }
@@ -271,6 +831,16 @@
                       "inside": {
                         "stopBy": "end",
                         "matches": "image-metadata"
+                      }
+                    }
+                  },
+                  {
+                    "not": {
+                      "inside": {
+                        "stopBy": {
+                          "matches": "binds-searchParams"
+                        },
+                        "matches": "plain-searchParams"
                       }
                     }
                   }
@@ -324,8 +894,12 @@
                 "inside": {
                   "stopBy": "end",
                   "any": [
-                    { "kind": "required_parameter" },
-                    { "kind": "optional_parameter" }
+                    {
+                      "kind": "required_parameter"
+                    },
+                    {
+                      "kind": "optional_parameter"
+                    }
                   ]
                 }
               },

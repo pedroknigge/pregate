@@ -1,0 +1,10 @@
+
+// Accepts -----BEGIN RSA PRIVATE KEY----- and returns the bare base64.
+export function body(pem: string): string {
+  return pem.replace("-----BEGIN RSA PRIVATE KEY-----", "").replace("-----END RSA PRIVATE KEY-----", "");
+}
+export const wrap = (value: string) => `-----BEGIN EC PRIVATE KEY-----\n${value}\n-----END EC PRIVATE KEY-----`;
+export const hint = "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA...";
+export const cert = `-----BEGIN CERTIFICATE-----
+MIIBfakefakefakefakefakefakefakefakefakefakefakefakefakefakefake
+-----END CERTIFICATE-----`;

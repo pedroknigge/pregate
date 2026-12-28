@@ -1,0 +1,8 @@
+import { initTRPC } from "@trpc/server";
+import { expect, test } from "vitest";
+
+test("wraps an unknown error", async () => {
+  const t = initTRPC.create();
+  const router = t.router({ fail: t.procedure.query(() => { throw new Error("raw"); }) });
+  await expect(router.createCaller({}).fail()).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+});

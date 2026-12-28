@@ -1,0 +1,21 @@
+diff --git a/types/staticTypes.d.ts b/types/staticTypes.d.ts
+index 0d8b6ff92ef569ef0981fb2b29fe6d215d85403b..3d9152669f39272b3c1498b346b6a9514c6ae267 100644
+--- a/types/staticTypes.d.ts
++++ b/types/staticTypes.d.ts
+@@ -36,13 +36,13 @@ export interface TypesMap {
+   [key: string]: NodeType
+ }
+ 
+-export type FieldNames<N extends NodeType> = N extends { fields: infer F } ? keyof F
++export type FieldNames<N> = N extends { fields: infer F } ? keyof F
+   : string
+ 
+ export type ExtractField<
+-  N extends NodeType,
++  N,
+   F extends FieldNames<N>,
+-> = N['fields'] extends Record<F, NodeFieldInfo> ? N['fields'][F]
++> = [N] extends [{ fields: infer I extends Record<F, NodeFieldInfo> }] ? I[F]
+   : NodeFieldInfo
+ 
+ // in case of empty types array, return string as fallback

@@ -46,6 +46,14 @@ export function absoluteLocation(path: unknown): path is string {
   return typeof path === "string" && (/^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path));
 }
 
+// The files a refused edit names. A path spelled in another way (`..`, a doubled slash, relative) is
+// not judged, but it must not be a way around a protected file.
+export function namedFiles(cwd: unknown, paths: unknown[]): { files?: string[] } {
+  const files = paths.filter((path) => typeof path === "string" && path !== "" && !path.includes("\0"))
+    .flatMap((path) => absoluteLocation(path) ? [path] : absoluteLocation(cwd) ? [`${cwd}/${path as string}`] : []);
+  return files.length === 0 ? {} : { files };
+}
+
 function json(o: object): string {
   return `${JSON.stringify(o)}\n`;
 }

@@ -1,0 +1,9 @@
+import { cache } from "react";
+import { initTRPC } from "@trpc/server";
+
+export const createTRPCContext = cache(async () => ({ user: null as string | null }));
+const t = initTRPC.context<typeof createTRPCContext>().create();
+export const authed = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.user) throw new Error("UNAUTHORIZED");
+  return next();
+});

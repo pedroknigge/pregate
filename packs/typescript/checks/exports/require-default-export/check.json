@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../../schema/check.v1.json",
   "id": "typescript/exports/require-default-export",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "area": "exports",
   "cardinality": "singleton",
   "dimension": "modules.default-export",
@@ -37,6 +37,12 @@
             "**/app/**/page.tsx",
             "**/app/**/layout.ts",
             "**/app/**/layout.tsx"
+          ],
+          "ignores": [
+            "**/*.{test,spec}.*",
+            "**/*.d.ts",
+            "**/__tests__/**",
+            "**/{test,tests,e2e,playwright}/**/{app,pages}/**"
           ]
         }
       ]
