@@ -24,6 +24,7 @@ Patch release that turns a correction into a rule from the `/pregate` skill, and
 
 - **A project obligation is no longer counted as a check.** `pregate pack list` and `pack show`, the guide, `docs/packs.md` and the pack pages give two numbers. In `pack list --json`, `checks` counts static checks only and the new `obligations` counts the rest.
 - **`PS-COMMENT-001` no longer exempts a comment because it has the word "workaround".**
+- **The trial with real agent sessions ran again.** 48 sessions, 232 decisions and no denial, against 17 denials with 0.0.7. It shows a low cost on small tasks, and no benefit: neither arm left a new finding.
 
 ## [0.0.36] - 2026-12-27
 
