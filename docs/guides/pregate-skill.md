@@ -1,9 +1,9 @@
 # Use the pregate skill
 
 The `/pregate` skill is the agent's companion guide to PREGATE. It is one page.
-It says what blocks locally and covers six requests: set a project up, see what
-is on, check the work, understand a finding, change the rules, and update or
-switch off. Hooks run the gate. Loading the skill grants no consent and changes
+It says what blocks locally and covers seven requests: set a project up, see what
+is on, check the work, understand a finding, turn a correction into a rule, change
+the rules, and update or switch off. Hooks run the gate. Loading the skill grants no consent and changes
 no contract. The skill does not hold the command list: every command is in
 `pregate --help --all` and the [command reference](../CLI.md).
 
@@ -31,6 +31,7 @@ Grok has no supported SessionStart context channel; explicitly load `/pregate`.
 | “What is on here?” | Run `pregate status` and relay its three lines: the state, what needs attention, and the next step. `status --verbose` and `doctor --verbose` have the detail. |
 | “Check my work” | Run `pregate check` for the changed files, or `pregate check --all` for every file. CI runs the same command. |
 | “Why did this rule fire?” | Run `pregate explain <rule>` before it argues with the rule or changes code for it. |
+| “No, never do it that way” | Fix the code, then offer the rule once. If you agree, it runs `pregate rules add "<sentence>" --fail '<rejected code>' --pass '<corrected code>'`, which prepares a review and changes nothing. You apply it with `pregate approve --yes`. The rule informs in advisor mode and blocks where the project enforces it. For a complete instruction file it runs `pregate compile <file>`. See [turn a correction into a rule](../features/rule-drafting.md). |
 | “Change the rules” | Describe the change to you: switch a rule off, exclude a folder, make a rule block. The agent does not edit `.pregate/preset.json`. You edit the preset, or run `pregate guide --preview` and apply it with `pregate approve --yes`. A looser contract is reviewed in the pull request, where `pregate check --ratchet` in CI holds it. |
 | “Update it” or “Switch it off” | You run `pregate update`. Projects need nothing after it. You run `pregate disable` for one checkout, or `pregate disable --project` for every checkout. |
 | “This finding is wrong” | Say which rule, which file and why it does not apply. `pregate dispute --last --rule <id>` prepares a local regression case. With your agreement, `pregate issue draft --last` prepares a report without source code. You read the latest draft with `pregate issue show` and send it with `pregate issue submit`. |

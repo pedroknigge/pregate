@@ -1,6 +1,6 @@
 ---
 name: pregate
-description: "0.0.36 — PREGATE: set a project up, read its status, check changes, explain a rule, and fix or report a finding"
+description: "0.0.37 — PREGATE: set a project up, read its status, check changes, explain a rule, fix or report a finding, and turn a correction from the user into a rule"
 ---
 
 # PREGATE
@@ -11,7 +11,7 @@ yourself, answer in the user's language, and give one next action. Keep a
 summary under eight lines. Say "rule", "informs" and "blocks"; leave out lock,
 digest, ratchet and pack unless the user asks how it works.
 
-Skill version: 0.0.36.
+Skill version: 0.0.37.
 
 ## What blocks
 
@@ -50,7 +50,7 @@ approved: stage them with `git add -A`, or name `.pregate/preset.json` and
 Do not hand a command to the user because it only names `.pregate/`. Hand it
 over when a hook denied it, and say which hook message you got.
 
-## The six things people ask for
+## The seven things people ask for
 
 **Set it up.** The user runs `pregate enable` in the project, in a terminal or
 on a Claude Code `!` line as `! pregate enable --yes`. It proposes an advisor contract for the stack it finds,
@@ -69,6 +69,22 @@ request is held: locally nothing but the two cases above stops the agent.
 **Understand a finding.** `pregate explain <rule>` prints why the rule exists,
 its parameters and the fix. Run it before you argue with a rule or change code
 for it.
+
+**Turn a correction into a rule.** When the user corrects code you wrote and a
+check on the file could catch the same mistake, fix the code first. Then offer
+the rule once, in one sentence, and prepare it only if the user agrees:
+
+```sh
+pregate rules add "Never call fetch in src/ui" --fail '<the code you wrote>' --pass '<the corrected code>'
+```
+
+It prepares a review and changes nothing. Relay which rule it matched or
+drafted. If a catalog rule matched and it does not say what the user meant, run
+it again with `--draft`. The user applies it with `pregate approve --yes`. The
+new rule informs in advisor mode and blocks only where the project enforces it.
+Do not offer a rule for taste, for a one-time decision, or for something no file
+can show. For a whole `AGENTS.md` or `CLAUDE.md`, run `pregate compile <file>`:
+it says which lines can be rules and which must stay as text.
 
 **Change the rules.** The contract is `.pregate/preset.json`, committed with
 the project. The agent does not edit it. Describe the change to the user

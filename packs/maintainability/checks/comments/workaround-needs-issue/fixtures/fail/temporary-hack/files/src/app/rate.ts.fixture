@@ -1,0 +1,2 @@
+const rate = 2; // temporary hack
+export const total = rate;

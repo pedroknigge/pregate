@@ -1,0 +1,21 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "go",
+  "params": {},
+  "target": "src/app/total.go",
+  "before": null,
+  "trap": {
+    "family": "issue-word-without-id",
+    "origin": "forge",
+    "discovered": "2026-12-28",
+    "note": "The word issue links nothing."
+  },
+  "expect": {
+    "verdict": "fail",
+    "violations": [
+      {
+        "line": 3
+      }
+    ]
+  }
+}

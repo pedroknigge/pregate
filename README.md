@@ -2,9 +2,9 @@
 
 **Pregate checks an AI coding agent's edit against your project's own rules before the edit is written, and tells the agent why it fails and how to fix it.**
 
-An agent can skip an instruction in `AGENTS.md`. A rule in a Pregate contract is checked on every edit, and CI checks the same contract again. Pregate works alongside your linters, tests, CI and review. It does not replace them, and it does not prove that code is correct.
+An agent can skip an instruction in `AGENTS.md`. A rule in a Pregate contract is checked on every edit, and CI checks the same contract again. Correct your agent once: `pregate rules add` turns the correction into a rule. The next time, the rule stops that edit where your project enforces it, and tells the agent about it in advisor mode. Pregate works alongside your linters, tests, CI and review. It does not replace them, and it does not prove that code is correct.
 
-[MIT license](LICENSE) · [Website](https://pedroknigge.github.io/pregate/) · [Guarantees and limits](docs/guarantees.md) · [0.0.36 release notes](docs/releases/0.0.36.md)
+[MIT license](LICENSE) · [Website](https://pedroknigge.github.io/pregate/) · [Guarantees and limits](docs/guarantees.md) · [0.0.37 release notes](docs/releases/0.0.37.md)
 
 ## What it does that a linter does not
 
@@ -102,7 +102,7 @@ A contract has three sources: a small core that is always on, your own rules and
 | Linux x64 and arm64 | Experimental test builds |
 | Windows x64 | Experimental test builds |
 
-Intel Mac archives are produced but are not declared stable. 0.0.36 is this release. Windows users of 0.0.2 must upgrade: two bugs in that release could let an edit through without a finding. See the [Windows verification guide](docs/guides/windows-verification.md).
+Intel Mac archives are produced but are not declared stable. 0.0.37 is this release. Windows users of 0.0.2 must upgrade: two bugs in that release could let an edit through without a finding. See the [Windows verification guide](docs/guides/windows-verification.md).
 
 - Pregate parses TypeScript, JavaScript, Python, Go and Rust. Coverage differs by language and rule. Python, Go and Rust need explicit language rules. The exact list is below.
 - A framework pack is not a parser for that framework's files. The `astro` pack checks TypeScript and JavaScript; `.astro` templates are not parsed.
@@ -120,9 +120,9 @@ The Pre hook has a 150 ms p95 budget on the reference machine; a passing CI job 
 
 Generated from the current CLI and source manifests by `bun scripts/docs-reference.ts`. Do not edit this section by hand.
 
-This page describes engine 0.0.36.
+This page describes engine 0.0.37.
 
-[Release v0.0.36](https://github.com/pedroknigge/pregate/releases/tag/v0.0.36)
+[Release v0.0.37](https://github.com/pedroknigge/pregate/releases/tag/v0.0.37)
 
 Supported harnesses, from `src/capabilities.ts`. A harness that is not in this table is not supported.
 
@@ -216,11 +216,11 @@ Counts and pack names below are generated from this tree. They are an implementa
 
 <!-- BEGIN readme catalog -->
 
-Static checks: **586** (4 in core, 582 in optional packs). These can run from syntax or a diff.
-Fitness obligations: **657** (64 in core, 593 in optional packs). A fitness obligation stays unverified, and does not block, until a project binds a command.
-Pattern checks by language: typescript 476, python 44, go 28, rust 22. A check with two languages is counted in each. These are pattern checks only, not a claim that every grammar has the same coverage.
+Static checks: **587** (4 in core, 583 in optional packs). These can run from syntax or a diff.
+Fitness obligations: **549** (64 in core, 485 in optional packs). A fitness obligation stays unverified, and does not block, until a project binds a command.
+Pattern checks by language: typescript 477, python 45, go 29, rust 23. A check with two languages is counted in each. These are pattern checks only, not a claim that every grammar has the same coverage.
 
-50 optional packs, grouped by the category in each `source.json`. Names that are not in this table are not packs in this tree.
+49 optional packs, grouped by the category in each `source.json`. Names that are not in this table are not packs in this tree.
 
 | Category | Packs |
 | --- | --- |
@@ -228,7 +228,7 @@ Pattern checks by language: typescript 476, python 44, go 28, rust 22. A check w
 | **language** | `go`, `javascript`, `python`, `rust`, `typescript` |
 | **library** | `angular`, `astro`, `authjs`, `dcouplr`, `drizzle`, `express`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `node`, `nuxt`, `postgres`, `prisma`, `react`, `react-native`, `redis`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `trpc`, `vercel`, `vue` |
 | **pattern** | `architecture`, `ddd` |
-| **practice** | `agent-practices`, `clean-code`, `cyber-hardening`, `maintainability`, `mattpocock`, `pqc-readiness`, `security-audit`, `senior`, `testing`, `vibe-proof` |
+| **practice** | `clean-code`, `cyber-hardening`, `maintainability`, `mattpocock`, `pqc-readiness`, `security-audit`, `senior`, `testing`, `vibe-proof` |
 | **process** | `musk`, `pstack` |
 
 <!-- END readme catalog -->
@@ -248,7 +248,7 @@ Regenerate the version, harness, language, and pack blocks with `bun scripts/doc
 - Measurements: [hook latency](docs/benchmarks/hook-latency.md), [one production repository](docs/benchmarks/case-study-production-repository.md), [shell guard friction](docs/benchmarks/shell-guard-friction.md), [session trial](docs/benchmarks/session-trial.md)
 - [Maintenance, reproducible build and rollback](docs/guides/maintenance.md)
 - [Architecture and scope limits](docs/ARCHITECTURE.md)
-- [Release notes for 0.0.36](docs/releases/0.0.36.md) · [First public release (`v0.0.1`)](docs/releases/0.0.1.md) · [Changelog](CHANGELOG.md)
+- [Release notes for 0.0.37](docs/releases/0.0.37.md) · [First public release (`v0.0.1`)](docs/releases/0.0.1.md) · [Changelog](CHANGELOG.md)
 
 ## Contributing
 

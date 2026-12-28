@@ -1,16 +1,15 @@
 # pstack
 
-Bounded syntax checks and optional project-evidence obligations for pstack principles
-and workflows. `any`, enums, non-null assertions, exhaustive switches and
+Bounded syntax checks for pstack principles. `any`, enums, non-null assertions, exhaustive switches and
 `console.log` stay in the typescript and vibe-proof packs. Process and design
-requirements need reviewed task/project assertions; a syntax tree cannot prove them.
+requirements are guidance; a syntax tree cannot prove them.
 
 The joint conversation review
 connects verification, deterministic tooling and recurring failures to PREGATE's
 actual update/onboarding paths. The [domain-language guide](../../docs/guides/domain-language.md)
 shows a runnable typed command vocabulary and how to combine this pack with
 project assertions and the optional mattpocock testing/design slices. These are
-workflow and project-design aids; the pack's 97 check contracts are unchanged.
+workflow and project-design aids.
 
 ## User control
 
@@ -46,18 +45,14 @@ Ready-made combinations live in `packs/presets/`.
 - `pstack/reader-load` — PS-LET-001, PS-COMMENT-001, PS-COMMENTED-001
 - `pstack/proof` — PS-WEAK-001, PS-EXPECT-001, PS-AAA-001
 - `pstack/effects` — PS-IDEM-001
-- `pstack/principles` — 23 evidence obligations, `PS-01`–`PS-23`.
-- `pstack/operations` — 24 evidence obligations, `PS-24`–`PS-47`.
-- `pstack/playbooks` — 23 evidence obligations, `PS-48`–`PS-70`.
-- `pstack/workspace` — 16 evidence obligations covering the source's grouped entries `PS-71`–`PS-113`.
 
-The full 113-entry source catalog is in [INVARIANTS.md](INVARIANTS.md).
-Its 86 authored clauses become 86 optional `fitness` obligations. For example,
-source entries 71–74 share `PS-71-74`; one assertion must cover that whole clause.
-No missing individual text is invented. Unbound obligations stay unverified;
-adopted enforcing assertions require current passing evidence. Selecting a workflow
-rule does not invoke its skill. See [adoption and evidence](../../docs/guides/source-invariants.md)
-and the semantic limits in [BACKLOG.md](BACKLOG.md).
+The 113 principles, playbooks and workflow rules of the source are guidance, not
+rules: read them in [INVARIANTS.md](INVARIANTS.md). Until 0.0.36 they were 86
+project obligations that checked nothing until a project bound a command. They
+left the catalog in 0.0.37. A preset that still names `pstack/principles`,
+`pstack/operations`, `pstack/playbooks` or `pstack/workspace` does not compile:
+delete those names and any `pstack/PS-<number>` override.
+[BACKLOG.md](BACKLOG.md) has the semantic limits.
 
 <!-- BEGIN generated reference -->
 
@@ -65,9 +60,9 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **process**. Version: `1.2.1`. 97 distinct check IDs.
+Category: **process**. Version: `2.0.0`. 11 static checks.
 
-Methodologies: `pstack/boundaries` (preview), `pstack/effects` (preview), `pstack/operations` (preview), `pstack/playbooks` (preview), `pstack/principles` (preview), `pstack/proof` (preview), `pstack/reader-load` (preview), `pstack/workspace` (preview).
+Methodologies: `pstack/boundaries` (preview), `pstack/effects` (preview), `pstack/proof` (preview), `pstack/reader-load` (preview).
 
 Run `pregate pack show --library pstack --json` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.
 <!-- END generated reference -->

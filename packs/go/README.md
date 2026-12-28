@@ -20,7 +20,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **language**. Version: `1.2.0`. 10 distinct check IDs.
+Category: **language**. Version: `1.2.0`. 10 static checks.
 
 Methodologies: `go/architecture` (complete), `go/effects` (complete), `go/quality` (complete).
 

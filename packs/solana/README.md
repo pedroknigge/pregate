@@ -61,7 +61,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.2.0`. 12 distinct check IDs.
+Category: **library**. Version: `1.2.0`. 12 static checks.
 
 Methodologies: `solana/key-custody` (preview), `solana/kit-client` (preview), `solana/pda-safety` (preview), `solana/rpc-env` (preview), `solana/tx-safety` (preview).
 

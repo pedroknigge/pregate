@@ -50,7 +50,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **practice**. Version: `1.1.0`. 17 distinct check IDs.
+Category: **practice**. Version: `1.1.0`. 17 static checks.
 
 Methodologies: `vibe-proof/hygiene` (preview), `vibe-proof/secrets` (preview), `vibe-proof/transport` (preview).
 

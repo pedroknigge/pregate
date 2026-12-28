@@ -12,7 +12,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **practice**. Version: `1.2.2`. 4 distinct check IDs.
+Category: **practice**. Version: `1.2.2`. 4 static checks.
 
 Methodologies: `testing/tdd` (preview).
 

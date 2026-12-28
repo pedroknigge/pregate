@@ -13,9 +13,9 @@ interface Reference {
 interface Entry {
   id: string;
   text: string;
-  source: { path: string; line: number; grouped: boolean };
+  source: { path: string; line: number };
   references: Reference[];
-  status: "existing-slice" | "candidate" | "workflow";
+  status: "existing-slice" | "candidate";
   evidence?: { alias: string; check: string; kind: "project-fitness"; exists: boolean };
 }
 
@@ -50,32 +50,13 @@ for (const [index, line] of lines(maintenancePath).entries()) {
   entries.push({
     id: match[1]!,
     text: match[3]!,
-    source: { path: maintenancePath, line: index + 1, grouped: false },
+    source: { path: maintenancePath, line: index + 1 },
     references: refs,
     status: refs.some((ref) => ref.exists) ? "existing-slice" : "candidate",
   });
 }
 
-const pstackPath = "packs/pstack/INVARIANTS.md";
-for (const [index, line] of lines(pstackPath).entries()) {
-  const match = /^(\d{1,3})(?:[–-](\d{1,3}))?\.\s+(.+)$/.exec(line);
-  if (!match) continue;
-  const first = Number(match[1]);
-  const last = Number(match[2] ?? match[1]);
-  if (first < 1 || last > 113 || first > last) throw new Error(`Unexpected PS range on line ${index + 1}`);
-  const refs = references(line);
-  for (let number = first; number <= last; number++) {
-    entries.push({
-      id: `PS-${String(number).padStart(2, "0")}`,
-      text: match[3]!,
-      source: { path: pstackPath, line: index + 1, grouped: first !== last },
-      references: refs,
-      status: number > 23 ? "workflow" : refs.some((ref) => ref.exists) ? "existing-slice" : "candidate",
-    });
-  }
-}
-
-for (const [prefix, count] of [["FH", 100], ["SE", 100], ["PS", 113]] as const) {
+for (const [prefix, count] of [["FH", 100], ["SE", 100]] as const) {
   const actual = entries.filter((entry) => entry.id.startsWith(`${prefix}-`));
   if (actual.length !== count || new Set(actual.map((entry) => entry.id)).size !== count)
     throw new Error(`Expected ${count} distinct ${prefix} entries; found ${actual.length}`);
@@ -97,8 +78,8 @@ for (const entry of entries) {
 }
 
 const document = {
-  version: 2,
-  note: "status/references describe existing syntactic slices or workflow provenance, not semantic proof. evidence identifies an optional enforcing project-fitness owner for each complete source clause. The 313 ledger entries map to 286 authored clauses: grouped PS entries share one obligation and require proof of the whole group. Missing project evidence remains unverified.",
+  version: 3,
+  note: "status/references describe existing syntactic slices, not semantic proof. evidence identifies the optional project-fitness owner of each source clause. Missing project evidence remains unverified.",
   entries,
 };
 const serialized = JSON.stringify(document, null, 2) + "\n";
@@ -113,7 +94,6 @@ if (process.argv.includes("--check")) {
 
 const summary = entries.reduce(
   (acc, entry) => ({ ...acc, [entry.status]: acc[entry.status] + 1 }),
-  { "existing-slice": 0, candidate: 0, workflow: 0 },
+  { "existing-slice": 0, candidate: 0 },
 );
-console.log({ total: entries.length, ...summary, grouped: entries.filter((entry) => entry.source.grouped).length,
-  unresolvedClaims: unresolvedClaims.length });
+console.log({ total: entries.length, ...summary, unresolvedClaims: unresolvedClaims.length });

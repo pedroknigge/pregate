@@ -48,7 +48,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.2.0`. 10 distinct check IDs.
+Category: **library**. Version: `1.2.0`. 10 static checks.
 
 Methodologies: `react-native/platform` (preview), `react-native/security` (preview).
 

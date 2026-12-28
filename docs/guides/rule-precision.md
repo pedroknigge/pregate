@@ -37,6 +37,19 @@ Read the result with these limits:
 - **The last changes came after the verdicts.** `SR-BRACE-001` reports one-line guards again, and seed, example and agent tool files became exempt in some rules. The table applies the same verdicts to the final rules. The judged candidate itself had 11.0% and 17.6% removed correct notices in the second test.
 - Each rule has at most 12 removed and 8 kept sites in a sample, so a number for one rule is a rough estimate.
 
+### Blind test of `MAINT-WORK-001`, 0.0.37
+
+The rule reports a comment that admits a workaround or a temporary fix and links no issue. Its words were chosen on 7 repositories. Then the rule was frozen and run on 19 public repositories that its author had not read for this purpose: 246 findings in 30,809 files. A twentieth, `pnpm`, did not finish in the time limit of the scan and is not in the sample.
+
+Codex and Grok judged 101 findings, at most 8 for each repository, from the rule text and the code only. They agreed on 97. No person reviewed the verdicts.
+
+| Judge | Correct | False | Correct, weighted by the findings of each repository |
+| --- | ---: | ---: | ---: |
+| Codex | 76 | 25 | 77.4% |
+| Grok | 74 | 27 | 76.1% |
+
+So about one notice in four is false: most often a comment that only says how something behaves "for now". The rule warns and does not block by default. In the same 19 repositories, `PS-COMMENT-001` gives the same 1,335 findings with and without its former exemption for the word "workaround".
+
 ### Pack status
 
 One bar decides the status. A pack is **validated** when it has at least 6 labeled findings and its sample precision, correct / (correct + false-positive), is at least 70%. A pack with no finding on the corpus, or no label for one, is **unmeasured**.
@@ -116,9 +129,9 @@ After that round `pstack` was 2/6 with default severity `warn`, and no other pac
 <!-- BEGIN measured precision -->
 ## Measured sample precision
 
-This run audited 51 packs on 8 pinned trees (238 source files) and recorded **3052 findings**. Sample precision is shown for 12 labeled packs. Every other pack is unmeasured.
+This run audited 50 packs on 8 pinned trees (238 source files) and recorded **3054 findings**. Sample precision is shown for 12 labeled packs. Every other pack is unmeasured.
 
-The 0.0.36 engine, core 0.0.1.
+The 0.0.37 engine, core 0.0.1.
 
 Labeled sample: 106 true-positive, 0 false-positive, 1 uncertain. Packs that do not appear in that sample are unmeasured.
 
@@ -163,7 +176,7 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 | Pack | Findings | Labeled | Correct | False positives | Uncertain | Sample precision | Status | Labeled by |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
 | senior | 2381 | 11 | 11 | 0 | 0 | 11/11 | validated | maintainer 4, agent 7 |
-| maintainability | 175 | 10 | 10 | 0 | 0 | 10/10 | validated | agent 10 |
+| maintainability | 177 | 10 | 10 | 0 | 0 | 10/10 | validated | agent 10 |
 | node | 130 | 11 | 11 | 0 | 0 | 11/11 | validated | agent 11 |
 | go | 101 | 16 | 16 | 0 | 0 | 16/16 | validated | agent 16 |
 | clean-code | 86 | 6 | 6 | 0 | 0 | 6/6 | validated | maintainer 4, agent 2 |
@@ -175,7 +188,6 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 | mattpocock | 12 | 12 | 11 | 0 | 1 | 11/11 | validated | agent 12 |
 | javascript | 6 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | python | 3 | 3 | 3 | 0 | 0 | 3/3 | not validated: fewer than 6 labels | agent 3 |
-| agent-practices | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | angular | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | astro | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
 | authjs | 0 | 0 | 0 | 0 | 0 | unmeasured | unmeasured | - |
@@ -218,7 +230,7 @@ A fraction is correct labels over correct plus false-positive labels, in the lab
 
 Packs with findings and no matching label: `javascript` (6).
 
-Packs with no finding on this corpus, so there is nothing to label (38): `agent-practices`, `angular`, `astro`, `authjs`, `consumer-saas`, `core`, `cyber-hardening`, `dcouplr`, `ddd`, `design-invariants`, `drizzle`, `enterprise-ready`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `nuxt`, `postgres`, `pqc-readiness`, `prisma`, `react`, `react-native`, `redis`, `rust`, `security-audit`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `testing`, `trpc`, `vercel`, `vibe-proof`, `vue`. A zero here is not evidence that those rules are precise.
+Packs with no finding on this corpus, so there is nothing to label (37): `angular`, `astro`, `authjs`, `consumer-saas`, `core`, `cyber-hardening`, `dcouplr`, `ddd`, `design-invariants`, `drizzle`, `enterprise-ready`, `firebase`, `hono`, `mongodb`, `nestjs`, `next-website`, `nextjs`, `nuxt`, `postgres`, `pqc-readiness`, `prisma`, `react`, `react-native`, `redis`, `rust`, `security-audit`, `solana`, `supabase`, `svelte`, `sveltekit`, `tailwind`, `tanstack-query`, `testing`, `trpc`, `vercel`, `vibe-proof`, `vue`. A zero here is not evidence that those rules are precise.
 
 ## Maintainer-labeled sample
 
@@ -498,6 +510,7 @@ bun scripts/bench-audit-repos.ts --precision \
   --out bench/precision-report.json \
   --markdown bench/precision.md
 ```
+
 <!-- END measured precision -->
 
 ## Hook latency

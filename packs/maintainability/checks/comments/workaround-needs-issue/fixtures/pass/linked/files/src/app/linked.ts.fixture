@@ -1,0 +1,9 @@
+// Workaround for https://bugs.webkit.org/show_bug.cgi?id=1
+export const a = 1;
+
+// Skip the tax for now, see CORE-12.
+export const b = 1;
+
+// Workaround for a race in the driver.
+// Tracked in #42.
+export const c = 1;

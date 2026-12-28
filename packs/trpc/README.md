@@ -45,7 +45,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.3.0`. 13 distinct check IDs.
+Category: **library**. Version: `1.3.0`. 13 static checks.
 
 Methodologies: `trpc/client` (preview), `trpc/router` (preview).
 

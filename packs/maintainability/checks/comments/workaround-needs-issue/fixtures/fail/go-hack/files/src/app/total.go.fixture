@@ -1,0 +1,4 @@
+package app
+
+// Quick fix so that the build passes.
+const Total = 1

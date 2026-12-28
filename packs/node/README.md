@@ -85,7 +85,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **library**. Version: `1.5.0`. 32 distinct check IDs.
+Category: **library**. Version: `1.5.0`. 28 static checks and 4 project obligations.
 
 Methodologies: `node/internals` (complete), `node/operations` (preview), `node/runtime` (complete), `node/security` (complete).
 

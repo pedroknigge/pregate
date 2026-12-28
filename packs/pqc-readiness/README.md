@@ -71,7 +71,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **practice**. Version: `1.0.0`. 16 distinct check IDs.
+Category: **practice**. Version: `1.0.0`. 11 static checks and 5 project obligations.
 
 Methodologies: `pqc-readiness/ir8547-transition` (preview), `pqc-readiness/quantum-inventory` (preview), `pqc-readiness/strict-pqc` (preview).
 

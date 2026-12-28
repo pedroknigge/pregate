@@ -16,7 +16,7 @@ import type { Lock, Preset, Violation } from "../src/types.ts";
 beforeAll(grammars);
 
 const PACKS = [
-  "agent-practices", "angular", "architecture", "astro", "authjs", "clean-code", "dcouplr", "ddd", "drizzle", "express", "firebase", "hono", "javascript",
+  "angular", "architecture", "astro", "authjs", "clean-code", "dcouplr", "ddd", "drizzle", "express", "firebase", "hono", "javascript",
   "maintainability", "mattpocock", "mongodb", "musk", "nestjs", "nextjs", "node", "nuxt",
   "postgres", "prisma", "pstack", "react-native", "react", "redis", "senior",
   "solana", "supabase", "svelte", "sveltekit", "tailwind", "tanstack-query", "trpc", "typescript",
@@ -62,16 +62,16 @@ test.each(PACKS)("library %s: every real pass/fail/trap fixture passes", (ns) =>
 });
 
 test.each([
-  ["launch-safety", 6], ["security-review", 6], ["domain-ownership", 4], ["behavior-testing", 6],
-] as const)("agent practices %s selects only its own project-evidence obligations", (method, count) => {
+  ["configuration", 2], ["cron", 3], ["functions", 3], ["recovery", 3],
+] as const)("vercel %s selects only its own project-evidence obligations", (method, count) => {
   const p = preset();
-  expect(compiled(p).rules.some((r) => r.id.startsWith("agent-practices/"))).toBe(false);
-  p.sources.push({ ns: "agent-practices", kind: "library", version: "1.0.0" });
-  expect(compiled(p).rules.some((r) => r.id.startsWith("agent-practices/"))).toBe(false);
-  p.methodologies.push(`agent-practices/${method}`);
-  const rules = compiled(p).rules.filter((r) => r.id.startsWith("agent-practices/"));
+  expect(compiled(p).rules.some((r) => r.id.startsWith("vercel/"))).toBe(false);
+  p.sources.push({ ns: "vercel", kind: "library", version: "1.0.0" });
+  expect(compiled(p).rules.some((r) => r.id.startsWith("vercel/"))).toBe(false);
+  p.methodologies.push(`vercel/${method}`);
+  const rules = compiled(p).rules.filter((r) => r.id.startsWith("vercel/"));
   expect(rules).toHaveLength(count);
-  expect(rules.every((r) => r.check.startsWith(`agent-practices/${method}/`))).toBe(true);
+  expect(rules.every((r) => r.check.startsWith(`vercel/${method}/`))).toBe(true);
   expect(rules.every((r) => r.impl.kind === "primitive" && r.impl.primitive === "fitness")).toBe(true);
   expect(rules.every((r) => !r.phases.includes("pre"))).toBe(true);
 });
@@ -110,8 +110,8 @@ test("normative catalog inventories all source entries and resolves every rule r
   const result = Bun.spawnSync(["bun", "scripts/invariant-coverage.ts", "--check"], { stdout: "pipe", stderr: "pipe" });
   expect(result.exitCode).toBe(0);
   const coverage = JSON.parse(readFileSync("packs/invariant-coverage.json", "utf8"));
-  expect(coverage.entries).toHaveLength(313);
-  expect(new Set(coverage.entries.map((entry: { id: string }) => entry.id)).size).toBe(313);
+  expect(coverage.entries).toHaveLength(200);
+  expect(new Set(coverage.entries.map((entry: { id: string }) => entry.id)).size).toBe(200);
   expect(coverage.entries.find((entry: { id: string }) => entry.id === "FH-71")?.references).toContainEqual({
     alias: "maintainability/MAINT-CLOCK-001", exists: true,
   });

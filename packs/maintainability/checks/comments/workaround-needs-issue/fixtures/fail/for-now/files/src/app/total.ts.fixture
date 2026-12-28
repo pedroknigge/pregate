@@ -1,0 +1,2 @@
+// Skip the tax for now.
+export const total = 1;

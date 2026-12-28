@@ -5,7 +5,7 @@ import { packCatalog } from "./compile.ts";
 import { librarySource, librarySources } from "./library.ts";
 import { ENGINE_FILE } from "./platform.ts";
 import { VERSIONS } from "./versions.ts";
-import type { Preset } from "./types.ts";
+import { isObligation, type Preset } from "./types.ts";
 
 interface CatalogEntry { ns: string; version: string; category?: string | null; checks: number; methodologies: string[] }
 
@@ -13,7 +13,7 @@ export function availableCatalog(): CatalogEntry[] {
   return librarySources().map(pin => {
     const catalog = packCatalog(librarySource(pin.ns)!);
     if ("errors" in catalog) throw new Error(catalog.errors.join("\n"));
-    return { ns: pin.ns, version: pin.version, category: catalog.category, checks: catalog.checks.length,
+    return { ns: pin.ns, version: pin.version, category: catalog.category, checks: catalog.checks.filter((check) => !isObligation(check)).length,
       methodologies: catalog.methodologies.map(method => method.id) };
   });
 }

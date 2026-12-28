@@ -53,30 +53,30 @@ function project(name: string) {
   return { root, env, cli, contract, plan };
 }
 
-test("agent practices adoption keeps source registration and individual rule selection separate", () => {
-  const p = project("agent-practices");
+test("evidence pack adoption keeps source registration and individual rule selection separate", () => {
+  const p = project("evidence-pack");
   const before = p.contract();
-  const preview = p.cli(["pack", "add", "--library", "agent-practices", "--preview"]);
+  const preview = p.cli(["pack", "add", "--library", "vercel", "--preview"]);
   expect(preview.code, preview.text).toBe(0);
   expect(p.contract()).toEqual(before);
-  expect(p.cli(["pack", "add", "--library", "agent-practices", "--source-only", "--yes"]).code).toBe(0);
+  expect(p.cli(["pack", "add", "--library", "vercel", "--source-only", "--yes"]).code).toBe(0);
   const registered = JSON.parse(p.contract()[1]!);
-  expect(registered.rules.some((r: { id: string }) => r.id.startsWith("agent-practices/"))).toBe(false);
-  expect(p.cli(["pack", "enable", "agent-practices/launch-safety", "--only", "PRACTICE-002,PRACTICE-003", "--yes"]).code).toBe(0);
-  const selected = JSON.parse(p.contract()[1]!).rules.filter((r: { id: string }) => r.id.startsWith("agent-practices/"));
-  expect(selected.map((r: { id: string }) => r.id).sort()).toEqual(["agent-practices/PRACTICE-002", "agent-practices/PRACTICE-003"]);
+  expect(registered.rules.some((r: { id: string }) => r.id.startsWith("vercel/"))).toBe(false);
+  expect(p.cli(["pack", "enable", "vercel/cron", "--only", "VERCEL-007,VERCEL-008", "--yes"]).code).toBe(0);
+  const selected = JSON.parse(p.contract()[1]!).rules.filter((r: { id: string }) => r.id.startsWith("vercel/"));
+  expect(selected.map((r: { id: string }) => r.id).sort()).toEqual(["vercel/VERCEL-007", "vercel/VERCEL-008"]);
   const status = p.cli(["fitness", "status", "--json"]);
   expect(status.code).toBe(1);
-  const requirements = JSON.parse(status.text).requirements.filter((r: { rule: string }) => r.rule.startsWith("agent-practices/"));
+  const requirements = JSON.parse(status.text).requirements.filter((r: { rule: string }) => r.rule.startsWith("vercel/"));
   expect(requirements).toHaveLength(2);
   expect(requirements.every((r: { status: string }) => r.status === "unverified")).toBe(true);
 });
 
 test("pack add selects the pack's complete methodologies in the same review; preview ones wait for pack enable", () => {
   const p = project("add-selects"), before = p.contract();
-  const practices = p.cli(["pack", "add", "--library", "agent-practices", "--preview"]);
+  const practices = p.cli(["pack", "add", "--library", "vercel", "--preview"]);
   expect(practices.code, practices.text).toBe(0);
-  expect(practices.text).toContain("Selected: none. Skipped: agent-practices/");
+  expect(practices.text).toContain("Selected: none. Skipped: vercel/");
   expect(practices.text).toContain("(preview methodology)");
   const unvalidated = p.cli(["pack", "add", "--library", "python", "--preview"]);
   expect(unvalidated.code, unvalidated.text).toBe(0);
@@ -96,17 +96,17 @@ test("pack add selects the pack's complete methodologies in the same review; pre
   expect(enabled.text).toContain("testing: 4 rules; +4 added");
 });
 
-test("agent practices source and chosen methodology enter one digest-bound review", () => {
-  const p = project("agent-practices-batch"), before = p.contract();
-  const file = p.plan({ sources: [{ kind: "library", ns: "agent-practices" }], methodologies: ["agent-practices/launch-safety"] });
+test("evidence pack source and chosen methodology enter one digest-bound review", () => {
+  const p = project("evidence-batch"), before = p.contract();
+  const file = p.plan({ sources: [{ kind: "library", ns: "vercel" }], methodologies: ["vercel/cron"] });
   const preview = p.cli(["pack", "apply", file, "--preview"]);
   expect(preview.code, preview.text).toBe(0);
   expect(p.contract()).toEqual(before);
   const digest = preview.text.match(/Digest: ([0-9a-f]{64})/)![1]!;
   expect(p.cli(["approve", "--yes", "--digest", digest]).code).toBe(0);
-  const rules = JSON.parse(p.contract()[1]!).rules.filter((r: { id: string }) => r.id.startsWith("agent-practices/"));
-  expect(rules).toHaveLength(6);
-  expect(rules.every((r: { check: string }) => r.check.startsWith("agent-practices/launch-safety/"))).toBe(true);
+  const rules = JSON.parse(p.contract()[1]!).rules.filter((r: { id: string }) => r.id.startsWith("vercel/"));
+  expect(rules).toHaveLength(3);
+  expect(rules.every((r: { check: string }) => r.check.startsWith("vercel/cron/"))).toBe(true);
 });
 
 test("one installed-engine update migrates old pins and proposes malformed override recovery without delegating or changing policy before approval", () => {
@@ -841,15 +841,13 @@ test("original source invariants can be adopted together and enforce real domain
   const source = join(p.root, "src/order.cjs"), verifier = join(p.root, "quality/verify.cjs");
   writeFileSync(source, domain);
   writeFileSync(verifier, 'const assert = require("node:assert/strict"); const {createOrder,total} = require("../src/order.cjs");\nconst input = [1]; const order = createOrder(input);\ninput.push(2); assert.equal(total(order), 1);\nassert.throws(() => order.lines.push(2), TypeError);\nassert.equal(total(createOrder([1,2,3,4])), 10);\nassert.throws(() => createOrder(process.argv[2] === "state" ? [] : [1,2,3,4,5]), /invalid order/);\n');
-  const namespaces = ["maintainability", "pstack"];
-  const methodologies = ["maintainability/future-humans", "maintainability/engineering", "pstack/principles", "pstack/operations", "pstack/playbooks", "pstack/workspace"];
+  const namespaces = ["maintainability"];
+  const methodologies = ["maintainability/future-humans", "maintainability/engineering"];
   expect(p.cli(["pack", "apply", p.plan({ sources: namespaces.map(ns => ({ kind: "library", ns })), methodologies }), "--yes"]).code).toBe(0);
   const initial = p.cli(["audit", "--json", "--strict"]);
   expect(initial.code).toBe(2);
   const requirements = JSON.parse(initial.stdout).fitness;
-  expect(requirements).toHaveLength(350); // 64 core + 286 authored optional clauses; grouped source numbers share one obligation.
-  expect(requirements.filter((r: { requirement: string }) => r.requirement === "PS-71-74")).toHaveLength(1);
-  expect(requirements.some((r: { requirement: string }) => r.requirement === "PS-72")).toBe(false);
+  expect(requirements).toHaveLength(264); // 64 core + 200 authored optional clauses.
   expect(requirements.every((r: { status: string }) => r.status === "unverified")).toBe(true);
   const fingerprint = p.cli(["fitness", "fingerprint", "quality/verify.cjs"]);
   expect(fingerprint.code).toBe(0);
@@ -871,7 +869,7 @@ test("original source invariants can be adopted together and enforce real domain
   expect(p.cli(["check", "--all"]).code).toBe(0);
   const verified = JSON.parse(p.cli(["audit", "--json"]).text).fitness;
   expect(verified.filter((r: { status: string }) => r.status === "pass")).toHaveLength(2);
-  expect(verified.filter((r: { status: string }) => r.status === "unverified")).toHaveLength(348);
+  expect(verified.filter((r: { status: string }) => r.status === "unverified")).toHaveLength(262);
   writeFileSync(source, domain.replace("!lines.length || ", ""));
   expect(p.cli(["check", "--all"]).code).toBe(1); // Passing evidence cannot survive a changed domain input.
   expect(p.cli(["fitness", "run", "FH-88"]).code).toBe(1);

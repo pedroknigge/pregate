@@ -1,0 +1,4 @@
+// Write to a temporary file, then rename it.
+export const a = 1;
+// The account is temporarily locked after five attempts.
+export const b = 1;

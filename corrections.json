@@ -89,6 +89,12 @@
       "summary": "NEXT-PIN-001 read a scoped lockfile name such as @example/next as the next package.",
       "source": "CHANGELOG Unreleased, Fixed, #202.",
       "test": "a lockfile name that ends in /next is another package"
+    },
+    {
+      "id": "retired-methodology-is-named",
+      "summary": "108 obligations that check nothing were listed as checks. They left the catalog, and a preset that names one gets an error with its name.",
+      "source": "CHANGELOG 0.0.37, Breaking.",
+      "test": "a preset that names a methodology that left the catalog gets an error that names it"
     }
   ]
 }

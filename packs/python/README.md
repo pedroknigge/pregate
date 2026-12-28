@@ -42,7 +42,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **language**. Version: `1.4.0`. 25 distinct check IDs.
+Category: **language**. Version: `1.4.0`. 25 static checks.
 
 Methodologies: `python/architecture` (preview), `python/effects` (preview), `python/legacy` (preview), `python/quality` (preview).
 

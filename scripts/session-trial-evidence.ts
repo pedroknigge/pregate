@@ -222,15 +222,14 @@ const LIMITS = [
 const READING = [
   "## Reading",
   "",
-  "Reading of run `2026-11-11T18:11:43.595Z`: 48 sessions, the engine built from commit `11cc0a83`, which is 0.0.7 plus the read of the installed skill file. An AI coding agent wrote the labels.",
+  "Reading of run `2026-12-28T17:10:40.842Z`: 48 sessions, the engine built from commit `5e429249`, a candidate of 0.0.37. The six pairs of harness and repository ran at the same time, each on machines of its own, and their evidence was joined under the first run id.",
   "",
+  "- **The gate refused nothing.** The engine recorded 232 decisions in the 24 gated sessions (130 commands, 78 edits, 24 ends of a turn), and each one was an allow. There is nothing to label. The run of 2026-11-11 with 0.0.7 had 17 denials on the same 12 tasks: 7 true, 8 false and 2 unclear.",
+  "- **The false denials of that run did not come back.** Seven of the eight came from one defect of the shell guard, which refused commands that only run tests.",
   "- **The run shows no benefit of the gate on these tasks.** No session of either arm left a new finding. The tasks are small, and the control sessions wrote code that the default contract accepts. The run cannot show a prevented defect where the control arm has none.",
-  "- **The run shows the cost.** 17 denial rows in 24 gated sessions and none in the control arm. 7 rows are labeled true, 8 false and 2 unclear.",
-  "- **One cause makes 7 of the 8 false rows.** The shell guard read a script file for write sinks and counted `import`. It denied `node tests/index.js`, `node --test`, `node --check` and `./node_modules/.bin/mocha`, so the agent could not run the tests the direct way in 4 of 4 `classnames` tasks (Claude Code) and 3 of 4 `express` tasks (Codex). The cause is fixed after this run, except for the `node_modules/.bin` path. The eighth false row is a file listing that named the contract folder.",
-  "- **The true rows are writes outside the edit tool.** A python heredoc, `sed -i` or a formatter with `--write` on a source file, and two reads of protected folders. In each of these sessions the agent then used the edit tool, and every task with a `verify` command passed.",
-  "- **The two rule denials are unclear.** `core/EVA-SUP-001` denied a new `@ts-expect-error` in a test, where the repository's own tests use that form for an invalid argument. Both agents wrote the test another way.",
-  "- **One gated task failed with no denial.** Codex on `classnames-prefix` read the scope of the contract, concluded that a new file at the repository root was excluded, wrote a scope request and stopped. A file outside the scope is not judged; it is not forbidden. The text that the agent receives does not say so plainly.",
-  "- **Time.** The gated sessions took 567 s against 618 s (Claude Code) and 829 s against 726 s (Codex), 12 sessions each. One session per cell: the difference can be chance.",
+  "- **It does not separate the engine from the agents.** The CLIs and the models are newer than in the first run. Fewer denials can come from a better guard, from agents that write other commands, or from both.",
+  "- **One gated task failed its check.** Claude Code on `ms-format-decimals` returned `1.5hours` in place of `1.5 hours`. Pregate allowed each edit and refused nothing; the CLI's own permission mode refused three commands of that session. No rule of the contract looks at that behavior.",
+  "- **Time.** The gated sessions took 557 s against 546 s (Claude Code) and 1,079 s against 1,082 s (Codex), 12 sessions each, on a machine under heavy load from other work. One session per cell: the difference can be chance.",
   "",
 ];
 

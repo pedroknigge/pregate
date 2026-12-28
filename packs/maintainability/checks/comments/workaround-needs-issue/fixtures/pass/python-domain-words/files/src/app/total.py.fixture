@@ -1,0 +1,2 @@
+# Write to a temporary file, then rename it.
+TOTAL = 1

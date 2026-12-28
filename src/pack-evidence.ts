@@ -3,7 +3,6 @@
 export type EvidenceStatus = "validated" | "low-precision" | "small-sample" | "unmeasured";
 export interface PackEvidence { status: EvidenceStatus; truePositives: number; labeled: number }
 export const PACK_EVIDENCE: Record<string, PackEvidence> = {
-  "agent-practices": { status: "unmeasured", truePositives: 0, labeled: 0 },
   "angular": { status: "unmeasured", truePositives: 0, labeled: 0 },
   "architecture": { status: "validated", truePositives: 12, labeled: 12 },
   "astro": { status: "unmeasured", truePositives: 0, labeled: 0 },

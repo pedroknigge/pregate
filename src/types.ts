@@ -180,6 +180,10 @@ export interface PatternConfig {   // "x-*" keys are ignored (notes); any other 
 export type Placement = "new-in-exclude" | "edit-generated-or-excluded" | "no-language-pack-in-layer";
 export interface NodeReleaseLine { major: number; version: string; high: string[] }
 export interface NodeReleases { source: string; date: string; lines: NodeReleaseLine[] }
+// Checks nothing until a project binds a command, so no count names it a check.
+export function isObligation({ impl }: { impl: Impl }): boolean {
+  return impl.kind === "primitive" && impl.primitive === "fitness";
+}
 export function fitnessRequirement(impl: Impl): string | null {
   if (impl.kind !== "primitive") return null;
   if (impl.primitive === "fitness" || impl.primitive === "node-pin") return impl.requirement;

@@ -74,7 +74,7 @@
       "url": "https://github.com/microsoft/tslib.git"
     }
   ],
-  "engine": "0.0.36",
+  "engine": "0.0.37",
   "labels": {
     "agent": 98,
     "maintainer": 9,
@@ -107,7 +107,7 @@
     },
     {
       "falsePositives": 0,
-      "findings": 175,
+      "findings": 177,
       "labeled": 10,
       "pack": "maintainability",
       "precision": 1,
@@ -223,16 +223,6 @@
       "precision": 1,
       "status": "small-sample",
       "truePositives": 3,
-      "uncertain": 0
-    },
-    {
-      "falsePositives": 0,
-      "findings": 0,
-      "labeled": 0,
-      "pack": "agent-practices",
-      "precision": null,
-      "status": "unmeasured",
-      "truePositives": 0,
       "uncertain": 0
     },
     {

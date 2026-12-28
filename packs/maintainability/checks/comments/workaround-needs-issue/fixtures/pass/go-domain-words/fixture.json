@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../../../schema/fixture.v1.json",
+  "language": "go",
+  "params": {},
+  "target": "src/app/total.go",
+  "before": null,
+  "expect": {
+    "verdict": "pass"
+  }
+}

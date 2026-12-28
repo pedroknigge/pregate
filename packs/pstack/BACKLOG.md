@@ -1,10 +1,8 @@
 # pstack backlog
 
-These practices cannot be inferred from a syntax tree. The optional principles,
-operations, playbooks and workspace methodologies now track their authored clauses
-as project-fitness obligations. A reviewed assertion needs actual task/project
-evidence and explicit applicability; a renamed symbol or deleted sentence is not
-proof. The sections below explain the judgment and facts still required.
+These practices cannot be inferred from a syntax tree, so they are guidance in
+[INVARIANTS.md](INVARIANTS.md). The sections below explain the judgment and facts
+that a reader still needs.
 
 The typescript pack already refuses `any`, enums, non-null assertions, and non-exhaustive switches. The vibe-proof pack already refuses `console.log` and debugger statements. This pack does not repeat them.
 

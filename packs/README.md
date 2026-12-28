@@ -9,12 +9,6 @@ evidence gates for supplied design statements that are not already active core
 invariants. The ledger maps all 104 statements. Core stays on, and a receipt
 does not prove the principle.
 
-The [agent-practices pack](agent-practices/README.md) offers four independent
-preview policies for launch safety, security review, domain ownership and
-behavioral testing. Its 22 evidence gates preserve applicability and require
-reviewed project assertions; they do not certify legal compliance or execute
-security skills.
-
 The [complete generated inventory](../docs/packs.md) lists every pack, category,
 methodology ID, preset recipe and rule reference. `pregate pack show --library <ns> --json`
 shows defaults, provenance, repair guidance and limits; `BACKLOG.md` records coverage
@@ -73,9 +67,9 @@ Explicit resolutions settle
 conflicting checks; different implementations are not automatically proven compatible.
 See [composition and update semantics](../docs/features/pack-composition.md).
 
-The [313-entry invariant inventory](invariant-coverage.json) records nominal
-FH/SE/PS prose and referenced syntactic slices. A reference does not enforce the
-entire claim; workflow entries are not executable checks. Regenerate/verify with
+The [200-entry invariant inventory](invariant-coverage.json) records nominal
+FH/SE prose and referenced syntactic slices. A reference does not enforce the
+entire claim. Regenerate/verify with
 `bun scripts/invariant-coverage.ts [--check]`.
 [Coverage corrections](COVERAGE.md) and [engine requests](ENGINE-REQUESTS.md)
 describe known limits. The [dcouplr pack](dcouplr/README.md) contains 82 checks:

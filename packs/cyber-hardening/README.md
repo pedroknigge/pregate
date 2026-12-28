@@ -92,7 +92,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **practice**. Version: `1.0.0`. 27 distinct check IDs.
+Category: **practice**. Version: `1.0.0`. 20 static checks and 7 project obligations.
 
 Methodologies: `cyber-hardening/assurance-gates` (preview), `cyber-hardening/crypto-hygiene` (preview), `cyber-hardening/owasp-sinks` (preview), `cyber-hardening/secrets` (preview).
 

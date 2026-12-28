@@ -12,7 +12,7 @@ Generated from the current CLI and source manifests by `bun scripts/docs-referen
 
 ## Exact rule contract
 
-Category: **language**. Version: `1.2.0`. 9 distinct check IDs.
+Category: **language**. Version: `1.2.0`. 9 static checks.
 
 Methodologies: `rust/architecture` (preview), `rust/quality` (preview).
 

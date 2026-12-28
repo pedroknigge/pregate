@@ -1,0 +1,4 @@
+export function run(id: string) {
+  // workaround load total
+  return loadTotal(id);
+}

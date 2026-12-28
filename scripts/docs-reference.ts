@@ -27,7 +27,7 @@ const categories = JSON.parse(readFileSync(join(root, "schema/source.v1.json"), 
 type Manifest = { id: string; version: string; status: string; invariants: Rule[] };
 type Rule = { id: string; check: string; severity: string; defaults: object; why: string; fixHint: string; avoid: string; source: object; relations?: RuleRelation[]; versionGate?: { package: string; range: string; severity: string; unmatched: string } };
 type Source = { ns: string; version: string; category?: string };
-type Pack = { path: string; source: Source; methodologies: Manifest[]; checks: number; definitions: Map<string, { path: string; data: Check }> };
+type Pack = { path: string; source: Source; methodologies: Manifest[]; checks: number; obligations: number; definitions: Map<string, { path: string; data: Check }> };
 
 function json(path: string) { return JSON.parse(readFileSync(join(root, path), "utf8")); }
 function pack(path: string): Pack {
@@ -36,13 +36,13 @@ function pack(path: string): Pack {
     .sort().map((p) => json(`${path}/methodologies/${p}`) as Manifest);
   const definitions = new Map(documents(`${path}/checks`, ".json").filter((p) => p.endsWith("/check.json"))
     .map((p) => { const data = json(p) as Check; return [data.id, { path: p, data }] as const; }));
-  return { path, source, methodologies, checks: definitions.size, definitions };
+  const obligations = [...definitions.values()].filter(({ data }) => data.impl.kind === "primitive" && data.impl.primitive === "fitness").length;
+  return { path, source, methodologies, checks: definitions.size - obligations, obligations, definitions };
 }
 const packs = readdirSync(join(root, "packs")).filter((p) => existsSync(join(root, "packs", p, "source.json")))
   .sort().map((p) => pack(`packs/${p}`));
 const core = pack("catalog");
 const engine = json("package.json").version as string;
-const coreFitness = [...core.definitions.values()].filter(({ data }) => data.impl.kind === "primitive" && data.impl.primitive === "fitness").length;
 const usage = readFileSync(join(root, "src/usage.ts"), "utf8").replaceAll("\r\n", "\n").match(/const USAGE = `([\s\S]*?)`;/)![1]!;
 const generated = "Generated from the current CLI and source manifests by `bun scripts/docs-reference.ts`. Do not edit this section by hand.";
 const dirty: string[] = [];
@@ -68,16 +68,16 @@ function methods(p: Pack): string {
 function inventory(): string {
   const count = packs.reduce((n, p) => n + p.checks, 0);
   const definitions = packs.flatMap((p) => [...p.definitions.values()].map(({ data }) => data));
-  const fitness = definitions.filter((c) => c.impl.kind === "primitive" && c.impl.primitive === "fitness").length;
+  const fitness = packs.reduce((n, p) => n + p.obligations, 0);
   const metrics = definitions.filter((c) => c.impl.kind === "primitive" && c.impl.primitive === "metric").length;
-  const rows = packs.map((p) => `| [${p.source.ns}](../${p.path}/README.md) | ${p.source.category ?? "unclassified"} | ${p.source.version} | ${p.checks} | ${evidenceLabel(p.source.ns)} | ${methods(p)} |`);
-  return ["## Bundled library inventory", "", `${packs.length} optional packs; ${count} distinct check IDs. Counts do not measure semantic coverage or precision.`, "",
-    "| Checker family | Checks | Evidence needed for enforcement |", "| --- | ---: | --- |",
+  const rows = packs.map((p) => `| [${p.source.ns}](../${p.path}/README.md) | ${p.source.category ?? "unclassified"} | ${p.source.version} | ${p.checks} | ${p.obligations} | ${evidenceLabel(p.source.ns)} | ${methods(p)} |`);
+  return ["## Bundled library inventory", "", `${packs.length} optional packs; ${count} static checks and ${fitness} project obligations. An obligation checks nothing until a project binds a command. Counts do not measure semantic coverage or precision.`, "",
+    "| Family | Count | Evidence needed for enforcement |", "| --- | ---: | --- |",
     `| Project fitness obligations | ${fitness} | Reviewed current project assertions; unbound means UNVERIFIED |`,
-    `| Static pattern, import and change checks | ${count - fitness - metrics} | Precise applicability, valid alternatives and passing/failing/trap controls |`,
+    `| Static pattern, import and change checks | ${count - metrics} | Precise applicability, valid alternatives and passing/failing/trap controls |`,
     `| Metrics | ${metrics} | A measured project budget; a threshold is not a universal invariant |`, "",
     "These are implementation counts, not a certified enforce-ready total. Prefer stable conditions to prescribed mechanisms; keep contextual policies optional and heuristics advisory until admitted. See [invariant enforcement criteria](guides/invariant-enforcement.md).", "",
-    "| Pack | Category | Version | Checks | Evidence | Methodologies and manifest status |", "| --- | --- | --- | ---: | --- | --- |", ...rows].join("\n");
+    "| Pack | Category | Version | Checks | Obligations | Evidence | Methodologies and manifest status |", "| --- | --- | --- | ---: | ---: | --- | --- |", ...rows].join("\n");
 }
 function rule(r: Rule, p: Pack): string {
   const definition = p.definitions.get(r.check);
@@ -199,15 +199,15 @@ emit("docs/packs.md", ["# Packs, categories and presets", "", generated, "",
   "Categories describe sources; they do not activate policy. `pack list --library --category <category>` filters bundled sources; omit `--library` to filter registered sources. A local source can omit category and is reported as unclassified. The builtin core is in the invariants category; the category list does not imply that every category already has an optional pack.", "",
   "Discover, inspect and select:", "", "```sh", "pregate pack list --library --category language", "pregate pack show --library typescript --json", "pregate rules test --library typescript", "pregate pack add --library typescript --preview", "# Human reviews and approves the printed digest-bound command.", "pregate pack enable typescript/strict-types --only TS-SWITCH-001 --preview", "```", "",
   "For one combined selection, use `guide --preview --packs <ns,ns>` or an edited `scan --plan` with `pack apply <plan.json> --preview`. Individual `pack add` and `pack enable` operations remain available. Defaults and manifests are listed below; effective parameters, scope and overrides come from `preset show`/`explain`. `deny` blocks under enforcing policy, `ask` requests permission where supported, `warn` reports, and `off` is inactive. Ordinary shadow findings are recorded. Core rules enforce unless explicitly disabled through reviewed overrides. Pack checks have documented static or project-evidence limits, not proof of complete framework compliance.", "",
-  inventory(), "", "## Builtin core", "", `The current core has ${core.methodologies.length} methodologies and ${core.checks} distinct check IDs: ${coreFitness} language-independent project fitness requirements and ${core.checks - coreFitness} general change guards, all active by default. See [the complete core reference](core-catalog.md) and [verification setup](features/project-fitness.md). Clean Code, DDD, architecture, testing and TypeScript policies are optional packs.`, "", presets(), ""].join("\n"));
+  inventory(), "", "## Builtin core", "", `The current core has ${core.methodologies.length} methodologies with ${core.checks} general change guards and ${core.obligations} language-independent project fitness requirements, all active by default. See [the complete core reference](core-catalog.md) and [verification setup](features/project-fitness.md). Clean Code, DDD, architecture, testing and TypeScript policies are optional packs.`, "", presets(), ""].join("\n"));
 emit("docs/core-catalog.md", catalog(core));
 for (const p of packs) {
-  section(`${p.path}/README.md`, `## Exact rule contract\n\nCategory: **${p.source.category ?? "unclassified"}**. Version: \`${p.source.version}\`. ${p.checks} distinct check IDs.\n\nMethodologies: ${methods(p)}.\n\nRun \`pregate pack show --library ${p.source.ns} --json\` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.`);
+  section(`${p.path}/README.md`, `## Exact rule contract\n\nCategory: **${p.source.category ?? "unclassified"}**. Version: \`${p.source.version}\`. ${p.checks} static checks${p.obligations === 0 ? "" : ` and ${p.obligations} project obligations`}.\n\nMethodologies: ${methods(p)}.\n\nRun \`pregate pack show --library ${p.source.ns} --json\` for every rule's severity, defaults, provenance, repair guidance and limits. The reviewed preset determines effective policy; these defaults are not a claim of complete framework compliance.`);
 }
 section("docs/README.md", documentIndex());
 const aliases = packs.flatMap((p) => p.methodologies.flatMap((m) => m.invariants));
 section("packs/COVERAGE.md", ["## Current manifest inventory", "",
-  `${packs.length} packs, ${packs.reduce((n, p) => n + p.checks, 0)} distinct checks and ${aliases.length} aliases.`, "",
+  `${packs.length} packs, ${packs.reduce((n, p) => n + p.checks, 0)} static checks, ${packs.reduce((n, p) => n + p.obligations, 0)} project obligations and ${aliases.length} aliases.`, "",
   "| Default severity | Aliases |", "| --- | ---: |",
   ...["deny", "ask", "warn", "off"].map((s) => `| ${s} | ${aliases.filter((a) => a.severity === s).length} |`), "",
   "These are declarations, not effective project policy or verification of complete semantic requirements. [All defaults, scope, phases and rule limits](../docs/packs.md)."].join("\n"));
