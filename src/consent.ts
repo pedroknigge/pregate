@@ -327,15 +327,12 @@ const recordLine = (line: string): ConsentRecord | null => consentRecord(() => l
 const QUIET_MS = 3_000;
 const mtime = (path: string): number | null => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? null;
 
+// A backup that is copied back over newer records brings the three times back together, so the number of
+// records, which <DATA>/consent.since holds, must agree too.
 function gathered(data: string): boolean {
   const [since, directory, list] = ["consent.since", "consent", "consent.list"].map((name) => mtime(join(data, name)));
-  return [[since, directory], [directory, list]].every(([a, b]) => a != null && b != null && Math.abs(b - a - 1_000) < 1);
-}
-
-// A record that a person overwrote in place leaves the time of the directory as it was.
-function overwritten(data: string): boolean {
-  const made = statSync(join(data, "consent.list")).ctimeMs;
-  return recordFiles(data).some((path) => statSync(path).ctimeMs > made);
+  return [[since, directory], [directory, list]].every(([a, b]) => a != null && b != null && Math.abs(b - a - 1_000) < 1)
+    && readFileSync(join(data, "consent.since"), "utf8") === `${recordFiles(data).length}\n`;
 }
 
 function recordFiles(data: string): string[] {
@@ -358,33 +355,36 @@ function records(data: string): (ConsentRecord | null)[] {
 export function pruneCalls(data = dataHome()): void {
   const run = join(data, "run");
   for (const name of existsSync(run) ? readdirSync(run) : []) {
-    const path = join(run, name), at = mtime(path);
-    if (at !== null && Date.now() - at > 3_600_000) rmSync(path, { force: true });
+    const path = join(run, name), stat = statSync(path, { throwIfNoEntry: false });
+    if (stat?.isFile() && Date.now() - stat.mtimeMs > 3_600_000) rmSync(path, { force: true });
   }
 }
 
-// Called when a session starts and when a turn ends. A few records are as fast in their own files.
+// Called when a session starts and when a turn ends. It reads each record, so a list that differs from
+// them for any reason, such as a record that a person wrote in place, does not outlive the turn.
 export function gatherRecords(data = dataHome()): void {
-  const list = join(data, "consent.list");
-  if (gathered(data) && !overwritten(data)) return;
-  rmSync(list, { force: true });
-  const directory = join(data, "consent"), at = mtime(directory);
-  if (at === null || Date.now() - at < QUIET_MS) return;
-  const files = recordFiles(data);
-  if (files.length <= 4) return;
-  const lines = files.map((file) => readFileSync(file, "utf8").trim());
-  // A record that this engine cannot read, or that spans lines, stays where a launcher finds it.
-  if (lines.some((line) => line.includes("\n") || recordLine(line) === null)) return;
-  const ready = `${list}.${process.pid}.tmp`;
+  const list = join(data, "consent.list"), directory = join(data, "consent"), at = mtime(directory);
+  const text = at === null || Date.now() - at < QUIET_MS ? null : joinedRecords(recordFiles(data));
+  if (at === null || text === null) return rmSync(list, { force: true });
+  if (gathered(data) && readFileSync(list, "utf8") === text) return;
+  const ready = `${list}.${crypto.randomUUID()}.tmp`;
   try {
-    for (const [name, text, time] of [["consent.since", "", at - 1_000], ["consent.list", lines.join("\n") + "\n", at + 1_000]] as const) {
-      writeFileSync(ready, text);
+    for (const [name, content, time] of [["consent.since", `${text.split("\n").length - 1}\n`, at - 1_000], ["consent.list", text, at + 1_000]] as const) {
+      writeFileSync(ready, content);
       utimesSync(ready, time / 1_000, time / 1_000);
       if (mtime(directory) === at) renameSync(ready, join(data, name));
     }
   } finally {
     rmSync(ready, { force: true });
   }
+}
+
+// Null for a few records, which are as fast in their own files, and when one cannot be read by this
+// engine or spans lines: it stays where a launcher finds it.
+function joinedRecords(files: string[]): string | null {
+  if (files.length <= 4) return null;
+  const lines = files.map((file) => readFileSync(file, "utf8").trim());
+  return lines.some((line) => line.includes("\n") || recordLine(line) === null) ? null : lines.join("\n") + "\n";
 }
 
 export function status(root: string | null): string {

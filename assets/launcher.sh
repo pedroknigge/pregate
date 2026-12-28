@@ -58,10 +58,17 @@ proposed() {
 }
 
 # The consent records: in one file when the engine gathered them (consent.ts, gatherRecords) and none
-# changed since, else in a file each. Opening hundreds of files costs more than the engine does.
+# changed since, else in a file each. Opening hundreds of files costs more than the engine does. The
+# number of the records must agree too: a backup that is copied back brings its own times with it.
+counted() {
+  [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
+  IFS= read -r count <"$data/consent.since" || return 1
+  set -- "$data/consent/"*.json
+  [ "$#" = "$count" ]
+}
 gathered=
 [ -d "$data/consent" ] && [ "$data/consent.list" -nt "$data/consent" ] && [ "$data/consent" -nt "$data/consent.since" ] &&
-  [ -e "$data/consent.since" ] && gathered=$data/consent.list
+  [ -r "$data/consent.since" ] && counted && gathered=$data/consent.list
 among() {
   # By bytes: a path in another encoding must not make the file "binary", which hides its lines.
   if [ -n "$gathered" ]; then
@@ -528,7 +535,7 @@ pid= timer= tmp=/dev/null/ mine= started= closing=
 # a folder of this installation they start no process here, and the engine removes them after a clean
 # answer; mktemp and rm cost more than the rest of this script. Only a new name is taken. Containers can
 # share the folder and have the same process numbers, so on Linux the name also has a random part. A
-# killed launcher's files under this name, or a folder that takes no 4 KB (read-only, full, over quota:
+# killed launcher's files under this name, or a folder that takes no 16 KB (read-only, full, over quota:
 # the engine could not write its denial there), mean mktemp.
 claim() {
   [ -d "$data/run" ] || mkdir -m 700 "$data/run"
@@ -536,13 +543,13 @@ claim() {
   [ -r /proc/sys/kernel/random/uuid ] && IFS= read -r unique </proc/sys/kernel/random/uuid && own=$$.$unique
   own=$data/run/$own.
   block=0123456789abcdef
-  block=$block$block$block$block; block=$block$block$block$block; block=$block$block$block$block; block=$block$block$block$block
+  for each in 1 2 3 4 5; do block=$block$block$block$block; done
   set -C
   true >"${own}out" && mine=files
   set +C
   if [ -n "$mine" ]; then
     for left in "$own"*; do [ "$left" = "${own}out" ] || mine=; done
-    if [ -n "$mine" ] && printf '%s' "$block" >"${own}out"; then tmp=$own; return 0; fi
+    if [ -n "$mine" ] && printf '%s' "$block" >"${own}out" && [ -s "${own}out" ]; then tmp=$own; return 0; fi
     mine=
     rm -f "${own}out"
   fi

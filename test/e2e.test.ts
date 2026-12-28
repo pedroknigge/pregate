@@ -1303,8 +1303,14 @@ test("a session start gathers the consent records and removes the files of kille
     ok(claude(repos[0]!).start(), "session start");
     expect(readFileSync(list, "utf8").trim().split("\n").length).toBe(names.length);
     expect(readdirSync(run)).toEqual(["2.in"]);
-    // The gathered file answers for the next call.
-    denied(claude(repos[1]!).write(".pregate/preset.json", "{}"));
+    // The records are damaged in place, so only the gathered file can answer for the next call.
+    const kept = names.map((name) => [join(data, "consent", name), readFileSync(join(data, "consent", name), "utf8")] as const);
+    for (const [path] of kept) writeFileSync(path, "{");
+    try { denied(claude(repos[1]!).write(".pregate/preset.json", "{}")); } finally { for (const [path, text] of kept) writeFileSync(path, text); }
+    // The end of a turn makes the file too.
+    rmSync(list);
+    ok(claude(repos[2]!).stop(), "stop");
+    expect(existsSync(list)).toBe(true);
   } finally {
     rmSync(run, { recursive: true, force: true });
   }

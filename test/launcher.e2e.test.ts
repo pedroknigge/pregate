@@ -1051,6 +1051,9 @@ test("a gathered file of other records does not hide an enabled project, nor doe
   // The folder of a copy without times: every file is new.
   utimesSync(folder, now - 5, now - 5); utimesSync(join(i.data, "consent.since"), now, now);
   denies(known, "copy");
+  // A backup with the times of its list, copied over the records of today.
+  writeFileSync(join(i.data, "consent.since"), "1\n"); utimesSync(join(i.data, "consent.since"), now - 6, now - 6);
+  denies(known, "backup");
 }, 60_000);
 
 test("hundreds of recorded projects below one checkout do not use the time of the call", () => {

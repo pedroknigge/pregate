@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { consentedPlaces, consentedRoots, disable, disableProject, enable, enabled, explicitlyDisabled, gatherRecords, pruneCalls } from "../src/consent.ts";
@@ -81,6 +81,16 @@ test("the gathered records say what the separate ones say, and only while no rec
   writeFileSync(path, text);
   gatherRecords(data);
   expect(read()).toEqual(separate);
+  // A backup without the newest project is copied back over the folder, with its times.
+  const newest = project("gathered-newest", null), saved = readFileSync(list, "utf8"), times = statSync(folder).mtimeMs / 1_000;
+  const since = readFileSync(join(data, "consent.since"), "utf8");
+  enable(newest, data);
+  writeFileSync(list, saved); utimesSync(list, times + 1, times + 1);
+  writeFileSync(join(data, "consent.since"), since); utimesSync(join(data, "consent.since"), times - 1, times - 1);
+  utimesSync(folder, times, times);
+  expect(enabled(newest, data)).toBe(true);
+  gatherRecords(data);
+  expect(readFileSync(list, "utf8")).toContain(slash(newest));
   // Each change removes the gathered file first: a clock that went back cannot make it count again.
   for (const change of [() => disable(on, data), () => enable(off, data), () => disableProject(gone, data)]) {
     quiet(60); gatherRecords(data);
@@ -97,9 +107,9 @@ test("the gathered records say what the separate ones say, and only while no rec
 
 test("files of a call that a killed launcher left are removed after an hour", () => {
   const data = join(area, "data-run"), old = join(data, "run/12.out"), recent = join(data, "run/13.out");
-  put(old, "x"); put(recent, "x");
+  put(old, "x"); put(recent, "x"); put(join(data, "run/0-folder/x"), "x");
   const at = Date.now() / 1000 - 3_700;
-  utimesSync(old, at, at);
+  utimesSync(old, at, at); utimesSync(join(data, "run/0-folder"), at, at);
   pruneCalls(data);
   expect([existsSync(old), existsSync(recent)]).toEqual([false, true]);
 });

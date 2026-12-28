@@ -86,10 +86,17 @@ proposed() {
 }
 
 # The consent records: in one file when the engine gathered them (consent.ts, gatherRecords) and none
-# changed since, else in a file each. Opening hundreds of files costs more than the engine does.
+# changed since, else in a file each. Opening hundreds of files costs more than the engine does. The
+# number of the records must agree too: a backup that is copied back brings its own times with it.
+counted() {
+  [ -n "${ZSH_VERSION:-}" ] && setopt local_options null_glob
+  IFS= read -r count <"$data/consent.since" || return 1
+  set -- "$data/consent/"*.json
+  [ "$#" = "$count" ]
+}
 gathered=
 [ -d "$data/consent" ] && [ "$data/consent.list" -nt "$data/consent" ] && [ "$data/consent" -nt "$data/consent.since" ] &&
-  [ -e "$data/consent.since" ] && gathered=$data/consent.list
+  [ -r "$data/consent.since" ] && counted && gathered=$data/consent.list
 among() {
   # By bytes: a path in another encoding must not make the file "binary", which hides its lines.
   if [ -n "$gathered" ]; then
