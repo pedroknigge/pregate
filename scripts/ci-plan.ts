@@ -111,7 +111,6 @@ const shards = (n: number): string[] => Array.from({ length: n }, (_, i) => `${i
 export function outputs(p: Plan, tree: string): Record<string, string> {
   const full = p.mode === "full";
   const latency = [
-    { os: "ubuntu-latest", check: "bench", routes: "all" },
     { os: "windows-latest", check: "latency (windows-latest, 200 lines)", routes: "200" },
     { os: "windows-latest", check: "latency (windows-latest, 2,000 lines)", routes: "2000" },
     ...(p.macosLatency ? [{ os: "macos-latest", check: "latency (macos-latest)", routes: "all" }] : []),

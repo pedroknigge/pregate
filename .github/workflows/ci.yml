@@ -72,8 +72,8 @@ jobs:
       - name: Verify pack canaries against the pinned published runtime
         run: bun scripts/dcouplr-source-probe.ts --fetch
   # The suites split into parallel jobs: the wall clock is the slowest suite, not their sum.
-  # The same commands run unchanged, each on its own runner. The required check stays `test`:
-  # the aggregator below passes only when every split job passed.
+  # The same commands run unchanged, each on its own runner. The aggregator `test` below passes only
+  # when every split job passed.
   unit:
     needs: plan
     if: needs.plan.outputs.mode != 'reuse'
@@ -336,13 +336,17 @@ jobs:
             BASE=$(git merge-base origin/main HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -n 1)
           fi
           dist/pregate-*-linux-x64/pregate check --ratchet --base "$BASE"
+  # `test` and `windows` are the only checks that the ruleset of main requires. A job that must block a
+  # merge goes in the needs of one of them, not in the ruleset: GitHub does not expand the matrix of a
+  # skipped job, so a required name such as `native-release / native (...)` never arrives on a partial
+  # run, and the pull request waits for it without end.
+  # `latency` and `windows-bootstrap` are not here: they block the record of a complete run, not a merge.
   test:
-    needs: [plan, unit, e2e, budget, precision, candidate]
-    if: ${{ !cancelled() }}
+    needs: [plan, unit, e2e, budget, precision, candidate, dcouplr-source, bench, native-release]
+    # GitHub reads a skipped required check as a pass, so this job must always run and answer.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
-    outputs:
-      candidate_ready: ${{ needs.candidate.outputs.candidate_ready }}
     steps:
       # A job may be skipped only when the plan says so. A plan that failed skips every job, so its
       # own result comes first.
@@ -351,15 +355,32 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           MODE: ${{ needs.plan.outputs.mode }}
           UNIT: ${{ needs.unit.result }}
-          FULL_ONLY: ${{ needs.e2e.result }} ${{ needs.budget.result }} ${{ needs.precision.result }} ${{ needs.candidate.result }}
+          E2E: ${{ needs.e2e.result }}
+          BUDGET: ${{ needs.budget.result }}
+          PRECISION: ${{ needs.precision.result }}
+          CANDIDATE: ${{ needs.candidate.result }}
+          DCOUPLR: ${{ needs.dcouplr-source.result }}
+          BENCH: ${{ needs.bench.result }}
+          NATIVE: ${{ needs.native-release.result }}
         run: |
-          test "$PLAN" = success
           case "$MODE" in
-          reuse) test "$UNIT" = skipped ;;
-          partial) test "$UNIT" = success ;;
-          full) test "$UNIT" = success; test "$FULL_ONLY" = "success success success success" ;;
-          *) exit 1 ;;
+          reuse) unit=skipped rest=skipped ;;
+          partial) unit=success rest=skipped ;;
+          full) unit=success rest=success ;;
+          *) unit=none rest=none ;;
           esac
+          failed=0
+          expect() { if [ "$2" != "$3" ]; then echo "::error::$1: $2, and a '$MODE' plan needs $3"; failed=1; fi; }
+          expect plan "$PLAN" success
+          expect unit "$UNIT" "$unit"
+          expect e2e "$E2E" "$rest"
+          expect budget "$BUDGET" "$rest"
+          expect precision "$PRECISION" "$rest"
+          expect candidate "$CANDIDATE" "$rest"
+          expect dcouplr-source "$DCOUPLR" "$rest"
+          expect bench "$BENCH" "$rest"
+          expect native-release "$NATIVE" "$rest"
+          exit "$failed"
   # The Windows suite runs in native shards. A hosted Windows runner starts a compiled engine
   # several times slower than Linux. scripts/windows-timings.json holds the per-file durations
   # measured on this runner; --shard balances the files by that time, and each shard still uses
@@ -542,10 +563,10 @@ jobs:
           test "$PLAN" = success
           if [ "$PLANNED" = true ]; then test "$RESULT" = success; else test "$RESULT" = skipped; fi
   windows-bootstrap:
-    needs: test
+    needs: candidate
     # Collect native evidence for a built candidate even if its later self-gate fails.
     # The original failing job still blocks admission; publication is unchanged.
-    if: ${{ !cancelled() && needs.test.outputs.candidate_ready == 'true' }}
+    if: ${{ !cancelled() && needs.candidate.outputs.candidate_ready == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -589,17 +610,16 @@ jobs:
           for ($n = 0; $n -lt 100 -and (Test-Path "$env:XDG_DATA_HOME/pregate"); $n++) { Start-Sleep -Milliseconds 50 }
           if (Test-Path "$env:XDG_DATA_HOME/pregate") { throw 'Deferred uninstall failed' }
   native-release:
-    needs: test
-    if: ${{ !cancelled() && needs.test.outputs.candidate_ready == 'true' }}
+    needs: candidate
+    if: ${{ !cancelled() && needs.candidate.outputs.candidate_ready == 'true' }}
     uses: ./.github/workflows/native-release.yml
     permissions:
       contents: read
   # The 150 ms p95 budget belongs to the reference machine (ARCHITECTURE O31). Linux and Windows
   # compare the median of three p95 samples with bench/latency-baseline.json and fail above 55%.
   # macOS compares each route's p95 with v0.0.12 measured on the same runner and fails above 1.31×.
-  # The required status check on main is named bench, so the ubuntu-latest job keeps that name.
-  # The plan leaves macOS out when the change cannot affect the latency: hosted macOS runners are few,
-  # and a job that gets none is cancelled after 15 minutes. Windows measures its routes in two jobs.
+  # `bench` is the Linux measurement, and `test` needs it. `latency` runs the same steps on the other
+  # systems in a job of its own, so a merge does not wait for a macOS runner that does not come.
   bench:
     needs: plan
     if: needs.plan.outputs.mode == 'full'
@@ -607,10 +627,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
-      fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.latency) }}
-    steps:
+        include: [{ os: ubuntu-latest, check: bench, routes: all }]
+    steps: &latency-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -658,7 +677,7 @@ jobs:
           case "$ROUTES" in all|200) only+=(--only "200 lines, first touch" --only "200 lines, second touch") ;; esac
           case "$ROUTES" in all|2000) only+=(--only "2,000 lines, first touch" --only "2,000 lines, second touch") ;; esac
           bun scripts/bench.ts --runs 25 --repeat 3 --inform --gate bench/latency-baseline.json "${only[@]}"
-      # macOS merge gate. The absolute darwin baseline moves with the runner. This step builds
+      # macOS gate of the complete-run record. The absolute darwin baseline moves with the runner. This step builds
       # v0.0.12 in the job, interleaves its samples with this tree, and fails when a route's p95
       # exceeds 1.31× the reference. A fetch, install, or build that does not produce a measurement
       # fails the step. There is no continue-on-error.
@@ -680,7 +699,7 @@ jobs:
             --only "2,000 lines, second touch"
       # Informational on Linux. The absolute gate above compares with a fixed number. This step
       # times the last release's engine and this one in turn on the same runner and reports the
-      # ratio. It cannot fail the job. macOS uses that ratio as its merge gate, above. Windows
+      # ratio. It cannot fail the job. macOS uses that ratio as its gate, above. Windows
       # does not run it: the Linux number answers the same question, and the Windows reference
       # build added about eight minutes to a job whose fixed baseline is the gate.
       - name: Latency against the last release (informational)
@@ -700,11 +719,24 @@ jobs:
             --only "200 lines, second touch" \
             --only "2,000 lines, first touch" \
             --only "2,000 lines, second touch"
+  # The plan leaves macOS out when the change cannot affect the latency: hosted macOS runners are few,
+  # and a job that gets none is cancelled after 15 minutes. Windows measures its routes in two jobs.
+  latency:
+    needs: plan
+    if: needs.plan.outputs.mode == 'full'
+    name: ${{ matrix.check }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.latency) }}
+    steps: *latency-steps
   # The proof a later run looks for: this job passes only when every job of a complete run passed.
   # Its name holds the Git tree, so the same content on main or on a release tag is not tested again.
   record:
     name: ${{ needs.plan.outputs.record || 'full run' }}
-    needs: [plan, dcouplr-source, test, windows, windows-bootstrap, native-release, bench]
+    needs: [plan, dcouplr-source, test, windows, windows-bootstrap, native-release, bench, latency]
     if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-latest
     timeout-minutes: 2
