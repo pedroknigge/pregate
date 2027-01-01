@@ -1,0 +1,1 @@
+{"session_id":"fx-session","transcript_path":null,"cwd":"/home/user/project","permission_mode":"auto","hook_event_name":"PreToolUse","fx_surface":"interactive","tool_name":"shell","tool_use_id":"fx-shell","tool_input":{"command":"git status"}}

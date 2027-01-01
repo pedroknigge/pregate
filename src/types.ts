@@ -55,7 +55,7 @@ export const FIXABLE_BY = Object.freeze({
 // PREGATE_UNATTENDED_APPROVAL, PREGATE_TESTING, PREGATE_TEST_ANSWER or PREGATE_ACCEPT_CONTRACT.
 
 // ── Normalized input (harness-agnostic) ──────────────────────────────────────────
-export type HarnessId = "claude-code" | "codex" | "cursor" | "grok" | "agy" | "opencode";
+export type HarnessId = "claude-code" | "codex" | "cursor" | "grok" | "agy" | "opencode" | "fx";
 export type HookKind = "pre" | "stop" | "session-start" | "post-invocation"; // what a registration names: hook <kind> --harness <id>
 // What a hook call reads from its environment besides the payload (MULTI-HARNESS MH-03, MH-06).
 export interface HookEnv {

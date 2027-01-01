@@ -12,7 +12,7 @@ import type { HarnessId } from "../src/types.ts";
 
 setDefaultTimeout(240_000);
 
-const HARNESSES: HarnessId[] = ["claude-code", "codex", "cursor", "grok", "agy", "opencode"];
+const HARNESSES: HarnessId[] = ["claude-code", "codex", "cursor", "grok", "agy", "opencode", "fx"];
 const DENY = /"permission"\s*:\s*"deny"|"permissionDecision"\s*:\s*"deny"|"decision"\s*:\s*"(?:deny|block|force_ask)"|PREGATE DENY|PREGATE:/;
 const area = canonical(mkdtempSync(join(tmpdir(), "pregate-unenforced-")));
 const home = join(area, "home");
@@ -67,6 +67,10 @@ function shell(h: HarnessId, cwd: string, command: string): string {
     hook_event_name: "PreToolUse", session_id, cwd, tool_name: "shell", tool_use_id: session_id,
     tool_input: { command, workdir: cwd },
   });
+  if (h === "fx") return JSON.stringify({
+    session_id, cwd, hook_event_name: "PreToolUse", tool_name: "shell", tool_use_id: session_id,
+    tool_input: { command }, permission_mode: "auto", fx_surface: "ask",
+  });
   return JSON.stringify({
     hook_event_name: "PreToolUse", session_id, cwd, tool_name: "Bash", tool_use_id: session_id, tool_input: { command },
   });
@@ -93,6 +97,10 @@ function edit(h: HarnessId, cwd: string, target: string): string {
   if (h === "opencode") return JSON.stringify({
     hook_event_name: "PreToolUse", session_id, cwd, tool_name: "write", tool_use_id: session_id,
     tool_input: { filePath: target, content: "{}\n" },
+  });
+  if (h === "fx") return JSON.stringify({
+    session_id, cwd, hook_event_name: "PreToolUse", tool_name: "write_file", tool_use_id: session_id,
+    tool_input: { path: target, content: "{}\n" }, permission_mode: "auto", fx_surface: "ask",
   });
   return JSON.stringify({
     hook_event_name: "PreToolUse", session_id, cwd, tool_name: "Write", tool_use_id: session_id,

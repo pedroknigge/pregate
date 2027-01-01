@@ -34,7 +34,7 @@ const VENDOR = new Set(["vendor", "third_party", "external"]);
 const GENERATED = new Set(["dist", "build", "out", ".next", "coverage", "generated"]);
 const DEPS = new Set(["node_modules", ".venv", "venv", "__pycache__"]);
 const FIXTURES = new Set(["fixtures", "__snapshots__", "testdata"]);
-const PROTECTED = new Set([".pregate", ".git", ".claude", ".codex", ".cursor", ".grok", ".gemini", ".agents", ".agent", ".opencode", ".local"]);
+const PROTECTED = new Set([".pregate", ".git", ".claude", ".codex", ".cursor", ".grok", ".gemini", ".agents", ".agent", ".opencode", ".fx", ".local"]);
 
 // A directory whose own name is generated output, so the walk reads headers under it.
 export function readsGeneratedHeader(name: string): boolean {

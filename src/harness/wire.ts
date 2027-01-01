@@ -160,6 +160,7 @@ export function deliver(id: HarnessId, kind: HookEvent["kind"], scoped: WireDeci
     case "cursor": return renderCursor(kind, d, flag);
     case "grok": return renderGrok(kind, d);
     case "opencode": return renderOpencode(kind, d);
+    case "fx": return renderFx(kind, d);
   }
 }
 
@@ -267,4 +268,23 @@ function renderOpencode(kind: HookEvent["kind"], d: Decision): Emission {
   if (kind === "session-start" || d.verdict === "none") return { stdout: "", stderr: "", exit: 0 };
   if (kind === "stop") return { stdout: json({ decision: "block", reason: line(TEXT, d, d.full) }), stderr: "", exit: 0 };
   return { stdout: "", stderr: line(TEXT, d, d.full), exit: 2 };
+}
+
+// fx reads permissionDecision deny, and exit 2 with the reason on stderr. Empty stdout is no
+// opinion: an allow would be a decision, and proceed leaves fx's own permission check in place.
+// Stop exit 2 asks fx to keep going, which is the block. SessionStart can add context and cannot deny.
+function renderFx(kind: HookEvent["kind"], d: Decision): Emission {
+  if (kind === "session-start") {
+    return d.verdict === "none" && d.full !== ""
+      ? { stdout: json({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: line(TEXT, d, d.full) } }), stderr: "", exit: 0 }
+      : { stdout: "", stderr: "", exit: 0 };
+  }
+  if (kind === "post-invocation" || d.verdict === "none") {
+    return d.verdict === "none" && d.full !== "" && kind !== "stop" && kind !== "post-invocation"
+      ? { stdout: json({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: line(TEXT, d, d.full) } }), stderr: "", exit: 0 }
+      : { stdout: "", stderr: "", exit: 0 };
+  }
+  const full = line(TEXT, d, d.full);
+  if (kind === "stop") return { stdout: "", stderr: full, exit: 2 };
+  return { stdout: json({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: full } }), stderr: full, exit: 2 };
 }

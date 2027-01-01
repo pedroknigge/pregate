@@ -4,6 +4,7 @@ import * as claude from "./claude.ts";
 import * as codex from "./codex.ts";
 import * as cursor from "./cursor.ts";
 import * as grok from "./grok.ts";
+import * as fx from "./fx.ts";
 import * as opencode from "./opencode.ts";
 import { parse, type WireDecision } from "./wire.ts";
 
@@ -12,7 +13,7 @@ interface Adapter {
   decode(event: HookKind, raw: string, env: HookEnv): HookEvent | Rejected | null;
   encode(kind: HookEvent["kind"], scoped: WireDecision, flag?: boolean): Emission;
 }
-export const HARNESSES = { "claude-code": claude, codex, cursor, grok, agy, opencode } satisfies Record<HarnessId, Adapter>;
+export const HARNESSES = { "claude-code": claude, codex, cursor, grok, agy, opencode, fx } satisfies Record<HarnessId, Adapter>;
 
 // MH-03: the payload names the harness before the flag does, because one registration in
 // ~/.claude/settings.json serves Claude Code, Cursor and Grok. Only top-level keys count: content

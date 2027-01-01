@@ -33,7 +33,7 @@ You declare layers, and Pregate checks each import against them: a file in `src/
 
 Violations that exist when you start are kept as known debt. Only new ones are reported, so you do not need a clean tree first. The record follows the code: a function renamed from `parseBody` to `parseBody2` with the same body keeps its old debt and gets no new finding. [Ratchet guarantees](docs/guarantees.md#ratchet-no-new).
 
-### 4. Every finding says Why, Fix and Avoid, in six agent harnesses
+### 4. Every finding says Why, Fix and Avoid, in the supported agent harnesses
 
 The text is written for the agent's next attempt. `Avoid` names the shortcuts that pass the rule without fixing the problem. For the layer rule above:
 
@@ -43,7 +43,7 @@ fix: Declare what the inner layer needs as a port in a layer it may import, impl
 avoid: Barrels and re-exports that tunnel the same edge, type-only imports, require calls and path aliases that point at the same outer module.
 ```
 
-One contract serves Claude Code, Codex CLI, Cursor, Grok Build, Antigravity and OpenCode. Git pre-commit and CI read it too.
+One contract serves Claude Code, Codex CLI, Cursor, Grok Build, Antigravity, OpenCode and fx. On stable fx, Pregate is advisory: fx 0.0.21 does not run pre-write hooks, so there is no hard gate. Git pre-commit and CI read the contract too.
 
 ## Start
 
@@ -134,6 +134,7 @@ Supported harnesses, from `src/capabilities.ts`. A harness that is not in this t
 | Grok Build | `grok` | no | yes |
 | Antigravity (agy) | `agy` | yes | yes |
 | OpenCode | `opencode` | yes | yes |
+| fx | `fx` | yes | yes |
 
 Grok Build has no session-start context.
 

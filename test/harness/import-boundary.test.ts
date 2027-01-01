@@ -9,9 +9,10 @@ const ALLOWED: Record<string, readonly string[]> = {
   "claude.ts": ["./wire.ts", "../types.ts"],
   "codex.ts": ["./wire.ts", "../types.ts", "../paths.ts", "../product.ts", "node:path", "node:crypto"],
   "cursor.ts": ["./wire.ts", "../types.ts"],
+  "fx.ts": ["./wire.ts", "../types.ts", "../paths.ts", "node:path"],
   "grok.ts": ["./wire.ts", "../types.ts"],
   "opencode.ts": ["./wire.ts", "../types.ts", "../paths.ts", "../product.ts", "node:path"],
-  "profile.ts": ["./agy.ts", "./claude.ts", "./codex.ts", "./cursor.ts", "./grok.ts", "./opencode.ts", "./wire.ts", "../types.ts"],
+  "profile.ts": ["./agy.ts", "./claude.ts", "./codex.ts", "./cursor.ts", "./fx.ts", "./grok.ts", "./opencode.ts", "./wire.ts", "../types.ts"],
   "wire.ts": ["../paths.ts", "../types.ts"],
 };
 

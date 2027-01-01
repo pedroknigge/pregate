@@ -14,6 +14,7 @@ export const HARNESS_NAMES: Record<HarnessId, readonly string[]> = {
   grok: ["grok"],
   agy: ["agy", "antigravity"],
   opencode: ["opencode", "opencode-ai"],
+  fx: ["fx"],
 };
 
 // Recognized CLIs that PREGATE cannot register. Launching one is not denied. Their message says so
@@ -217,7 +218,7 @@ const ASSIGNMENT = /^([A-Za-z_]\w*)=/;
 const PLAIN = /[\w./,:+@%-]/;
 const PIECES = /[^\w./@+~%-]+/;
 
-const HARNESS = /(^|[/@])(claude|claude-code|codex|grok|gemini|gemini-cli|qwen|qwen-code|copilot|cursor|cursor-agent|agy|antigravity|aider|aider-chat|opencode|opencode-ai|kilo|kilocode|amp|cline|junie|kiro-cli|droid|auggie)(@[^/]*)?(\/|$)/;
+const HARNESS = /(^|[/@])(claude|claude-code|codex|grok|gemini|gemini-cli|qwen|qwen-code|copilot|cursor|cursor-agent|agy|antigravity|aider|aider-chat|opencode|opencode-ai|fx|kilo|kilocode|amp|cline|junie|kiro-cli|droid|auggie)(@[^/]*)?(\/|$)/;
 // orca, orca-dev, orca-ide, agent-browser and agent-desktop drive a browser or a desktop.
 // They are not harnesses. hostPolicy judges their subcommands. Do not add those names here.
 // Git takes any unambiguous prefix of a long option: `--no-veri` is the shortest --no-verify.
@@ -1988,7 +1989,8 @@ function launchedHarness(command: string): string | null {
 // Names a harness and the command a human runs to gate it. The guard does not use this text.
 export function ungatedHarnessMessage(name: string): string {
   const id = harnessIdOf(name);
-  if (id === null) return `${name} has no PREGATE registration. Do not launch it. The human runs \`pregate setup\` for claude-code, codex, cursor, grok, agy or opencode.`;
+  if (id === null) return `${name} has no PREGATE registration. Do not launch it. The human runs \`pregate setup\` for claude-code, codex, cursor, grok, agy, opencode or fx.`;
+  if (id === "fx") return `${name} (fx) is advisory on stable fx: there is no hard gate. The human runs \`pregate setup\`. A dev-channel hook registration is \`pregate setup --fx-dev-hooks\`.`;
   const project = id === "grok" || id === "opencode" ? "" : ` or \`pregate project hooks --harness ${id}\``;
   return `${name} (${id}) is not gated. Gate it: \`pregate setup\`${project}.`;
 }

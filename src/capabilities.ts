@@ -7,6 +7,8 @@ export const CAPABILITIES = {
   grok: { nativeApproval: null, sessionContext: false, warnings: true, halt: false, stopLimitNotice: false, subagentStop: false },
   agy: { nativeApproval: "interactive sessions, for the approval command", sessionContext: true, warnings: true, halt: true, stopLimitNotice: false, subagentStop: false },
   opencode: { nativeApproval: null, sessionContext: true, warnings: true, halt: false, stopLimitNotice: false, subagentStop: false },
+  // Stable fx does not run hooks, so these channels are the dev-channel hook contract, not a stable gate.
+  fx: { nativeApproval: null, sessionContext: true, warnings: true, halt: false, stopLimitNotice: false, subagentStop: true },
 } satisfies Record<HarnessId, { nativeApproval: string | null; sessionContext: boolean; warnings: boolean; halt: boolean; stopLimitNotice: boolean; subagentStop: boolean }>;
 
 export const LANGUAGE_COVERAGE = [

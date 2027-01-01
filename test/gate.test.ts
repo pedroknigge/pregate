@@ -2013,6 +2013,7 @@ describe("rejected envelopes", () => {
       ["agy", (path) => ({ conversationId: "s1", workspacePaths: [root], cwd: root, stepIdx: 1, toolCall: { name: "write_file", args: { Path: path, Content: "{}" } } })],
       ["opencode", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "write", tool_use_id: "t1", tool_input: { filePath: path, content: "{}" } })],
       ["opencode", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "patch", tool_use_id: "t1", tool_input: { patchText: patchOf(path) } })],
+      ["fx", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "write_file", tool_use_id: "t1", tool_input: { path, content: "{}" }, permission_mode: "auto", fx_surface: "ask" })],
       ["codex", (path) => ({ session_id: "s1", cwd: root, hook_event_name: "PreToolUse", tool_name: "apply_patch", tool_use_id: "t1", tool_input: { command: patchOf(path) } })],
     ];
     const answer = (harness: HarnessId, payload: object) => {

@@ -26,6 +26,7 @@ hook configuration do not mean every project assertion has evidence.
 | Grok | Compact deny JSON and stderr, exit 2 | `pregate approve` with a code or `--yes` in this shell, including a `!` line | No | Yes | No supported channel |
 | agy | Deny JSON `{"decision":"deny","reason"}`, exit 0. Since 1.5.25 a non-zero exit fails open for user and workspace hooks | Same command; the hook cannot identify an interactive parent, and the command is allowed anyway | Yes | Yes | No supported channel |
 | OpenCode | stderr, exit 2, thrown by the plugin | `pregate approve` with a code or `--yes` in this shell, including a `!` line | Yes | Yes | No supported channel |
+| fx | Deny JSON and stderr, exit 2, only after `pregate setup --fx-dev-hooks` on the fx dev channel. Stable fx 0.0.21 does not run hooks, so Pregate is advisory and has no hard gate | `pregate approve` with a code or `--yes` in this shell, including a `!` line | Yes, on the dev-channel SessionStart hook | Yes, on the dev-channel hook | No supported channel |
 
 A nonblocking Claude Stop emits no
 `hookSpecificOutput.additionalContext`: that channel continues the model's turn

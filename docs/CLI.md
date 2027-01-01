@@ -63,7 +63,7 @@ usage:
   pregate project hooks --harness cursor [--preview|--yes]
   pregate project hooks --harness agy [--preview|--yes]
   pregate project setup
-  pregate setup | update [--version <v> | --engine <v>] | uninstall [--purge] [--yes] | doctor [--verbose]
+  pregate setup [--fx-dev-hooks] | update [--version <v> | --engine <v>] | uninstall [--purge] [--yes] | doctor [--verbose]
   pregate update --project [--preview|--yes]
   pregate update --projects <path...> [--preview|--yes [--no-commit]]
   pregate --version | --help [--all] | -h
@@ -269,7 +269,7 @@ The preset is the contract. A hook judges with the lock compiled from the curren
 
 ## Hook protocol entry points
 
-Installation manages `pregate hook pre|post-invocation|stop|session-start|auto [--harness <id>]`. IDs: `claude-code`, `codex`, `cursor`, `grok`, `agy`, `opencode`. Hooks consume valid UTF-8 native JSON on stdin, with a 16 MiB input budget and a five-second EOF deadline inside the engine.
+Installation manages `pregate hook pre|post-invocation|stop|session-start|auto [--harness <id>]`. IDs: `claude-code`, `codex`, `cursor`, `grok`, `agy`, `opencode`, `fx`. Hooks consume valid UTF-8 native JSON on stdin, with a 16 MiB input budget and a five-second EOF deadline inside the engine.
 
 Invalid encoding, oversized input and stalled producers are a `payload-unrecognized` note in a known consenting project, and the call goes through; inactive projects remain inert. A supervisor Pre failure lets the call through unless the preset sets `"uncertainty": "closed"`; then it uses the selected harness's native denial format. Pre-engine wrapper buffering is outside the read deadline.
 

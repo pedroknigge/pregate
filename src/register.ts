@@ -16,7 +16,7 @@ export type Sub = HookKind;
 // "project-agy": the project's own .agents/hooks.json.
 // OpenCode is not a target: its registration is the `plugins` array of opencode.json, which no hook
 // group describes (opencodeState, mergeOpencode and unmergeOpencode below).
-export type Target = "shared" | "codex" | "agy" | "cursor" | "project" | "project-codex" | "project-cursor" | "project-agy";
+export type Target = "shared" | "codex" | "agy" | "cursor" | "fx" | "project" | "project-codex" | "project-cursor" | "project-agy";
 // The machine files drift reads; null: absent. `claude` holds every shared registration setup
 // writes: ~/.claude/settings.json, and ${CLAUDE_CONFIG_DIR}/settings.json when it is elsewhere.
 export interface MachineFiles {
@@ -34,6 +34,7 @@ const CODEX_TOOLS = "^(apply_patch|Bash)$";
 // reaches preToolUse as Write or Delete, commands as Shell, and MCP tools as MCP:<name>.
 const CURSOR_TOOLS = "^(Write|Delete|Shell)$|^MCP:";
 const AGY_TOOLS = "^(write_to_file|replace_file_content|multi_replace_file_content|write_file|edit_file|create_file|delete_file|rename_file|notebook_edit|run_command|send_command_input|manage_task|run_workflow|invoke_subagent)$";
+const FX_TOOLS = "^(write_file|edit_file|shell)$";
 const MATCHER: Record<Exclude<Target, "cursor">, string> = {
   shared: SHARED_TOOLS,
   project: SHARED_TOOLS,
@@ -42,6 +43,7 @@ const MATCHER: Record<Exclude<Target, "cursor">, string> = {
   "project-cursor": CURSOR_TOOLS,
   agy: AGY_TOOLS,
   "project-agy": AGY_TOOLS,
+  fx: FX_TOOLS,
 };
 // The project registration uses the same closed list as the shared Claude settings.
 export function sharedClaudeMatcher(): string {
@@ -448,7 +450,7 @@ function ours(t: Target, data: string, codexVersion?: string | null): Record<str
   const project = t === "project" || t === "project-codex" || t === "project-cursor" || t === "project-agy";
   const run = (sub: Sub, timeout: number) => ({
     type: "command", timeout,
-    command: project ? projectHookCommand(sub, windowsData(data), h) : hookCommand(data, sub, h),
+    command: project ? projectHookCommand(sub, windowsData(data), h as "claude-code" | "codex" | "cursor" | "agy") : hookCommand(data, sub, h),
   });
   if (t === "cursor") return { stop: { ...run("stop", 60), loop_limit: null }, sessionStart: run("session-start", 15) };
   // failClosed blocks a crash, a timeout, a non-zero exit and an empty reply on Cursor versions that
@@ -459,6 +461,11 @@ function ours(t: Target, data: string, codexVersion?: string | null): Record<str
     return { preToolUse: { ...run("pre", 120), matcher: MATCHER[t], failClosed: true }, stop: { ...run("stop", 60), loop_limit: null }, sessionStart: run("session-start", 15) };
   }
   const preHook = run("pre", 120);
+  // fx reads on_failure. block denies a PreToolUse hook that cannot start, times out, or exits outside 0 and 2.
+  if (t === "fx") {
+    const pre = { matcher: MATCHER.fx, hooks: [{ ...preHook, on_failure: "block" }] };
+    return { PreToolUse: pre, Stop: { hooks: [run("stop", 60)] }, SessionStart: { hooks: [run("session-start", 15)] } };
+  }
   // Claude Code >= 2.1.295 denies a command hook that cannot start, times out, exits outside 0 and 2,
   // or prints invalid JSON when onFailure is block. Exit 0 with empty stdout is not a failure, so a
   // directory that was never enabled still allows. Older Claude ignores the unknown key. The field is

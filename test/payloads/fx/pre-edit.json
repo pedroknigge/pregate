@@ -1,0 +1,1 @@
+{"session_id":"fx-session","transcript_path":null,"cwd":"/home/user/project","permission_mode":"auto","hook_event_name":"PreToolUse","fx_surface":"ask","fx_turn_id":1,"tool_name":"edit_file","tool_use_id":"fx-edit","tool_input":{"path":"src/a.ts","old_string":"a","new_string":"b"}}

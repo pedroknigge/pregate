@@ -94,7 +94,7 @@ async function command([cmd, ...args]: string[]): Promise<Result> {
     case "compile": return grammars().then(async () => (await import("./rules-add-command.ts")).rulesCompile(args, here()));
     case "install": return installCommand(args);
     case "ci": return (await import("./ci/command.ts")).ciCommand(args);
-    case "setup": return args.length === 0 ? (await import("./machine.ts")).setup() : BAD;
+    case "setup": return args.length === 0 ? (await import("./machine.ts")).setup() : args.length === 1 && args[0] === "--fx-dev-hooks" ? (await import("./machine.ts")).setup(true) : BAD;
     case "prepare": return prepareCommand(args);
     case "project": return args[0] === "launcher" ? (await import("./install.ts")).projectLauncher(args.slice(1)) : args[0] === "hooks" ? (await import("./install.ts")).projectHooks(args.slice(1)) : args[0] === "setup" ? (await import("./install.ts")).projectClaudeSetup(args.slice(1)) : BAD;
     case "update": return updateCommand(args);

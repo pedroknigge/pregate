@@ -126,6 +126,16 @@ describe("merge", () => {
     expect(exact(merged.hooks.Stop[1], "shared", DATA)).toBe(true);
   });
 
+  test("fx: a missing file gets PreToolUse, Stop and SessionStart, and PreToolUse sets on_failure block", () => {
+    const fresh = obj(merge(null, "fx", DATA));
+    expect(Object.keys(fresh)).toEqual(["hooks"]);
+    expect(fresh.hooks.PreToolUse).toEqual([{ matcher: "^(write_file|edit_file|shell)$", hooks: [{ type: "command", command: hookCommand(DATA, "pre", "fx"), timeout: 120, on_failure: "block" }] }]);
+    expect(fresh.hooks.Stop).toEqual([{ hooks: [{ type: "command", command: hookCommand(DATA, "stop", "fx"), timeout: 60 }] }]);
+    expect(fresh.hooks.SessionStart).toEqual([{ hooks: [{ type: "command", command: hookCommand(DATA, "session-start", "fx"), timeout: 15 }] }]);
+    expect(registered(merge(null, "fx", DATA), "fx", DATA)).toBe(true);
+    expect(obj(unmerge(merge(null, "fx", DATA)!, "fx", DATA)!.text)).toEqual({});
+  });
+
   test("a file that does not exist gets only our groups", () => {
     const fresh = obj(merge(null, "codex", DATA));
     expect(Object.keys(fresh)).toEqual(["hooks"]);

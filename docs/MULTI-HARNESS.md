@@ -191,6 +191,7 @@ ignored; its session briefing remains unavailable. `/pregate` can load the contr
 | grok | JSON `hookSpecificOutput` deny with reason = `compact` on one line, stderr the same, exit 2 [V] | `""` exit 0. Grok Build ≥ 1.0.71 with `failClosed` on the shared PreToolUse handler still allows that empty stdout [V 1.0.77]. A crash, a timeout, or a body that starts with `{` and does not parse denies [V 1.0.77]. 1.0.70 ignores `failClosed` [V] | ⇒ deny | ignored [V], not emitted | `{"decision":"block","reason"}` exit 0 [V behavior; E2E exit] | `stopHookActive` [V]; `reason:"shutdown"` ⇒ `null` | `""` |
 | agy | `{"decision":"deny","reason":full}` exit 0 [V] | `""` exit 0: verified neutral, because in run 4 the permission system kept deciding [V]; warnings queued to `PostInvocation` (`systemMessage`) | approval command: `{"decision":"force_ask","reason"}` exit 0; any other ask ⇒ deny | `PostInvocation`: `errorMessage` + `terminationBehavior:"terminate"` | `{"decision":"continue","reason":full}` exit 0 [V] | `continuationActive` (fallback `executionNum > 0`); `USER_CANCELED` and `TERMINAL_CUSTOM_HOOK` ignored | `SessionStart` (`systemMessage`); legacy `PreInvocation` (`invocationNum === 0`) still decoded |
 | opencode | **empty stdout, stderr = `full`, exit 2**: the plugin throws that text and OpenCode fails the call [E2E: that the text reaches the model] | stdout = `full` as plain text, exit 0; the plugin appends it to the tool result [E2E] | ⇒ deny | does not exist | `{"decision":"block","reason":full}` exit 0; the plugin admits it with `session.synthetic` [E2E] | `stop_hook_active`, counted by the plugin | stdout = the briefing; the plugin stores it as an instruction entry [E2E] |
+| fx | JSON `permissionDecision:"deny"` + stderr, exit 2. Stable 0.0.21 does not run the hook | `""` exit 0 | ⇒ deny | does not exist | stderr, exit 2 (fx treats Stop exit 2 as keep going) | `SubagentStop` | `additionalContext` |
 
 - The reentry column is the **signal**, not the output: on all six, reentry enters `decide` as `stop.reentry`. A reentry is never neutral by itself.
 - `Decision.notice`, the text for the human, has its own channel in Claude Code and Codex (`systemMessage`). A nonblocking Codex Stop uses that field without `additionalContext`, so it reports incomplete verification without continuing the model. On the other adapters, the deny text for a human cause reaches the human through the agent.
@@ -377,6 +378,7 @@ Every verdict still comes from `src/gate.ts`.
 | codex | `$CODEX_HOME` or `~/.codex` | `codex` | `hooks.json` |
 | agy | `~/.gemini/antigravity-cli` or `~/.gemini/antigravity` | `agy` | plugin |
 | opencode | `$OPENCODE_CONFIG_DIR` or `~/.config/opencode` | `opencode` | `plugins` entry + plugin folder |
+| fx | `$FX_HOME` or `~/.fx` | `fx` | advisory on stable; `hooks.json` only with `pregate setup --fx-dev-hooks` on the dev channel, and only after `experimental.hooks` and `fx hook trust` |
 
 The shared registration is written if any of the three that read it is present, even if Claude Code is not installed. There is no `--harness` in setup: the tests use a temporary `HOME`.
 
