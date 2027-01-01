@@ -117,10 +117,11 @@ function machine(found: HarnessId[], fakes: Partial<Record<string, string>> = {}
     codex: [["codex-hooks.json", m.hooks], ["codex-config.toml", join(codex, "config.toml")]],
     agy: [["gemini-config.json", join(home, ".gemini/config/config.json")]],
     opencode: [["opencode.json", join(home, ".config/opencode/opencode.json")]],
+    fx: [],
   };
   for (const h of found) {
     for (const [from, to] of configs[h]) put(to, readFileSync(join(CONFIGS, from), "utf8"));
-    const name = { "claude-code": "claude", codex: "codex", cursor: "cursor-agent", grok: "grok", agy: "agy", opencode: "opencode" }[h];
+    const name = { "claude-code": "claude", codex: "codex", cursor: "cursor-agent", grok: "grok", agy: "agy", opencode: "opencode", fx: "fx" }[h];
     put(join(bin, name), fakes[name] ?? FAKES[h], 0o755);
   }
   for (const [name, text] of Object.entries(fakes)) if (!existsSync(join(bin, name))) put(join(bin, name), text!, 0o755);
@@ -140,6 +141,7 @@ const FAKES: Record<HarnessId, string> = {
     + `"plugin uninstall") rm -rf "$HOME/.gemini/config/plugins/$3" ;;\nesac\n`,
   // `opencode --version` prints the bare semver.
   opencode: version("opencode", "@"),
+  fx: `#!/bin/sh\n[ "$1" = --version ] && echo '${HARNESSES.fx.VERIFIED}'\n[ "$1" = status ] && echo '[status] build_channel=stable'\nexit 0\n`,
 };
 
 function put(path: string, text: string, mode = 0o644): void {
@@ -358,11 +360,41 @@ describe("setup", () => {
     expect(exact(json(target).hooks.PreToolUse.at(-1), "shared", m.data)).toBe(true);
   });
 
+  test("fx on stable is advisory: setup writes no hooks.json and doctor says there is no hard gate", () => {
+    const m = machine(["fx"]);
+    const out = ok(pregate(m, "setup"), "setup");
+    expect(out.stdout).toContain("fx is advisory");
+    expect(out.stdout).toContain("no hard gate");
+    expect(existsSync(join(m.home, ".fx/hooks.json"))).toBe(false);
+    expect(existsSync(join(m.home, ".agents/skills/pregate/SKILL.md"))).toBe(true);
+    const doctor = pregate(m, "doctor", "--verbose");
+    expect(doctor.stdout).toContain("fx is advisory");
+    expect(doctor.stdout).toContain("no hard gate");
+    const refused = pregate(m, "setup", "--fx-dev-hooks");
+    expect(refused.code).toBe(1);
+    expect(refused.stdout).toContain("build_channel=dev");
+    expect(existsSync(join(m.home, ".fx/hooks.json"))).toBe(false);
+    expect(existsSync(join(m.home, ".fx/settings.json"))).toBe(false);
+  });
+
+  test("fx dev hooks stay opt-in, turn experimental.hooks on, and wait for fx hook trust", () => {
+    const m = machine(["fx"], { fx: `#!/bin/sh\n[ "$1" = --version ] && echo '${HARNESSES.fx.VERIFIED}'\n[ "$1" = status ] && echo '[status] build_channel=dev'\n[ "$1" = hook ] && [ "$2" = list ] && echo '{"kind":"hook_list","enabled":true,"hooks":[{"status":"waiting"}]}'\nexit 0\n` });
+    const out = pregate(m, "setup", "--fx-dev-hooks");
+    expect(out.code).toBe(0);
+    expect(out.stdout).toContain("fx hook trust");
+    expect(existsSync(join(m.home, ".fx/hooks.json"))).toBe(true);
+    expect(json(join(m.home, ".fx/settings.json")).experimental.hooks).toBe(true);
+    expect((statSync(join(m.home, ".fx/hooks.json")).mode & 0o777)).toBe(0o600);
+    const doctor = pregate(m, "doctor", "--verbose");
+    expect(doctor.stdout).toContain("fx hook trust");
+    expect(doctor.stdout).toContain("no hard gate");
+  });
+
   test("nothing found: the engine, the launcher and the link, and no registration", () => {
     const m = machine([]);
     const out = pregate(m, "setup");
     expect(out.code).toBe(1);
-    expect(out.stdout).toContain("WARNING: No Claude Code, Codex, Cursor, Grok, agy or OpenCode found");
+    expect(out.stdout).toContain("WARNING: No Claude Code, Codex, Cursor, Grok, agy, OpenCode or fx found");
     expect(out.stdout).not.toContain("ERROR:");
     expect(existsSync(join(m.data, pkg.version, "pregate"))).toBe(true);
     expect(existsSync(m.launcher)).toBe(true);
@@ -402,14 +434,15 @@ describe("doctor", () => {
     const m = machine(ALL);
     ok(pregate(m, "setup"), "setup");
     const out = pregate(m, "doctor", "--verbose");
-    for (const h of ALL) expect(out.stdout).toContain(`${h} ${HARNESSES[h].VERIFIED}.`);
+    for (const h of ALL) expect(out.stdout).toContain(h === "fx" ? "fx 0.0.21 (stable; advisory on stable, no hard gate)." : `${h} ${HARNESSES[h].VERIFIED}.`);
     expect(out.stdout).not.toContain("is below 2.1.295");
     expect(out.stdout).toContain(`Launcher at ${m.launcher} with engine ${pkg.version}.`);
     expect(out.stdout).toContain("Codex runs the PREGATE hooks (trusted).");
     expect(out.stdout).toContain(`pregate on PATH: ${m.link}.`);
     expect(out.stdout).toContain("Hook supervision: required launcher commands are registered.");
     expect(out.stdout).toContain("Grok PreToolUse sets failClosed (Grok Build >= 1.0.71 denies a crashed or timed-out hook; empty stdout and exit 0 still allow).");
-    for (const h of ALL) expect(out.stdout).toContain(`${h}: canary denied in its native dialect.`);
+    for (const h of ALL) if (h !== "fx") expect(out.stdout).toContain(`${h}: canary denied in its native dialect.`);
+    expect(out.stdout).toContain("Runtime canary skipped for fx");
     expect(out.stdout.split("\n").filter((l) => l.startsWith("ERROR"))).toEqual([]);
     expect(out.code).toBe(0);
   });
@@ -583,7 +616,8 @@ describe("uninstall", () => {
     const opencode = read(join(m.home, ".config/opencode/opencode.json"));
     ok(pregate(m, "setup"), "setup");
     const diagnosis = ok(pregate(m, "doctor", "--verbose"), "doctor");
-    for (const h of ALL) expect(diagnosis.stdout).toContain(`${h}: canary denied in its native dialect.`);
+    for (const h of ALL) if (h !== "fx") expect(diagnosis.stdout).toContain(`${h}: canary denied in its native dialect.`);
+    expect(diagnosis.stdout).toContain("Runtime canary skipped for fx");
     ok(human(m, [m.link, "uninstall", "--yes"]), "uninstall");
     expect(read(m.settings)).toBe(settings);
     expect(read(m.hooks)).toBe(hooks);

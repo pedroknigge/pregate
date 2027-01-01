@@ -1337,7 +1337,7 @@ test("captured shell commands of every harness pass", () => {
 describe("without a root only the machine is protected", () => {
   const HOME = "/home/u";
   const machine = machineGlobs(HOME, {
-    codexHome: `${HOME}/.codex`, grokHome: `${HOME}/.grok`, opencodeHome: `${HOME}/.config/opencode`, claudeConfig: null,
+    codexHome: `${HOME}/.codex`, grokHome: `${HOME}/.grok`, opencodeHome: `${HOME}/.config/opencode`, fxHome: `${HOME}/.fx`, claudeConfig: null,
     data: `${HOME}/.local/share/pregate`, state: `${HOME}/.local/state/pregate`,
   }, (p) => p);
   const rootless = (harness: HarnessId = "claude-code") => {

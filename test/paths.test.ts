@@ -264,7 +264,7 @@ describe("machineGlobs", () => {
   symlinkSync(`${dot}/claude`, `${home}/.claude`, "dir");             // a folder in dotfiles
   symlinkSync(`${dot}/codex.toml`, `${home}/.codex/config.toml`);     // a single file in dotfiles
   symlinkSync(`${dot}/grok-hooks`, `${home}/.grok/hooks`, "dir");
-  const env = { codexHome: `${home}/.codex`, grokHome: `${home}/.grok`, opencodeHome: `${home}/.config/opencode`, claudeConfig: null, data: `${home}/.local/share/pregate`, state: `${home}/.local/state/pregate` };
+  const env = { codexHome: `${home}/.codex`, grokHome: `${home}/.grok`, opencodeHome: `${home}/.config/opencode`, fxHome: `${home}/.fx`, claudeConfig: null, data: `${home}/.local/share/pregate`, state: `${home}/.local/state/pregate` };
   const globs = machineGlobs(home, env, canonical);
   const guarded = (p: string): boolean => protects(canonical(p), globs);
 
@@ -277,6 +277,7 @@ describe("machineGlobs", () => {
       ".cursor/hooks.json", ".cursor/cli-config.json", ".cursor/managed/hooks.json",
       ".config/opencode/opencode.json", ".config/opencode/opencode.jsonc", ".config/opencode/pregate/index.ts",
       ".config/opencode/plugins/orca.js",
+      ".fx/hooks.json", ".fx/settings.json", ".fx/mcp.json",
     ]) expect(guarded(`${home}/${p}`)).toBe(true);
     expect(canonical(`${home}/.codex/config.toml`)).toBe(`${dot}/codex.toml`);
     expect(guarded(`${dot}/codex.toml`)).toBe(true);

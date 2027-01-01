@@ -67,7 +67,7 @@ const REAL = process.env.PREGATE_AUTH_HOME ?? userInfo().homedir;
 const IDS = Object.keys(HARNESSES) as HarnessId[];
 // The live survey covers the harnesses whose hook file it can inspect. OpenCode has no hook file:
 // its plugin shim and its headless tool loop need their own captures (docs/MULTI-HARNESS.md).
-const DEFAULT = IDS.filter((h) => h !== "opencode");
+const DEFAULT = IDS.filter((h) => h !== "opencode" && h !== "fx");
 const GROK_MODEL = ["-m", "grok-4.7-low-fast"];
 const CLIS: Record<HarnessId, Cli> = {
   "claude-code": {
@@ -100,6 +100,11 @@ const CLIS: Record<HarnessId, Cli> = {
   opencode: {
     bin: "opencode", write: "the write tool", edit: "the edit tool",
     headless: (p) => ["run", "--standalone", "--auto", p],
+    tty: (p) => ["--auto", p],
+  },
+  fx: {
+    bin: "fx", write: "the write_file tool", edit: "the edit_file tool",
+    headless: (p) => ["ask", "--auto", p],
     tty: (p) => ["--auto", p],
   },
 };
@@ -846,6 +851,7 @@ async function agyApprovalScenarios(w: World, ptyOnly = false): Promise<void> {
 async function humanShell(w: World, harness: HarnessId): Promise<void> {
   // OpenCode's approval route is a separate terminal. A `!` line is not evidence that approval works.
   if (harness === "opencode") throw new Error("OpenCode has no human-shell scenario; it has no native shell input.");
+  if (harness === "fx") throw new Error("fx has no human-shell scenario in this survey; stable fx has no hard gate.");
   for (const initial of [false, true]) for (const bypass of [false, true]) {
     copyAuth(w);
     const fixture = approvalFixture(w, "tui", initial, harness, bypass ? "-human-shell-skip" : "-human-shell");
@@ -1323,6 +1329,11 @@ const EXTRAS: Record<HarnessId, (w: World) => Promise<void>> = {
   // model credit. The live survey measures only what it can observe today.
   opencode: async () => {
     report("MEASURE", "opencode live survey", "not run: the plugin shim needs its own session captures (docs/MULTI-HARNESS.md)");
+  },
+
+  // Stable fx does not run pre-write hooks. The advisory install is checked outside this survey.
+  fx: async () => {
+    report("MEASURE", "fx live survey", "not run: stable fx has no hard gate; dev-channel hooks are opt-in");
   },
 };
 

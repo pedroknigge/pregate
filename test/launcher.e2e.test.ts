@@ -108,6 +108,7 @@ const HARNESSES: Record<HarnessId, Harness> = {
   codex: { flag: "codex", env: {}, pre: "codex/pre-apply-patch-add-update.json", stop: "codex/stop.json", start: "codex/session-start.json" },
   agy: { flag: "agy", env: {}, pre: "agy/pre-write_to_file.json", stop: "agy/stop.json", start: null },
   opencode: { flag: "opencode", env: {}, pre: "opencode/pre-write.json", stop: "opencode/stop.json", start: "opencode/session-start.json" },
+  fx: { flag: "fx", env: {}, pre: "fx/pre-write.json", stop: "fx/stop.json", start: "fx/session-start.json" },
 };
 
 const hook = (sh: string, i: Install, event: string, h: Harness): string[] => [sh, i.launcher, "hook", event, "--harness", h.flag];

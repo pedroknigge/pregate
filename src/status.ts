@@ -219,7 +219,12 @@ function harnessLine(s: Status): string {
     : s.cursorHooks === "both" ? " Cursor hooks are registered twice. A project Claude hook stands aside in Cursor when .cursor/hooks.json owns that event, so those two project files are one evaluation. A global registration beside a project one still evaluates that call a second time." : "";
   const agy = s.agyHooks === "project" ? " Antigravity hooks are project-local (.agents/hooks.json of this project)."
     : s.agyHooks === "both" ? " Antigravity hooks are registered in this project and globally: every tool call is evaluated twice." : "";
-  return `Harnesses gated: ${gated.length === 0 ? "none" : gated.join(", ")}. Not configured: ${open.length === 0 ? "none" : open.join(", ")}.${scope}${codex}${cursor}${agy}`;
+  const fx = open.includes("fx")
+    ? " fx is advisory on stable: pre-write hooks are dev channel only, so Pregate has no hard gate on fx."
+    : gated.includes("fx")
+      ? " fx hooks are registered on the dev channel and run only after fx hook trust."
+      : "";
+  return `Harnesses gated: ${gated.length === 0 ? "none" : gated.join(", ")}. Not configured: ${open.length === 0 ? "none" : open.join(", ")}.${scope}${codex}${cursor}${agy}${fx}`;
 }
 
 function unverifiedLine(s: Status): string {

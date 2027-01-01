@@ -341,7 +341,7 @@ function harnessConfigurationRead(sid: string, root: string | null, path: string
     // so a read of that one file discloses only what the installation gave the agent.
     const files = skill ? skillFiles() : harnessConfigFiles(home, {
       codexHome: env.CODEX_HOME || join(home, ".codex"), grokHome: env.GROK_HOME || join(home, ".grok"),
-      opencodeHome: env.OPENCODE_CONFIG_DIR || join(home, ".config/opencode"), claudeConfig: env.CLAUDE_CONFIG_DIR || null,
+      opencodeHome: env.OPENCODE_CONFIG_DIR || join(home, ".config/opencode"), fxHome: env.FX_HOME || join(home, ".fx"), claudeConfig: env.CLAUDE_CONFIG_DIR || null,
     }, root);
     if (!files.some(file => pathKey(actual) === pathKey(canonical(file))) || !statSync(actual).isFile()) return false;
     const targetRoot = findRoot(dirname(actual), enabled);

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **fx is an advisory harness.** `pregate setup` detects fx, installs the `/pregate` skill fx already reads from `~/.agents/skills`, and protects `.fx` paths. Stable fx 0.0.21 does not run command hooks, so status and doctor say fx is advisory and has no hard gate. Default setup does not write `~/.fx/hooks.json`. `pregate setup --fx-dev-hooks` writes those hooks only when `fx status` reports `build_channel=dev`, turns on `experimental.hooks`, and leaves trust to `fx hook trust`. The adapter records `VERIFIED` 0.0.21.
+
 ## [0.0.37] - 2026-12-28
 
 Patch release that turns a correction into a rule from the `/pregate` skill, and takes out of the catalog what checked nothing.

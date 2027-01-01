@@ -343,6 +343,7 @@ const CAPTURES: Record<HarnessId, string> = {
   "claude-code": "pre-write.json", codex: "codex/pre-apply-patch-add-update.json",
   cursor: "cursor/claude-import-pre-write.json", grok: "grok/pre-write.json", agy: "agy/pre-write_to_file.json",
   opencode: "opencode/pre-write.json",
+  fx: "fx/pre-write.json",
 };
 
 function capturedWrite(h: HarnessId, dir: string, content: string): string {
@@ -355,6 +356,9 @@ function capturedWrite(h: HarnessId, dir: string, content: string): string {
   else if (h === "opencode") {
     p.cwd = dir;
     p.tool_input = { filePath: file, content };
+  } else if (h === "fx") {
+    p.cwd = dir;
+    p.tool_input = { path: file, content };
   } else {
     p.tool_input = input;
     if (h === "grok") p.toolInput = input;

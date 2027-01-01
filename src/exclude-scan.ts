@@ -20,7 +20,7 @@ import { type Folders, projectFolders } from "./workspace.ts";
 // globs through the same review as every other contract change. Audit only prints proposals.
 
 const HEAVY = new Set(["node_modules", ".venv", "venv", "__pycache__", ".git", ".pregate"]);
-const PROTECTED = new Set([".pregate", ".git", ".claude", ".codex", ".cursor", ".grok", ".gemini", ".agents", ".agent", ".opencode", ".local"]);
+const PROTECTED = new Set([".pregate", ".git", ".claude", ".codex", ".cursor", ".grok", ".gemini", ".agents", ".agent", ".opencode", ".fx", ".local"]);
 const HEADER_BYTES = 512;
 const SMALL_DIR = 40;
 const HEADER_BUDGET = 8000;

@@ -13,6 +13,7 @@ import { findRoot } from "./disk.ts";
 import { launcherVersion } from "./admission.ts";
 import { cliVersion, ON_FAILURE_SINCE as CODEX_ON_FAILURE_SINCE, TESTED as CODEX_TESTED } from "./harness/codex.ts";
 import { cliVersion as opencodeCliVersion, TESTED as OPENCODE_TESTED } from "./harness/opencode.ts";
+import { buildChannel, hookList, VERIFIED as FX_VERIFIED } from "./harness/fx.ts";
 import { cliVersion as claudeCliVersion, ON_FAILURE_SINCE } from "./harness/claude.ts";
 import { compareVersions, ENGINE_VERSION, REPO } from "./product.ts";
 import { VERSIONS } from "./versions.ts";
@@ -41,7 +42,7 @@ import { projectLauncherRel, projectScope } from "./project-claude.ts";
 type Result = { code: 0 | 1; text: string };
 type Line = { level: "ok" | "info" | "warn" | "fail"; text: string; wired?: boolean };
 interface Paths {
-  home: string; data: string; state: string; codexHome: string; grokHome: string; opencodeHome: string;
+  home: string; data: string; state: string; codexHome: string; grokHome: string; opencodeHome: string; fxHome: string;
   shared: string[];   // ~/.claude/settings.json, then $CLAUDE_CONFIG_DIR/settings.json when it is another file
   launcher: string; link: string; plugin: string; trust: string;
 }
@@ -49,7 +50,7 @@ interface Paths {
 interface Out { exit: number | null; stdout: string; stderr: string }
 
 // MH-26: a harness is present when its home exists or its binary is on the PATH.
-const BINARIES: Record<HarnessId, string[]> = { "claude-code": ["claude"], codex: ["codex"], cursor: ["cursor-agent", "agent"], grok: ["grok"], agy: ["agy"], opencode: ["opencode"] };
+const BINARIES: Record<HarnessId, string[]> = { "claude-code": ["claude"], codex: ["codex"], cursor: ["cursor-agent", "agent"], grok: ["grok"], agy: ["agy"], opencode: ["opencode"], fx: ["fx"] };
 const SHARED: HarnessId[] = ["claude-code", "cursor", "grok"];
 // The event part of a Codex trust key (<file>:<event>:<group>:<hook>).
 const SNAKE: Record<string, string> = { PreToolUse: "pre_tool_use", Stop: "stop", SessionStart: "session_start", SubagentStart: "subagent_start", SubagentStop: "subagent_stop" };
@@ -62,7 +63,7 @@ const fail = (text: string): Line => ({ level: "fail", text });
 
 // The running engine into <DATA>/<v>/, then the launcher, the CLI link and every registration of
 // the harnesses found. The engine goes first: the launcher never names an engine that is not there.
-export async function setup(): Promise<Result> {
+export async function setup(fxDevHooks = false): Promise<Result> {
   if (!COMPILED) return { code: 1, text: "Run pregate setup from the compiled binary (bun run build)." };
   const p = paths();
   const failed = installEngine(p, process.execPath, VERSIONS.engine);
@@ -72,7 +73,7 @@ export async function setup(): Promise<Result> {
   pruneReviews(p.data);
   lines.push(ok(`Launcher at ${p.launcher}.`), link(p));
   const found = detect(p);
-  if (found.size === 0) lines.push(warn("No Claude Code, Codex, Cursor, Grok, agy or OpenCode found; no hooks registered. Install a harness and rerun pregate setup."));
+  if (found.size === 0) lines.push(warn("No Claude Code, Codex, Cursor, Grok, agy, OpenCode or fx found; no hooks registered. Install a harness and rerun pregate setup."));
   if (SHARED.some((h) => found.has(h))) lines.push(...p.shared.map((f) => register(f, "shared", p.data)));
   if (found.has("cursor")) lines.push(register(join(p.home, ".cursor/hooks.json"), "cursor", p.data));
   // An IDE or desktop app may run Codex or Antigravity without putting its CLI binary on PATH:
@@ -80,6 +81,7 @@ export async function setup(): Promise<Result> {
   if (found.has("codex")) lines.push(await codex(p, found.get("codex") ?? null));
   if (found.has("agy")) lines.push(agy(p, found.get("agy") ?? null));
   if (found.has("opencode")) lines.push(opencode(p));
+  if (found.has("fx") || fxDevHooks) lines.push(fxHarness(p, found.get("fx") ?? null, fxDevHooks));
   installSkill();
   lines.push(ok("Installed /pregate skills. Global hooks remain inert until local worktree consent."));
   return finishSetup(lines);
@@ -273,6 +275,99 @@ function unregisterOpencode(p: Paths): Line | null {
   return ok(`PREGATE plugin entry removed from ${target}.`);
 }
 
+const FX_ADVISORY = "fx is advisory: stable fx does not run pre-write hooks, so Pregate has no hard gate on fx. The /pregate skill is installed. Hard hooks need the fx dev channel and pregate setup --fx-dev-hooks.";
+const FX_TRUST = "fx runs a hook only after experimental.hooks is on and the human runs fx hook trust in the project. Until then Pregate has no hard gate on fx.";
+
+function fxChannel(bin: string | null): "stable" | "dev" | null {
+  if (bin === null) return null;
+  return buildChannel(spawn([bin, "status"], 15_000).stdout);
+}
+
+function fxHooksFile(p: Paths): string {
+  return join(p.fxHome, "hooks.json");
+}
+
+function fxSettingsFile(p: Paths): string {
+  return join(p.fxHome, "settings.json");
+}
+
+function fxHooksOwned(p: Paths): boolean {
+  return registered(read(fxHooksFile(p)), "fx", p.data);
+}
+
+function fxExperimental(p: Paths): boolean {
+  const settings = parse(read(fxSettingsFile(p)) ?? "");
+  return isObject(settings) && isObject(settings.experimental) && settings.experimental.hooks === true;
+}
+
+// fx ignores a profile hooks.json that the group or others can write.
+function fxHooksPrivate(p: Paths): boolean {
+  const file = fxHooksFile(p);
+  if (!existsSync(file) || WINDOWS) return true;
+  return (statSync(file).mode & 0o022) === 0;
+}
+
+function fxHookState(bin: string | null): { enabled: boolean; waiting: number; running: number } | null {
+  if (bin === null) return null;
+  return hookList(spawn([bin, "hook", "list", "--json"], 15_000).stdout);
+}
+
+function fxGated(p: Paths): boolean {
+  if (!fxHooksOwned(p) || fxChannel(which("fx")) !== "dev" || !fxExperimental(p) || !fxHooksPrivate(p)) return false;
+  const state = fxHookState(which("fx"));
+  return state !== null && state.enabled && state.running > 0 && state.waiting === 0;
+}
+
+// Default setup never writes fx hooks. Stable fx ignores hooks.json, and a file it does not read
+// is not a gate. --fx-dev-hooks writes them only when this fx reports build_channel=dev, and it
+// also turns experimental.hooks on. Trust stays with the human.
+function fxHarness(p: Paths, bin: string | null, optIn: boolean): Line {
+  const file = fxHooksFile(p);
+  if (!optIn) {
+    if (fxHooksOwned(p) && fxChannel(bin) !== "dev") {
+      return warn(`${FX_ADVISORY} ${file} holds Pregate hooks that this fx does not run. Remove them with pregate uninstall, or switch fx to the dev channel.`);
+    }
+    return info(FX_ADVISORY, true);
+  }
+  if (bin === null) return fail("fx: --fx-dev-hooks needs fx on PATH. No hooks were written.");
+  const channel = fxChannel(bin);
+  if (channel !== "dev") {
+    return fail(`fx: --fx-dev-hooks writes hooks only when fx reports build_channel=dev (this fx is ${channel ?? "unknown"}). Stable fx ignores hooks.json. Left ${file} unchanged.`);
+  }
+  const enabled = enableFxHooks(p);
+  if (enabled !== null) return enabled;
+  const written = register(file, "fx", p.data);
+  if (written.level === "fail") return written;
+  if (!WINDOWS && existsSync(file)) chmodSync(file, 0o600);
+  return { level: "warn", text: `fx: hooks registered in ${file}. ${FX_TRUST}`, wired: true };
+}
+
+function enableFxHooks(p: Paths): Line | null {
+  const file = fxSettingsFile(p);
+  const before = read(file);
+  const root = before === null ? {} : parse(before);
+  if (root === null) return fail(`fx: ${file} must be a JSON object; left unchanged. No hooks were written.`);
+  const experimental = isObject(root.experimental) ? { ...root.experimental } : {};
+  if (experimental.hooks === true) return null;
+  experimental.hooks = true;
+  root.experimental = experimental;
+  rewrite(canonical(file), before, `${JSON.stringify(root, null, 2)}\n`);
+  return null;
+}
+
+function fxStatus(p: Paths, present: boolean): Line[] {
+  if (!present && !fxHooksOwned(p)) return [];
+  const bin = which("fx");
+  const channel = fxChannel(bin);
+  if (!fxHooksOwned(p)) return [info(channel === "dev" ? `fx is on the dev channel and has no Pregate hooks. ${FX_ADVISORY}` : FX_ADVISORY)];
+  if (channel !== "dev") return [fail(`fx: ${fxHooksFile(p)} holds Pregate hooks, and this fx does not run them (${channel ?? "channel unknown"}). Stable fx has no hard gate.`)];
+  if (!fxExperimental(p)) return [fail(`fx: ${fxHooksFile(p)} holds Pregate hooks, and experimental.hooks is off, so fx runs no hook.`)];
+  if (!fxHooksPrivate(p)) return [fail(`fx: ${fxHooksFile(p)} is writable by other users, so fx ignores it.`)];
+  const state = fxHookState(bin);
+  if (state !== null && state.running > 0 && state.waiting === 0) return [ok(`fx: dev-channel hooks registered in ${fxHooksFile(p)} and trusted in this workspace.`)];
+  return [warn(`fx: hooks registered in ${fxHooksFile(p)}. ${FX_TRUST}`)];
+}
+
 // ~/.local/bin/pregate → the launcher. Anything else already there is not ours to replace.
 function link(p: Paths): Line {
   if (WINDOWS) {
@@ -449,6 +544,7 @@ export async function uninstall(purge: boolean): Promise<Result> {
     lines.push(ok(`agy plugin removed from ${p.plugin}.`));
   }
   lines.push(unregisterOpencode(p));
+  lines.push(unregister(join(p.fxHome, "hooks.json"), "fx", p));
   const pluginDir = opencodePluginDir(p);
   if (existsSync(pluginDir)) {
     rmSync(pluginDir, { recursive: true, force: true });
@@ -462,7 +558,7 @@ export async function uninstall(purge: boolean): Promise<Result> {
   rmSync(p.trust, { force: true });
   if (purge) rmSync(p.state, { recursive: true, force: true });
   lines.push(ok(`Removed ${p.data}${purge ? ` and ${p.state}` : ""}. Repo .pregate/ directories are preserved.`));
-  const kept = [...p.shared, join(p.codexHome, "hooks.json"), join(p.home, ".cursor/hooks.json"), opencodeConfigFile(p)].map((f) => `${canonical(f)}.pregate.bak`).filter((f) => existsSync(f));
+  const kept = [...p.shared, join(p.codexHome, "hooks.json"), join(p.home, ".cursor/hooks.json"), opencodeConfigFile(p), join(p.fxHome, "hooks.json")].map((f) => `${canonical(f)}.pregate.bak`).filter((f) => existsSync(f));
   if (kept.length > 0) lines.push(ok(`Backups from before the first setup remain: ${kept.join(", ")}.`));
   return report(lines.filter((l): l is Line => l !== null));
 }
@@ -571,6 +667,7 @@ export async function doctor(verbose = false): Promise<Result> {
     hookDrift = kept;
   }
   if (checked.has("opencode")) hookDrift.push(...opencodeDrift(p));
+  lines.push(...fxStatus(p, found.has("fx")));
   lines.push(...hookDrift.map(fail));
   const supervisionLimit = "Direct engine hook calls have no launcher crash/timeout protection. Runtime canaries below exercise the launcher route; they do not override registration errors.";
   const admitted = gated(m, null, p.data, hookTrust);
@@ -578,7 +675,10 @@ export async function doctor(verbose = false): Promise<Result> {
   if (standalone.has("cursor")) admitted.add("cursor");
   if (standalone.has("agy")) admitted.add("agy");
   if (checked.has("opencode") && opencodeGated(p)) admitted.add("opencode");
-  lines.push((checked.size === 0 && standalone.size === 0) || [...checked.keys()].some((h) => !admitted.has(h))
+  // fx is advisory on stable. A registered dev hook is the only fx gate, and it is not required for supervision of the other harnesses.
+  if (fxGated(p)) admitted.add("fx");
+  const supervised = [...checked.keys()].filter((h) => h !== "fx" || fxHooksOwned(p));
+  lines.push((checked.size === 0 && standalone.size === 0) || supervised.some((h) => !admitted.has(h))
     ? warn(`Hook supervision is not established for every detected harness. ${supervisionLimit} Run pregate setup and review the registrations.`)
     : ok(`Hook supervision: required launcher commands are registered. ${supervisionLimit}`));
   if (checked.has("grok")) {
@@ -887,6 +987,16 @@ function versionOf(h: HarnessId, bin: string | null): Line {
     const cli = opencodeCliVersion(r.stdout);
     if (cli === OPENCODE_TESTED) return ok(`opencode ${cli} (shell cwd and code-mode children tested; base payloads ${verified}).`);
   }
+  if (h === "fx") {
+    const cli = r.stdout.trim().split("\n")[0] ?? "";
+    const channel = fxChannel(bin);
+    if (cli.includes(FX_VERIFIED)) {
+      return ok(channel === "dev"
+        ? `fx ${FX_VERIFIED} (dev channel; hooks run only after experimental.hooks and fx hook trust).`
+        : `fx ${FX_VERIFIED} (stable; advisory on stable, no hard gate).`);
+    }
+    return warn(`fx: version ${cli || `unknown (exit ${r.exit})`}; adapter verified with ${FX_VERIFIED}. Stable fx still has no hard gate.`);
+  }
   return v.includes(verified) ? ok(`${h} ${verified}.`)
     : warn(`${h}: version ${v || `unknown (exit ${r.exit})`}; hooks verified with ${verified}. A changed payload shape may leave some calls unchecked, with a payload-unrecognized note.`);
 }
@@ -1030,6 +1140,13 @@ const CANARY: Record<HarnessId, { exit: number; env: (dir: string) => Record<str
       tool_input: { filePath: file, content: "{}\n" },
     }),
   },
+  fx: {
+    exit: 2, env: () => ({}), reason: denyJson,
+    payload: (dir, file) => ({
+      session_id: SID, transcript_path: null, cwd: dir, permission_mode: "auto", hook_event_name: "PreToolUse",
+      fx_surface: "ask", tool_name: "write_file", tool_use_id: SID, tool_input: { path: file, content: "{}\n" },
+    }),
+  },
 };
 
 // Whether a registration for this harness exists, so the canary has a pregate command to
@@ -1041,6 +1158,7 @@ const CANARY: Record<HarnessId, { exit: number; env: (dir: string) => Record<str
 // missing-launcher fallback that the lines above already report.
 function canaryTarget(m: MachineFiles, p: Paths, h: HarnessId): boolean {
   if (h === "opencode") return [read(join(opencodePluginDir(p), "index.ts")), read(opencodeConfigFile(p))].some((t) => t !== null && /pregate/i.test(t));
+  if (h === "fx") return fxHooksOwned(p) && fxChannel(which("fx")) === "dev" && fxExperimental(p);
   const exact = h === "codex" ? registered(m.codexHooks, "codex", p.data)
     : h === "agy" ? registered(m.agyHooks, "agy", p.data)
     : m.claude.some((text) => text !== null && registered(text, "shared", p.data));
@@ -1233,6 +1351,7 @@ function paths(): Paths {
   return {
     home, data, state: stateDir(), codexHome: env.CODEX_HOME || join(home, ".codex"), grokHome: env.GROK_HOME || join(home, ".grok"),
     opencodeHome: env.OPENCODE_CONFIG_DIR || join(home, ".config/opencode"),
+    fxHome: env.FX_HOME || join(home, ".fx"),
     shared: moved === null || canonical(moved) === canonical(own) ? [own] : [own, moved],
     launcher: join(data, WINDOWS ? "bin/launcher.ps1" : "bin/pregate"), link: WINDOWS ? join(data, "bin/pregate.cmd") : join(home, ".local/bin/pregate"),
     plugin: join(home, `.gemini/config/plugins/${AGY_PLUGIN}`), trust: join(stateDir(), "codex-trust.json"),
@@ -1261,6 +1380,7 @@ export function gatedHarnesses(root: string | null): Set<string> {
   const nativeCursor = cursorStopOwned(cursorText, p.data) && cursorStartOwned(cursorText, p.data);
   if (nativeCursor) ids.add("cursor");
   if (opencodeGated(p)) ids.add("opencode");
+  if (fxGated(p)) ids.add("fx");
   if (process.env.GROK_CLAUDE_HOOKS_ENABLED === "0") ids.delete("grok");
   // The project's own registration gates Claude Code, Cursor or Antigravity here without a global one.
   const projectCursor = root !== null && registered(read(join(root, PROJECT_CURSOR_HOOKS)), "project-cursor", p.data);
@@ -1280,6 +1400,7 @@ function detect(p: Paths): Map<HarnessId, string | null> {
     "claude-code": [join(p.home, ".claude")], cursor: [join(p.home, ".cursor")], grok: [p.grokHome], codex: [p.codexHome],
     agy: [join(p.home, ".gemini/antigravity-cli"), join(p.home, ".gemini/antigravity")],
     opencode: [p.opencodeHome],
+    fx: [p.fxHome],
   };
   const found = new Map<HarnessId, string | null>();
   for (const h of Object.keys(HARNESSES) as HarnessId[]) {
