@@ -105,7 +105,20 @@ async function command([cmd, ...args]: string[]): Promise<Result> {
       if (!await approve(`Remove the pregate hooks, launcher and engines from this machine${purge ? " and its state" : ""}. Every project loses protection until setup runs again.`, true, yes)) return { code: 1, text: `pregate uninstall is a human-only command: ${approvalRefusal()}` };
       return (await import("./machine.ts")).uninstall(purge);
     }
-    case "doctor": { const m = await import("./machine.ts"); return args.length === 0 ? m.doctor() : args.length === 1 && args[0] === "--verbose" ? m.doctor(true) : BAD; }
+    case "doctor": {
+      const m = await import("./machine.ts");
+      if (args[0] === "--skills") {
+        const { skillsDoctor } = await import("./skill.ts");
+        return skillsDoctor(args.slice(1));
+      }
+      return args.length === 0 ? m.doctor() : args.length === 1 && args[0] === "--verbose" ? m.doctor(true) : BAD;
+    }
+    case "skills": {
+      const skill = await import("./skill.ts");
+      if (args[0] === "doctor") return skill.skillsDoctor(args.slice(1));
+      if (args[0] === "install") return skill.skillsInstall(args.slice(1));
+      return BAD;
+    }
     case "--help": case "-h": return args.length === 0 ? { code: 0, text: EVERYDAY } : args.length === 1 && args[0] === "--all" ? { code: 0, text: USAGE } : BAD;
     case "--version": return args.length === 0 ? { code: 0, text: versionText() } : BAD;
     default: return BAD;

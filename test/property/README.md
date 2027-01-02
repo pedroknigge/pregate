@@ -25,7 +25,7 @@ waits on a timer.
 | `approval-env-is-not-a-hook-switch` | `shell-guard.test.ts` | `the four approval env vars are approval, never hook-switch or shell-admin` | real `guard` |
 | `git-config-read-is-allowed` | `shell-guard.test.ts` | `read-only git config queries are allowed and writes are shell-admin` | real `guard` with a PREGATE-owned git hook |
 | `no-contract-next-step-is-enable` | `no-contract.test.ts` | `every no-contract recovery path names pregate enable, not pregate init` | real `audit`, `projectUpdate` (pack), `protectionStatus`/`statusText` |
-| `doctor-groups-stale-skills` | `skills.test.ts` | `N missing or stale skill homes produce one summary line` | real `installSkill`, `skillProblems`, `skillProblemSummary` |
+| `doctor-groups-stale-skills` | `skills.test.ts` | `N leftover skill copies produce one summary line` | real `installSkill`, `skillProblems`, `skillProblemSummary` |
 
 ## Modeled corrections
 

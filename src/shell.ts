@@ -35,7 +35,7 @@ function harnessIdOf(name: string): HarnessId | null {
 // Help must exit before any command can inspect or change installation/project state.
 const HELP_COMMANDS = new Set([
   "check", "audit", "promote", "fitness", "scan", "demo", "report", "feedback", "storage", "dispute", "issue", "pack", "explain",
-  "preset", "rules", "rules test", "rules draft", "rules add", "status", "approve", "enable", "disable", "install", "prepare", "project", "project launcher", "project hooks", "project setup", "setup", "update", "uninstall", "doctor", "guide", "session", "session rebase",
+  "preset", "rules", "rules test", "rules draft", "rules add", "status", "approve", "enable", "disable", "install", "prepare", "project", "project launcher", "project hooks", "project setup", "setup", "update", "uninstall", "doctor", "skills", "skills doctor", "skills install", "guide", "session", "session rebase",
   "ci", "ci detect", "ci status", "ci wait", "import", "import arkgate",
   "preset apply", "preset compile", "preset diagnose", "preset show", "preset schema", "preset request-schema",
   "pack list", "pack show", "pack init", "pack add", "pack apply", "pack restore", "pack update", "pack enable", "pack disable", "pack remove",
@@ -1666,6 +1666,8 @@ function readOnlyPregate(args: Word[]): boolean {
   if (args[0]?.text === "report") return true;
   if (args.length === 1 && ["--version", "doctor", "report", "status"].includes(args[0]!.text)) return true;
   if (args.length === 2 && args[0]?.text === "doctor" && args[1]?.text === "--verbose") return true;
+  if (args.every((w) => w.literal) && args[0]?.text === "skills" && args[1]?.text === "doctor" && !args.some((w) => w.text === "--fix")) return true;
+  if (args.every((w) => w.literal) && args[0]?.text === "doctor" && args[1]?.text === "--skills" && !args.some((w) => w.text === "--fix")) return true;
   if (ciInspection(args)) return true;
   const [sub, second] = args.filter((w) => !w.text.startsWith("-")).map((w) => w.text);
   return sub === "check" || sub === "explain" || (sub === "preset" && second === "show") || (sub === "rules" && second === "test");

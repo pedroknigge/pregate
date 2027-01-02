@@ -199,6 +199,12 @@
       "scenario": "Doctor"
     },
     {
+      "id": "skills",
+      "summary": "Installs the /pregate skill as one real copy and reports leftover copies. doctor --fix moves owned leftovers to trash. It does not enable a project.",
+      "cli": "skills",
+      "test": "clean global install writes one real copy and a Claude adapter"
+    },
+    {
       "id": "help",
       "summary": "Prints the command list. The long help flag before initialization still lists pack categories. It does not enable a project.",
       "cli": "--help",
