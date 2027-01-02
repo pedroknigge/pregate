@@ -7,9 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.38] - 2027-01-02
+
+Patch release that installs the `/pregate` skill as one real copy and adds fx as an advisory harness.
+
 ### Added
 
 - **fx is an advisory harness.** `pregate setup` detects fx, installs the `/pregate` skill fx already reads from `~/.agents/skills`, and protects `.fx` paths. Stable fx 0.0.21 does not run command hooks, so status and doctor say fx is advisory and has no hard gate. Default setup does not write `~/.fx/hooks.json`. `pregate setup --fx-dev-hooks` writes those hooks only when `fx status` reports `build_channel=dev`, turns on `experimental.hooks`, and leaves trust to `fx hook trust`. The adapter records `VERIFIED` 0.0.21.
+- **`pregate skills doctor`.** The command lists leftover skill copies and writes nothing. `--fix` moves owned leftovers to `~/.agents/.skill-trash/`. `pregate doctor --skills` is the same scan.
+
+### Changed
+
+- **The `/pregate` skill has one real copy.** Setup writes `~/.agents/skills/pregate` and, when Claude Code is present, a symlink or Windows junction at `~/.claude/skills/pregate`. Other harness folders are no longer written. An upgrade moves owned copies from the previous harness folders to trash. `pregate doctor` reports a missing canonical copy, a bad Claude adapter, or leftover copies.
 
 ## [0.0.37] - 2026-12-28
 

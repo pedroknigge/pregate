@@ -1,6 +1,6 @@
 ---
 name: pregate
-description: "0.0.37 — PREGATE: set a project up, read its status, check changes, explain a rule, fix or report a finding, and turn a correction from the user into a rule"
+description: "0.0.38 — PREGATE: set a project up, read its status, check changes, explain a rule, fix or report a finding, and turn a correction from the user into a rule"
 ---
 
 # PREGATE
@@ -11,7 +11,7 @@ yourself, answer in the user's language, and give one next action. Keep a
 summary under eight lines. Say "rule", "informs" and "blocks"; leave out lock,
 digest, ratchet and pack unless the user asks how it works.
 
-Skill version: 0.0.37.
+Skill version: 0.0.38.
 
 ## What blocks
 
