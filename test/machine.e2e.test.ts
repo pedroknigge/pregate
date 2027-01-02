@@ -42,8 +42,9 @@ test("D25: setup installs versioned skills; doctor detects missing/stale copies;
   expect(read(join(canonical, "SKILL.md"))).toContain(`description: "${pkg.version} — PREGATE:`);
   expect(read(join(canonical, "SKILL.md"))).not.toContain("@ENGINE_VERSION@");
   expect(lstatSync(canonical).isSymbolicLink()).toBe(false);
-  expect(lstatSync(adapter).isSymbolicLink()).toBe(true);
-  expect(readlinkSync(adapter)).toBe("../../.agents/skills/pregate");
+  expect(lstatSync(adapter).isSymbolicLink() || lstatSync(adapter).isDirectory()).toBe(true);
+  expect(realpathSync(adapter)).toBe(realpathSync(canonical));
+  if (process.platform !== "win32") expect(readlinkSync(adapter)).toBe("../../.agents/skills/pregate");
   for (const folder of [".codex/skills", ".cursor/skills", ".grok/skills", ".gemini/antigravity-cli/skills", ".config/opencode/skills", ".fx/skills"]) {
     expect(existsSync(join(m.home, folder, "pregate"))).toBe(false);
   }

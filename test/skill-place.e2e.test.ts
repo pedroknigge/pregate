@@ -63,8 +63,10 @@ function assertOneCopy(base: string, others: string[]): void {
   expect(lstatSync(canonical).isDirectory()).toBe(true);
   expect(lstatSync(canonical).isSymbolicLink()).toBe(false);
   expect(readFileSync(join(canonical, "SKILL.md"), "utf8")).toContain("name: pregate");
-  expect(lstatSync(adapter).isSymbolicLink()).toBe(true);
-  expect(readlinkSync(adapter)).toBe("../../.agents/skills/pregate");
+  const adapterStat = lstatSync(adapter);
+  expect(adapterStat.isSymbolicLink() || adapterStat.isDirectory()).toBe(true);
+  expect(realpathSync(adapter)).toBe(realpathSync(canonical));
+  if (process.platform !== "win32") expect(readlinkSync(adapter)).toBe("../../.agents/skills/pregate");
   for (const root of others) expect(existsSync(join(base, root, "pregate")), root).toBe(false);
   expect(existsSync(join(base, ".fx/skills/pregate"))).toBe(false);
 }
