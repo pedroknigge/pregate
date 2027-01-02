@@ -33,6 +33,7 @@ import { SourceTree } from "../src/ts.ts";
 import { pendingRoot } from "../src/proposal.ts";
 import { issueContent } from "../src/issue.ts";
 import { removeTree } from "./remove-tree.ts";
+import { installSkill } from "../src/skill.ts";
 
 // Many cases run git and the engine several times; on Windows a git or engine spawn is far slower.
 setDefaultTimeout(60_000);
@@ -518,10 +519,9 @@ test("configuration symlinks cannot expose private state or rule sources and non
 
 test("a command that only reads may read the installed skill file, and nothing else in its folder", () => {
   const root = repo(), home = process.env.HOME!;
-  const skills = [join(home, ".agents/skills/pregate/SKILL.md"), join(home, ".claude/skills/pregate/SKILL.md"),
-    join(process.env.CODEX_HOME!, "skills/pregate/SKILL.md"), join(home, ".cursor/skills/pregate/SKILL.md"),
-    join(process.env.GROK_HOME!, "skills/pregate/SKILL.md"), join(home, ".gemini/antigravity-cli/skills/pregate/SKILL.md")];
-  for (const file of skills) put(file, "name: pregate\n");
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  installSkill();
+  const skills = [join(home, ".agents/skills/pregate/SKILL.md"), join(process.env.CLAUDE_CONFIG_DIR!, "skills/pregate/SKILL.md")];
   const command = (text: string, harness: "claude-code" | "codex" = "codex") =>
     onPreCommand({ session: session(harness, `skill-${harness}`), callId: text, tool: "Bash", cwd: root, command: text });
   for (const file of skills) {
@@ -543,11 +543,12 @@ test("a command that only reads may read the installed skill file, and nothing e
   ]) expect(command(text).cause, text).toBe("protected-path");
   // The skill folder as a link into private state gives no read of that state.
   const linked = join(home, ".cursor/skills/pregate");
-  rmSync(linked, { recursive: true });
+  rmSync(linked, { recursive: true, force: true });
+  mkdirSync(join(home, ".cursor/skills"), { recursive: true });
   put(join(dirname(secret), "SKILL.md"), "{}\n");
   symlinkSync(dirname(secret), linked);
   expect(command(`cat ${join(linked, "SKILL.md")}`).cause).toBe("protected-path");
-  for (const file of skills.filter(f => !f.startsWith(linked))) expect(readFileSync(file, "utf8")).toBe("name: pregate\n");
+  for (const file of skills.filter(f => !f.startsWith(linked))) expect(readFileSync(file, "utf8")).toContain("name: pregate");
 });
 
 test("a project script as it was when the session began runs; one the session changed, added or committed is read for sinks", () => {

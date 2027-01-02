@@ -143,7 +143,7 @@ export function machineGlobs(home: string, env: MachineDirs, real: (p: string) =
   const settings = ["settings.json", "settings.local.json"];
   const spots: Spot[] = [
     { dir: join(home, ".claude"), spelled: "~/.claude", files: settings, trees: ["skills/pregate"] },
-    ...(env.claudeConfig === null ? [] : [{ dir: env.claudeConfig, spelled: "~/.claude", files: settings, trees: [] }]),
+    ...(env.claudeConfig === null ? [] : [{ dir: env.claudeConfig, spelled: "~/.claude", files: settings, trees: ["skills/pregate"] }]),
     { dir: env.codexHome, spelled: "~/.codex", files: ["hooks.json", "config.toml", "requirements.toml"], trees: ["skills/pregate"] },
     { dir: env.grokHome, spelled: "~/.grok", files: ["config.toml", "hooks-paths", "managed_config.toml", "requirements.toml"], trees: ["hooks", "skills/pregate"] },
     { dir: join(home, ".agents"), spelled: "~/.agents", files: ["hooks.json", "plugins.json"], trees: ["skills/pregate", "plugins"] },

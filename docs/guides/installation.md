@@ -148,6 +148,8 @@ pregate
 Global setup installs owned harness registrations and `/pregate` companion instructions.
 It remains inert in a project until `pregate enable` runs there.
 
+The companion skill has one real copy at `~/.agents/skills/pregate`. Claude Code reads a symlink at `~/.claude/skills/pregate` that points to that folder. Other harnesses read `.agents/skills` and get no copy of their own. `pregate skills doctor` lists leftover copies and writes nothing. `pregate skills doctor --fix` moves owned leftovers into `~/.agents/.skill-trash/<YYYYmmdd-HHMMSS>/`. Restore a moved folder by copying it back from that trash directory. `pregate doctor --skills` is the same scan.
+
 `pregate setup` exits 0 when it wired at least one harness. A detected harness that could not be wired is a warning and names the next step. Codex that does not confirm hook trust is that warning: `hooks.json` is left unchanged, and the next step is to approve the PREGATE hooks in Codex with `/hooks`, then rerun `pregate setup`. The command exits 1 when it wired no harness, or when it hit a real error (a config it must not rewrite, a Codex trust rollback that would drop someone else's hooks, an app-server that does not answer, a failed engine install). `install.sh` and `install.ps1` both stop when setup exits non-zero, and both finish when setup exits 0, including when it printed a warning. `pregate guide` still applies a reviewed contract after a warning-only setup, and says agent-edit protection remains degraded until a harness is wired. `pregate update` still switches the launcher and prepares project reviews in that case. Either command stops when setup prints a line that starts with `ERROR:`.
 Turn a project on with one command:
 

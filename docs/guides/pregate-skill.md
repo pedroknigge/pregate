@@ -10,9 +10,12 @@ no contract. The skill does not hold the command list: every command is in
 ## Install and open
 
 The normal installer, `pregate setup` and `pregate update` install the companion
-instructions. Setup writes `skills/pregate/SKILL.md` in the shared `.agents` directory
-and the Claude Code, Codex, Cursor, Grok, agy and OpenCode skill directories.
-`CODEX_HOME`, `GROK_HOME` and `OPENCODE_CONFIG_DIR` are respected. `pregate doctor` reports missing or outdated copies.
+instructions. Setup writes one real copy at `~/.agents/skills/pregate/SKILL.md`
+and, when Claude Code is present, a symlink at `~/.claude/skills/pregate` to that
+folder. Other harnesses read `.agents/skills`. `pregate doctor` reports a missing
+or outdated canonical copy, a bad Claude adapter, and leftover copies.
+`pregate skills doctor` lists those leftovers; `pregate skills doctor --fix` moves
+owned leftovers to `~/.agents/.skill-trash/`.
 
 The skill folders are protected: an agent cannot write them. An agent can read an
 installed `SKILL.md` with a literal `cat <path>`, alone or as one step of a `;` or `&&`

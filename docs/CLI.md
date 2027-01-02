@@ -64,6 +64,8 @@ usage:
   pregate project hooks --harness agy [--preview|--yes]
   pregate project setup
   pregate setup [--fx-dev-hooks] | update [--version <v> | --engine <v>] | uninstall [--purge] [--yes] | doctor [--verbose]
+  pregate skills install [--global|--project|--root PATH] | doctor [--fix] [--json] [--global|--project|--root PATH]
+  pregate doctor --skills [--fix] [--json] [--global|--project|--root PATH]
   pregate update --project [--preview|--yes]
   pregate update --projects <path...> [--preview|--yes [--no-commit]]
   pregate --version | --help [--all] | -h
@@ -121,9 +123,11 @@ When the lock was written by another engine or core version, is behind the prese
 
 In a directory with no contract it says Pregate is not set up there and names `pregate enable`. `status --verbose` leads with enforced deny rules, advisor or monitor-only rules, unverified requirements (no passing project evidence, or not adopted when no verifier is bound), and harnesses gated versus channels not covered; catalog totals for the lock follow, then the full report. `status --json` adds `mode`.
 
-`doctor` prints only errors and warnings by default, then one line that names `--verbose`; the default does not spawn harness versions, query Codex trust or run the runtime canaries. `doctor --verbose` runs them and reports Codex or agy without a binary on PATH as INFO, the scope of each registration and every canary. A missing or stale `/pregate` skill in several harness folders is one line, not one per folder.
+`doctor` prints only errors and warnings by default, then one line that names `--verbose`; the default does not spawn harness versions, query Codex trust or run the runtime canaries. `doctor --verbose` runs them and reports Codex or agy without a binary on PATH as INFO, the scope of each registration and every canary. A missing or stale `/pregate` skill, a bad Claude adapter, or leftover copies is one line, not one per folder.
 
-`setup` writes the Codex hooks and installs the `pregate-global` plugin so IDE/App surfaces remain protected. `preset diagnose --json` and `preset schema` remain available for invalid contracts; `preset show --json` reads the editable document without asserting admission. See [availability and limits](features/project-update.md).
+`pregate skills doctor` lists leftover copies; `--fix` moves owned leftovers to trash. `setup` writes the Codex hooks and installs the `pregate-global` plugin so IDE/App surfaces remain protected. `preset diagnose --json` and `preset schema` remain available for invalid contracts; `preset show --json` reads the editable document without asserting admission.
+
+See [availability and limits](features/project-update.md).
 
 `update --projects <path...> [--preview|--yes [--no-commit]]` prepares explicit existing projects from any directory, deduplicating resolved roots. Default is preview. All paths/candidates preflight before application.
 

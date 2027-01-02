@@ -59,6 +59,8 @@ export const USAGE = `usage:
   pregate project hooks --harness agy [--preview|--yes]
   pregate project setup
   pregate setup [--fx-dev-hooks] | update [--version <v> | --engine <v>] | uninstall [--purge] [--yes] | doctor [--verbose]
+  pregate skills install [--global|--project|--root PATH] | doctor [--fix] [--json] [--global|--project|--root PATH]
+  pregate doctor --skills [--fix] [--json] [--global|--project|--root PATH]
   pregate update --project [--preview|--yes]
   pregate update --projects <path...> [--preview|--yes [--no-commit]]
   pregate --version | --help [--all] | -h`;

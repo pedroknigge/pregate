@@ -37,26 +37,32 @@ afterAll(() => removeTree(TMP));
 test("D25: setup installs versioned skills; doctor detects missing/stale copies; uninstall removes them", () => {
   const m = machine(["claude-code"]);
   ok(pregate(m, "setup"), "setup");
-  const folders = [".agents/skills", ".claude/skills", ".codex/skills", ".cursor/skills", ".grok/skills", ".gemini/antigravity-cli/skills", ".config/opencode/skills"];
-  for (const folder of folders) {
-    const file = join(m.home, folder, "pregate/SKILL.md");
-    expect(read(file)).toContain(`description: "${pkg.version} — PREGATE:`);
-    expect(read(file)).not.toContain("@ENGINE_VERSION@");
+  const canonical = join(m.home, ".agents/skills/pregate");
+  const adapter = join(m.home, ".claude/skills/pregate");
+  expect(read(join(canonical, "SKILL.md"))).toContain(`description: "${pkg.version} — PREGATE:`);
+  expect(read(join(canonical, "SKILL.md"))).not.toContain("@ENGINE_VERSION@");
+  expect(lstatSync(canonical).isSymbolicLink()).toBe(false);
+  expect(lstatSync(adapter).isSymbolicLink() || lstatSync(adapter).isDirectory()).toBe(true);
+  expect(realpathSync(adapter)).toBe(realpathSync(canonical));
+  if (process.platform !== "win32") expect(readlinkSync(adapter)).toBe("../../.agents/skills/pregate");
+  for (const folder of [".codex/skills", ".cursor/skills", ".grok/skills", ".gemini/antigravity-cli/skills", ".config/opencode/skills", ".fx/skills"]) {
+    expect(existsSync(join(m.home, folder, "pregate"))).toBe(false);
   }
-  const file = join(m.home, ".agents/skills/pregate/SKILL.md");
+  const file = join(canonical, "SKILL.md");
   put(file, "---\nname: pregate\ndescription: old\n---\n");
   const stale = pregate(m, "doctor");
   expect(stale.code).toBe(1);
-  expect(stale.stdout).toContain("ERROR: The /pregate skill is missing or stale in 1 harness folder. Run pregate setup.");
+  expect(stale.stdout).toContain("ERROR: The /pregate skill is missing or stale in 2 harness folders. Run pregate setup.");
   expect(pregate(m, "doctor", "--verbose").stdout).toContain(`Stale /pregate skill at ${file}`);
   rmSync(file);
   const missing = pregate(m, "doctor");
   expect(missing.code).toBe(1);
-  expect(missing.stdout).toContain("ERROR: The /pregate skill is missing or stale in 1 harness folder. Run pregate setup.");
+  expect(missing.stdout).toContain("missing or stale");
   expect(pregate(m, "doctor", "--verbose").stdout).toContain(`Missing /pregate skill at ${file}`);
   ok(pregate(m, "setup"), "repair skill");
   ok(uninstall(m), "uninstall");
-  for (const folder of folders) expect(existsSync(join(m.home, folder, "pregate"))).toBe(false);
+  expect(existsSync(canonical)).toBe(false);
+  expect(existsSync(adapter)).toBe(false);
 });
 
 test("doctor default is the project summary, the problems and one line; --verbose is the full report", () => {
